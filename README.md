@@ -21,7 +21,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 
 - The day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
 - The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
-- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 24 exercises have this, your own names work without it.
+- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 44 exercises have this, your own names work without it.
 - The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
 - Close the protein gap for less. **Чем добрать белок** compares the products you buy by the price of 100 g of protein, says how much to eat for the rest of the day and logs the portion with its cost. Prices and a weekly food budget are optional and stay private.
