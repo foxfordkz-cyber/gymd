@@ -1,4 +1,6 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
+import { MAX_LIFTS } from '../src/schedule.js'
+
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
 
@@ -86,13 +88,20 @@ function week(rows) {
   return rows.map((day) => {
     if (day == null) return null
     const { lifts } = day
-    requireValue(Array.isArray(lifts) && lifts.length <= 15, 'В тренировке может быть до 15 упражнений.')
+    requireValue(
+      Array.isArray(lifts) && lifts.length <= MAX_LIFTS,
+      `В тренировке может быть до ${MAX_LIFTS} упражнений.`,
+    )
     return {
       name: text(day.name, 40),
       lifts: lifts.map((lift) => ({
         name: text(lift?.name, 120),
         sets: number(lift.sets, 20, { positive: true, integer: true }),
         reps: number(lift.reps, 1000, { positive: true, integer: true }),
+        // Seconds instead of repetitions, the words of the plan and its advice.
+        ...(lift.sec === true && { sec: true }),
+        ...(lift.volume && { volume: text(lift.volume, 60) }),
+        ...(lift.note && { note: text(lift.note, 240) }),
       })),
     }
   })

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { catalog } from '../src/catalog.js'
-import { dayNames, shortDays } from '../src/schedule.js'
+import { catalog, findExercise } from '../src/catalog.js'
+import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
 const MODEL = 'claude-sonnet-5-6'
@@ -8,7 +8,7 @@ const MAX_TASKS = 14
 const WORKOUT_HISTORY = 12
 const MAX_INPUT_BYTES = 24000
 // A whole week is a longer answer than a comment on one day.
-const LIMITS = { week: { max_tokens: 6000, timeout: 90000 } }
+const LIMITS = { week: { max_tokens: 12000, timeout: 150000 } }
 const INPUT = { plan: 2000, week: 6000 }
 const round = (n) => Math.round(n * 10) / 10
 
@@ -111,7 +111,7 @@ function shortGoals({ week, weekSince, habits, about, ...goals }) {
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${l.sets}×${l.reps}`).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l, findExercise(l.name))}`).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
@@ -258,7 +258,14 @@ const schema = {
         name: str,
         lifts: {
           type: 'array',
-          items: asObject({ name: str, sets: { type: 'integer' }, reps: { type: 'integer' } }),
+          items: asObject({
+            name: str,
+            sets: { type: 'integer' },
+            reps: { type: 'integer' },
+            seconds: { type: 'boolean' },
+            volume: str,
+            note: str,
+          }),
         },
       }),
     },
@@ -313,7 +320,12 @@ const prompts = {
     'на дни days и место place (gym — зал, home — дома без оборудования), с учётом цели, прошлых тренировок и нынешнего плана из diary. ' +
     'До 8 упражнений в день, у новых упражнений начинай с умеренного объёма. При упоминании боли или травмы не давай нагрузку ' +
     'на это место и напиши об этом в note. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
-    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, для планки reps — секунды. ' +
+    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, из диапазона бери меньшее число. ' +
+    'Если упражнение держат или делают на время, reps — секунды и seconds=true. ' +
+    'volume — подходы и повторы словами плана до 60 знаков, если двух чисел мало, например «3 × 8–12 на ногу», иначе пустая строка. ' +
+    'note — отдых и техника этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
+    'Если в плане сначала расписание по дням, а ниже один список упражнений, это состав тренировки из расписания, а не последнего дня. ' +
+    `В одной тренировке до ${MAX_LIFTS} упражнений. ` +
     'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и кардио после тренировки — ' +
     'things с названием и длительностью. note до 300 знаков: что допущено или пропущено, иначе пустая строка. ' +
     known,
@@ -332,7 +344,7 @@ function plannedWeek({ days, things, note }) {
   requireValue(days.length <= 7 && things.length <= 14, 'Проверьте объём плана.')
   return {
     days: days.map(({ weekdays, name, lifts }) => {
-      requireValue(lifts.length <= 15, 'Проверьте объём плана.')
+      requireValue(lifts.length <= MAX_LIFTS, 'Проверьте объём плана.')
       return {
         days: on(weekdays),
         name: text(name.slice(0, 40), 40),
@@ -340,6 +352,9 @@ function plannedWeek({ days, things, note }) {
           name: text(l.name, 120),
           sets: whole(l.sets, 20),
           reps: whole(l.reps, 1000),
+          ...(l.seconds && { sec: true }),
+          ...(l.volume?.trim() && { volume: text(l.volume.slice(0, 60), 60) }),
+          ...(l.note?.trim() && { note: text(l.note.slice(0, 240), 240) }),
         })),
       }
     }),

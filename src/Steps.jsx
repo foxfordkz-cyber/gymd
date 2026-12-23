@@ -5,17 +5,34 @@ import { days, fmt, iso, num, shift } from './day'
 import { number } from './nutrition'
 import { ErrorMsg } from './Tools'
 
-export function StepsLine({ count, open }) {
+const GOAL = 8000
+
+// `write` is missing in a shared diary and on days that are still to come.
+export function StepsLine({ count, goal, open, write }) {
+  const target = goal || GOAL
   return (
-    <button className="card measure" onClick={open}>
-      <span>
-        <Footprints />
-        Шаги
-      </span>
-      <strong className={count == null ? 'none' : ''}>
-        {count == null ? 'Нет записи' : num(count)}
-      </strong>
-    </button>
+    <section className="card eaten steps-line">
+      <button className="eaten-open" onClick={open}>
+        <span>
+          <Footprints />
+          Шаги
+        </span>
+        <strong>
+          {count == null ? '—' : num(count)}
+          {write && <small>из {num(target)}</small>}
+        </strong>
+        {write && (
+          <span className="meter">
+            <i style={{ transform: `scaleX(${Math.min(1, (count ?? 0) / target)})` }} />
+          </span>
+        )}
+      </button>
+      {write && (
+        <button className="icon" aria-label="Записать шаги" onClick={write}>
+          <Pencil />
+        </button>
+      )}
+    </section>
   )
 }
 
@@ -25,7 +42,7 @@ export default function Steps({ rows, date, own, goal, open }) {
     ...rows.find((row) => row.date === day),
   }))
   const { count, source } = week.at(-1)
-  const target = own ? goal || 8000 : null
+  const target = own ? goal || GOAL : null
   const peak = Math.max(1, target, ...week.map((d) => d.count ?? 0))
   return (
     <section className="card week-load">
