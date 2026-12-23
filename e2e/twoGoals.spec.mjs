@@ -25,8 +25,13 @@ for (const width of [320, 390])
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
   })
 
-test('the cycle setting is remembered and only shown where it can matter', async ({ page }) => {
+test('the cycle setting is saved, remembered and can be taken back', async ({ page }) => {
   await signIn(page, { own })
+  let saved = own
+  await page.route('**/api/goals', (route) => {
+    saved = { ...saved, ...route.request().postDataJSON() }
+    return route.fulfill({ json: { goals: saved } })
+  })
   await tab(page, 'Еда')
   const goal = page.locator('.weight-goal')
   const toggle = goal.getByRole('checkbox', { name: 'Учитывать цикл' })
@@ -36,8 +41,10 @@ test('the cycle setting is remembered and only shown where it can matter', async
   await tab(page, 'День')
   await tab(page, 'Еда')
   await expect(toggle).toBeChecked()
+  expect(saved.about).toEqual({ ...own.about, cycle: true })
   await toggle.click()
   await expect(goal).not.toContainText('два периода по 28 дней')
+  expect(saved.about.cycle).toBe(false)
 })
 
 test('a man does not see the cycle setting', async ({ page }) => {
