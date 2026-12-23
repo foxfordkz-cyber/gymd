@@ -3,9 +3,11 @@ import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
 import { validCode, putPack } from './barcode.js'
+import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
 export async function request(path, body, method = body ? 'POST' : 'GET', account, signal) {
   let response
+  if (path === 'ai' && lang === 'kk') body = { ...body, lang }
   try {
     if (!navigator.onLine) throw Error()
     response = await fetch('/api/' + path, {

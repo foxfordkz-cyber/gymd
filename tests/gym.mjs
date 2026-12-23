@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog, findExercise, groupOf, programs } from '../src/catalog.js'
 import { back, front } from '../src/outline.js'
-import { box, shapes } from '../src/motions.js'
+import { box, motions, shapes } from '../src/motions.js'
 import videos from '../src/videos.js'
 import {
   daySummary,
+  groupNames,
+  inWords,
   joinNames,
   nextWorkout,
   mostRested,
@@ -100,14 +102,23 @@ test('typed names lead to the right exercise', () => {
     'Махи гантелями в стороны': 'lateral',
   }
   for (const [name, id] of Object.entries(cases)) assert.equal(findExercise(name)?.id, id, name)
-  for (const name of ['Велотренажёр', 'Плавание', '', null]) assert.equal(findExercise(name), null)
+  for (const name of ['Велосипед', 'Плавание', '', null]) assert.equal(findExercise(name), null)
 })
 
 // How people and their assistants really write it. A new narrow pattern must not take a name of an old one.
 test('real spellings of a plan lead to the right exercise', () => {
   const spellings = {
     burpee: ['Бёрпи', 'Берпи с отжиманием', 'Бурпи', 'Burpees'],
-    pushup: ['Отжимания от пола', 'Отжимания с узкой постановкой рук', 'Push-ups', 'Close-grip push-up'],
+    pushup: [
+      'Отжимания от пола',
+      'Отжимания с узкой постановкой рук',
+      'Push-ups',
+      'Close-grip push-up',
+      'Сгибание и разгибание рук в упоре лёжа',
+      'Отжимания с касанием плеча',
+      'Отжимания с руками на возвышении',
+      'Отжимания на одной руке',
+    ],
     legraise: [
       'Подъём ног в висе',
       'Подъёмы прямых ног в висе на турнике',
@@ -204,10 +215,32 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Махи гирями в стороны',
       'Lateral raise',
     ],
-    pushdown: ['Разгибания рук на верхнем блоке с канатом', 'Трицепс на блоке', 'Triceps pushdown'],
+    pushdown: [
+      'Разгибания рук на верхнем блоке с канатом',
+      'Разгибания рук с поворотом кисти',
+      'Трицепс на блоке',
+      'Triceps pushdown',
+    ],
     legcurl: ['Сгибание ног сидя', 'Lying leg curl'],
-    curl: ['Подъём штанги на бицепс', 'Сгибание рук с гантелями', 'Biceps curl', 'Barbell curl'],
-    pullup: ['Подтягивания широким хватом', 'Подтягивания узким хватом', 'Pull-ups', 'Chin-ups'],
+    curl: [
+      'Подъём штанги на бицепс',
+      'Сгибание рук с гантелями',
+      'Сгибание рук с поворотом кисти',
+      'Сгибания рук с гантелями с супинацией',
+      'Biceps curl',
+      'Barbell curl',
+    ],
+    pullup: [
+      'Подтягивания широким хватом',
+      'Подтягивания до подбородка',
+      'Подтягивания, подбородок выше перекладины',
+      'Подтягивания узким хватом',
+      'Подтягивания молотковым хватом',
+      'Подтягивания обратным хватом на бицепс',
+      'Pull-ups',
+      'Chin-ups',
+      'Hammer grip pull-ups',
+    ],
     facepull: [
       'Тяга каната к лицу',
       'Тяга верхнего блока к лицу',
@@ -215,9 +248,13 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Фейспул',
       'Face pull',
     ],
-    pulldown: ['Тяга верхнего блока узким хватом', 'Lat pulldown'],
+    pulldown: [
+      'Тяга верхнего блока узким хватом',
+      'Тяга верхнего блока молотковым хватом',
+      'Lat pulldown',
+    ],
     cablerow: ['Тяга нижнего блока к поясу', 'Тяга нижнего блока одной рукой', 'Seated cable row'],
-    rdl: ['Мёртвая тяга', 'Румынская тяга с гантелью на одной ноге', 'Romanian deadlift'],
+    rdl: ['Мёртвая тяга', 'Румынская тяга с гантелями', 'Romanian deadlift'],
     deadlift: ['Становая тяга сумо', 'Deadlift'],
     dbrow: [
       'Тяга гантели одной рукой в наклоне',
@@ -270,14 +307,222 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Standing calf raise',
     ],
     twist: ['Русские скручивания с блином', 'Русский твист', 'Russian twists'],
-    climber: ['Скалолаз', 'Альпинист', 'Бег в упоре лёжа', 'Mountain climbers'],
-    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Sit-ups'],
-    plank: [
+    climber: [
+      'Скалолаз',
+      'Скалолаз с поворотом колена',
+      'Альпинист',
+      'Бег в упоре лёжа',
+      'Mountain climbers',
+    ],
+    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Bicycle crunches', 'Sit-ups'],
+    sideplank: [
       'Боковая планка',
-      'Планка с поворотом корпуса',
+      'Боковая планка с подъёмом ноги',
+      'Планка на боку',
+      'Планка боком',
       'Side plank',
+      'Side plank left',
+    ],
+    wallsit: [
+      'Стульчик у стены',
+      'Упражнение «стульчик»',
+      'Приседания у стены, статика',
+      'Wall sit',
+      'Wall sits',
+    ],
+    hang: [
+      'Вис на турнике',
+      'Вис на перекладине',
+      'Мёртвый вис',
+      'Активный вис',
+      'Dead hang',
+      'Bar hang',
+    ],
+    farmer: [
+      'Прогулка фермера',
+      'Фермерская прогулка с гирями',
+      'Проходка фермера',
+      'Farmer’s walk',
+      "Farmer's carry",
+      'Farmer walks',
+    ],
+    rope: ['Скакалка', 'Прыжки на скакалке', 'Прыжки со скакалкой', 'Jump rope', 'Rope skipping'],
+    treadmill: [
+      'Беговая дорожка',
+      'Бег на дорожке',
+      'Ходьба в горку на беговой дорожке',
+      'Treadmill',
+      'Incline treadmill walk',
+    ],
+    bike: [
+      'Велотренажёр',
+      'Вело тренажер',
+      'Сайкл',
+      'Stationary bike',
+      'Exercise bike',
+      'Assault bike',
+      'Bike',
+      'Indoor cycling',
+    ],
+    rower: ['Гребной тренажёр', 'Гребля', 'Гребля на тренажёре', 'Rowing machine', 'Rower'],
+    elliptical: [
+      'Эллиптический тренажёр',
+      'Эллипс',
+      'Эллипсоид',
+      'Орбитрек',
+      'Elliptical',
+      'Elliptical trainer',
+      'Cross trainer',
+    ],
+    plank: [
+      'Планка',
+      'Планка на локтях',
+      'Планка с поворотом корпуса',
+      'Планка на предплечьях с поворотом',
+      'Plank',
+      'Forearm plank',
       'Планка с отведением ноги',
       'Отведение ноги в сторону в планке',
+    ],
+    crow: [
+      'Поза ворона',
+      'Поза ворона (Crow Pose)',
+      'Ворона, удержание',
+      'Бакасана',
+      'Crow pose',
+      'Crow stand',
+      'Bakasana',
+    ],
+    handstand: [
+      'Стойка на руках у стены',
+      'Стойка на руках лицом к стене',
+      'Стойка на руках',
+      'Wall handstand',
+      'Handstand hold',
+      'Chest-to-wall handstand',
+    ],
+    balance: [
+      'Баланс на одной ноге',
+      'Баланс стоя на одной ноге',
+      'Стойка на одной ноге с закрытыми глазами',
+      'Равновесие на одной ноге',
+      'Single-leg balance',
+      'One leg stand',
+    ],
+    pike: [
+      'Отжимания уголком',
+      'Отжимания «уголок»',
+      'Пайк-отжимания',
+      'Отжимания домиком',
+      'Отжимания щучкой',
+      'Pike push-ups',
+      'Elevated pike push-up',
+    ],
+    uneven: [
+      'Неравномерные отжимания',
+      'Неравные отжимания',
+      'Асимметричные отжимания',
+      'Отжимания с неравномерной постановкой рук',
+      'Разновысокие отжимания',
+      'Отжимания, одна рука на мяче',
+      'Отжимания с одной рукой на возвышении',
+      'Uneven push-ups',
+    ],
+    shouldertap: [
+      'Касания плеч в планке',
+      'Медленные касания плеч в планке',
+      'Планка с касанием плеч',
+      'Касание противоположного плеча в планке',
+      'Shoulder taps',
+      'Plank shoulder taps',
+    ],
+    hollow: [
+      'Лодочка на спине',
+      'Лодочка лёжа на спине',
+      'Удержание «лодочка» на спине',
+      'Холлоу-боди',
+      'Удержание Hollow Body',
+      'Hollow body hold',
+    ],
+    cossack: [
+      'Казачьи приседания',
+      'Казачий присед',
+      'Казацкие приседания',
+      'Казачьи приседания с гирей у груди',
+      'Приседания казака',
+      'Cossack squats',
+    ],
+    slrdl: [
+      'Румынская тяга на одной ноге',
+      'Румынская тяга на одной ноге без веса',
+      'Румынская тяга с гантелью на одной ноге',
+      'Мёртвая тяга на одной ноге',
+      'Становая тяга на одной ноге',
+      'Single-leg Romanian deadlift',
+      'Single leg deadlift',
+      'SL RDL',
+    ],
+    gripper: [
+      'Сжатия эспандера',
+      'Сжатия эспандера (передняя сторона)',
+      'Сжимание кистевого эспандера',
+      'Кистевой эспандер',
+      'Эспандер для кисти',
+      'Hand gripper',
+      'Grippers',
+    ],
+    wristcurl: [
+      'Сгибания запястий',
+      'Сгибание кистей',
+      'Сгибание рук в запястьях',
+      'Сгибания кистей с гантелью',
+      'Сгибание и разгибание кистей',
+      'Wrist curls',
+      'Dumbbell wrist curl',
+    ],
+    wristext: [
+      'Разгибания запястий',
+      'Разгибание кистей с гантелью',
+      'Обратные сгибания запястий',
+      'Обратные сгибания кистей',
+      'Сгибания кистей обратным хватом',
+      'Reverse wrist curls',
+      'Wrist extensions',
+    ],
+    forearmturn: [
+      'Вращения предплечья',
+      'Вращение предплечий с палкой',
+      'Ротация предплечья',
+      'Пронация и супинация предплечья',
+      'Повороты кисти с гантелью',
+      'Forearm rotation',
+      'Forearm pronation and supination',
+    ],
+    chintuck: [
+      'Втягивание подбородка',
+      'Подтягивание подбородка назад',
+      'Подтягивание подбородка',
+      'Ретракция шеи',
+      'Chin tuck',
+      'Chin tucks',
+      'Neck retraction',
+    ],
+    neckhold: [
+      'Изометрия шеи',
+      'Изометрия для шеи в 4 стороны',
+      'Изометрические упражнения для шеи',
+      'Шея: изометрия ладонью',
+      'Статическое удержание шеи',
+      'Neck isometrics',
+      'Isometric neck hold',
+    ],
+    neckraise: [
+      'Подъём головы лёжа',
+      'Подъёмы головы лёжа на спине',
+      'Сгибание шеи лёжа',
+      'Lying neck raise',
+      'Neck curl',
+      'Lying neck flexion',
     ],
   }
   assert.deepEqual(Object.keys(spellings).sort(), catalog.map((item) => item.id).sort())
@@ -295,6 +540,29 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Подъём ног лёжа',
     'Прыжки на тумбу',
     'Stair climber',
+    'Мёртвый жук',
+    'Dead bug',
+    'Велосипед',
+    'Двойные прыжки на скакалке',
+    'Гребная тяга',
+    'Battle rope',
+    'Hang clean',
+    'Растяжка на дорожке',
+    // Close to an exercise of the catalogue, but done in another way.
+    'Отжимания в стойке на руках',
+    'Handstand push-up',
+    'Ходьба на руках',
+    'Лодочка',
+    'Лодочка на животе',
+    'Hollow rocks',
+    'Планка с касанием стоп',
+    'Тяга эспандера узким хватом',
+    'Разведение рук с эспандером',
+    'Вращения кистями',
+    'Подъём головы лёжа на животе',
+    'Растяжка шеи',
+    'Воронка',
+    'Показательное выступление',
   ]
   for (const name of unknown) assert.equal(findExercise(name), null, name)
 })
@@ -325,6 +593,12 @@ test('every exercise has muscles on the map, a whole figure and a video that can
     assert.match(video.id, /^[\w-]{11}$/)
     assert.ok(video.author)
   }
+})
+
+test('the climber moves one knee at a time', () => {
+  for (const { foot, far } of motions.climber.loop) assert.ok(Math.min(foot[0], far[0]) < -0.5)
+  assert.ok(motions.climber.loop.some(({ foot }) => foot[0] > 0))
+  assert.ok(motions.climber.loop.some(({ far }) => far[0] > 0))
 })
 
 test('a week counts days, not records, and ignores a plan without finished sets', () => {
@@ -443,6 +717,28 @@ test('the day offers the training of the muscles that rested longest', () => {
     'Моё упражнение',
   ])
   assert.equal(nextWorkout([], '2026-12-23'), null)
+})
+
+test('cardio is a training of its own and leaves the muscles rested', () => {
+  const run = lift('2026-12-22', 'Беговая дорожка', [0, 1200])
+  assert.equal(groupNames([run]), 'Кардио')
+  assert.equal(groupNames([run, { name: 'Жим лёжа' }]), 'Грудь')
+  assert.equal(groupNames([]), '')
+  assert.deepEqual(trainedGroups([run]), [])
+  assert.deepEqual(weekTraining([run], '2026-12-23'), ['2026-12-22'])
+  const mixed = daySummary(
+    [run, lift('2026-12-22', 'Приседания', [60, 10]), lift('2026-12-22', 'Прогулка фермера', [24, 40])],
+    '2026-12-22',
+  )
+  // Kilograms times seconds are not a lifted weight.
+  assert.equal(mixed.volume, 600)
+})
+
+test('one set reads as weight and repetitions or as a time', () => {
+  assert.equal(inWords({ kg: 62.5, reps: 8 }), '62,5 кг × 8')
+  assert.equal(inWords({ kg: 0, reps: 8 }), '8 повт.')
+  assert.equal(inWords({ kg: 0, reps: 90 }, true), '1:30 мин')
+  assert.equal(inWords({ kg: 24, reps: 40 }, true), '24 кг × 40 сек')
 })
 
 test('the wall of records keeps the best day of each exercise', () => {

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { recall, remember } from './day'
-import { ring } from './Rest'
+import { useUntil } from './Rest'
 
 const MINUTE = 60000
 const KEY = 'part-timer'
@@ -12,33 +12,13 @@ export const kept = (name, date) => {
   return state?.name === name && state.date === date && state.total > 0 ? state : null
 }
 export function usePartTimer(name, date) {
-  const [state, set] = useState(() => kept(name, date)),
-    [now, tick] = useState(Date.now)
-  const rung = useRef(0)
+  const [state, set] = useState(() => kept(name, date))
   const until = state?.until
+  const now = useUntil(until)
   const put = (next) => {
     remember(KEY, next)
-    tick(Date.now())
     set(next)
   }
-  useEffect(() => {
-    if (!until) return
-    const step = () => {
-      const now = Date.now()
-      tick(now)
-      if (now < until || rung.current === until) return
-      rung.current = until
-      // Coming back long after the end should stay silent.
-      if (now - until < 3000) ring()
-    }
-    step()
-    const id = setInterval(step, 250)
-    document.addEventListener('visibilitychange', step)
-    return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', step)
-    }
-  }, [until])
   const total = state?.total ?? 0
   // A clock that was set back never makes the rest of the time longer than the whole.
   const left = state ? Math.min(total, Math.max(0, until ? until - now : state.left)) : 0

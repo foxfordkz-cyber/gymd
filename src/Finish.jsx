@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import Body from './Body'
 import { ErrorMsg } from './Tools'
-import { findExercise, groups } from './catalog'
+import { findExercise } from './catalog'
 import { fmt, num } from './day'
-import { daySummary, joinNames, plural } from './gym'
+import { daySummary, groupNames, plural } from './gym'
+import { label } from './Lift'
 import { partOfEntry } from './parts'
 import { drawDay, sharePicture } from './share'
 import { needConnection } from './api'
@@ -19,10 +20,12 @@ export const dayTone = (rows) => {
   }
   return (m) => (main.has(m) ? 'main' : help.has(m) ? 'help' : null)
 }
-export const dayName = (summary) =>
-  joinNames(summary.groups.slice(0, 3).map((id) => groups[id][0])) ||
-  (summary.rows.find((row) => !partOfEntry(row)) ?? summary.rows[0])?.name ||
-  'Тренировка'
+// A warm-up and cardio name the day only when nothing else was done.
+export const dayName = ({ rows }) => {
+  const lifts = rows.filter((row) => !partOfEntry(row))
+  const all = lifts.length ? lifts : rows
+  return groupNames(all, 3) || all[0]?.name || 'Тренировка'
+}
 
 export default function Finish({ items, date, close }) {
   const day = useMemo(() => daySummary(items, date), [items, date])
@@ -76,7 +79,7 @@ export default function Finish({ items, date, close }) {
                 <small>Новый рекорд</small>
                 {r.name}
               </span>
-              <strong>{r.kg > 0 ? num(r.kg) + ' × ' + r.reps : r.reps + ' повт.'}</strong>
+              <strong>{label(r, r.seconds)}</strong>
             </li>
           ))}
         </ul>

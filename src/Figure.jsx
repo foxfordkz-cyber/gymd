@@ -1,17 +1,22 @@
 import React, { memo, useEffect, useMemo, useRef } from 'react'
-import { box, shapes } from './motions'
+import { ease } from './limbs'
+import { box, motions, shapes } from './motions'
 
 // Exercises that begin by lowering the weight. The rest begin by lifting it.
-const LOWER_FIRST = ['bench', 'incline', 'pushup', 'dips', 'rdl', 'squat', 'legpress', 'lunge']
+const LOWER_FIRST =
+  'bench incline closegrip french fly pushup dips rdl hyper squat goblet hack bulgarian legpress lunge'.split(
+    ' ',
+  )
 
 // Seconds: way there, short stop, way back, short stop. Matches the tempo in the catalogue.
 export function rhythm(id) {
-  if (id === 'plank') return [1.8, 0.2, 1.8, 0.2]
+  if (motions[id].rhythm) return motions[id].rhythm
   if (id === 'rdl') return [3, 0.3, 1, 0.4]
   return LOWER_FIRST.includes(id) ? [2, 0.3, 1, 0.4] : [1, 0.4, 2, 0.3]
 }
-const ease = (t) => (1 - Math.cos(Math.PI * t)) / 2
 function position(id, seconds) {
+  const { loop, pace } = motions[id]
+  if (loop) return (seconds / pace) % 1
   const [there, stop, home, wait] = rhythm(id)
   let s = seconds % (there + stop + home + wait)
   if (s < there) return ease(s / there)
@@ -68,13 +73,14 @@ function Figure({ item, still }) {
       watch.disconnect()
     }
   }, [item, quiet])
-  if (still) return <Pose item={item} at={item.id === 'plank' ? 0 : 0.8} view={view} />
+  const { loop, still: shown = loop ? 0.25 : 0.8 } = motions[item.id]
+  if (still) return <Pose item={item} at={shown} view={view} />
   // Without motion the start and the end stand side by side.
   if (quiet)
     return (
       <div className="figure-pair">
         <Pose item={item} at={0} view={view} />
-        <Pose item={item} at={1} view={view} />
+        <Pose item={item} at={loop ? 0.25 : 1} view={view} />
       </div>
     )
   return <Pose item={item} at={0} view={view} paths={root} />

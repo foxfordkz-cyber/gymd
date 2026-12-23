@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const publicFiles = ['icon-192.png', 'icon.svg', 'manifest.webmanifest', 'start.js']
 
@@ -36,4 +37,11 @@ ${source}`,
 }
 
 // Inlined data: URLs would need a weaker Content-Security-Policy than public/_headers sets.
-export default { build: { assetsInlineLimit: 0 }, plugins: [serviceWorker()] }
+// Elements are made by src/jsx, which spells their texts in the chosen language.
+const text = fileURLToPath(new URL('src/jsx', import.meta.url))
+export default {
+  build: { assetsInlineLimit: 0 },
+  oxc: { jsx: { runtime: 'automatic', importSource: 'gymd-text' } },
+  resolve: { alias: { 'gymd-text': text } },
+  plugins: [serviceWorker()],
+}

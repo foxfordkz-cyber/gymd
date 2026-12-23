@@ -1,7 +1,9 @@
 // Warm-up, cardio and cool-down: the parts of a training that are measured in minutes. A part keeps
 // `sets` and `reps` of 1, so a page from before this file can still open the plan.
-import { findExercise } from './catalog.js'
+import { findExercise, isMachine } from './catalog.js'
+import { LONGEST, lasting } from './day.js'
 import { sameExercise } from './lifting.js'
+import { evenClock } from './times.js'
 
 export const PARTS = { warm: 'Разминка', cardio: 'Кардио', cool: 'Заминка' }
 export const MAX_PARTS = 10
@@ -49,6 +51,18 @@ export function addPart(lifts, part) {
   return insert(lifts, at, unique(lifts, part))
 }
 export const usualPart = (kind) => makePart(kind, PARTS[kind], { minutes: USUAL[kind] })
+// "Беговая дорожка" chosen from the list of exercises goes into a planned day as cardio with minutes.
+export function partNamed(name) {
+  const item = findExercise(name)
+  // A skipping rope is counted in sets.
+  const kind = !item ? kindOf(name) : isMachine(item) && 'cardio'
+  return kind && makePart(kind, name, { minutes: isMachine(item) ? item.aim[1] / 60 : USUAL[kind] })
+}
+// A planned run as one set for the countdown. "Бег 5 км" has no minutes, there the usual ones stand.
+export function asLift({ name, part, minutes = USUAL[part], volume, note }) {
+  const reps = Math.min(LONGEST, Math.round(minutes * 60))
+  return { name, sets: 1, reps, sec: true, volume, note }
+}
 const lastWarm = (lifts) => lifts.findLastIndex((l) => l.part === 'warm')
 // A new exercise stands before the cardio and the cool-down.
 export function addExercise(lifts, lift) {
@@ -130,15 +144,34 @@ function sortOf(line) {
   return null
 }
 export const kindOf = (name) => sortOf(name.trim())?.kind ?? null
-// A record without sets, repetitions and weight that is named like a part.
-export const partOfEntry = (e) =>
-  e.setsData || e.sets || e.reps || e.kg != null ? null : kindOf(e.name ?? '')
+// A record without sets, repetitions and weight is a part when the plan or its name says so. Whatever has
+// sets counts as an exercise, also a run with the countdown. `planned` is the line of the plan with this name.
+export const partOfEntry = (e, planned) =>
+  e.setsData || e.sets || e.reps || e.kg != null ? null : (planned?.part ?? kindOf(e.name ?? ''))
 
 const NUMBER = '\\d+(?:[.,]\\d+)?'
 const SPAN =
   `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
-  `(мин|min|час(?!т)|hour|ч${END}|h${END})\\p{L}*\\.?`
-const TIME = new RegExp(`[~≈]?\\s*${SPAN}`, 'iu')
+  // "5:30 мин/км" is a pace.
+  `(мин|min|час(?!т)|hour|ч${END}|h${END})\\p{L}*(?!\\p{L}|\\s*/\\s*(?:км|km))\\.?`
+const TIME = new RegExp(SPAN, 'giu')
+// Safari before 16.4 has no look-behind, so the signs before a number are looked at here. "30 мин" of
+// "5:30 мин" is no time of its own.
+function timesIn(line) {
+  const list = []
+  const next = new RegExp(TIME)
+  for (let time; (time = next.exec(line));) {
+    if (/\d:?$/.test(line.slice(0, time.index))) {
+      next.lastIndex = time.index + 1
+      continue
+    }
+    const [about] = /[~≈]?\s*$/.exec(line.slice(0, time.index))
+    time.index -= about.length
+    time[0] = about + time[0]
+    list.push(time)
+  }
+  return list
+}
 const ROUNDS = new RegExp(
   '(\\d+)\\s*(?:[xх×*]|(?:подход|сет|раунд|круг)\\p{L}*|sets?|rounds?)[\\s,:–—-]*' +
     `(?:(?:по|of|на|[xх×])\\s*)?${SPAN}`,
@@ -155,10 +188,11 @@ const range = (from, to, scale = 1) =>
 // "5–7 минут", "1x10 мин", "3 км" with the place in the line. The smaller number of a range counts.
 function readTime(line) {
   const found = ROUNDS.exec(line)
-  const way = !found && !TIME.test(line) && WAY.exec(line)
+  const spans = found ? [found] : timesIn(line)
+  const way = !spans.length && WAY.exec(line)
   if (way)
     return { at: way.index, end: way.index + way[0].length, volume: range(way[1], way[2]) + ' км' }
-  const times = (found ? [found] : [...line.matchAll(new RegExp(TIME, 'giu'))]).map((time) => {
+  const times = spans.map((time) => {
     const [from, to, unit] = time.slice(found ? 2 : 1)
     const scale = /^[чh]/i.test(unit) ? 60 : 1
     const rounds = found ? Number(found[1]) : 0
@@ -178,12 +212,16 @@ function readTime(line) {
   return time.minutes > 0 && time.minutes <= 1440 ? time : null
 }
 const even = (line) =>
-  line
+  evenClock(line, (n) => shown(n / 60) + ' мин')
     .replace(/(?:^|\s)(?:от|from)\s+(\d+)\s+(?:до|to)\s+(?=\d)/giu, ' $1–')
     .replace(
       /(\d+)\s*(?:час\p{L}*|ч\.?|h)\s*(\d+)\s*(?:мин|min)\p{L}*/giu,
       (_, h, m) => `${h * 60 + +m} мин`,
     )
+    // "1:30 ч"
+    .replace(/(\d+):([0-5]\d)\s*(?:ч|h)(?:ас|our)?\p{L}*/giu, (_, h, m) => `${h * 60 + +m} мин`)
+    // "5 мин x 3"
+    .replace(/(\d+(?:[.,]\d+)?)\s*(?:мин|min)\p{L}*\.?\s*[xх×*]\s*(\d{1,2})(?!\d)/giu, '$2x$1 мин')
     .trim()
 
 const MAX_NOTE = 500
@@ -213,7 +251,22 @@ const notes = (list) =>
       .join('. '),
     MAX_NOTE,
   )
-const SEPARATOR = /\s*(?:[:(,;|]|\s[-–—]+\s|[-–—]\s|\.\s)/
+// The colon inside "5:30" separates nothing, a pace begins the note.
+const SEPARATOR = /\s*(?:[(,;|:]|\s[-–—]+\s|[-–—]\s|\.\s)|\s(?=\d+:\d\d\s*(?:мин|min)\p{L}*\s*\/)/giu
+const gaps = (text) =>
+  [...text.matchAll(SEPARATOR)].filter(
+    ({ 0: sign, index }) =>
+      sign !== ':' || !/\d$/.test(text.slice(0, index)) || !/^\d/.test(text.slice(index + 1)),
+  )
+const cutUp = (text) => {
+  let from = 0
+  const pieces = gaps(text).map((gap) => {
+    const piece = text.slice(from, gap.index)
+    from = gap.index + gap[0].length
+    return piece
+  })
+  return [...pieces, text.slice(from)]
+}
 const LINK = /\s+(?:до|около|примерно|минимум|по|на|в течение|for|about|~)$/iu
 const PLAIN = [
   [/^warm(?:[\s-]?ups?|ing up)$/i, PARTS.warm],
@@ -235,11 +288,35 @@ const NONE = /[:–—-]\s*(?:нет|не нужн\p{L}*|без не[её]|none|
 const said = new WeakMap()
 const STEPS = /шаг|steps?(?!\p{L})/iu
 
-// One line about a warm-up, cardio or a cool-down: { part, sure, timed, heading } or null. `lift` is
-// what the same line says as an exercise: "Скакалка 3x100" stays an exercise.
-export function readPart(source, lift) {
+// "Кардио 1:30" may be an hour and a half or ninety seconds. The words stay, the minutes are left open.
+function readClock(line) {
+  const found = /\p{L}([\s:–—-]+)(\d{1,3}:[0-5]\d)$/u.exec(line)
+  if (!found) return null
+  const at = found.index + found[0].length - found[1].length - found[2].length
+  if (/(?:^|\s)(?:в|at|с)$/iu.test(line.slice(0, at))) return null
+  return { at, end: line.length, volume: found[2], open: true }
+}
+// "20 минут на дорожке", "15 min on the bike": the machine stands behind its time.
+function onMachine(source, lift) {
   const line = even(source)
   const time = readTime(line)
+  if (lift || !time?.minutes || /[\p{L}\d]/u.test(line.slice(0, time.at)) || ALWAYS.test(line))
+    return null
+  const [, words] = /^\s*(?:на|в|on|in)\s+(?:the\s+)?(.+)$/iu.exec(line.slice(time.end)) ?? []
+  const [name, ...more] = cutUp(words ?? '')
+  const item = name.split(' ').length <= 3 && findExercise(name)
+  if (!item || !isMachine(item)) return null
+  const part = makePart('cardio', item.name, { ...time, note: notes(more) })
+  said.set(part, source.trim())
+  return { part, sure: false, timed: true, heading: false }
+}
+
+// One line about a warm-up, cardio or a cool-down: { part, sure, timed, heading } or null. `lift` is
+// what the same line says as an exercise: "Скакалка 3x100" stays an exercise.
+export const readPart = (source, lift) => readNamed(source, lift) ?? onMachine(source, lift)
+function readNamed(source, lift) {
+  const line = even(source)
+  const time = readTime(line) ?? readClock(line)
   const leads = !!time && !/[\p{L}\d]/u.test(line.slice(0, time.at))
   const body = leads ? tidy(line.slice(time.end)) : line
   const sort = sortOf(body)
@@ -251,9 +328,10 @@ export function readPart(source, lift) {
   const listed = sure && (/^\s*[:(]/.test(body.slice(word.length)) || /^\s*\)?\s*[:(]/.test(after))
   if (lift && !listed) {
     const own = time?.rounds || lift.sets === 1
-    if (!time?.minutes || !own || (time.rounds > 1 && !sure)) return null
+    // "Беговая дорожка 3x5 мин" are three sets, but half an hour is not a set.
+    if (!time?.minutes || !own || (time.rounds > 1 && !sure && time.each < 17)) return null
   }
-  const gap = SEPARATOR.exec(before)
+  const [gap] = gaps(before)
   const head = tidy(gap ? before.slice(0, gap.index) : before).replace(LINK, '')
   const more = gap ? before.slice(gap.index + gap[0].length) : ''
   const bare = sure && tidy(before) === word.trim() && !tidy(after)
@@ -270,11 +348,13 @@ export function readPart(source, lift) {
     : short
       ? [large(head), '']
       : [large(word), head.slice(word.length)]
-  const usual = PLAIN.find(([pattern]) => pattern.test(name))?.[1] ?? name
+  // English names become the Russian ones of the catalogue, as they do for exercises.
+  const machine = kind === 'cardio' && !/[а-яё]/i.test(name) && findExercise(name)
+  const usual = PLAIN.find(([pattern]) => pattern.test(name))?.[1] ?? (machine ? machine.name : name)
   const note = notes([extra, more, after])
   const part = makePart(kind, usual, { ...time, note })
   said.set(part, source.trim())
-  return { part, sure, timed: !!time, heading }
+  return { part, sure, timed: !!time && !time.open, heading }
 }
 
 const AMOUNT = /^[~≈]?\s*\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
@@ -302,7 +382,7 @@ export function partRow(row, read) {
   const at = row.findIndex((c) => kindOf(c))
   if (at < 0 || row.some((c) => !kindOf(c) && read(c)?.sets > 1)) return null
   const [name, ...more] = row.slice(at)
-  const about = more.join(', ').replace(/^(\d+)\s*,\s*(?=\d[^,]*(?:мин|min))/i, '$1x')
+  const about = more.join(', ').replace(/^(\d+)\s*,\s*(?=\d+(?:[.,]\d+)?[^,\d]*(?:мин|min))/i, '$1x')
   const line = about ? name + ': ' + about : name
   const before = row.slice(0, at).filter((c) => /\p{L}{2}/u.test(c))
   return readPart(line, read(line)) && { line, before: before.join(', ') }
@@ -322,17 +402,17 @@ const LIGHTLY = /без вес|пуст|лёгк|легк|разминоч|bodyw
 function machines(own, lines) {
   const list = []
   for (const { line, time, lift } of lines) {
-    const found = readPart(line)
+    const found = readNamed(line)
     if (!time && !lift && (!found || (own.minutes && lines.length > 1))) {
       const row = list.at(-1) ?? own
       row.note = notes([row.note ?? '', line])
       continue
     }
     const text = even(line)
-    const head = tidy((lift && !time ? lift.name : text.slice(0, time?.at)).split(SEPARATOR)[0])
+    const head = tidy(cutUp(lift && !time ? lift.name : text.slice(0, time?.at))[0])
     const name = /\p{L}{3}/u.test(head) ? large(cut(head, 120)) : PARTS.cardio
     const note = time ? notes([text.slice(time.end)]) : lift?.note
-    const volume = lift && !time ? (lift.volume ?? `${lift.sets} × ${lift.reps} сек`) : time?.volume
+    const volume = lift && !time ? (lift.volume ?? `${lift.sets} × ${lasting(lift.reps)}`) : time?.volume
     list.push(found?.part ?? makePart('cardio', name, { minutes: time?.minutes, volume, note }))
   }
   if (!list.length) return null
@@ -411,12 +491,13 @@ export function follow({ home, put, read, skip, known }) {
     if (lift) {
       if (!open && !deeper) return false
       const item = findExercise(lift.name)
-      if (now.part.part === 'cardio' && now.sure) return !!lift.sec && !item
-      return stretch || (lift.sets < 3 && (!item || LIGHTLY.test(line)))
+      const strange = !item || item.cardio
+      if (now.part.part === 'cardio' && now.sure) return !!lift.sec && strange
+      return stretch || (lift.sets < 3 && (strange || LIGHTLY.test(line)))
     }
     if (deeper) return true
     // "Разминка 10 минут" and then "Приседания" without numbers: that is the next exercise.
-    if (known(line)) return false
+    if (known(line) || (!found && findExercise(line)?.cardio)) return false
     const words = !readTime(line) && (!found || found.part.part === now.part.part)
     return open || (words && !(marker && marker === now.marker))
   }
@@ -488,9 +569,15 @@ export function moveParts(from, to) {
   for (const part of from) if (part.part && !to.some(same(part))) to.push(unique(to, part))
 }
 
+// Claude counts a run as one long set. In a plan it is a part with minutes, like everywhere else.
+const TWO_MINUTES = 120
+function fromLift(lift) {
+  const kind = lift.sec && !lift.part && lift.sets === 1 && lift.reps >= TWO_MINUTES && kindOf(lift.name)
+  return kind ? makePart(kind, lift.name, { minutes: lift.reps / 60, note: lift.note }) : lift
+}
 // Claude answers with trainings and things next to them. A warm-up on a day of training belongs to it.
 export function joinThings({ days, things, ...answer }) {
-  const rows = days.map((d) => ({ ...d }))
+  const rows = days.map((d) => ({ ...d, lifts: d.lifts.map(fromLift) }))
   const left = []
   for (const thing of things) {
     const found = readPart(thing.name)

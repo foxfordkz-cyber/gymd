@@ -7,13 +7,9 @@ import { waterGoal } from './Shape'
 import { stepGoal } from './Steps'
 import Thumb from './Thumb'
 import { findExercise } from './catalog'
-import { days, fields, fmt, monday, num, shift, total } from './day'
-import { plural, records, streak, trainingDays } from './gym'
-import { strengthNames, strengthProgress, sameExercise } from './lifting'
-import { aimOf, inSeconds } from './schedule'
-
-const setLabel = ({ kg, reps }, timed) =>
-  (kg ? num(kg) + ' кг × ' : '') + reps + (timed ? ' сек' : kg ? '' : ' повт.')
+import { clock, days, fields, fmt, lasting, monday, num, shift, total } from './day'
+import { inWords, plural, records, streak, trainingDays } from './gym'
+import { strengthNames, strengthProgress } from './lifting'
 
 const FOOD = { protein: 'chicken', fat: 'cheese', carbs: 'bread' }
 const ICON = { minutes: Dumbbell, price: Wallet }
@@ -145,14 +141,15 @@ function Daily({ items, date, types, goals }) {
   )
 }
 
-function Strength({ items, name, choose, timed }) {
+function Strength({ items, name, choose }) {
   const [point, select] = useState(null),
     [all, show] = useState(false)
   const names = strengthNames(items)
-  const { loaded, sessions, unloaded } = strengthProgress(items, name)
+  const { loaded, sessions, unloaded, seconds, older } = strengthProgress(items, name)
   const index = sessions[point] ? point : sessions.length - 1
   const current = sessions[index]
-  const unit = loaded ? 'кг' : timed ? 'сек' : 'повт.'
+  const held = seconds && !loaded
+  const words = held ? lasting : (n) => num(n) + (loaded ? ' кг' : ' повт.')
   return (
     <section className="card strength">
       <label>
@@ -171,18 +168,24 @@ function Strength({ items, name, choose, timed }) {
       </label>
       <div className="strength-now" aria-live="polite">
         <div>
-          <small>{loaded ? 'Расчётный максимум' : 'Лучший подход'}</small>
-          <strong>
-            {num(current.value)} {unit}
-          </strong>
+          <small>
+            {!loaded ? 'Лучший подход' : seconds ? 'Самый большой вес' : 'Расчётный максимум'}
+          </small>
+          <strong>{words(current.value)}</strong>
         </div>
         <div>
           <small>{fmt(current.date)}</small>
-          <b>{setLabel(current.best, timed)}</b>
+          <b>{inWords(current.best, seconds)}</b>
         </div>
       </div>
       {sessions.length > 1 ? (
-        <Chart points={sessions} selected={index} select={select} unit={unit} />
+        <Chart
+          points={sessions}
+          selected={index}
+          select={select}
+          show={words}
+          tick={held && Math.max(...sessions.map((s) => s.value)) >= 120 ? clock : undefined}
+        />
       ) : (
         <p>Пока одна тренировка. График появится после второй.</p>
       )}
@@ -192,7 +195,7 @@ function Strength({ items, name, choose, timed }) {
             <li key={s.date} className={i === index ? 'current' : ''}>
               <span>{short(s.date)}</span>
               <b>
-                <span>{setLabel(s.best, timed)}</span>
+                <span>{inWords(s.best, seconds)}</span>
                 {s.record && <em>рекорд</em>}
               </b>
               <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
@@ -209,8 +212,11 @@ function Strength({ items, name, choose, timed }) {
       <p className="small">
         Показан последний год, рекорды считаются за него же.
         {loaded &&
+          !seconds &&
           ' Максимум на один повтор посчитан по лучшему подходу дня, повторы сверх 12 его не увеличивают. Это оценка, а не цель на следующую тренировку.'}
         {unloaded > 0 && ' Дней только со своим весом, без графика: ' + unloaded + '.'}
+        {older > 0 &&
+          ` Здесь записано и время, и повторы, их не сравнить. В график не вошли дни с ${seconds ? 'повторами' : 'временем'}: ${older}.`}
       </p>
     </section>
   )
@@ -265,7 +271,7 @@ function Weeks({ items, today }) {
   )
 }
 
-function Records({ items, open, timed }) {
+function Records({ items, open }) {
   const [all, show] = useState(false)
   const wall = records(items)
   if (!wall.length) return null
@@ -286,7 +292,7 @@ function Records({ items, open, timed }) {
                 {r.name}
                 <small>{fmt(r.date)}</small>
               </span>
-              <strong>{setLabel(r.best, timed(r.name, r.date))}</strong>
+              <strong>{inWords(r.best, r.seconds)}</strong>
             </button>
           </li>
         ))}
@@ -304,11 +310,6 @@ export default function Progress({ items, date, today, types, goals }) {
   const [chosen, choose] = useState(null)
   const names = types.includes('workouts') ? strengthNames(items) : []
   const name = names.includes(chosen) ? chosen : names[0]
-  const timed = (name, on) =>
-    inSeconds(
-      aimOf(goals, on, (n) => sameExercise(n, name)),
-      findExercise(name),
-    )
   return (
     <div className="columns">
       {types.includes('workouts') && (
@@ -316,7 +317,6 @@ export default function Progress({ items, date, today, types, goals }) {
           <Weeks items={items} today={today} />
           {name && (
             <Records
-              timed={timed}
               items={items}
               open={(next) => {
                 choose(next)
@@ -327,9 +327,7 @@ export default function Progress({ items, date, today, types, goals }) {
         </div>
       )}
       <div className="col">
-        {name && (
-          <Strength key={name} items={items} name={name} choose={choose} timed={timed(name, date)} />
-        )}
+        {name && <Strength key={name} items={items} name={name} choose={choose} />}
         {types.includes('workouts') && !name && (
           <section className="card">
             <p className="empty">Отметь хотя бы один подход, и здесь появятся рекорды и график.</p>

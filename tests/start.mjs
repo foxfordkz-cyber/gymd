@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
 const start = readFileSync('public/start.js', 'utf8')
@@ -118,4 +118,13 @@ test('the shell and starter work offline, API requests stay outside the cache', 
   assert.equal(await request('/', offline), 'stored /')
   assert.equal(await request('/start.js', offline, 'cors'), 'stored /start.js')
   assert.equal(request('/api/history', offline), undefined)
+})
+
+test('no regular expression looks behind: Safari before 16.4 would show an empty page', () => {
+  for (const name of readdirSync(new URL('../src/', import.meta.url)).filter((x) => /\.jsx?$/.test(x)))
+    assert.doesNotMatch(
+      readFileSync(new URL('../src/' + name, import.meta.url), 'utf8'),
+      /\(\?<[!=]/,
+      name,
+    )
 })

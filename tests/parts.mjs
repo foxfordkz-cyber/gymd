@@ -3,10 +3,12 @@ import test from 'node:test'
 import {
   addExercise,
   addPart,
+  asLift,
   exercises,
   joinThings,
   makePart,
   namesOf,
+  partNamed,
   partOfEntry,
   partsLine,
   usualPart,
@@ -57,6 +59,33 @@ test('a record is a part by its name, unless it has sets', () => {
   assert.equal(partOfEntry({ name: 'Разминка', minutes: 10 }), 'warm')
   assert.equal(partOfEntry({ name: 'Разминка', sets: 3, reps: 10 }), null)
   assert.equal(partOfEntry({ name: 'Футбол', minutes: 90 }), null)
+  // The plan knows a part by any name. Sets make an exercise of a planned run as well.
+  const own = makePart('cardio', 'Лёгкий круг', { minutes: 15 })
+  assert.equal(partOfEntry({ name: 'Лёгкий круг', minutes: 15 }, own), 'cardio')
+  assert.equal(partOfEntry({ name: 'Лёгкий круг', setsData: [{ kg: 0, reps: 900 }] }, own), null)
+})
+
+test('a planned run gives its minutes to the countdown', () => {
+  const run = makePart('cardio', 'Бег', { minutes: 20, volume: '20–30 мин', note: 'Пульс 120' })
+  assert.deepEqual(asLift(run), {
+    name: 'Бег',
+    sets: 1,
+    reps: 1200,
+    sec: true,
+    volume: '20–30 мин',
+    note: 'Пульс 120',
+  })
+  // Five kilometres have no minutes, there the usual twenty stand.
+  assert.equal(asLift(makePart('cardio', 'Бег', { volume: '5 км' })).reps, 1200)
+  assert.equal(asLift(makePart('cardio', 'Поход', { minutes: 600 })).reps, 10000)
+})
+
+test('a machine from the list goes into a day with minutes, a rope with sets', () => {
+  assert.deepEqual(partNamed('Беговая дорожка'), makePart('cardio', 'Беговая дорожка', { minutes: 20 }))
+  assert.equal(partNamed('Гребной тренажёр').minutes, 10)
+  assert.equal(partNamed('Растяжка').part, 'cool')
+  for (const name of ['Прыжки на скакалке', 'Планка', 'Приседания', 'Моё упражнение'])
+    assert.ok(!partNamed(name), name)
 })
 
 test('the things of Claude join the trainings of their weekdays', () => {
@@ -87,6 +116,20 @@ test('the things of Claude join the trainings of their weekdays', () => {
     { name: '10 000 шагов', days: [1] },
   ])
   assert.equal(found.note, 'Готово')
+})
+
+test('a long set of cardio from Claude becomes a part, a plank stays an exercise', () => {
+  const lifts = [
+    { name: 'Планка', sets: 1, reps: 120, sec: true },
+    { name: 'Прыжки на скакалке', sets: 3, reps: 60, sec: true },
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true, note: 'Пульс до 130' },
+  ]
+  const [day] = joinThings({ days: [{ days: [1], name: 'Кор', lifts }], things: [] }).days
+  assert.deepEqual(day.lifts, [
+    lifts[0],
+    lifts[1],
+    makePart('cardio', 'Беговая дорожка', { minutes: 20, note: 'Пульс до 130' }),
+  ])
 })
 
 test('the plan names the trainings of some days and finds a free one far from them', () => {

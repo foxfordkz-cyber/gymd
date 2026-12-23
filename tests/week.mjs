@@ -214,6 +214,187 @@ test('tables, English and one-line plans are read too', () => {
   assert.equal(readWeek('Пн: Ноги\nПрисед 3x8\nНорма 800 ккал').norm, null)
 })
 
+test('seconds and minutes become a time, and the plan decides what is counted in them', () => {
+  // A line of a plan, then the lift: name, sets, seconds, and which words of the plan are kept.
+  const timed = [
+    ['Планка 3x40 сек', 'Планка', 3, 40],
+    ['Планка 3x40с', 'Планка', 3, 40],
+    ['3x40 sec Side plank', 'Боковая планка', 3, 40],
+    ['Side plank 3x30s each side', 'Боковая планка', 3, 30, { volume: '3 × 30s each side' }],
+    // The catalogue does not know it, a letter glued to the number is still a second.
+    ['Human flag 3x30s each side', 'Human flag', 3, 30, { volume: '3 × 30s each side' }],
+    ['Crow pose 3x30s', 'Поза ворона', 3, 30],
+    ['Mountain climbers 3x40 sec', 'Скалолаз', 3, 40],
+    ['Планка 40 сек x 3', 'Планка', 3, 40],
+    ['Планка: 3 подхода, 1 мин 30 сек', 'Планка', 3, 90],
+    ['Планка 3x1:30', 'Планка', 3, 90],
+    ['Планка 3 x 1,5 мин', 'Планка', 3, 90],
+    ['Планка 3x30-45 сек', 'Планка', 3, 30, { volume: '3 × 30–45 сек' }],
+    ['Планка 3 × максимум', 'Планка', 3, 40, { volume: '3 × максимум' }],
+    ['Планка', 'Планка', 3, 40],
+    ['Скалолаз 3x20', 'Скалолаз', 3, 20],
+    ['Планка 1:30', 'Планка', 1, 90],
+    ['Планка 2 минуты', 'Планка', 1, 120],
+    ['Планка 60-45-30 сек', 'Планка', 3, 60, { volume: '60–45–30 сек' }],
+    ['Беговая дорожка 3x5 мин', 'Беговая дорожка', 3, 300],
+    ['Wall sit 3 sets of 45 seconds', 'Стульчик у стены', 3, 45],
+    ['Dead hang 3x30s', 'Вис на турнике', 3, 30],
+    ['Скакалка 3x1 мин', 'Скакалка', 3, 60],
+    ['Прогулка фермера 24 кг x 3 x 40 сек', 'Прогулка фермера', 3, 40, { volume: '24 кг × 3 × 40 сек' }],
+    // The catalogue counts repetitions here, the plan wants seconds and gets them.
+    ['Бёрпи 3x40 сек', 'Бёрпи', 3, 40],
+    ['Приседания 3x1 мин', 'Приседания', 3, 60],
+    // Always done for a time: the usual seconds, and the words of the plan.
+    ['Скалолаз 3x20 повторов', 'Скалолаз', 3, 30, { said: '20 повторов' }],
+    ["Farmer's walk 3x40 m", 'Прогулка фермера', 3, 40, { said: '40 м', volume: '3 × 40 m' }],
+  ]
+  // A pause is not a time to hold.
+  const counted = [
+    ['Приседания 4x8, 60 сек отдых', 'Приседания', 4, 8, { note: '60 сек отдых' }],
+    ['Приседания 4 подхода 90 сек отдых', 'Приседания', 4, 10],
+    ['Приседания 3x10 с гантелями', 'Приседания', 3, 10],
+    // The hour of the training is not a time to hold.
+    ['18:30 Приседания 3x8', 'Приседания', 3, 8],
+  ]
+  for (const [cases, mark] of [
+    [timed, { sec: true }],
+    [counted, {}],
+  ])
+    for (const [line, name, sets, reps, kept] of cases) {
+      const found = readWeek('Пн: Ноги\nЖим ногами 3x12\n' + line)
+      assert.deepEqual(found.days[0].lifts[1], { name, sets, reps, ...mark, ...kept }, line)
+      assert.deepEqual([found.things, found.skipped], [[], []], line)
+    }
+  const table = readWeek(
+    '| День | Упражнение | Подходы | Повторы |\n|---|---|---|---|\n| Пн | Планка | 3 | 40 сек |\n| | Бёрпи | 3 | 30 сек |\n| | Скакалка | 3 | 1,5 мин |',
+  )
+  assert.deepEqual(table.days[0].lifts, [
+    { name: 'Планка', sets: 3, reps: 40, sec: true },
+    { name: 'Бёрпи', sets: 3, reps: 30, sec: true },
+    { name: 'Скакалка', sets: 3, reps: 90, sec: true },
+  ])
+})
+
+// A line of a plan, then the part: its kind, name, minutes, words and note.
+const partCases = [
+  ['20 минут на дорожке', 'cardio', 'Беговая дорожка', 20, '20 мин'],
+  ['15 min on the bike', 'cardio', 'Велотренажёр', 15, '15 мин'],
+  ['Treadmill 20 min', 'cardio', 'Беговая дорожка', 20, '20 мин'],
+  ['Беговая дорожка 20–30 мин, пульс 120', 'cardio', 'Беговая дорожка', 20, '20–30 мин', 'Пульс 120'],
+  ['Кардио 15 минут (велотренажёр)', 'cardio', 'Кардио', 15, '15 мин', 'Велотренажёр'],
+  ['Rowing machine 10 min', 'cardio', 'Гребной тренажёр', 10, '10 мин'],
+  ['Elliptical 15 min', 'cardio', 'Эллипсоид', 15, '15 мин'],
+  ['Эллипс 20 минут', 'cardio', 'Эллипс', 20, '20 мин'],
+  ['Бег 15 мин', 'cardio', 'Бег', 15, '15 мин'],
+  ['Растяжка 10 минут', 'cool', 'Растяжка', 10, '10 мин'],
+  ['Кардио 20 минут', 'cardio', 'Кардио', 20, '20 мин'],
+  ['Плавание 40 минут', 'cardio', 'Плавание', 40, '40 мин'],
+  ['Разминка 5 минут на дорожке', 'warm', 'Разминка', 5, '5 мин', 'На дорожке'],
+  // The ways to write a time are the same as for sets.
+  ['Кардио 1,5 часа', 'cardio', 'Кардио', 90, '90 мин'],
+  ['Кардио 1:30 ч', 'cardio', 'Кардио', 90, '90 мин'],
+  ['Разминка 7:30 мин', 'warm', 'Разминка', 7.5, '7,5 мин'],
+  ['Разминка 1,5 мин', 'warm', 'Разминка', 1.5, '1,5 мин'],
+  ['Разминка 1 мин 30 сек', 'warm', 'Разминка', 1.5, '1,5 мин'],
+  ['Кардио 3x1:30', 'cardio', 'Кардио', 4.5, '3 × 1,5 мин'],
+  ['Кардио 5 мин x 3', 'cardio', 'Кардио', 15, '3 × 5 мин'],
+  ['Бег 3x20 мин', 'cardio', 'Бег', 60, '3 × 20 мин'],
+  // An hour and a half or ninety seconds? The words stay, no minutes are invented.
+  ['Кардио 1:30', 'cardio', 'Кардио', undefined, '1:30'],
+  // A pace is not a time.
+  ['Бег 5:30 мин/км, 20 минут', 'cardio', 'Бег', 20, '20 мин', '5:30 мин/км'],
+  ['Бег 5 км, 5:30 мин/км', 'cardio', 'Бег', undefined, '5 км', '5:30 мин/км'],
+]
+test('warm-up, cardio and cool-down are parts with minutes, however the time is written', () => {
+  for (const [line, part, name, minutes, volume, note] of partCases) {
+    const found = readWeek('Пн: Ноги\nЖим ногами 3x12\n' + line)
+    const own = found.days[0].lifts.filter((lift) => lift.part)
+    const expected = {
+      name,
+      sets: 1,
+      reps: 1,
+      part,
+      ...(minutes && { minutes }),
+      volume,
+      ...(note && { note }),
+    }
+    assert.deepEqual(own, [expected], line)
+    assert.deepEqual([found.days[0].lifts.length, found.things, found.skipped], [2, [], []], line)
+  }
+  const cardio = readWeek('Среда\n20 минут на дорожке')
+  assert.deepEqual(
+    cardio.days.map((d) => [d.days, d.name, d.lifts.map((l) => [l.name, l.part, l.minutes])]),
+    [[[2], 'Кардио', [['Беговая дорожка', 'cardio', 20]]]],
+  )
+  // The second time on the same machine is not lost.
+  const twice = readWeek('Пн\n10 минут на дорожке\nПриседания 3x8\nБеговая дорожка 20 минут')
+  assert.deepEqual(
+    twice.days[0].lifts.map((l) => [l.name, l.minutes]),
+    [
+      ['Беговая дорожка', 10],
+      ['Приседания', undefined],
+      ['Беговая дорожка 2', 20],
+    ],
+  )
+  assert.deepEqual([twice.things, twice.skipped], [[], []])
+})
+
+test('one training holds a warm-up, exercises for a time and cardio', () => {
+  const { days, things, skipped } = readWeek(`Вторник: Кор
+Разминка 10 минут
+Планка 3x40 сек
+Поза ворона 3 × 10–30 сек
+Приседания 3x1 мин
+Жим лёжа 4x8
+Кардио 1,5 часа
+Заминка 5 минут
+
+Четверг: Ноги
+Выпады 3x12
+Кардио 15 минут`)
+  assert.deepEqual(days[0].lifts, [
+    { name: 'Разминка', sets: 1, reps: 1, part: 'warm', minutes: 10, volume: '10 мин' },
+    { name: 'Планка', sets: 3, reps: 40, sec: true },
+    { name: 'Поза ворона', sets: 3, reps: 10, sec: true, volume: '3 × 10–30 сек' },
+    { name: 'Приседания', sets: 3, reps: 60, sec: true },
+    { name: 'Жим лёжа', sets: 4, reps: 8 },
+    { name: 'Кардио', sets: 1, reps: 1, part: 'cardio', minutes: 90, volume: '90 мин' },
+    { name: 'Заминка', sets: 1, reps: 1, part: 'cool', minutes: 5, volume: '5 мин' },
+  ])
+  assert.deepEqual(days[1].lifts.at(-1), {
+    name: 'Кардио',
+    sets: 1,
+    reps: 1,
+    part: 'cardio',
+    minutes: 15,
+    volume: '15 мин',
+  })
+  assert.deepEqual([things, skipped], [[], []])
+  assert.deepEqual(days[0].lifts.map(amount), [
+    '10 мин',
+    '3 × 40 сек',
+    '3 × 10–30 сек',
+    '3 × 1 мин',
+    '4 × 8',
+    '90 мин',
+    '5 мин',
+  ])
+})
+
+test('minutes without an exercise of the catalogue stay things to do', () => {
+  for (const line of [
+    'Бёрпи 5 минут',
+    // Metres on a machine are not a time.
+    'Гребля 500 м',
+    // A cool-down above it does not swallow it.
+    'Заминка 5 минут\nГребля 500 м',
+  ]) {
+    const found = readWeek('Пн: Ноги\nЖим ногами 3x12\n' + line)
+    assert.equal(found.days[0].lifts.filter((lift) => !lift.part).length, 1, line)
+    assert.deepEqual(found.things, [{ name: line.split('\n').at(-1), days: [0] }], line)
+  }
+})
+
 test('a timetable first and one list of exercises below it make one training', () => {
   const found = readWeek(`ПЛАН НА НЕДЕЛЮ (6 УПРАЖНЕНИЙ)
 Время: ~40 минут
@@ -289,6 +470,36 @@ test('a timetable first and one list of exercises below it make one training', (
   assert.deepEqual(found.skipped, [])
 })
 
+test('advice below an exercise is not another exercise, a short line with one is', () => {
+  const { days, skipped } = readWeek(`Пн: Пресс
+1. Планка 3x40 сек
+Держи планку 20 сек, если тяжело
+2. Приседания 3x8
+Чтобы усложнить, задержись внизу на 3 сек.
+Беговая дорожка 20 мин
+3. Отжимания 3x10`)
+  assert.deepEqual(days[0].lifts, [
+    { name: 'Планка', sets: 3, reps: 40, sec: true, note: 'Держи планку 20 сек, если тяжело' },
+    { name: 'Приседания', sets: 3, reps: 8, note: 'Чтобы усложнить, задержись внизу на 3 сек' },
+    { name: 'Беговая дорожка', sets: 1, reps: 1, part: 'cardio', minutes: 20, volume: '20 мин' },
+    { name: 'Отжимания', sets: 3, reps: 10 },
+  ])
+  assert.deepEqual(skipped, [])
+})
+
+test('the amount of a plan says seconds, minutes or the words of the plan', () => {
+  assert.equal(amount({ name: 'Приседания', sets: 3, reps: 8 }), '3 × 8')
+  assert.equal(amount({ name: 'Поза ворона', sets: 3, reps: 10, sec: true }), '3 × 10 сек')
+  assert.equal(amount({ name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true }), '1 × 20 мин')
+  assert.equal(
+    amount({ name: 'Выпады', sets: 3, reps: 8, volume: '3 × 8–12 на ногу' }),
+    '3 × 8–12 на ногу',
+  )
+  // Saved before the countdown: planks were seconds, everything else was repetitions and stays so.
+  assert.equal(amount({ name: 'Планка', sets: 3, reps: 40 }), '3 × 40 сек')
+  assert.equal(amount({ name: 'Скалолаз', sets: 3, reps: 20 }), '3 × 20')
+})
+
 test('trainings named in a timetable are filled where they are described', () => {
   const cases = [
     [
@@ -355,6 +566,15 @@ test('a plan that was read replaces the week, or only its own days', () => {
     'cardio: Кардио, 15 мин',
   ])
   assert.equal('habits' in all, false)
+  // What the plan has said is shown once and never stored. Its seconds, words and advice are.
+  const read = readWeek('Вт\nБёрпи 3x40 сек\nПланка 3x40-60 сек, дыши\nСкалолаз 3x20 повторов')
+  assert.equal(read.days[0].lifts[2].said, '20 повторов')
+  const timed = weekFrom({}, read, false, '2026-12-23')
+  assert.deepEqual(timed.week[1].lifts, [
+    { name: 'Бёрпи', sets: 3, reps: 40, sec: true },
+    { name: 'Планка', sets: 3, reps: 40, sec: true, volume: '3 × 40–60 сек', note: 'дыши' },
+    { name: 'Скалолаз', sets: 3, reps: 30, sec: true },
+  ])
   const some = weekFrom(goals, { ...found, things: [], norm: null }, true, '2026-12-23')
   assert.deepEqual(plannedDays(some), [1, 3, 5])
   assert.equal(some.week[3].name, 'Всё тело Б')
@@ -376,6 +596,7 @@ test('the request for another AI holds the diary, and its own example can be rea
       { type: 'weight', date: '2026-12-22', waist: 80 },
       { type: 'sleep', date: '2026-12-22', hours: 7.5 },
       done('2026-12-20', 'Жим лёжа'),
+      { ...done('2026-12-19'), name: 'Планка', setsData: [{ kg: 0, reps: 90, done: true }] },
     ],
     date: '2026-12-23',
     days: [1, 3, 5],
@@ -392,6 +613,8 @@ test('the request for another AI holds the diary, and its own example can be rea
     '2600 ккал',
     '7,5 ч',
     'Жим лёжа: 60 кг × 8',
+    'Планка: 1:30 мин',
+    'Беговая дорожка',
   ])
     assert.ok(text.includes(part), part)
   const example = text.slice(text.indexOf('Вторник: '), text.indexOf('В строке упражнения'))

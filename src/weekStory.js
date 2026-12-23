@@ -1,11 +1,11 @@
 // A week told as a story. It repeats what the diary holds and gives no advice.
-import { findExercise } from './catalog.js'
+import { inSeconds } from './catalog.js'
 import { days, fmt, monday, shift, total } from './day.js'
 import { daySummary, joinNames, plural, trainedGroups } from './gym.js'
 import { completedSets, sameExercise } from './lifting.js'
 import { partOfEntry } from './parts.js'
 import { receipt } from './products.js'
-import { aimOf, inSeconds, weekday } from './schedule.js'
+import { weekday } from './schedule.js'
 
 export const CAR = 1300
 // Without a height a step is 70 cm.
@@ -27,11 +27,6 @@ export function toldOn(today, hour) {
 }
 
 function training(items, goals, dates) {
-  const timed = (name, date) =>
-    inSeconds(
-      aimOf(goals, date, (n) => sameExercise(n, name)),
-      findExercise(name),
-    )
   const list = dates
     .map((date) => ({ date, ...daySummary(items, date) }))
     .filter(({ rows }) => rows.length)
@@ -39,14 +34,14 @@ function training(items, goals, dates) {
   const rows = list.flatMap((day) => day.rows)
   let reps = 0
   for (const row of rows)
-    if (!timed(row.name, row.date)) reps += completedSets(row).reduce((sum, set) => sum + set.reps, 0)
+    if (!inSeconds(row)) reps += completedSets(row).reduce((sum, set) => sum + set.reps, 0)
   // An exercise beaten twice in a week is one record, the last one.
   const records = []
   for (const day of list)
     for (const record of day.records) {
       const same = records.findIndex((r) => sameExercise(r.name, record.name))
       if (same >= 0) records.splice(same, 1)
-      records.push({ ...record, timed: timed(record.name, day.date) })
+      records.push(record)
     }
   return {
     days: list.map(({ date }) => date),
