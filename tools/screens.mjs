@@ -101,8 +101,49 @@ const demo = {
   body: (page) => inside(page, 'Прогресс', 'Тело'),
   progress: (page) => inside(page, 'Прогресс', 'Графики'),
 }
+const back = (n) => new Date(Date.parse('2026-12-23') - n * 86400000).toISOString().slice(0, 10)
+// Eight weeks of a person who gains a little slower than planned.
+const gaining = Array.from({ length: 56 }, (_, n) => n).flatMap((n) => [
+  {
+    id: 'w' + n,
+    type: 'weight',
+    date: back(n),
+    kg: Math.round((73.2 - n * 0.02 + (n % 3) / 10) * 10) / 10,
+  },
+  ...['Завтрак', 'Обед', 'Ужин'].map((meal, i) => ({
+    id: 'm' + n + i,
+    type: 'meals',
+    date: back(n),
+    meal,
+    name: ['Овсянка с бананом', 'Гречка с курицей', 'Рыба с картофелем'][i],
+    kcal: 863,
+    protein: 43,
+    fat: 22,
+    carbs: 123,
+  })),
+])
 const diary = {
   bodyweight: [{ own: bodyweight }, () => {}],
+  goal: [
+    {
+      own: {
+        ...goals,
+        kcal: 2590,
+        protein: 130,
+        fat: 65,
+        carbs: 370,
+        weight: 78,
+        pace: 0.25,
+        weightSince: back(41),
+        about: { sex: 'm', born: 2004, height: 180, aim: 'gain' },
+      },
+      entries: gaining,
+    },
+    async (page) => {
+      await nav(page, 'Еда')
+      await to(page, '.weight-goal')
+    },
+  ],
   together: [{ shared: ['workouts'], entries: december }, (page) => to(page, '.together', 120)],
 }
 
