@@ -84,6 +84,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   await tab(page, 'День')
 
   // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
+  await page.getByRole('button', { name: /^План недели/ }).click()
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
   await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
   await expect(dialog(page).getByText('План от проверочного сервера.')).toBeVisible()
