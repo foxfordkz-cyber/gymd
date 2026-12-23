@@ -444,6 +444,8 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
 
 test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await tab(page, 'Еда')
+  const plate = page.locator('.day-plate .served')
+  const lying = await plate.count()
   await page.getByRole('button', { name: 'Вручную' }).click()
   await dialog(page).getByLabel('Блюдо').pressSequentially('Омлет')
   for (const [label, value] of [
@@ -454,10 +456,13 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
     await dialog(page).getByLabel(label).pressSequentially(value)
   await expect(dialog(page).getByText('150 ккал')).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
-  const omelette = page.locator('.record', { hasText: 'Омлет' })
+  // The omelette may also stand among the meals that are eaten often.
+  const omelette = page.locator('.meals .record', { hasText: 'Омлет' })
   await expect(omelette).toContainText('Б 12,5 · Ж 10 · У 2,5')
   // Calories counted from the macros follow a correction.
   await expect(omelette).toContainText('150 ккал')
+  // It lies on the plate of the day.
+  await expect(plate).toHaveCount(lying + 1)
   await omelette.getByRole('button', { name: /^Изменить/ }).click()
   await dialog(page).getByLabel('Белки, г').fill('20')
   await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
