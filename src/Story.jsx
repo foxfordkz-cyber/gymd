@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Pause, Play, RotateCcw, Share2, X } from 'lucide-react'
 import Body from './Body'
+import { CoachPage } from './Coach.jsx'
 import { dayTone } from './Finish'
 import KiloDial from './KiloDial'
 import Moves, { moveOf, onTreadmill } from './Moves'
@@ -422,12 +423,18 @@ const PAGES = {
   sleep: ['Сон', Sleep],
   steps: ['Шаги', Steps],
   money: ['Деньги', Spent],
+  coach: ['Что дальше', CoachPage],
   end: ['Итог', End],
 }
 
 // `seen` names the list of opened weeks on this device.
-export default function Story({ items, goals, start, today, seen, close }) {
-  const story = useMemo(() => weekStory(items, goals, start, today), [items, goals, start, today])
+export default function Story({ items, goals, start, today, seen, coach, close }) {
+  const told = useMemo(() => weekStory(items, goals, start, today), [items, goals, start, today])
+  // The coach speaks about one week only, there his page stands before the last one.
+  const story =
+    told && coach?.answer.start === start
+      ? { ...told, pages: [...told.pages.slice(0, -1), 'coach', 'end'] }
+      : told
   const box = useRef(null),
     pressed = useRef(0)
   const [at, turn] = useState(0),
@@ -507,7 +514,7 @@ export default function Story({ items, goals, start, today, seen, close }) {
         </button>
       </header>
       <section key={id} aria-live="polite">
-        <Page story={story} goals={goals} close={close} again={() => turn(0)} />
+        <Page story={story} goals={goals} coach={coach} close={close} again={() => turn(0)} />
       </section>
       <button className="story-tap back" aria-label="Назад" disabled={!at} {...tap(-1)} />
       {at < last && <button className="story-tap" aria-label="Дальше" {...tap(1)} />}
@@ -578,7 +585,7 @@ export function StoryRow({ items, goals, today, whole, open }) {
 }
 
 // On Sunday evening, Monday and Tuesday the page of the day offers the week until it was opened.
-export function StoryCard({ items, goals, today, seen, whole, open }) {
+export function StoryCard({ items, goals, today, seen, whole, open, coach }) {
   const start = toldOn(today, new Date().getHours())
   const fresh = start && !recall(seen, []).includes(start)
   const story = useMemo(
@@ -592,6 +599,7 @@ export function StoryCard({ items, goals, today, seen, whole, open }) {
       <span>
         <b>Итоги недели</b>
         <small>{whole && inShort(story)}</small>
+        {coach?.answer.start === start && <span className="story-next">{coach.answer.verdict}</span>}
       </span>
       <ChevronRight />
     </button>
