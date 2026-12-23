@@ -148,11 +148,14 @@
   gap: 8px;
   align-items: end;
 }
+.ge-food .pack-line :is(button, input) {
+  min-height: 52px;
+}
 .pack-line > button {
   padding-inline: 14px;
 }
 .pack-line .pack-open {
-  width: 46px;
+  width: 52px;
   padding: 0;
 }
 .pack-open svg {
