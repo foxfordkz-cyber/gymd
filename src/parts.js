@@ -464,7 +464,7 @@ export function follow({ home, put, read, skip, known }) {
     }
     if (deeper) return true
     // "Разминка 10 минут" and then "Приседания" without numbers: that is the next exercise.
-    if (known(line)) return false
+    if (known(line) || (!found && findExercise(line)?.cardio)) return false
     const words = !readTime(line) && (!found || found.part.part === now.part.part)
     return open || (words && !(marker && marker === now.marker))
   }

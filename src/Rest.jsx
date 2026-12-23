@@ -61,8 +61,8 @@ export function useAwake(active) {
 // The time now, as long as there is a moment to wait for. The rest, a set in seconds and a warm-up all
 // ask here. It counts by the clock of the phone: performance.now() may stand still while an Android phone
 // sleeps, and a phone stops the ticks behind a locked screen. So the clock is read again with every
-// drawing and as soon as the page is seen. After the clock was set back the wait would be longer than `total`, then
-// `restart` gets the new time.
+// drawing and as soon as the page is seen. After the clock was set back the wait would be longer than
+// `total`, then `restart` gets the new time.
 export function useUntil(until, total = Infinity, restart) {
   const [, tick] = useState(0)
   const rung = useRef(0)

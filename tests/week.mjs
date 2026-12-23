@@ -386,10 +386,12 @@ test('minutes without an exercise of the catalogue stay things to do', () => {
     'Бёрпи 5 минут',
     // Metres on a machine are not a time.
     'Гребля 500 м',
+    // A cool-down above it does not swallow it.
+    'Заминка 5 минут\nГребля 500 м',
   ]) {
     const found = readWeek('Пн: Ноги\nЖим ногами 3x12\n' + line)
-    assert.equal(found.days[0].lifts.length, 1, line)
-    assert.deepEqual(found.things, [{ name: line, days: [0] }], line)
+    assert.equal(found.days[0].lifts.filter((lift) => !lift.part).length, 1, line)
+    assert.deepEqual(found.things, [{ name: line.split('\n').at(-1), days: [0] }], line)
   }
 })
 
