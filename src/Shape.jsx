@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Droplet, Minus, Moon, Pencil, Plus, Ruler, Scale, Target } from 'lucide-react'
+import Steps from './Steps'
 import Chart, { short } from './Chart'
 import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
@@ -334,6 +335,9 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
             own={own}
             drink={drink}
           />
+        )}
+        {types.includes('steps') && (
+          <Steps rows={rows('steps')} date={date} own={own} goal={goals.steps} open={open} />
         )}
         {types.includes('sleep') && (
           <Sleep

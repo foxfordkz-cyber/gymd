@@ -102,6 +102,14 @@ export function sandbox() {
       kg: 71.5 + i / 10 + Math.sin(i) * 0.35,
       ...(i === 13 ? { waist: 84, chest: 98, arm: 33.5 } : i === 1 ? { waist: 82.5, arm: 34 } : {}),
     })
+    if (i < 7)
+      add({
+        id: 'steps-' + day,
+        type: 'steps',
+        date: day,
+        count: 5300 + ((i * 1543) % 6000),
+        source: 'manual',
+      })
     if (i) add({ id: 'water-' + day, type: 'water', date: day, ml: 1250 + ((i * 7) % 5) * 250 })
     add({ type: 'sleep', date: day, hours: 7.5 + Math.sin(i) * 0.8 })
   }
@@ -191,24 +199,24 @@ export function sandbox() {
     lift(ago, 'Тяга верхнего блока', [50, 12], [55, 10], [55, 9])
     lift(ago, 'Разгибания на блоке', [25, 12], [27.5, 10])
   }
+  const types = ['meals', 'workouts', 'weight', 'sleep', 'steps']
   const api = async (path, body, method) => {
     if (body?.type) {
       const { previous, clientId, ...entry } = body
       body = entry
     }
-    if (path === 'people')
-      return { people: [{ ...user, types: ['meals', 'workouts', 'weight', 'sleep'] }], shares: [] }
-    if (path.startsWith('history?'))
-      return { entries: [...items], types: ['meals', 'workouts', 'weight', 'sleep'] }
+    if (path === 'people') return { people: [{ ...user, types }], shares: [] }
+    if (path.startsWith('history?')) return { entries: [...items], types }
     if (path === 'plan') {
       body.tasks.forEach((t) => add({ ...t, type: 'tasks', done: false }))
       return { ok: true }
     }
     if (path === 'goals') return { goals: Object.assign(me.goals, body) && { ...me.goals } }
-    if (path === 'water') {
-      const id = 'water-' + body.date
+    if (path === 'water' || path === 'steps') {
+      const id = path + '-' + body.date
       items = items.filter((e) => e.id !== id)
-      return { entry: add({ id, type: 'water', ...body }) }
+      const source = path === 'steps' ? { source: 'manual' } : {}
+      return { entry: add({ id, type: path, ...source, ...body }) }
     }
     if (path === 'entries') {
       if (!['sleep', 'weight'].includes(body.type)) return { entry: add(body) }

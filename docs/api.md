@@ -1,6 +1,6 @@
 # Gymd diary API
 
-The same HTTPS origin serves the app and `/api/` routes. Requests and responses use JSON. For all writes, including DELETE, use `Content-Type: application/json` and a same-origin browser request. API responses are private and never cached. Failures have shape `{"error":"…" }` with an HTTP status such as 400, 401, 403, 404, 409, 413, 415 or 429. Do not put credentials, invite codes, photographs or diary contents into URLs or logs.
+The same HTTPS origin serves the app and `/api/` routes. Requests and responses use JSON. For all writes, including DELETE, use `Content-Type: application/json` and a same-origin browser request, except for the bearer-only phone route below. API responses are private and never cached. Failures have shape `{"error":"…" }` with an HTTP status such as 400, 401, 403, 404, 409, 413, 415 or 429. Do not put credentials, invite codes, photographs or diary contents into URLs or logs.
 
 ## Session and enrollment
 
@@ -26,7 +26,7 @@ Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are no
 
 - GET people returns `{people,shares}`. Each person has the profile fields plus `types`, the categories visible to the current viewer. Admins see all member names. A regular member sees themselves and members who shared data with them.
 - Admins receive `shares` as an array of `{owner,viewer,types}`. POST shares with that shape to replace the categories shared from one person to another. Both IDs must exist and differ. An empty list removes that direction. Sharing is read-only and covers the selected categories across all dates. Admins can grant themselves access, so obtain agreement from each member before entering private information.
-- Only `meals`, `sleep`, `weight` and `workouts` can be shared. Daily tasks and personal goals stay private to the account in this API. Access is private by default. To share mutually, submit both directions. Revocation takes effect on the next read. It cannot recall previously viewed or downloaded data.
+- Only `meals`, `sleep`, `weight`, `workouts` and `steps` can be shared. Daily tasks and personal goals stay private to the account in this API. Access is private by default. To share mutually, submit both directions. Revocation takes effect on the next read. It cannot recall previously viewed or downloaded data.
 
 ## Diary
 
@@ -39,12 +39,16 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
 | PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
-| PUT goals | Change personal targets `{kcal,protein,fat,carbs,sleep,weight,water,perWeek,budget,foods,goal,week,weekSince,habits,about}`. Only the given fields change, `null` clears one. `week` is `null` or seven slots from Monday, each `null` or `{name,lifts:[{name,sets,reps,sec?,volume?,note?}]}` with up to 30 lifts. `sec: true` means that `reps` holds seconds, `volume` (60 characters) keeps the words of the plan such as `3 × 8–12 на ногу`, `note` (240 characters) keeps rest and advice. `weekSince` is the first date the plan counts from. `habits` holds up to 20 `{id,name,days,since}` with weekdays 0–6. `about` is `{sex,born,height,aim}` for the daily norm. The body is limited to 200 KB, and a change that keeps colliding with another device gives 409. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
+| PUT goals | Change personal targets `{kcal,protein,fat,carbs,sleep,weight,water,steps,perWeek,budget,foods,goal,week,weekSince,habits,about}`. Only the given fields change, `null` clears one. `week` is `null` or seven slots from Monday, each `null` or `{name,lifts:[{name,sets,reps,sec?,volume?,note?}]}` with up to 30 lifts. `sec: true` means that `reps` holds seconds, `volume` (60 characters) keeps the words of the plan such as `3 × 8–12 на ногу`, `note` (240 characters) keeps rest and advice. `weekSince` is the first date the plan counts from. `habits` holds up to 20 `{id,name,days,since}` with weekdays 0–6. `about` is `{sex,born,height,aim}` for the daily norm. The body is limited to 200 KB, and a change that keeps colliding with another device gives 409. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
 | PUT water | Set the water of one day with `{date,ml}`, a whole number from 0 through 20000. Returns `{entry}`. History shows it to those who may read `meals` |
-| GET export | `{app,exportedAt,profile,goals,water,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
+| PUT steps | Set a manual daily total with `{date,count}` → `{entry}`. The optional daily goal `goals.steps` is a positive integer up to 200000 |
+| GET steps/keys | `{keys:[{id,name,created}]}`, creation time in Unix milliseconds |
+| POST steps/keys | `{name?}` → `{device:{id,name,created},key}`. Name up to 40 characters, five active keys per member, 12 creation attempts per hour |
+| DELETE steps/keys | `{id}` → `{ok:true}`. Only the creator can revoke a key |
+| GET export | `{app,exportedAt,profile,goals,water,steps,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
 | POST ai | Authenticated assistant, `mode` is `meal`, `plan`, `coach` or `week`. Uses only the current member's diary for coaching. `week` takes `{date,text,days,place}` and returns `{days:[{days,name,lifts}],things,note}` without saving anything |
 
-Reads accept an optional `owner` query parameter. Writes always target the signed-in account. `types` lists the visible shareable categories. The member's own entries also include private tasks. Weight and sleep are single daily values, so posting a second reading updates the existing one. Moving an existing reading onto an occupied day via PUT returns 409.
+Reads accept an optional `owner` query parameter. Session writes always target the signed-in account. `types` lists the visible shareable categories. The member's own entries also include private tasks. Weight and sleep are single daily values, so posting a second reading updates the existing one. Moving an existing reading onto an occupied day via PUT returns 409.
 
 | Type | Fields |
 | --- | --- |
@@ -55,6 +59,20 @@ Reads accept an optional `owner` query parameter. Writes always target the signe
 | tasks | `name, done?` with a boolean flag defaulting to false |
 
 Send numbers as JSON numbers. Date and field validation lives in `server/shared.js`. Test locally under Node 24 with `node --test tests/backend.mjs`. Tests use in-memory SQLite, synthetic credentials and a stub assistant.
+
+## Phone steps
+
+Follow the [phone setup guide](steps.md). Use HTTPS and `POST /api/steps/device` with `Authorization: Bearer <key>` and `Content-Type: application/json`. No cookie or Origin is required. A supplied Origin must match. The server issues a random key once, stores its SHA-256 digest and accepts it only here. Session endpoints reject Authorization headers. Never put an owner, key or query string in the URL.
+
+Send one total `{"date":"2026-12-22","count":6200}` or a batch such as the following.
+
+```json
+{"days":[{"date":"2026-12-21","count":0},{"date":"2026-12-22","count":6200}]}
+```
+
+Both inputs accept whole numbers from 0 through 200000 and calendar dates through today in UTC+5. One request contains 1–31 distinct days. An invalid day rejects the entire batch. A key allows 30 requests per fixed 15-minute window, including failed validation. The body limit is 256 KiB. For Life Dashboard the route accepts `{"source":"health_connect","daily_totals":[{"date":"2026-12-22","steps":6200}]}` and acknowledges a test ping without writing. It discards intervals and metadata.
+
+The last received phone total replaces the previous phone total for that date. Manual entries always win, even a zero. All accepted uploads return only `{"ok":true}`, including when a manual entry prevented a change. The separate `steps` grant exposes daily totals only. The owner's history also shows `source` (`manual` or `device`). The export lists `{date,count,source,updated}` with UTC timestamps, without device keys. Deleting the user cascades to steps and keys.
 
 ## Logging strength sets
 
