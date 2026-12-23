@@ -123,11 +123,14 @@ const dishes = [
 
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
+const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
 const plain = (name) => name.toLowerCase().replaceAll('ё', 'е')
 
 // The foods in the name of a meal. Every place holds the forms of one food, dry and cooked.
 function named(name) {
   let rest = plain(name)
+  // A fillet alone is chicken, but not when the fish or the turkey is named.
+  if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
   const places = []
   const dish = dishes.find((d) => d.words.test(rest))
   if (dish) rest = rest.replace(dish.words, '$1')
