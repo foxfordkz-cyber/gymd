@@ -1,7 +1,7 @@
 // The coach. It looks at the last full week and the four weeks before it and says one thing to do.
 // Everything comes from the diary, no model is asked. The rules and their sources: docs/coach.md.
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
-import { findExercise, groupOf, groups } from './catalog.js'
+import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
 import { days, monday, num, shift } from './day.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
@@ -27,8 +27,6 @@ export const STEPS = 8000
 export const SLEEP = 7
 const LARGE = ['back', 'legs', 'chest']
 const HELP = 0.5
-// The plan says that a set is held, or the catalogue does.
-const inSec = (lift, item) => !!(lift.sec ?? (item?.timed || item?.id === 'plank'))
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
 const median = (list) => {
@@ -61,13 +59,13 @@ const hits = (muscles, id) => muscles.some((m) => (KEY[id] ?? groups[id][1]).inc
 const worksOn = (name, group) => hits(musclesOf(name)?.main ?? [], group)
 
 // Hard sets of every muscle group. A set for a helping muscle is half a set. A light set before the
-// working ones is not counted: `best(name)` is the best of the last five weeks.
+// working ones is not counted: `best(row)` is the best of the last five weeks, in the same unit.
 export function hardSets(rows, best = () => null) {
   const count = Object.fromEntries(Object.keys(groups).map((id) => [id, 0]))
   let all = 0,
     unknown = 0
   for (const row of rows) {
-    const top = best(row.name)
+    const top = best(row)
     const hard = completedSets(row).filter((set) => {
       if (!top) return true
       if (!top.loaded) return set.reps >= top.value * 0.5
@@ -169,8 +167,9 @@ export function readWeek(items, goals, start, today) {
   const trained = trainingDays(items)
 
   const training = readTraining(items, goals, story, trained, start, over)
-  const best = (name) => {
-    const { loaded, sessions } = strengthProgress(known, name)
+  // Seconds are compared with seconds, repetitions with repetitions.
+  const best = (row) => {
+    const { loaded, sessions } = strengthProgress(known, row.name, !inSeconds(row))
     const near = sessions.filter((s) => s.date >= shift(start, -28))
     return near.length ? { loaded, value: Math.max(...near.map((s) => s.value)) } : null
   }
@@ -355,10 +354,10 @@ const liftOf = ([name, sets, reps]) => ({
   name,
   sets,
   reps,
-  ...(findExercise(name)?.id === 'plank' && { sec: true }),
+  ...(isTimed(name) && { sec: true }),
 })
 const volumeOf = (lift) =>
-  `${lift.sets}\u00a0×\u00a0${lift.reps}${inSec(lift, findExercise(lift.name)) ? '\u00a0сек' : ''}`
+  `${lift.sets}\u00a0×\u00a0${lift.reps}${plannedInSeconds(lift) ? '\u00a0сек' : ''}`
 
 // More work for a muscle: the exercise of the plan on one more day, one more set, or a new exercise.
 export function moreFor({ goals, items, today }, group, gap) {
@@ -407,8 +406,14 @@ export function moreFor({ goals, items, today }, group, gap) {
   const mine = strengthNames(items)
     .filter((name) => worksOn(name, group) && (!free || findExercise(name)?.load === 'body'))
     .map((name) => {
-      const { best } = strengthProgress(items, name).sessions.at(-1) ?? {}
-      return best && [name, 3, Math.max(3, Math.min(20, Math.round(best.reps * 0.8)))]
+      const { sessions, seconds } = strengthProgress(items, name)
+      const { best } = sessions.at(-1) ?? {}
+      if (!best || seconds !== isTimed(name)) return null
+      const usual = best.reps * 0.8
+      const reps = seconds
+        ? Math.max(10, Math.min(60, Math.round(usual / 5) * 5))
+        : Math.max(3, Math.min(20, Math.round(usual)))
+      return [name, 3, reps]
     })
     .filter(Boolean)
   for (const row of [...mine, ...((free ? FREE : GYM)[group] ?? [])]) {
@@ -452,9 +457,15 @@ function raiseStep({ goals, items, start, end, load }) {
       const words = lift.volume ? PLAIN.exec(lift.volume.trim()) : []
       if (!words) return []
       const top = Math.max(lift.reps, Number(words[2] ?? words[1] ?? 0))
+      const timed = plannedInSeconds(lift)
       const byDate = new Map()
       for (const row of items)
-        if (row.type === 'workouts' && row.date <= end && sameExercise(row.name, lift.name))
+        if (
+          row.type === 'workouts' &&
+          row.date <= end &&
+          sameExercise(row.name, lift.name) &&
+          inSeconds(row) === timed
+        )
           byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...completedSets(row)])
       const last = [...byDate].sort(([a], [b]) => b.localeCompare(a)).slice(0, 2)
       if (last.length < 2 || last[0][0] < start || last[1][0] < shift(start, -14)) return []
@@ -464,8 +475,6 @@ function raiseStep({ goals, items, start, end, load }) {
       )
       const least = Math.min(...done.map((set) => set.reps))
       if (least < top) return []
-      const item = findExercise(lift.name)
-      const timed = inSec(lift, item)
       const loaded = done.some((set) => set.kg > 0)
       const small = Math.min(...(musclesOf(lift.name)?.main ?? []).map((m) => load.count[groupOf(m)]))
       const most = timed ? 60 : loaded ? 12 : 20

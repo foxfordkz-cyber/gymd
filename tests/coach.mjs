@@ -425,6 +425,23 @@ test('light sets and helping muscles: what counts as a hard set', () => {
   assert.equal(hardSets([row('Пайк-отжимания', [0, 8])]).count.shoulders, 1)
 })
 
+test('held seconds are never taken for repetitions', () => {
+  // The plan counts repetitions, the diary has the same exercises held for forty seconds.
+  const items = diary(she, down)
+  assert.match(say(she, items).text, /сделано полностью два раза подряд/)
+  for (const e of items)
+    if (e.setsData)
+      Object.assign(e, { sec: true, setsData: e.setsData.map((set) => ({ ...set, reps: 40 })) })
+  assert.doesNotMatch(say(she, items).text, /сделано полностью/)
+  // A light hold is measured by the best hold.
+  const hold = {
+    name: 'Планка',
+    sec: true,
+    setsData: [10, 50, 45].map((reps) => ({ kg: 0, reps, done: true })),
+  }
+  assert.equal(hardSets([hold], () => ({ loaded: false, value: 50 })).all, 2)
+})
+
 test('every step that changes the plan is accepted by the server and keeps the rest', () => {
   const thin = {
     ...he,
