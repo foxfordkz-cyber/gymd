@@ -11,6 +11,7 @@ import {
   reference,
   sources,
   state,
+  usesFor,
   week,
 } from '../src/micro.js'
 import { facts } from '../src/microText.js'
@@ -93,6 +94,11 @@ test('dry and cooked, one food in two words, and a dish by its macros', () => {
   assert.ok(usual['Масло подсолнечное'] > (pilaf(14, 476)['Масло подсолнечное'] ?? 0))
   assert.ok(said('Суп куриный с лапшой', 350, 180, 14, 5, 20).some(([name]) => name === 'Вода'))
   assert.ok(said('Борщ со сметаной', 350, 230, 10, 12, 20).some(([name]) => name === 'Сметана'))
+  // Two words of one food are not two foods.
+  assert.deepEqual(said('Печень говяжья', 250, 478, 73, 13, 13), [['Печень говяжья', 250]])
+  assert.deepEqual(said('Яйцо куриное', 100, 143, 12.6, 9.5, 0.7), [['Яйцо варёное', 100]])
+  assert.deepEqual(said('Филе индейки', 150, 220, 45, 3, 0), [['Индейка', 150]])
+  assert.deepEqual(said('Филе минтая', 200, 222, 47, 2.4, 0), [['Минтай', 200]])
   // Words that only begin like a food.
   for (const name of ['Сникерс', 'Медовик', 'Сокол', 'Нутелла', ''])
     assert.equal(partsOf(meal(name, 100, 300, 5, 10, 40)), null, name)
@@ -175,4 +181,17 @@ test('the advice follows the goal of the person', () => {
   const more = advice(day, gain, 2026, { left: { kcal: 1800, protein: 80 } })
   assert.ok(kcal(more) > kcal(tight))
   assert.ok(more.filter((f) => f.gives.includes('Белок')).length >= 2, JSON.stringify(more))
+})
+
+test('every nutrient has one place on the body, whatever the goal', () => {
+  const all = nutrients.map((n) => n.key).sort()
+  for (const aim of ['lose', 'keep', 'gain', undefined])
+    assert.deepEqual(
+      usesFor(aim)
+        .flatMap((use) => use.keys)
+        .sort(),
+      all,
+    )
+  assert.equal(usesFor('gain')[0].id, 'muscle')
+  assert.equal(usesFor('lose')[0].id, 'belly')
 })

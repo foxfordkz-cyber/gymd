@@ -14,19 +14,24 @@
 .micro summary::-webkit-details-marker {
   display: none;
 }
-.micro summary > .lucide:last-child,
-.micro-row > button > .lucide {
+.micro > summary > .lucide:last-child {
   flex: none;
+
   margin-left: auto;
   color: var(--mute);
   transition: rotate 0.2s var(--ease);
 }
-.micro[open] > summary > .lucide:last-child,
-.micro-row > [aria-expanded='true'] > .lucide {
+.micro[open] > summary > .lucide:last-child {
   rotate: 180deg;
 }
 .micro > .tabs {
   margin-bottom: 12px;
+}
+.micro h3 {
+  margin: 24px 0 12px;
+  font:
+    600 16px/24px 'Onest Variable',
+    sans-serif;
 }
 .micro-note {
   margin: 0 0 12px;
@@ -34,71 +39,205 @@
   line-height: 20px;
   color: var(--mute);
 }
-.micro-tip {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
+.micro-stage {
+  padding: 16px 12px;
+  border-radius: 16px;
+  text-align: center;
+  background: var(--soft);
 }
-.micro-tip b {
-  font-weight: 600;
-}
-.micro-tip small {
+.nutrient-bar,
+.energy-bar {
   display: block;
-}
-.micro-group h3 {
-  margin: 20px 0 4px;
-  font: 600 14px/20px 'Onest Variable', sans-serif;
-  color: var(--mute);
-}
-.micro-row {
-  border-top: 1px solid var(--line);
-}
-.micro-group h3 + .micro-row {
-  border-top: 0;
-}
-.micro-row > button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 20px;
-  align-items: center;
-  gap: 4px 8px;
   width: 100%;
-  min-height: 52px;
-  padding: 8px 0;
-  text-align: left;
+  height: auto;
 }
-.micro-row > button b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.energy-bar {
+  margin: 16px 0 20px;
 }
-.micro-row .meter {
-  grid-column: 1 / -1;
-  margin: 0;
+.micro-stage p {
+  margin: 8px 0 0;
+  font-weight: 500;
 }
-.micro-row .meter i {
-  background: var(--blue);
+.micro-stage b {
+  font: 800 40px/40px var(--plate);
 }
-.micro-row.high .meter i {
+.micro-high {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #fff;
   background: var(--red);
 }
-.micro-row.high > button b {
+.micro-high .lucide {
+  flex: none;
+}
+.micro-high b {
+  font-weight: 600;
+}
+.micro-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.micro-add button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 4px;
+  border-radius: 16px;
+  text-align: center;
+  background: var(--soft);
+}
+.micro-add .food-pic {
+  width: 56px;
+  height: 56px;
+  background: var(--card);
+}
+.micro-add .food-pic .lucide {
+  width: 28px;
+  height: 28px;
+}
+.micro-add b {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.micro-add small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.micro-add button > .lucide {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+}
+.food-pic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--soft);
+  box-shadow:
+    inset 0 0 0 3px var(--card),
+    inset 0 0 0 4px var(--line);
+}
+.food-pic .lucide {
+  width: 20px;
+  height: 20px;
+}
+.disc {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.disc text {
+  font: 800 26px var(--plate);
+}
+.macro-discs > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.macro-discs .disc {
+  margin-bottom: 8px;
+}
+.micro-discs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 4px;
+}
+.micro-discs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0 8px;
+  border-radius: 12px;
+  text-align: center;
+}
+.micro-discs button[aria-expanded='true'] {
+  background: var(--soft);
+}
+.micro-discs span {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 16px;
+}
+.micro-discs b {
+  font: 700 22px/24px var(--plate);
+}
+.micro-discs .high b {
   color: var(--red);
 }
-.micro-more {
-  padding: 4px 0 12px;
+.micro-detail {
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--soft);
 }
-.micro-more p,
+.micro-detail h4,
+.micro-detail h5 {
+  margin: 0;
+  font:
+    600 16px/24px 'Onest Variable',
+    sans-serif;
+}
+.micro-detail h5 {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.micro-detail p,
 .micro-how p {
   margin: 0 0 8px;
   font-size: 14px;
   line-height: 20px;
   overflow-wrap: anywhere;
 }
-.micro-more b {
-  font-weight: 600;
+.micro-detail .micro-amount {
+  font-size: 16px;
+  line-height: 40px;
+}
+.micro-amount b {
+  font: 800 40px/40px var(--plate);
+}
+.micro-foods {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.micro-foods li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.micro-foods .food-pic {
+  background: var(--card);
+}
+.micro-foods small {
+  display: block;
 }
 .micro-how {
   margin-top: 12px;
   border-top: 1px solid var(--line);
+}
+.micro-how b {
+  font-weight: 600;
 }
 .micro .micro-how summary {
   font-size: 14px;
@@ -124,4 +263,25 @@
 }
 .usual .record .usual-add .lucide {
   color: var(--card);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disc-ring {
+    animation: fill-ring 0.7s var(--ease) backwards;
+    animation-delay: calc(var(--order) * 60ms);
+  }
+  @keyframes fill-ring {
+    from {
+      stroke-dasharray: 0 195;
+    }
+  }
+}
+@media (max-width: 359px) {
+  .micro-discs .disc,
+  .macro-discs .disc {
+    width: 56px;
+    height: 56px;
+  }
+  .micro-discs span {
+    font-size: 12px;
+  }
 }

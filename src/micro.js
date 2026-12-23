@@ -282,6 +282,17 @@ export const givers = (nutrient, eaten, many = 3) =>
     .sort((a, b) => b.amount - a.amount)
     .slice(0, many)
 
+// What a nutrient does for the body, so that the numbers mean something. `aims` puts first what matters
+// most for the goal of the person.
+export const uses = [
+  { id: 'muscle', name: 'Мышцы и сила', keys: ['mg', 'potassium', 'b6', 'b1'] },
+  { id: 'energy', name: 'Энергия и кровь', keys: ['fe', 'b12', 'b9', 'b2'] },
+  { id: 'bone', name: 'Кости', keys: ['ca', 'd', 'k'] },
+  { id: 'shield', name: 'Защита и кожа', keys: ['a', 'c', 'e', 'zn'] },
+  { id: 'belly', name: 'Сытость и обмен', keys: ['fiber', 'na', 'se'] },
+]
+export const usesFor = (aim) => (aim === 'lose' ? [uses[4], uses[1], uses[0], uses[2], uses[3]] : uses)
+
 // Foods for one sitting that close a gap: ready to eat, no spices, and never above the upper level.
 const ASIDE = /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин/
 const PORTIONS = [
@@ -338,20 +349,25 @@ export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
     if (!best) break
     const { food, grams, closed } = best
     const fed = Math.min(protein, (food.protein * grams) / 100)
+    const gives = [
+      ...(fed >= 10 ? ['Белок'] : []),
+      ...closed
+        .filter(({ part }) => part >= 0.15)
+        .sort((a, b) => b.part - a.part)
+        .map(({ n }) => n.name),
+    ].slice(0, 3)
+    // A little of everything is no reason to name a food.
+    if (!gives.length) break
     room -= (food.kcal * grams) / 100
     protein -= fed
     for (const key of keys) have[key] += ((food[key] ?? 0) * grams) / 100
     found.push({
       name: food.name,
       grams,
-      kcal: Math.round((food.kcal * grams) / 100),
-      gives: [
-        ...(fed >= 10 ? ['Белок'] : []),
-        ...closed
-          .filter(({ part }) => part >= 0.15)
-          .sort((a, b) => b.part - a.part)
-          .map(({ n }) => n.name),
-      ].slice(0, 3),
+      ...Object.fromEntries(
+        MACROS.map((key) => [key, Math.round(((food[key] ?? 0) * grams) / 10) / 10]),
+      ),
+      gives,
     })
   }
   return found

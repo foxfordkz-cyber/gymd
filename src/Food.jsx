@@ -3,6 +3,7 @@ import { ArrowRight, Pencil, Target } from 'lucide-react'
 import { macros, money, num, total } from './day'
 import { young } from './norms'
 import { Pending } from './OutboxView'
+import { EnergyBar, FoodPic, MacroDiscs } from './Discs'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
@@ -49,12 +50,8 @@ export function Summary({ meals, goals, edit, children }) {
           )}
         </span>
       </div>
-      {goals.kcal > 0 && (
-        <div className="meter wide">
-          <i style={{ transform: `scaleX(${share(kcal, goals.kcal)})` }} />
-        </div>
-      )}
-      <Macros sum={(k) => total(meals, k)} goals={goals} />
+      {goals.kcal > 0 && <EnergyBar sum={(k) => total(meals, k)} goal={goals.kcal} />}
+      <MacroDiscs sum={(k) => total(meals, k)} goals={goals} />
       {edit && !goals.kcal && !young(goals.about) && (
         <button onClick={edit} className="text-btn">
           Задать дневную цель <ArrowRight />
@@ -78,6 +75,7 @@ export function Meals({ entries, own, edit }) {
       )}
       {entries.map((e) => (
         <div key={e.id} className="record">
+          <FoodPic name={e.name} />
           <div>
             <b>{e.name}</b>
             <Pending entry={e} />

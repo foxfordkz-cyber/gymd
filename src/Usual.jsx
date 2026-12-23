@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
+import { FoodPic } from './Discs'
 import { ErrorMsg } from './Tools'
 import { num } from './day'
 import { mealDraft, mealNow, usualMeals } from './nutrition'
@@ -31,6 +32,7 @@ export default function Usual({ items, date, today, add, change }) {
       </div>
       {rows.map(({ meal: row }) => (
         <div key={row.name} className="record">
+          <FoodPic name={row.name} />
           <div>
             <b>{row.name}</b>
             <small>

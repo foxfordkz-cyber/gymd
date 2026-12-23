@@ -75,7 +75,7 @@ import {
   weekTraining,
 } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
-import { makeEntry } from './nutrition'
+import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { PartForm } from './Part'
 import { exercises, namesOf, partOfEntry } from './parts'
@@ -1024,6 +1024,9 @@ function Dashboard({ session, exit }) {
                       today={now}
                       goals={goals}
                       ask={() => open('norm')}
+                      eat={({ gives, ...food }) =>
+                        edit('meals', { ...mealDraft(food), meal: mealNow() })
+                      }
                     />
                   )}
                 </Summary>
