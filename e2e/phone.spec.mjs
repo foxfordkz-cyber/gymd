@@ -105,6 +105,55 @@ test('without a plan the day offers to repeat the last training', async ({ page 
   await expect(dialog(page).getByText(/^Упражнение 1 из 3$/)).toBeVisible()
 })
 
+test('a timetable with one long list becomes a training with its seconds and advice', async ({
+  page,
+}) => {
+  const names = ['Поза ворона', 'Стойка у стены', 'Казачьи приседания', 'Подтягивания']
+  const list = Array.from({ length: 20 }, (_, i) =>
+    i < 4
+      ? `${i + 2}) ${names[i]} — 3 × 6–10${i < 2 ? ' сек' : ' на сторону'} | Отдых: 60–90 сек\nДержи корпус ровно, дыши спокойно.\n`
+      : `${i + 2}) Упражнение для кисти номер ${'абвгдежзиклмнопр'[i - 4]} — 2 × 10–15 повт.\n`,
+  )
+  const plan = `ГРАФИК
+- Вт, Чт, Сб: полная тренировка (все 21 упражнение)
+- Ср, Пт: лёгкий день (5–10 минут — мобильность)
+- Вс: полный отдых
+
+1. РАЗМИНКА
+1) Суставная разминка — 5–7 мин
+
+2. ОСНОВНОЕ
+${list.join('\n')}`
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await page.evaluate(
+    (text) => Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => text } }),
+    plan,
+  )
+  await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
+  await expect(dialog(page).locator('.import-day')).toHaveCount(1)
+  await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
+  await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
+  await expect(page.locator('.plan-day.busy')).toHaveCount(3)
+
+  // The exercise shows what the plan says about it, counts seconds and needs no typed zero.
+  await page.locator('.plan-day').nth(3).click()
+  await dialog(page).getByRole('button', { name: 'Тренироваться по нему сегодня' }).click()
+  await page
+    .getByRole('button', { name: /^Поза ворона/ })
+    .first()
+    .click()
+  await expect(dialog(page).locator('.lift-plan')).toContainText(
+    '3 × 6–10 секОтдых: 60–90 сек. Держи корпус ровно',
+  )
+  await expect(dialog(page).locator('.lift-legend')).toContainText('Сек')
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 1' })).toBeVisible()
+})
+
 test('a plan from another AI is pasted, moved to other weekdays and lands in the week', async ({
   page,
 }) => {

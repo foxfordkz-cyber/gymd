@@ -31,6 +31,12 @@ const since = [
   'с воскресенья',
 ]
 
+export const MAX_LIFTS = 30
+// A plan says itself when an exercise is held for seconds. Without a plan it is known of the plank.
+export const inSeconds = (lift, item) => !!lift?.sec || item?.id === 'plank'
+export const amount = (lift, item) =>
+  lift.volume || `${lift.sets} × ${lift.reps}${inSeconds(lift, item) ? ' сек' : ''}`
+
 // Monday is 0.
 export const weekday = (date) => (local(date).getDay() + 6) % 7
 export const onDay = (date, today) => (date === shift(today, 1) ? 'завтра' : on[weekday(date)])

@@ -567,7 +567,7 @@ export const catalog = [
   {
     id: 'squat',
     name: 'Приседания',
-    match: /присед|squat/,
+    match: /^(?!.*(казач|cossack)).*(присед|squat)/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring', 'lower-back', 'adductors'],
     load: 'barbell',
@@ -640,7 +640,7 @@ export const catalog = [
   {
     id: 'plank',
     name: 'Планка',
-    match: /планк|plank/,
+    match: /^(?!.*(касан|\btap)).*(планк|plank)/,
     main: ['abs'],
     help: ['obliques', 'deltoids'],
     load: 'body',

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   Dumbbell,
+  ImagePlus,
   KeyRound,
   LockKeyhole,
   LogOut,
@@ -203,6 +204,7 @@ function Dashboard({ session, exit }) {
     [rev, refresh] = useState(0),
     [group, choose] = useState(null)
   const camera = useRef(null),
+    gallery = useRef(null),
     guard = useRef(null)
   const rest = useRest()
   // The sign-in page may have been scrolled down to its form.
@@ -746,18 +748,24 @@ function Dashboard({ session, exit }) {
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
         {!ready && !error && <p className="wait">Загружаю дневник…</p>}
-        <input
-          type="file"
-          ref={camera}
-          hidden
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => {
-            const photoFile = e.target.files?.[0]
-            e.target.value = ''
-            if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
-          }}
-        />
+        {[
+          [camera, 'environment'],
+          [gallery, undefined],
+        ].map(([ref, capture], i) => (
+          <input
+            key={i}
+            type="file"
+            ref={ref}
+            hidden
+            accept="image/*"
+            capture={capture}
+            onChange={(e) => {
+              const photoFile = e.target.files?.[0]
+              e.target.value = ''
+              if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
+            }}
+          />
+        ))}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -808,7 +816,11 @@ function Dashboard({ session, exit }) {
                       )}
                     </button>
                     {own && (
-                      <button className="icon" aria-label="Фото еды" onClick={addMeal}>
+                      <button
+                        className="icon"
+                        aria-label="Фото еды"
+                        onClick={() => edit('meals', null, true)}
+                      >
                         <Camera />
                       </button>
                     )}
@@ -918,8 +930,14 @@ function Dashboard({ session, exit }) {
                   <div className="food-keys">
                     <button className="primary" onClick={addMeal}>
                       <Camera />
-                      Фото еды
+                      {claude ? 'Снять еду' : 'Фото еды'}
                     </button>
+                    {claude && (
+                      <button className="secondary" onClick={() => gallery.current?.click()}>
+                        <ImagePlus />
+                        Галерея
+                      </button>
+                    )}
                     <button className="secondary" onClick={() => edit('meals')}>
                       <Plus />
                       Вручную

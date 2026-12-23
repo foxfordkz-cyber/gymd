@@ -420,6 +420,18 @@ test('Week mode returns checked trainings for any days and sends no age, height 
     days: [
       { weekdays: [5, 1, 1], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 40, reps: 0 }] },
       { weekdays: [3], name: 'Футбол', lifts: [] },
+      {
+        weekdays: [6],
+        name: 'Баланс',
+        lifts: Array.from({ length: 21 }, (_, i) => ({
+          name: 'Поза ' + i,
+          sets: 3,
+          reps: 10,
+          seconds: i === 0,
+          volume: i ? '' : '3 × 10–30 сек',
+          note: i ? ' ' : 'Д'.repeat(300),
+        })),
+      },
     ],
     things: [
       { name: 'Растяжка 10 минут', weekdays: [1] },
@@ -433,11 +445,21 @@ test('Week mode returns checked trainings for any days and sends no age, height 
   assert.deepEqual(body.days, [
     { days: [1, 5], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 20, reps: 1 }] },
     { days: [3], name: 'Футбол', lifts: [] },
+    {
+      days: [6],
+      name: 'Баланс',
+      lifts: Array.from({ length: 21 }, (_, i) => ({
+        name: 'Поза ' + i,
+        sets: 3,
+        reps: 10,
+        ...(i === 0 && { sec: true, volume: '3 × 10–30 сек', note: 'Д'.repeat(240) }),
+      })),
+    },
   ])
   assert.deepEqual(body.things, [{ name: 'Растяжка 10 минут', days: [1] }])
   const sent = JSON.parse(log[0].messages[0].content[0].text)
   assert.deepEqual(sent.days, [1, 3, 5])
-  assert.deepEqual(sent.diary.goals.plan, ['Вторник: Ноги. Приседания 3×8'])
+  assert.deepEqual(sent.diary.goals.plan, ['Вторник: Ноги. Приседания 3 × 8'])
   assert.deepEqual(sent.diary.goals.habits, ['Растяжка: Вт, Чт'])
   assert.equal(sent.diary.goals.aim, 'gain')
   assert.deepEqual(sent.diary.water, [{ date: '2026-12-23', ml: 750 }])

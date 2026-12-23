@@ -618,7 +618,7 @@ async function route(request, env, url, headers) {
     case 'GET export':
       return exportData(db, user)
     case 'PUT goals':
-      return saveGoals(db, user, await readBody(request, 65536))
+      return saveGoals(db, user, await readBody(request, 200_000))
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
     case 'POST entries':

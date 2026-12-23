@@ -15,7 +15,7 @@ import { DayKeys, firstChoice } from './WeekPlan'
 import { findExercise } from './catalog'
 import { num } from './day'
 import { plural } from './gym'
-import { dayList, plannedDays } from './schedule'
+import { amount, dayList, plannedDays } from './schedule'
 import { askWeek, readWeek, spread, weekFrom } from './weekText'
 
 const Tick = ({ on, change, children }) => (
@@ -89,11 +89,10 @@ function Preview({ goals, found, today, save, back, again }) {
               return (
                 <li key={lift.name}>
                   <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
-                  <span>{lift.name}</span>
-                  <b>
-                    {lift.sets} × {lift.reps}
-                    {item?.id === 'plank' && ' сек'}
-                  </b>
+                  <span>
+                    {lift.name}
+                    <b>{amount(lift, item)}</b>
+                  </span>
                   <button
                     type="button"
                     className="icon"
@@ -145,7 +144,7 @@ function Preview({ goals, found, today, save, back, again }) {
       )}
       {skipped.length > 0 && (
         <details className="card fold">
-          <summary>Не разобрал строк: {skipped.length}</summary>
+          <summary>Не вошло в план строк: {skipped.length}</summary>
           <ul className="skipped">
             {skipped.map((line, i) => (
               <li key={i}>{line}</li>

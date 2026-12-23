@@ -22,10 +22,12 @@ import { days, fmt, local, monday, shift } from './day'
 import { joinNames, plural, trainedGroups, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import {
+  MAX_LIFTS,
   assign,
   balance,
   dayList,
   dayNames,
+  inSeconds,
   plannedDays,
   routines,
   shortDays,
@@ -358,7 +360,9 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
     guard.current = 'dirty'
     err('')
   }
-  const patch = (i, values) => update(lifts.map((l, j) => (i === j ? { ...l, ...values } : l)))
+  // New numbers replace the words that the plan had for them.
+  const patch = (i, values) =>
+    update(lifts.map((l, j) => (i === j ? { ...l, ...values, volume: undefined } : l)))
   const add = (title) => {
     if (!lifts.some((l) => sameExercise(l.name, title)))
       update([...lifts, { name: title, sets: 3, reps: findExercise(title)?.id === 'plank' ? 40 : 10 }])
@@ -422,7 +426,10 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
             return (
               <li key={lift.name}>
                 <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
-                <b>{lift.name}</b>
+                <b>
+                  {lift.name}
+                  {lift.volume && <small>{lift.volume}</small>}
+                </b>
                 <span className="lift-keys">
                   {i > 0 && (
                     <button
@@ -458,7 +465,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
                     max={1000}
                     label={'повторы · ' + lift.name}
                     unit={
-                      item?.id === 'plank' ? 'сек' : plural(lift.reps, 'повтор', 'повтора', 'повторов')
+                      inSeconds(lift, item) ? 'сек' : plural(lift.reps, 'повтор', 'повтора', 'повторов')
                     }
                     change={(reps) => patch(i, { reps })}
                   />
@@ -473,7 +480,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
           Можно оставить только название, если это футбол, бассейн или другое занятие без упражнений.
         </p>
       )}
-      <button className="secondary" disabled={lifts.length >= 15} onClick={() => pick(true)}>
+      <button className="secondary" disabled={lifts.length >= MAX_LIFTS} onClick={() => pick(true)}>
         <Plus />
         Добавить упражнение
       </button>
