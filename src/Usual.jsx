@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
-import { FoodPic } from './Discs'
+import { FoodPic } from './Plate'
 import { ErrorMsg } from './Tools'
 import { num } from './day'
 import { mealDraft, mealNow, usualMeals } from './nutrition'

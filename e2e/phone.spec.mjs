@@ -619,7 +619,7 @@ test('vitamins open under the macros with percents, a week and the reason of a n
   await tab(page, 'Еда')
   const panel = page.locator('.micro')
   await panel.getByText('Витамины и минералы').click()
-  await expect(panel.locator('.micro-discs button')).toHaveCount(18)
+  await expect(panel.locator('.micro-grid button')).toHaveCount(18)
   await expect(panel.getByText(/^\d+ из 17$/)).toBeVisible()
   await panel.getByRole('button', { name: /^Кальций/ }).click()
   await expect(panel.getByText(/из 1\s000 мг/)).toBeVisible()

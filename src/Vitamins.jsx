@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { ChevronDown, Leaf, Plus, TriangleAlert } from 'lucide-react'
-import { Disc, FoodPic, NutrientBar } from './Discs'
+import { Basket, Filling, FoodPic } from './Plate'
 import { num, shift, total } from './day'
 import {
   advice,
@@ -18,11 +18,12 @@ import {
 import { facts } from './microText'
 import './food.css'
 
-const SIGNS = {
-  ...{ a: 'A', c: 'C', d: 'D', e: 'E', k: 'K', b1: 'B1', b2: 'B2', b6: 'B6', b9: 'B9', b12: 'B12' },
-  ...{ ca: 'Ca', fe: 'Fe', mg: 'Mg', zn: 'Zn', potassium: 'K+', se: 'Se', fiber: 'Кл', na: 'Na' },
+// A good source of each, so that the picture is also an answer to "where do I get it".
+const LOOK = {
+  ...{ a: 'carrot', c: 'orange', d: 'salmon', e: 'nuts', k: 'broccoli', b1: 'seeds', b2: 'egg' },
+  ...{ b6: 'chicken', b9: 'beans', b12: 'fish', ca: 'cheese', fe: 'lentils', mg: 'pumpkinSeeds' },
+  ...{ zn: 'steak', potassium: 'banana', se: 'shrimp', fiber: 'bread', na: 'salt' },
 }
-const PAINT = { muscle: 'blue', energy: 'yellow', bone: 'ink', shield: 'steel', belly: 'blue' }
 const amount = (n) => num(n >= 100 ? Math.round(n) : n)
 const short = (name) => name.replace(/^Витамин /, 'Вит. ').replace(/ \(.*/, '')
 
@@ -180,17 +181,9 @@ export default function Vitamins({ items, date, today, goals, ask, eat }) {
           )}
           {counted && normed && (
             <div className="micro-stage">
-              <NutrientBar
+              <Basket
                 key={span}
-                plates={groups.flatMap((g) =>
-                  g.rows
-                    .filter((r) => r?.part != null)
-                    .map((r) => ({
-                      key: r.n.key,
-                      part: r.part,
-                      paint: r.is === 'high' ? 'red' : PAINT[g.id],
-                    })),
-                )}
+                foods={aimed.filter((r) => r.part >= 0.995).map((r) => LOOK[r.n.key])}
               />
               <p>
                 <b>
@@ -243,7 +236,7 @@ export default function Vitamins({ items, date, today, goals, ask, eat }) {
               return (
                 <section key={g.id} className="micro-group">
                   <h3>{g.name}</h3>
-                  <div className="micro-discs">
+                  <div className="micro-grid">
                     {g.rows.map((r, i) => (
                       <button
                         key={r.n.key}
@@ -251,12 +244,7 @@ export default function Vitamins({ items, date, today, goals, ask, eat }) {
                         aria-expanded={picked === r.n.key}
                         onClick={() => pick(picked === r.n.key ? null : r.n.key)}
                       >
-                        <Disc
-                          part={r.is === 'high' ? 1 : (r.part ?? 0)}
-                          paint={r.is === 'high' ? 'red' : PAINT[g.id]}
-                          label={SIGNS[r.n.key]}
-                          order={i}
-                        />
+                        <Filling of={LOOK[r.n.key]} part={r.part} high={r.is === 'high'} order={i} />
                         <span>{short(r.n.name)}</span>
                         <b>
                           {r.part == null
