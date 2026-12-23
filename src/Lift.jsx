@@ -9,6 +9,7 @@ import { findExercise } from './catalog'
 import { fmt, iso, num, recall, remember as keep } from './day'
 import { newRecord, plates, plural, warmup } from './gym'
 import { strengthSummary, targets } from './lifting'
+import { inSeconds } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
 export const label = (s) => display(s.kg) + ' × ' + s.reps
@@ -16,12 +17,14 @@ const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
 
 // What the weight field means. The words in the name win over the usual equipment.
-function equipment(name, item) {
+function equipment(name, item, planned) {
   const key = name.toLowerCase()
   if (/гантел|гир/.test(key)) return 'dumbbell'
   if (/тренаж|блок|смит|кроссовер/.test(key)) return 'machine'
   if (/штанг/.test(key)) return 'barbell'
-  return item?.load ?? 'machine'
+  if (/на одной ноге|single.?leg/.test(key)) return 'body'
+  // A planned exercise that names no equipment is done with the own weight.
+  return item?.load ?? (planned && !/тяг|(^| )жим/.test(key) ? 'body' : 'machine')
 }
 
 function parseRow(row) {
@@ -126,7 +129,8 @@ export function Lift({
   useAwake(date === iso())
 
   const item = findExercise(name)
-  const kind = equipment(name, item)
+  const kind = equipment(name, item, aim)
+  const timed = inSeconds(aim, item)
   const guide = useMemo(() => targets(items, date, name, rows.length), [items, date, name, rows.length])
   const info = strengthSummary(rows.map(quietly))
   const canStep = guide.some((s) => s.suggestion?.reps > s.prior?.reps)
@@ -141,7 +145,7 @@ export function Lift({
   rows.forEach((row, i) => {
     const hint = guide[i].suggestion ?? planned[i - 1]
     planned.push({
-      kg: row.kg !== '' ? row.kg : display(hint?.kg),
+      kg: row.kg !== '' ? row.kg : display(hint?.kg ?? (kind === 'body' ? 0 : null)),
       reps: row.reps !== '' ? row.reps : display(hint?.reps || aim?.reps),
     })
   })
@@ -187,7 +191,10 @@ export function Lift({
     const was = guide[after].prior
     rest.start({
       label: `Дальше подход ${after + 1} из ${all.length}`,
-      text: target.kg > 0 ? display(target.kg) + ' кг × ' + target.reps : target.reps + ' повт.',
+      text:
+        target.kg > 0
+          ? display(target.kg) + ' кг × ' + target.reps
+          : target.reps + (timed ? ' сек' : ' повт.'),
       was: was && 'В прошлый раз ' + label(was),
     })
   }
@@ -296,6 +303,12 @@ export function Lift({
           Как делать
         </button>
       )}
+      {(aim?.volume || aim?.note) && (
+        <p className="tip lift-plan">
+          {aim.volume && <b>{aim.volume}</b>}
+          {aim.note}
+        </p>
+      )}
       <fieldset disabled={busy}>
         <div className="dial">
           <button
@@ -344,9 +357,7 @@ export function Lift({
           </button>
           <span>
             <strong>{planned[active].reps || '—'}</strong>{' '}
-            {item?.id === 'plank'
-              ? 'сек'
-              : plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')}
+            {timed ? 'сек' : plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')}
           </span>
           <button aria-label="Больше повторов" onClick={() => step('reps', 1)}>
             <Plus />
@@ -357,7 +368,7 @@ export function Lift({
             <span />
             <span>Прошлый раз</span>
             <span>Кг</span>
-            <span>{item?.id === 'plank' ? 'Сек' : 'Повт.'}</span>
+            <span>{timed ? 'Сек' : 'Повт.'}</span>
             <span />
           </div>
           {rows.map((s, i) => {
@@ -441,7 +452,8 @@ export function Lift({
       </fieldset>
       <p className="lift-note">
         {aim &&
-          `По плану ${aim.sets} ${plural(aim.sets, 'подход', 'подхода', 'подходов')} по ${aim.reps}. `}
+          !aim.volume &&
+          `По плану ${aim.sets} ${plural(aim.sets, 'подход', 'подхода', 'подходов')} по ${aim.reps}${timed ? ' сек' : ''}. `}
         {guide.some((g) => g.prior)
           ? 'Серые цифры записываются сами. Сделал иначе, впиши свои.' +
             (canStep ? ' Стрелка предлагает ещё один повтор, если прошлые два раза было легко.' : '')

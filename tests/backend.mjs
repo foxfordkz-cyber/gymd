@@ -448,7 +448,15 @@ test('the week plan and weekly habits are kept, checked and changed part by part
   const { client } = fixture(t)
   const a = client()
   await a.join('Owner', seed)
-  const legs = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
+  const crow = {
+    name: 'Поза ворона',
+    sets: 3,
+    reps: 10,
+    sec: true,
+    volume: '3 × 10–30 сек',
+    note: 'Дыши',
+  }
+  const legs = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }, crow] }
   const week = [null, legs, null, { name: 'Футбол', lifts: [] }, null, null, null]
   const habit = {
     id: '6f1c0a52-8f0e-4c37-9d3b-0a1b2c3d4e5f',
@@ -475,8 +483,11 @@ test('the week plan and weekly habits are kept, checked and changed part by part
     bad({ sets: 21 }),
     bad({ reps: 1.5 }),
     bad({ name: '' }),
+    bad({ volume: 'x'.repeat(61) }),
+    bad({ note: 'x'.repeat(241) }),
+    bad({ note: 5 }),
     { week: [{ name: '', lifts: [] }, ...Array(6).fill(null)] },
-    { week: [{ name: 'Много', lifts: Array(16).fill(legs.lifts[0]) }, ...Array(6).fill(null)] },
+    { week: [{ name: 'Много', lifts: Array(31).fill(legs.lifts[0]) }, ...Array(6).fill(null)] },
     { habits: [{ ...habit, days: [] }] },
     { habits: [{ ...habit, days: [7] }] },
     { habits: [{ ...habit, id: 'x' }] },
@@ -530,7 +541,7 @@ test('validation rejects invalid dates, malformed goals and out of range entries
   await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
   await a.call('goals', 'PUT', { weight: -1 }, 400)
   for (const perWeek of [0, 8, 2.5, '3']) await a.call('goals', 'PUT', { perWeek }, 400)
-  await a.call('goals', 'PUT', { goal: 'a'.repeat(66000) }, 413)
+  await a.call('goals', 'PUT', { goal: 'a'.repeat(201_000) }, 413)
   await a.call('goals', 'PUT', [1], 400)
   for (const data of [
     { type: 'tasks', name: 'task', done: 1 },
