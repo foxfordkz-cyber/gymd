@@ -848,6 +848,8 @@ dialog::backdrop {
   padding: 12px 20px max(20px, env(safe-area-inset-bottom));
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #aab0b8 transparent;
 }
 dialog.full {
   height: 100dvh;
