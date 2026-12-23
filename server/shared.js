@@ -1,4 +1,6 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
+import { isTimed } from '../src/catalog.js'
+import { LONGEST } from '../src/day.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, validPack } from '../src/barcode.js'
@@ -137,9 +139,13 @@ function week(rows) {
       lifts: lifts.map((lift) => ({
         name: text(lift?.name, 120),
         sets: number(lift.sets, 20, { positive: true, integer: true }),
-        reps: number(lift.reps, 1000, { positive: true, integer: true }),
-        // Seconds instead of repetitions, the words of the plan and its advice.
+        // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
+        reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
+          positive: true,
+          integer: true,
+        }),
         ...(lift.sec === true && { sec: true }),
+        // The words of the plan and its advice.
         ...(lift.volume && { volume: text(lift.volume, 60) }),
         ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
         // A warm-up, cardio or a cool-down is counted in minutes.
@@ -289,6 +295,8 @@ export function entryData(v) {
             }
           : strengthSets(v.setsData)),
         note: text(v.note, 500, false),
+        // Whether `reps` are seconds. Older records do not say it and stay equal to their stored copy.
+        ...(typeof v.sec === 'boolean' ? { sec: v.sec } : {}),
       }
     case 'sleep':
       return { hours: number(v.hours, 24, { positive: true }) }

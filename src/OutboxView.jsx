@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { Clock3, ChevronDown } from 'lucide-react'
-import { fmt, labels, money, num } from './day'
+import { inSeconds } from './catalog'
+import { fmt, labels, lasting, money, num } from './day'
+import { inWords } from './gym'
 import { measures } from './nutrition'
 import './outbox.css'
 
@@ -10,15 +12,22 @@ export function Pending({ entry }) {
 
 function describe(e) {
   const title = e.name || (e.type === 'water' ? 'Вода' : labels[e.type])
+  const timed = inSeconds(e)
+  const amount = (reps) => (reps == null ? '—' : timed ? lasting(reps) : reps)
+  // Without a weight there is nothing to multiply.
+  const set = ({ kg, reps }) =>
+    kg === 0 && reps != null
+      ? inWords({ kg, reps }, timed)
+      : (kg == null ? '—' : num(kg)) + ' × ' + amount(reps)
   const sets = e.setsData
     ?.filter((s) => s.done || s.kg != null || s.reps != null)
-    .map((s) => (s.done ? '' : 'план ') + (s.kg == null ? '—' : num(s.kg)) + ' × ' + (s.reps ?? '—'))
+    .map((s) => (s.done ? '' : 'план ') + set(s))
     .join(', ')
   return [
     title,
     sets,
     !sets && e.sets && e.sets + ' подх.',
-    !sets && e.reps && e.reps + ' повт.',
+    !sets && e.reps && (timed ? lasting(e.reps) : e.reps + ' повт.'),
     e.minutes && num(e.minutes) + ' мин',
     e.note,
     e.kg != null && !sets && num(e.kg) + ' кг',

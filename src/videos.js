@@ -44,4 +44,13 @@ export default {
   hack: { id: '9ukQm2FMn50', author: 'Михаил Смалько' },
   twist: { id: 'iHHpgb3SZJQ', author: 'Олександр Попенко' },
   climber: { id: 'Vod5Ldh107k', author: 'Алексей Динулов' },
+  sideplank: { id: 'b4aF-P1n048', author: 'ТВОЙ ТРЕНЕР: энциклопедия фитнеса' },
+  wallsit: { id: 'JyoxkyR65hc', author: 'ТВОЙ ТРЕНЕР: энциклопедия фитнеса' },
+  hang: { id: 'qOX_V_LQHh4', author: 'ATLETIST' },
+  farmer: { id: 'j5i2s2Oji4E', author: 'Даниелян Самвел' },
+  rope: { id: 'PHG3Z7dYGs0', author: 'Андрей Букрей' },
+  treadmill: { id: 'QVfHUO_iImc', author: 'FREEDO' },
+  bike: { id: 'fW25kbYp-3A', author: 'Fitnessplace' },
+  rower: { id: 'L4Ibf4BHoLw', author: 'WaterRower Russia' },
+  elliptical: { id: 'TdFvzjfamLg', author: 'ZonaSporta.com' },
 }

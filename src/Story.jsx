@@ -18,7 +18,7 @@ import { findExercise } from './catalog'
 import { fmt, money, num, recall, remember, shift } from './day'
 import { Food } from './foodArt'
 import { picturesOf } from './foodPictures'
-import { plural } from './gym'
+import { inWords, plural } from './gym'
 import { completedSets } from './lifting'
 import { partOfEntry } from './parts'
 import { onDay } from './schedule'
@@ -29,8 +29,7 @@ import './story.css'
 const dayOf = (date, weekday = 'short') => fmt(date, { weekday })
 const times = (n, ...forms) => `${num(n)}\u00a0${plural(n, ...forms)}`
 const weightOf = (kg) => (kg >= 1000 ? num(kg / 1000) + ' т' : num(kg) + ' кг')
-const result = ({ kg, reps, timed }) =>
-  kg > 0 ? `${num(kg)} кг × ${reps}` : `${reps} ${timed ? 'сек' : 'повт.'}`
+const result = (record) => inWords(record, record.seconds)
 
 const Car = () => (
   <svg viewBox="0 0 64 30" aria-hidden="true">

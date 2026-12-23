@@ -1,5 +1,5 @@
 import videos from './videos.js'
-import { exercise } from './lifting.js'
+import { exercise } from './names.js'
 
 // Muscle names follow the shapes in src/body.js.
 export const groups = {
@@ -33,6 +33,8 @@ export const groupOf = (muscle) =>
   Object.keys(groups).find((id) => groups[id][1].includes(muscle)) ?? null
 
 // `load` says what the weight field means: the whole barbell, one dumbbell, a stack or added weight.
+// `timed` exercises are counted in seconds, and then the repetitions of a set hold the seconds. `aim`
+// is the usual number of sets and seconds. `cardio` hardly tires a muscle for the next training.
 // `match` runs on a lower-case name where ё is already е. The order matters: narrow names go first.
 // Words in a leading (?!...) mean that the name belongs to another exercise.
 export const catalog = [
@@ -211,9 +213,25 @@ export const catalog = [
     ],
   },
   {
+    id: 'farmer',
+    name: 'Прогулка фермера',
+    match: /^(?!.*(тяг|deadlift|row)).*(фермер|farmer)/,
+    main: ['forearm', 'trapezius'],
+    help: ['abs', 'calves'],
+    load: 'dumbbell',
+    timed: true,
+    aim: [3, 40],
+    tempo: 'Иди ровными короткими шагами',
+    cues: [
+      'Плечи опущены и отведены назад',
+      'Корпус прямой, гантели не качаются',
+      'Ставь гантели на пол с прямой спиной',
+    ],
+  },
+  {
     id: 'incline',
     name: 'Жим гантелей на наклонной',
-    match: /жим.*наклон|incline/,
+    match: /жим.*наклон|incline(?!.*(treadmill|walk))/,
     main: ['chest', 'deltoids'],
     help: ['triceps'],
     load: 'dumbbell',
@@ -355,7 +373,7 @@ export const catalog = [
   {
     id: 'curl',
     name: 'Сгибания на бицепс',
-    match: /бицепс|сгиб.*(рук|гантел|штанг)|молот|curl/,
+    match: /^(?!.*подтяг).*(бицепс|сгиб.*(рук|гантел|штанг))|curl/,
     main: ['biceps'],
     help: ['forearm'],
     load: 'dumbbell',
@@ -378,6 +396,23 @@ export const catalog = [
       'Сначала опусти плечи, потом тяни',
       'Веди грудь к перекладине',
       'Внизу выпрями руки, но не расслабляй плечи',
+    ],
+  },
+  {
+    id: 'hang',
+    name: 'Вис на турнике',
+    match:
+      /^(?!.*(ног|колен|подтяг|угол)).*(^вис(ы)?(?![а-я])|(мертв|пассивн|активн)\S* вис)|(dead|bar|passive|active).?hang/,
+    main: ['forearm'],
+    help: ['upper-back', 'deltoids'],
+    load: 'body',
+    timed: true,
+    aim: [3, 30],
+    tempo: 'Виси спокойно и дыши ровно',
+    cues: [
+      'Хват чуть шире плеч, большой палец обнимает перекладину',
+      'Плечи чуть опущены, не проваливайся в них',
+      'Сходи на опору, а не спрыгивай',
     ],
   },
   {
@@ -425,7 +460,7 @@ export const catalog = [
   {
     id: 'rdl',
     name: 'Румынская тяга',
-    match: /румын|мертв|rdl|romanian/,
+    match: /румын|мертв(?!\S* жук)|rdl|romanian/,
     main: ['hamstring', 'gluteal'],
     help: ['lower-back'],
     load: 'barbell',
@@ -495,6 +530,22 @@ export const catalog = [
     ],
   },
   {
+    id: 'sideplank',
+    name: 'Боковая планка',
+    match: /бок\S* (планк|мост)|планк\S* (на )?бок(у|ом)(?![а-я])|side.?(plank|bridge)/,
+    main: ['obliques'],
+    help: ['abs', 'deltoids', 'gluteal'],
+    load: 'body',
+    timed: 'always',
+    aim: [3, 30],
+    tempo: 'Держи и дыши ровно',
+    cues: [
+      'Локоть стоит прямо под плечом',
+      'Таз поднят, тело вытянуто в одну линию',
+      'Продержись столько же на другом боку',
+    ],
+  },
+  {
     id: 'thrust',
     name: 'Ягодичный мост',
     match: /ягодич|мост|hip thrust|bridge/,
@@ -534,6 +585,23 @@ export const catalog = [
       'Корпус прямой, взгляд вперёд',
       'Заднее колено опускается почти до пола',
       'Толкайся пяткой передней ноги',
+    ],
+  },
+  {
+    id: 'wallsit',
+    name: 'Стульчик у стены',
+    match:
+      /стульчик|стул у стен|(стат|удерж).*присед.*стен|присед.*стен.*(стат|удерж)|wall.?(sit|chair)/,
+    main: ['quadriceps'],
+    help: ['gluteal', 'adductors'],
+    load: 'body',
+    timed: true,
+    aim: [3, 40],
+    tempo: 'Держи и дыши ровно',
+    cues: [
+      'Спина и поясница прижаты к стене',
+      'Бёдра параллельны полу, колени над пятками',
+      'Не упирайся руками в бёдра',
     ],
   },
   {
@@ -620,8 +688,27 @@ export const catalog = [
     main: ['abs'],
     help: ['obliques', 'deltoids', 'quadriceps'],
     load: 'body',
+    timed: true,
+    aim: [3, 30],
     tempo: 'Меняй ноги ровно и не задерживай дыхание',
     cues: ['Ладони стоят прямо под плечами', 'Веди колено к груди', 'Таз не поднимается выше плеч'],
+  },
+  {
+    id: 'rope',
+    name: 'Прыжки на скакалке',
+    match: /^(?!.*двойн).*скакал|(jump|skipping).?rope|rope.?(jump|skip)/,
+    main: ['calves'],
+    help: ['quadriceps', 'deltoids', 'forearm'],
+    load: 'body',
+    timed: true,
+    aim: [3, 60],
+    cardio: true,
+    tempo: 'Прыгай ровно и невысоко',
+    cues: [
+      'Прыгай на носках, колени мягкие',
+      'Крути кистями, локти держи у боков',
+      'Отрывайся от пола на пару сантиметров',
+    ],
   },
   {
     id: 'crunch',
@@ -644,11 +731,81 @@ export const catalog = [
     main: ['abs'],
     help: ['obliques', 'deltoids'],
     load: 'body',
+    timed: 'always',
+    aim: [3, 40],
     tempo: 'Держи и дыши ровно',
     cues: [
       'Локти стоят прямо под плечами',
       'Тело прямое, таз не провисает',
-      'Вместо повторов записывай секунды',
+      'Живот и ягодицы напряжены, шея прямая',
+    ],
+  },
+  {
+    id: 'treadmill',
+    name: 'Беговая дорожка',
+    match: /^(?!.*(выпад|растяж|планк)).*дорожк|treadmill/,
+    main: ['quadriceps', 'calves'],
+    help: ['hamstring', 'gluteal'],
+    load: 'body',
+    timed: true,
+    aim: [1, 1200],
+    cardio: true,
+    tempo: 'Двигайся так, чтобы мог говорить',
+    cues: [
+      'Не держись за поручни, руки идут свободно',
+      'Ставь стопу под себя, шаг короткий',
+      'В конце сбавляй скорость постепенно',
+    ],
+  },
+  {
+    id: 'bike',
+    name: 'Велотренажёр',
+    match: /вело.?(тренаж|эргом)|сайкл|\bbike\b(?!.*crunch)|(indoor|stationary) cycl|spinning/,
+    main: ['quadriceps'],
+    help: ['gluteal', 'hamstring', 'calves'],
+    load: 'body',
+    timed: true,
+    aim: [1, 1200],
+    cardio: true,
+    tempo: 'Крути ровно, без рывков',
+    cues: [
+      'Внизу колено чуть согнуто, не выпрямляй его до конца',
+      'Колени идут прямо, а не в стороны',
+      'Плечи опущены, на руль не наваливайся',
+    ],
+  },
+  {
+    id: 'rower',
+    name: 'Гребной тренажёр',
+    match: /^(?!.*тяг).*(гребл|гребн\S* (трен|эрг))|rowing (machine|erg)|\brower\b/,
+    main: ['quadriceps', 'upper-back'],
+    help: ['hamstring', 'gluteal', 'biceps'],
+    load: 'body',
+    timed: true,
+    aim: [1, 600],
+    cardio: true,
+    tempo: 'Толчок 1 секунда, назад 2',
+    cues: [
+      'Сначала толкай ногами, потом отклони корпус, потом тяни руками',
+      'Рукоять идёт к низу груди',
+      'Возвращайся в обратном порядке',
+    ],
+  },
+  {
+    id: 'elliptical',
+    name: 'Эллипсоид',
+    match: /элл?ип(с|т)|орбитрек|ell?iptical|cross.?trainer/,
+    main: ['quadriceps', 'gluteal'],
+    help: ['hamstring', 'calves', 'deltoids'],
+    load: 'body',
+    timed: true,
+    aim: [1, 1200],
+    cardio: true,
+    tempo: 'Двигайся ровно, без рывков',
+    cues: [
+      'Стопы стоят на педалях всей подошвой',
+      'Корпус прямой, на ручки не наваливайся',
+      'Толкай и тяни ручки вместе с ногами',
     ],
   },
 ].map((item) => ({ ...item, video: videos[item.id] ?? null }))
@@ -666,6 +823,46 @@ export function findExercise(name) {
   }
   return found.get(key)
 }
+
+// Before the countdown came only planks were counted in seconds. Sets of the other timed exercises that
+// were written down until then hold repetitions and are shown as such: the server marks those records
+// with `inReps` when it sends them. Nothing in the diary is rewritten. New records say themselves what
+// they hold (`sec`), so this date only has to lie after the day when the countdown was deployed.
+const COUNTDOWN_SINCE = Date.parse('2027-01-01T00:00:00+05:00')
+export const wasInReps = (name, created) =>
+  findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
+
+// Does the catalogue count the exercise in seconds? It decides only where nothing else is said.
+export const isTimed = (name) => !!findExercise(name)?.timed
+// Seconds or repetitions? Every screen asks here about a record. Its own `sec` wins over the catalogue,
+// because a plan may count any exercise in seconds. `byPlan` is explained at `underPlan`.
+export const inSeconds = (row) => row.sec ?? row.byPlan ?? (isTimed(row.name) && !row.inReps)
+// The same for an exercise of a plan. Plans mark seconds with `sec`. A plan without the mark is counted
+// in repetitions, as it was when it was saved. Only planks always were seconds.
+export const plannedInSeconds = (lift) => inSeconds({ inReps: wasInReps(lift.name, 0), ...lift })
+// Between the first plans in seconds and the countdown the sets of an exercise that only the plan holds
+// for a time («Поза ворона 3 × 10 сек») were saved without `sec`. They follow the plan that they were
+// made with. Like `inReps`, the mark `byPlan` lives only on the screen.
+const UNMARKED = ['2026-12-23', '2026-12-31']
+export function underPlan(items, week) {
+  const held = new Set(
+    (week ?? []).flatMap((day) => day?.lifts ?? []).flatMap((l) => (l.sec ? exercise(l.name) : [])),
+  )
+  if (!held.size) return items
+  return items.map((row) =>
+    row.type === 'workouts' &&
+    row.sec === undefined &&
+    row.date >= UNMARKED[0] &&
+    row.date <= UNMARKED[1] &&
+    held.has(exercise(row.name))
+      ? { ...row, byPlan: true, inReps: undefined }
+      : row,
+  )
+}
+// A treadmill or a bike runs for minutes without sets. In a plan it is cardio, see src/parts.js.
+export const isMachine = (item) => !!item?.cardio && item.aim[0] === 1
+// A walk with dumbbells gets harder with their weight, a plank or a run with its length.
+export const weighed = (name) => findExercise(name)?.load !== 'body'
 
 export const byId = (id) => catalog.find((item) => item.id === id)
 

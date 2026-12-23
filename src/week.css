@@ -228,6 +228,14 @@ dialog.full .tabs {
   display: block;
   font-weight: 400;
 }
+/* Rest and advice of the plan, over the whole width of its exercise. */
+.lift-advice {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
 .lift-plan {
   margin: 8px 0 12px;
 }
@@ -573,6 +581,12 @@ dialog.full .week-import .day-keys button:not([aria-pressed='true']) {
   display: block;
   margin-top: 4px;
   font: 700 20px/24px var(--plate);
+}
+.import-day li > .thumb + span {
+  hyphens: auto;
+}
+.import-day li small {
+  display: block;
 }
 .import-day li .icon {
   margin-right: -12px;

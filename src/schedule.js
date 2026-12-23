@@ -1,5 +1,5 @@
-import { byId, findExercise, groups } from './catalog.js'
-import { days, local, monday, shift } from './day.js'
+import { byId, findExercise, groups, plannedInSeconds } from './catalog.js'
+import { days, lasting, local, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
 
@@ -33,17 +33,17 @@ const since = [
 ]
 
 export const MAX_LIFTS = 30
-// A plan says itself when an exercise is held for seconds. Without a plan it is known of the plank.
-export const inSeconds = (lift, item) => !!lift?.sec || item?.id === 'plank'
-export const amount = (lift, item) =>
+// How much a plan asks for: its own words, or "3 × 8", "3 × 40 сек". Cardio has minutes, "20 мин".
+export const amount = (lift) =>
   lift.part
     ? partAmount(lift)
-    : lift.volume || `${lift.sets} × ${lift.reps}${inSeconds(lift, item) ? ' сек' : ''}`
+    : lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
 
 // "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
-export function repsBySet({ sets, volume = '' }) {
+export function repsBySet({ sets, volume = '', sec }) {
   const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(volume)
-  const counts = words ? words[1].match(/\d+/g).map(Number) : []
+  const scale = sec && /\d\s*(?:мин|min)/i.test(volume) ? 60 : 1
+  const counts = words ? words[1].match(/\d+/g).map((n) => n * scale) : []
   return counts.length === sets ? counts : []
 }
 
@@ -54,7 +54,7 @@ export const sinceDay = (date) => since[weekday(date)]
 export const dayList = (list) =>
   list.length === 7 ? 'каждый день' : list.map((d) => shortDays[d].toLowerCase()).join(', ')
 
-// Programs for a whole week. A lift is [exercise, sets, repetitions].
+// Programs for a whole week. A lift is [exercise, sets, repetitions or seconds].
 export const routines = [
   {
     id: 'full',
@@ -205,7 +205,12 @@ export const routines = [
   ...routine,
   days: routine.days.map(({ name, list }) => ({
     name,
-    lifts: list.map(([id, sets, reps]) => ({ name: byId(id).name, sets, reps })),
+    lifts: list.map(([id, sets, reps]) => ({
+      name: byId(id).name,
+      sets,
+      reps,
+      ...(byId(id).timed && { sec: true }),
+    })),
   })),
 }))
 
@@ -290,12 +295,13 @@ export function balance(week) {
   for (const lift of exercises(taken(week).flatMap((i) => week[i].lifts))) {
     const item = findExercise(lift.name)
     if (!item) continue
-    for (const m of item.main) muscles[m] = 'main'
-    for (const m of item.help) muscles[m] ??= 'help'
+    for (const m of item.cardio ? [] : item.main) muscles[m] = 'main'
+    for (const m of [...item.main, ...item.help]) muscles[m] ??= 'help'
     for (const row of rows) {
       const own = groups[row.id][1]
-      if (item.main.some((m) => own.includes(m))) row.sets += lift.sets
-      else if (item.help.some((m) => own.includes(m))) row.help = true
+      const direct = item.main.some((m) => own.includes(m))
+      if (direct && !item.cardio) row.sets += lift.sets
+      else if (direct || item.help.some((m) => own.includes(m))) row.help = true
     }
   }
   return { muscles, rows }
