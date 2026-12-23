@@ -42,6 +42,7 @@ import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
 import Suggest from './Suggest'
+import Together from './Together'
 import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
@@ -951,6 +952,18 @@ function Dashboard({ session, exit }) {
                 )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
+              {own && date === now && (
+                <Together
+                  me={user}
+                  people={directory.people}
+                  items={history}
+                  goal={goal}
+                  planned={queue.length > 0}
+                  today={now}
+                  api={api}
+                  open={view}
+                />
+              )}
               {own && (
                 <Tasks
                   overdue={items.filter(

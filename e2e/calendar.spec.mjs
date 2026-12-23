@@ -315,3 +315,21 @@ test('a month of a full diary draws without a visible delay', async ({ page, bro
   expect(middle).toBeGreaterThan(0)
   expect(middle).toBeLessThan(200)
 })
+
+test('two people see their week on one road', async ({ page }) => {
+  await signIn(page, { shared: ['workouts'] })
+  const card = page.locator('.together')
+  await expect(card).toContainText('Вдвоём 2 тренировки за неделю.')
+  await expect(card.locator('.walker')).toHaveCount(2)
+  // The road is about trainings only.
+  await expect(card).not.toContainText(/ккал|кг/)
+  await card.getByRole('button', { name: 'Открыть дневник: Женя, 1 тренировка на этой неделе' }).click()
+  await expect(page.getByText('Только просмотр · Тренировки')).toBeVisible()
+  await expect(card).toHaveCount(0)
+})
+
+test('without opened trainings there is no shared road', async ({ page }) => {
+  await signIn(page, { shared: ['meals'] })
+  await expect(page.locator('.steps-line')).toBeVisible()
+  await expect(page.locator('.together')).toHaveCount(0)
+})
