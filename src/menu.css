@@ -1,0 +1,20 @@
+/* The switch between the pages of a section */
+.page-head {
+  margin: 16px 0;
+}
+.page-head h1 small {
+  display: inline-block;
+  font: 500 16px/24px 'Onest Variable';
+}
+.page-head .tabs {
+  margin-top: 16px;
+  background: #d9dce1;
+}
+.page-head .tabs button {
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  .page-head .tabs {
+    max-width: 440px;
+  }
+}

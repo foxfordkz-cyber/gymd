@@ -1,0 +1,149 @@
+import { days, fmt, monday, month, num, shift, total } from './day.js'
+import { joinNames, plural, trained, trainingDays } from './gym.js'
+import { remembered, sameExercise } from './lifting.js'
+import { owed, plannedOn } from './schedule.js'
+
+export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1)
+export const dayTitle = (date) => capital(fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }))
+const lastDay = (start) => shift(month(start, 1), -1)
+
+// A training can be made up later in the same week, so a month needs its first and last week whole.
+export const monthRange = (start) => [monday(start), shift(monday(lastDay(start)), 6)]
+
+// Whether the loaded periods hold every day from `from` to `to`.
+export function covers(periods, from, to) {
+  for (let day = from; day <= to;) {
+    const period = periods.find(([first, last]) => first <= day && day <= last)
+    if (!period) return false
+    day = shift(period[1], 1)
+  }
+  return true
+}
+
+// The same day in another month, or its last day when that month is shorter.
+export function sameDay(date, delta) {
+  const start = month(date, delta)
+  const wanted = shift(start, Number(date.slice(8)) - 1)
+  return month(wanted) === start ? wanted : lastDay(start)
+}
+
+const byDate = remembered((items) => {
+  const map = new Map()
+  for (const item of items) {
+    if (!map.has(item.date)) map.set(item.date, [])
+    map.get(item.date).push(item)
+  }
+  return map
+})
+
+// Every day of a month. `training` is
+//   done    trained, with a plan for this day or without one
+//   ahead   planned for today or later
+//   missed  planned, over, and no training covers it
+//   moved   planned, but done on another day of the same week, which is `movedTo`
+// or null for a day without a training. `food` is null when no meal was written down.
+export function monthDays(items, goals, start, today) {
+  // Nobody can say when a plan without a date began. Older weeks are then not held against it.
+  const plan = { ...goals, weekSince: goals.weekSince ?? monday(today) }
+  const all = trainingDays(items)
+  const moved = new Map()
+  const [from, to] = monthRange(start)
+  for (let week = from; week <= to; week = shift(week, 7)) {
+    const past = days(week, 7).filter((d) => d <= today)
+    for (const [day, on] of owed(plan, all, past).moved) moved.set(day, on)
+  }
+  return days(start, Number(lastDay(start).slice(8))).map((date) => {
+    const entries = byDate(items).get(date) ?? []
+    const of = (type) => entries.filter((e) => e.type === type)
+    const planned = plannedOn(plan, date)
+    const done = []
+    for (const { name } of of('workouts').filter(trained))
+      if (!done.some((x) => sameExercise(x, name))) done.push(name)
+    // Football has no exercises, the training itself is what gets ticked off.
+    const names = !planned
+      ? []
+      : planned.lifts.length
+        ? planned.lifts.map((l) => l.name)
+        : [planned.name]
+    const meals = of('meals')
+    const sum = (key) => total(meals, key)
+    return {
+      date,
+      training: all.has(date)
+        ? 'done'
+        : !planned
+          ? null
+          : date >= today
+            ? 'ahead'
+            : moved.has(date)
+              ? 'moved'
+              : 'missed',
+      movedTo: moved.get(date) ?? null,
+      plan: planned,
+      done,
+      left: names.filter((name) => !done.some((x) => sameExercise(x, name))),
+      food: meals.length
+        ? { kcal: sum('kcal'), protein: sum('protein'), fat: sum('fat'), carbs: sum('carbs') }
+        : null,
+      kg: of('weight').find((e) => e.kg != null)?.kg ?? null,
+      hours: of('sleep')[0]?.hours ?? null,
+      ml: of('water')[0]?.ml ?? null,
+      steps: of('steps')[0]?.count ?? null,
+      // A thing that is still to be done is a plan and not a record.
+      recorded: entries.some((e) => e.type !== 'tasks' || e.done),
+    }
+  })
+}
+
+// How much of a goal is reached, from 0 to 1. Null without a record or without a goal.
+export const reached = (day, goals, key) =>
+  day.food && goals[key] > 0 ? Math.min(1, day.food[key] / goals[key]) : null
+
+export function trainingText({ training, plan, movedTo, done }) {
+  if (training === 'done')
+    return `тренировка была, ${done.length} ${plural(done.length, 'упражнение', 'упражнения', 'упражнений')}`
+  if (training === 'ahead') return `по плану «${plan.name}»`
+  if (training === 'missed') return `по плану было «${plan.name}», отметки нет`
+  if (training === 'moved') return `тренировка «${plan.name}» из плана сделана ${fmt(movedTo)}`
+  return ''
+}
+
+// One day for a screen reader.
+export function sentence(day, goals, today) {
+  const { food } = day
+  const of = (key) =>
+    num(Math.round(food[key])) + (goals[key] > 0 ? ' из ' + num(Math.round(goals[key])) : '')
+  const parts = [
+    trainingText(day),
+    food && `калории ${of('kcal')}, белок ${of('protein')} г`,
+    !food && day.training !== 'done' && day.recorded && 'есть другие записи',
+    !day.recorded && !day.training && day.date <= today && 'записей нет',
+  ]
+  return [dayTitle(day.date), parts.filter(Boolean).join(', ')].filter(Boolean).join(': ')
+}
+
+// The month in one line. It counts only what was written down. An empty day is not a failure.
+export function monthLine(list, goals, types) {
+  const trainings = list.filter((day) => day.training === 'done').length
+  const fed = list.filter((day) => day.food)
+  const seesFood = types.includes('meals')
+  const missing = []
+  const parts = []
+  if (types.includes('workouts')) {
+    if (trainings)
+      parts.push(trainings + ' ' + plural(trainings, 'тренировка', 'тренировки', 'тренировок'))
+    else missing.push('тренировок')
+  }
+  if (seesFood && !fed.length) missing.push('записей о еде')
+  if (fed.length && seesFood) {
+    const enough = fed.filter((day) => goals.protein > 0 && day.food.protein >= goals.protein).length
+    const inDays = (n) => 'в ' + n + ' ' + plural(n, 'дне', 'днях', 'днях')
+    parts.push(
+      goals.protein > 0
+        ? `белок набран ${inDays(enough)} из ${fed.length} ${plural(fed.length, 'записанного', 'записанных', 'записанных')}`
+        : 'еда записана ' + inDays(fed.length),
+    )
+  }
+  if (missing.length) parts.push(joinNames(missing) + ' нет')
+  return capital(parts.join(', '))
+}

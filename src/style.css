@@ -515,18 +515,15 @@ main > h1 {
 .week b {
   font: 700 24px/24px var(--plate);
 }
-.week i,
-.month i {
+.week i {
   width: 16px;
   height: 4px;
   border-radius: 2px;
 }
-.week .trained i,
-.month .trained i {
+.week .trained i {
   background: var(--red);
 }
-.week .dot i,
-.month .dot i {
+.week .dot i {
   width: 4px;
   background: #a2a8b1;
 }
@@ -534,8 +531,7 @@ main > h1 {
   color: var(--ink);
   font-weight: 600;
 }
-.week [aria-pressed='true'],
-.month [aria-pressed='true'] {
+.week [aria-pressed='true'] {
   background: var(--card);
 }
 
@@ -788,41 +784,6 @@ main > h1 {
 }
 .worth p {
   margin-top: 4px;
-}
-
-/* Calendar */
-.month-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.month-head b::first-letter {
-  text-transform: uppercase;
-}
-.month {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  margin: 12px 0 16px;
-  text-align: center;
-}
-.month span {
-  font-size: 14px;
-  color: var(--mute);
-}
-.month button {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  height: 48px;
-  gap: 2px;
-}
-.month [aria-pressed='true'] {
-  background: var(--soft);
-  font-weight: 600;
-}
-.month .off {
-  color: #767b84;
 }
 
 /* Sheets. The dialog holds the overlays of a set screen, .inner scrolls. */

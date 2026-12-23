@@ -13,7 +13,7 @@ export const hours = (value) => {
   const minutes = Math.round(value * 60)
   return Math.floor(minutes / 60) + ' ч ' + (minutes % 60 ? (minutes % 60) + ' мин' : '')
 }
-const litres = (ml) => (ml / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
+export const litres = (ml) => (ml / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n))
 
 const ranges = [

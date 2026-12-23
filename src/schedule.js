@@ -226,24 +226,30 @@ export function weekPatch(goals, week, today) {
 export const plannedOn = (goals, date) =>
   goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
 
+// Which of the given days still owe their planned training. A training on a free day covers the
+// earliest missed one before it, `moved` tells on what date that one was made up.
+export function owed(goals, trained, dates) {
+  const due = dates.filter((d) => plannedOn(goals, d))
+  const left = due.filter((d) => !trained.has(d))
+  const moved = new Map()
+  for (const extra of dates.filter((d) => trained.has(d) && !due.includes(d))) {
+    const at = left.findIndex((d) => d < extra)
+    if (at >= 0) moved.set(left.splice(at, 1)[0], extra)
+  }
+  return { left, moved }
+}
+
 // What a day holds, which training of this week is still owed and when the next one comes.
 export function agenda(goals, items, date, today) {
   if (!plannedDays(goals).length) return null
-  const trained = trainingDays(items)
   const before = days(monday(date), 7).filter((d) => d < date && d >= (goals.weekSince ?? ''))
-  const due = before.filter((d) => plannedOn(goals, d))
-  const left = due.filter((d) => !trained.has(d))
-  // A training on a free day covers the earliest missed one before it.
-  for (const extra of before.filter((d) => trained.has(d) && !due.includes(d))) {
-    const at = left.findIndex((d) => d < extra)
-    if (at >= 0) left.splice(at, 1)
-  }
+  const { left } = owed(goals, trainingDays(items), before)
   const day = plannedOn(goals, date)
-  const owed = date === today && !day && left[0]
+  const late = date === today && !day && left[0]
   const ahead = days(shift(date, 1), 7).find((d) => plannedOn(goals, d))
   return {
     day,
-    missed: owed ? { date: owed, day: plannedOn(goals, owed) } : null,
+    missed: late ? { date: late, day: plannedOn(goals, late) } : null,
     next: ahead ? { date: ahead, day: plannedOn(goals, ahead) } : null,
   }
 }

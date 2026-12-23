@@ -325,9 +325,8 @@ dialog .stack > div > h3 {
   line-height: 20px;
 }
 
-/* Planned days in the strip and in the calendar */
-.week .planned i,
-.month .planned i {
+/* Planned days in the strip */
+.week .planned i {
   border: 1.5px solid var(--red);
 }
 
@@ -505,10 +504,6 @@ dialog .stack > div > h3 {
   grid-column: 1 / -1;
 }
 
-/* Six sections fit under the thumb only in the narrow font. */
-.top nav button {
-  font: 500 16px/16px var(--plate);
-}
 @media (max-width: 379px) {
   .date span {
     display: none;
@@ -532,7 +527,6 @@ dialog .stack > div > h3 {
 }
 @media (min-width: 760px) {
   .top nav button {
-    font: 400 16px/24px 'Onest Variable';
     padding: 0 12px;
   }
   .add-menu {

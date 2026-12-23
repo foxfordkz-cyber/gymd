@@ -80,6 +80,7 @@ export function sandbox() {
         { name: 'Куриное филе, сырое', price: 2700, grams: 1000, protein: 23, fat: 2, carbs: 0 },
       ],
       week: demoWeek(date),
+      weekSince: shift(date, -20),
       habits: [
         {
           id: crypto.randomUUID(),

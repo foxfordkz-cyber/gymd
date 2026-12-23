@@ -41,7 +41,7 @@ export function warmup(kg, bar = 20) {
 }
 
 // A saved plan without a single finished set is not a training day yet.
-const trained = (row) =>
+export const trained = (row) =>
   row.type === 'workouts' && (!Array.isArray(row.setsData) || completedSets(row).length > 0)
 
 export const trainingDays = remembered((items) => new Set(items.filter(trained).map((row) => row.date)))
