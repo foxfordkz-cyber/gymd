@@ -36,6 +36,8 @@ const plans = {
 const dialog = (page) => page.getByRole('dialog')
 
 test.beforeEach(async ({ page }) => {
+  // The demo diary depends on the day, so the clock stands still on a Wednesday.
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00'))
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
