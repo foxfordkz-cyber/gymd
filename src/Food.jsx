@@ -1,6 +1,6 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
-import { labels, macros, money, num, total } from './day'
+import { macros, money, num, total } from './day'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
@@ -64,7 +64,7 @@ export function Meals({ entries, own, edit }) {
   return (
     <section className="card meals">
       <div className="card-head">
-        <h2>{labels.meals}</h2>
+        <h2>Приёмы пищи</h2>
       </div>
       {!entries.length && (
         <p className="empty">

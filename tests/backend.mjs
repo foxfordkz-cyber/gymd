@@ -343,12 +343,14 @@ test('an export holds every record of its owner and nothing of anybody else', as
     await b.record('tasks', { name: 'Личное', done: true }),
   ]
   const { goals } = await b.call('goals', 'PUT', { kcal: 2100, goal: 'Сила' })
+  await b.call('water', 'PUT', { date: day, ml: 750 })
+  await a.call('water', 'PUT', { date: day, ml: 999 })
 
   const { exportedAt, profile, entries, ...rest } = await b.call('export')
   const time = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
   assert.match(exportedAt, time)
   assert.match(profile.created, time)
-  assert.deepEqual(rest, { app: 'gymd', goals })
+  assert.deepEqual(rest, { app: 'gymd', goals, water: [{ date: day, ml: 750 }] })
   assert.deepEqual({ ...profile, created: 0 }, { username: 'bob', name: 'Bob', created: 0 })
   for (const { created } of entries) assert.match(created, time)
   const byId = (x, y) => x.id.localeCompare(y.id)
@@ -427,7 +429,8 @@ test('prices, the budget and products are optional and private', async (t) => {
   assert.equal(goals.budget, 8000)
   assert.deepEqual(goals.foods, [curd])
   assert.deepEqual((await b.call('me')).goals, goals)
-  assert.deepEqual((await b.call('goals', 'PUT', {})).goals.foods, [])
+  assert.deepEqual((await b.call('goals', 'PUT', {})).goals.foods, [curd])
+  assert.deepEqual((await b.call('goals', 'PUT', { foods: [] })).goals.foods, [])
   for (const foods of [
     'curd',
     [null],
@@ -441,6 +444,83 @@ test('prices, the budget and products are optional and private', async (t) => {
   for (const budget of [0, -1, '8000']) await b.call('goals', 'PUT', { budget }, 400)
 })
 
+test('the week plan and weekly habits are kept, checked and changed part by part', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const legs = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
+  const week = [null, legs, null, { name: 'Футбол', lifts: [] }, null, null, null]
+  const habit = {
+    id: '6f1c0a52-8f0e-4c37-9d3b-0a1b2c3d4e5f',
+    name: 'Растяжка',
+    days: [3, 1, 1],
+    since: day,
+  }
+  await a.call('goals', 'PUT', { kcal: 2100, week, weekSince: day })
+  const { goals } = await a.call('goals', 'PUT', { habits: [habit] })
+  assert.deepEqual(goals.week, week)
+  assert.equal(goals.kcal, 2100)
+  assert.deepEqual(goals.habits, [{ ...habit, days: [1, 3] }])
+  assert.deepEqual((await a.call('me')).goals, goals)
+  // A tick keeps the link to its habit.
+  const tick = await a.record('tasks', { name: 'Растяжка', done: true, habit: habit.id })
+  assert.equal(tick.habit, habit.id)
+  const bad = (lift) => ({
+    week: [{ name: 'Ноги', lifts: [{ ...legs.lifts[0], ...lift }] }, ...Array(6).fill(null)],
+  })
+  for (const patch of [
+    { week: [legs] },
+    { week: 'legs' },
+    bad({ sets: 0 }),
+    bad({ sets: 21 }),
+    bad({ reps: 1.5 }),
+    bad({ name: '' }),
+    { week: [{ name: '', lifts: [] }, ...Array(6).fill(null)] },
+    { week: [{ name: 'Много', lifts: Array(16).fill(legs.lifts[0]) }, ...Array(6).fill(null)] },
+    { habits: [{ ...habit, days: [] }] },
+    { habits: [{ ...habit, days: [7] }] },
+    { habits: [{ ...habit, id: 'x' }] },
+    { habits: Array(21).fill(habit) },
+    { about: { sex: 'x' } },
+    null,
+    'week',
+  ])
+    await a.call('goals', 'PUT', patch, 400)
+  assert.deepEqual((await a.call('me')).goals, goals)
+  assert.equal((await a.call('goals', 'PUT', { week: null, weekSince: null })).goals.week, null)
+})
+
+test('water is one number per day and follows the access to meals', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('bob', (await a.call('invites', 'POST', {})).invite)
+  await b.call('water', 'PUT', { date: day, ml: 250 })
+  await b.call('water', 'PUT', { date: day, ml: 500 })
+  const drunk = (r) => r.entries.filter((e) => e.type === 'water').map((e) => e.ml)
+  const range = 'history?from=' + day + '&to=' + day
+  assert.deepEqual(drunk(await b.call(range)), [500])
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['sleep'] })
+  assert.deepEqual(drunk(await a.call(range + '&owner=' + b.id)), [])
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  assert.deepEqual(drunk(await a.call(range + '&owner=' + b.id)), [500])
+  assert.deepEqual(drunk(await a.call(range)), [])
+  for (const ml of [-1, 20001, '250', null, 1.5]) await b.call('water', 'PUT', { date: day, ml }, 400)
+})
+
+test('weight and measurements of one day are added to each other', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const first = await a.record('weight', { kg: 74.5 })
+  const both = await a.record('weight', { waist: 80, arm: 34.5 })
+  assert.equal(both.id, first.id)
+  assert.deepEqual([both.kg, both.waist, both.arm], [74.5, 80, 34.5])
+  await a.call('entries', 'POST', { type: 'weight', date: day }, 400)
+  await a.call('entries', 'POST', { type: 'weight', date: day, waist: -1 }, 400)
+})
+
 test('validation rejects invalid dates, malformed goals and out of range entries', async (t) => {
   const { client } = fixture(t)
   const a = client()
@@ -450,7 +530,7 @@ test('validation rejects invalid dates, malformed goals and out of range entries
   await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
   await a.call('goals', 'PUT', { weight: -1 }, 400)
   for (const perWeek of [0, 8, 2.5, '3']) await a.call('goals', 'PUT', { perWeek }, 400)
-  await a.call('goals', 'PUT', { goal: 'a'.repeat(16500) }, 413)
+  await a.call('goals', 'PUT', { goal: 'a'.repeat(66000) }, 413)
   await a.call('goals', 'PUT', [1], 400)
   for (const data of [
     { type: 'tasks', name: 'task', done: 1 },

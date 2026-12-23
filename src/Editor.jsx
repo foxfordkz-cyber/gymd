@@ -7,7 +7,9 @@ import {
   mealPrice,
   mealRequest,
   mealTotals,
+  measures,
 } from './nutrition.js'
+import { DayKeys } from './WeekPlan'
 import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
@@ -380,6 +382,10 @@ export default function Editor({
   connect,
   photoFirst = false,
   photoFile = null,
+  // Opens the tape measurements at once.
+  tape = false,
+  // The weekly habit being changed.
+  habit = null,
 }) {
   const isMeal = type === 'meals'
   const [mode, setMode] = useState(photoFirst && !initial ? 'photo' : 'manual')
@@ -397,7 +403,10 @@ export default function Editor({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const choices = isMeal ? frequentMeals(recent) : []
-  const editing = !!initial?.id
+  const editing = !!initial?.id || !!habit
+  // Weekdays on which the thing to do comes back. None means only this day.
+  const [repeat, setRepeat] = useState(habit?.days ?? [])
+  const [open] = useState(tape || Object.keys(measures).some((key) => initial?.[key] != null))
 
   function update(key, value) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -445,8 +454,9 @@ export default function Editor({
     setError('')
     try {
       const entry = makeEntry(type, date, values, basis)
+      if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
       setBusy('save')
-      await onSave(entry)
+      await onSave(entry, repeat)
     } catch (err) {
       setError(err.message || 'Запись не сохранилась. Попробуйте ещё раз.')
     } finally {
@@ -541,15 +551,28 @@ export default function Editor({
         )}
         {type === 'tasks' && (
           <>
-            {field('name', 'Задача', { placeholder: 'Записаться на тренировку' })}
-            <label className="ge-check">
-              <input
-                type="checkbox"
-                checked={!!values.done}
-                onChange={(e) => update('done', e.target.checked)}
-              />
-              Выполнено
-            </label>
+            {field('name', 'Что сделать', { placeholder: 'Растяжка 10 минут' })}
+            {!initial?.id && (
+              <div className="ge-label">
+                Повторять каждую неделю
+                <DayKeys label="Повторять по дням" chosen={repeat} change={setRepeat} />
+                <span className="ge-help">
+                  {repeat.length
+                    ? 'Появится в выбранные дни.'
+                    : 'Без дней недели дело будет только на эту дату.'}
+                </span>
+              </div>
+            )}
+            {!repeat.length && !habit && (
+              <label className="ge-check">
+                <input
+                  type="checkbox"
+                  checked={!!values.done}
+                  onChange={(e) => update('done', e.target.checked)}
+                />
+                Выполнено
+              </label>
+            )}
           </>
         )}
         {type === 'workouts' && (
@@ -585,7 +608,20 @@ export default function Editor({
             <p className="ge-help">Записывайте общую длительность сна на дату пробуждения.</p>
           </>
         )}
-        {type === 'weight' && field('kg', 'Вес, кг', { placeholder: 'Например, 68,5' })}
+        {type === 'weight' && (
+          <>
+            {field('kg', 'Вес, кг', { placeholder: 'Например, 68,5' })}
+            <details className="ge-details" open={open}>
+              <summary>Замеры, см</summary>
+              <div className="ge-details-body ge-tape">
+                {Object.entries(measures).map(([key, label]) => (
+                  <React.Fragment key={key}>{field(key, label)}</React.Fragment>
+                ))}
+                <p className="ge-help">Заполни только то, что измерил. Вес можно не указывать.</p>
+              </div>
+            </details>
+          </>
+        )}
         {error && (
           <p className="ge-error" role="alert">
             {error}

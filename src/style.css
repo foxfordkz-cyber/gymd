@@ -890,6 +890,7 @@ dialog.full .inner {
   z-index: 9;
   left: 50%;
   bottom: calc(88px + env(safe-area-inset-bottom));
+  width: max-content;
   max-width: calc(100% - 40px);
   padding: 12px 20px;
   border-radius: 14px;

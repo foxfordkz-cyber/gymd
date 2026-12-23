@@ -14,7 +14,23 @@ const Thumb = ({ item }) => (
 )
 
 // Exercises of one day: what is written down and what is still planned.
-export function Session({ entries, own, edit, queue = [], start, add, finish, drop, offer, repeat }) {
+// `offer` is a training to start with one tap, `aim` tells the planned sets of an exercise. On a
+// day that has not come yet the plan can only be read, `replan` opens it for changes.
+export function Session({
+  entries,
+  own,
+  edit,
+  queue = [],
+  aim,
+  start,
+  add,
+  finish,
+  drop,
+  offer,
+  restore,
+  resting,
+  replan,
+}) {
   const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
   const open = entries.find((e) => e.setsData?.some((s) => !s.done))
   const next = open?.name ?? left[0]
@@ -22,25 +38,32 @@ export function Session({ entries, own, edit, queue = [], start, add, finish, dr
   if (own && offer && !entries.length && !left.length)
     return (
       <section className="card offer">
-        <small>Тренировка от {fmt(offer.date)}</small>
-        <h2>{offer.names.join(', ')}</h2>
-        <span className="strip">
-          {offer.names
-            .map(findExercise)
-            .filter(Boolean)
-            .slice(0, 5)
-            .map((item) => (
-              <Figure key={item.id} item={item} still />
-            ))}
-        </span>
+        <small>{offer.note}</small>
+        <h2>{offer.title ?? offer.names.join(', ')}</h2>
+        {offer.names.some(findExercise) && (
+          <span className="strip">
+            {offer.names
+              .map(findExercise)
+              .filter(Boolean)
+              .slice(0, 5)
+              .map((item) => (
+                <Figure key={item.id} item={item} still />
+              ))}
+          </span>
+        )}
         <div className="session-keys">
-          <button className="primary" onClick={() => repeat(offer.names)}>
-            Повторить тренировку
+          <button className="primary" onClick={offer.start}>
+            {offer.action}
             <ArrowRight />
           </button>
           <button className="secondary" onClick={add}>
             Выбрать другое
           </button>
+          {offer.skip && (
+            <button className="secondary" onClick={offer.skip}>
+              Не сегодня
+            </button>
+          )}
         </div>
       </section>
     )
@@ -48,7 +71,11 @@ export function Session({ entries, own, edit, queue = [], start, add, finish, dr
     <section className="card session">
       {!entries.length && !left.length && (
         <p className="empty">
-          {own ? 'Выбери упражнение и отмечай каждый подход.' : 'Записей за этот день нет.'}
+          {!own
+            ? 'Записей за этот день нет.'
+            : resting
+              ? 'По плану недели сегодня без тренировки.'
+              : 'Выбери упражнение и отмечай каждый подход.'}
         </p>
       )}
       {entries.map((e) => {
@@ -87,22 +114,37 @@ export function Session({ entries, own, edit, queue = [], start, add, finish, dr
       {own &&
         left.map((name) => (
           <div key={name} className="session-line planned">
-            <button className="go" onClick={() => start(name)}>
+            <button className="go" disabled={!!replan} onClick={() => start(name)}>
               <Thumb item={findExercise(name)} />
               <span>
                 <b>{name}</b>
+                {aim?.(name) && (
+                  <small>
+                    {aim(name).sets} {plural(aim(name).sets, 'подход', 'подхода', 'подходов')} по{' '}
+                    {aim(name).reps}
+                  </small>
+                )}
               </span>
             </button>
-            <button
-              className="icon"
-              aria-label={'Убрать из тренировки · ' + name}
-              onClick={() => drop(name)}
-            >
-              <X />
-            </button>
+            {!replan && (
+              <button
+                className="icon"
+                aria-label={'Убрать из тренировки · ' + name}
+                onClick={() => drop(name)}
+              >
+                <X />
+              </button>
+            )}
           </div>
         ))}
-      {own && (
+      {own && replan && left.length > 0 && (
+        <div className="session-keys">
+          <button className="secondary" onClick={replan}>
+            Изменить этот день
+          </button>
+        </div>
+      )}
+      {own && !(replan && left.length > 0) && (
         <div className="session-keys">
           {next && (
             <button className="primary" onClick={() => (open ? edit(open) : start(next))}>
@@ -111,7 +153,12 @@ export function Session({ entries, own, edit, queue = [], start, add, finish, dr
               <ArrowRight />
             </button>
           )}
-          <button className={next ? 'secondary' : 'primary'} onClick={add}>
+          {restore && !entries.length && !left.length && (
+            <button className="primary" onClick={restore}>
+              Вернуть план дня
+            </button>
+          )}
+          <button className={next || resting || restore ? 'secondary' : 'primary'} onClick={add}>
             <Plus />
             {entries.length || left.length ? 'Упражнение' : 'Начать тренировку'}
           </button>
@@ -312,7 +359,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
           const prior = targets(items, date, name, 1)[0].prior
           return (
             <div key={name} className="line">
-              {item ? (
+              {item && teach ? (
                 <button
                   className="thumb-key"
                   aria-label={'Техника · ' + name}
@@ -321,7 +368,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
                   <Thumb item={item} />
                 </button>
               ) : (
-                <Thumb />
+                <Thumb item={item} />
               )}
               <button className="go" onClick={() => start(name)}>
                 <span>

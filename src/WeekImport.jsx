@@ -1,0 +1,375 @@
+import React, { useRef, useState } from 'react'
+import {
+  CalendarCheck,
+  Check,
+  ChevronLeft,
+  ClipboardPaste,
+  Copy,
+  Dumbbell,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import Figure from './Figure'
+import { ErrorMsg } from './Tools'
+import { DayKeys, firstChoice } from './WeekPlan'
+import { findExercise } from './catalog'
+import { num } from './day'
+import { plural } from './gym'
+import { dayList, plannedDays } from './schedule'
+import { askWeek, readWeek, spread, weekFrom } from './weekText'
+
+const Tick = ({ on, change, children }) => (
+  <button type="button" className="option" role="checkbox" aria-checked={on} onClick={() => change(!on)}>
+    <span>{on && <Check />}</span>
+    <div>{children}</div>
+  </button>
+)
+
+// What was understood. Every training can go to any weekday before it is saved.
+function Preview({ goals, found, today, save, back, again }) {
+  const [rows, setRows] = useState(() => spread(found.days, goals)),
+    [things, pickThings] = useState(found.things),
+    [withNorm, takeNorm] = useState(true),
+    [keep, setKeep] = useState(false),
+    [error, err] = useState(''),
+    [busy, lock] = useState(false)
+  const { norm, skipped = [], note } = found
+  const change = (i, values) => setRows(rows.map((r, j) => (i === j ? { ...r, ...values } : r)))
+  // One weekday holds one training, so a chosen day leaves the training that had it.
+  const move = (i, chosen) =>
+    setRows(
+      rows.map((r, j) =>
+        i === j ? { ...r, days: chosen } : { ...r, days: r.days.filter((d) => !chosen.includes(d)) },
+      ),
+    )
+  const used = rows.flatMap((r) => r.days)
+  const others = plannedDays(goals).filter((d) => !used.includes(d))
+  const nameless = rows.some((r) => r.days.length && !r.name.trim())
+  async function submit() {
+    lock(true)
+    err('')
+    try {
+      const chosen = {
+        days: rows.map((r) => ({ ...r, name: r.name.trim() })),
+        things,
+        norm: withNorm ? norm : null,
+      }
+      await save(weekFrom(goals, chosen, keep && others.length > 0, today, () => crypto.randomUUID()))
+    } catch (e) {
+      err(e.message)
+      lock(false)
+    }
+  }
+  return (
+    <div className="stack week-import">
+      <button type="button" className="back" onClick={back}>
+        <ChevronLeft />
+        Другой текст
+      </button>
+      {note && <div className="tip">{note}</div>}
+      <p>Поставь тренировки на любые дни. Подходы и порядок потом меняются в плане.</p>
+      {rows.map((row, i) => (
+        <section className="card import-day" key={i}>
+          <input
+            aria-label={'Название тренировки ' + (i + 1)}
+            maxLength={40}
+            autoComplete="off"
+            value={row.name}
+            onChange={(e) => change(i, { name: e.target.value })}
+          />
+          <DayKeys
+            label={'Дни для тренировки ' + (i + 1)}
+            chosen={row.days}
+            change={(chosen) => move(i, chosen)}
+          />
+          {!row.days.length && <p>Без дня тренировка в план не попадёт.</p>}
+          <ul>
+            {row.lifts.map((lift) => {
+              const item = findExercise(lift.name)
+              return (
+                <li key={lift.name}>
+                  <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
+                  <span>{lift.name}</span>
+                  <b>
+                    {lift.sets} × {lift.reps}
+                    {item?.id === 'plank' && ' сек'}
+                  </b>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={'Убрать · ' + lift.name}
+                    onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
+                  >
+                    <X />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {!row.lifts.length && <p>Занятие без упражнений.</p>}
+        </section>
+      ))}
+      {(found.things.length > 0 || norm || others.length > 0) && (
+        <section className="card options">
+          {found.things.map((thing) => (
+            <Tick
+              key={thing.name}
+              on={things.includes(thing)}
+              change={(on) => pickThings(on ? [...things, thing] : things.filter((t) => t !== thing))}
+            >
+              {thing.name}
+              <small>Дело, {dayList(thing.days)}</small>
+            </Tick>
+          ))}
+          {norm && (
+            <Tick on={withNorm} change={takeNorm}>
+              Норма {num(norm.kcal)} ккал
+              <small>
+                {[
+                  norm.protein && `белки ${norm.protein}`,
+                  norm.fat && `жиры ${norm.fat}`,
+                  norm.carbs && `углеводы ${norm.carbs}`,
+                ]
+                  .filter(Boolean)
+                  .join(', ') || 'БЖУ останутся прежними'}
+              </small>
+            </Tick>
+          )}
+          {others.length > 0 && (
+            <Tick on={keep} change={setKeep}>
+              Оставить старые тренировки
+              <small>{others.map((d) => `${dayList([d])} ${goals.week[d].name}`).join(', ')}</small>
+            </Tick>
+          )}
+        </section>
+      )}
+      {skipped.length > 0 && (
+        <details className="card fold">
+          <summary>Не разобрал строк: {skipped.length}</summary>
+          <ul className="skipped">
+            {skipped.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {again}
+      <ErrorMsg value={error} />
+      <div className="lift-save">
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || !used.length || nameless}
+          onClick={submit}
+        >
+          <CalendarCheck />
+          {nameless
+            ? 'Назови тренировку'
+            : used.length
+              ? `Поставить в неделю · ${used.length} ${plural(used.length, 'день', 'дня', 'дней')}`
+              : 'Выбери хотя бы один день'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// A plan from any AI: the request with everything the diary knows goes out, the answer comes back.
+export default function WeekImport({ goals, items, today, api, configured, initial, save }) {
+  const read = (text) => {
+    const found = readWeek(text)
+    return found.days.length ? found : null
+  }
+  const [text, input] = useState(initial ?? ''),
+    [found, show] = useState(() => (initial ? read(initial) : null)),
+    [choice, choose] = useState(() => firstChoice(goals)),
+    [wish, want] = useState(''),
+    [copied, mark] = useState(false),
+    [error, err] = useState(''),
+    [busy, lock] = useState('')
+  const field = useRef(null)
+  const request = askWeek({ goals, items, date: today, ...choice, wish })
+  const pick = (values) => {
+    choose({ ...choice, ...values })
+    mark(false)
+  }
+  function take(value) {
+    input(value)
+    err('')
+    const plan = read(value)
+    if (plan) show(plan)
+    else err('Не нашёл здесь тренировок. Нужны строки вроде «Вторник: Ноги» и «Приседания 3x8».')
+  }
+  async function copy() {
+    err('')
+    try {
+      await navigator.clipboard.writeText(request)
+      mark(true)
+    } catch {
+      err('Браузер не дал скопировать. Открой «Что в запросе» и скопируй текст оттуда.')
+    }
+  }
+  async function paste() {
+    try {
+      const value = await navigator.clipboard.readText()
+      if (value.trim()) take(value)
+      else err('Буфер пуст. Сначала скопируй ответ своей ИИ.')
+    } catch {
+      err('Браузер не дал прочитать буфер. Вставь ответ в поле.')
+      field.current?.focus()
+    }
+  }
+  // `source` is a ready plan to read or a wish to make one from.
+  async function askClaude(source, kind) {
+    lock(kind)
+    err('')
+    try {
+      const { days, place } = choice
+      const answer = await api('ai', {
+        mode: 'week',
+        date: today,
+        text: source.slice(0, 6000),
+        days,
+        place,
+      })
+      if (!answer.days.length)
+        throw Error(answer.note || 'План не получился. Опиши подробнее, чего хочешь.')
+      show({ ...answer, norm: readWeek(source).norm, claude: true })
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock('')
+    }
+  }
+  if (found)
+    return (
+      <Preview
+        key={found.claude ? 'claude' : 'text'}
+        goals={goals}
+        found={found}
+        today={today}
+        save={save}
+        back={() => {
+          show(null)
+          err('')
+        }}
+        again={
+          configured && !found.claude && found.skipped.length > 0 ? (
+            <>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!!busy}
+                onClick={() => askClaude(text, 'text')}
+              >
+                <Sparkles />
+                {busy ? 'Разбираю…' : 'Разобрать через Claude'}
+              </button>
+              <ErrorMsg value={error} />
+            </>
+          ) : null
+        }
+      />
+    )
+  return (
+    <div className="stack week-import">
+      <section className="card import-step">
+        <h3>1. Попроси план</h3>
+        <DayKeys label="Дни тренировок" chosen={choice.days} change={(days) => pick({ days })} />
+        <div className="tabs" role="group" aria-label="Где тренируешься">
+          {[
+            ['gym', 'В зале'],
+            ['home', 'Дома'],
+          ].map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={choice.place === id}
+              onClick={() => pick({ place: id })}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <label>
+          Пожелания, если есть
+          <textarea
+            rows={2}
+            maxLength={600}
+            value={wish}
+            placeholder="Упор на грудь, до часа, колено не нагружать"
+            onChange={(e) => {
+              want(e.target.value)
+              mark(false)
+            }}
+          />
+        </label>
+        {configured && (
+          <button
+            type="button"
+            className="primary"
+            disabled={!!busy || !choice.days.length}
+            onClick={() => askClaude(wish, 'wish')}
+          >
+            <Sparkles />
+            {busy === 'wish' ? 'Составляю, это до минуты…' : 'Составить через Claude здесь'}
+          </button>
+        )}
+        <button type="button" className={configured ? 'secondary' : 'primary'} onClick={copy}>
+          {copied ? <Check /> : <Copy />}
+          {copied ? 'Скопировано' : 'Скопировать запрос для ИИ'}
+        </button>
+        <div role="status">
+          {copied && <p>Вставь его в ChatGPT, Claude, Gemini или другую ИИ. Потом скопируй ответ.</p>}
+        </div>
+        <details className="fold request">
+          <summary>Что в запросе</summary>
+          <p>Твои данные из дневника. Они уйдут, только если ты сам вставишь этот текст.</p>
+          <pre tabIndex={0}>{request}</pre>
+        </details>
+      </section>
+      <section className="card import-step">
+        <h3>2. Вставь ответ</h3>
+        <button type="button" className="secondary" onClick={paste}>
+          <ClipboardPaste />
+          Вставить из буфера
+        </button>
+        <label>
+          Или любой план текстом
+          <textarea
+            ref={field}
+            rows={5}
+            maxLength={20000}
+            value={text}
+            placeholder={'Вторник: Ноги\nПриседания 3x8\nЖим ногами 3x12'}
+            onChange={(e) => input(e.target.value)}
+            onPaste={(e) => {
+              // A whole plan pasted into the empty field is read at once.
+              const value = e.clipboardData.getData('text/plain')
+              if (text.trim() || !read(value)) return
+              e.preventDefault()
+              take(value)
+            }}
+          />
+        </label>
+        <ErrorMsg value={error} />
+        {text.trim() && (
+          <button type="button" className="primary" disabled={!!busy} onClick={() => take(text)}>
+            Разобрать план
+          </button>
+        )}
+        {configured && text.trim() && error && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={!!busy}
+            onClick={() => askClaude(text, 'text')}
+          >
+            <Sparkles />
+            {busy === 'text' ? 'Разбираю…' : 'Разобрать через Claude'}
+          </button>
+        )}
+      </section>
+    </div>
+  )
+}

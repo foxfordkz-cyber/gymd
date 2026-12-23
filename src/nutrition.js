@@ -16,6 +16,16 @@ export function number(input, label, min, max, { optional = false, integer = fal
   return n
 }
 
+// Tape measurements in centimetres.
+export const measures = {
+  waist: 'Талия',
+  chest: 'Грудь',
+  hips: 'Бёдра',
+  arm: 'Рука',
+  leg: 'Нога',
+  neck: 'Шея',
+}
+
 export function energy(protein, fat, carbs) {
   return round(4 * protein + 9 * fat + 4 * carbs)
 }
@@ -75,7 +85,15 @@ export function mealPrice(v, basis = 0) {
 
 export function makeEntry(type, date, v, basis = 0) {
   const entry = { type, date }
-  if (type === 'weight') return { ...entry, kg: number(v.kg, 'Вес', 0.001, 1000) }
+  if (type === 'weight') {
+    for (const [key, label] of Object.entries(measures)) {
+      const cm = number(v[key], label, 0.001, 400, { optional: true })
+      if (cm !== null) entry[key] = cm
+    }
+    // The tape measure alone is enough for a record.
+    const kg = number(v.kg, 'Вес', 0.001, 1000, { optional: Object.keys(entry).length > 2 })
+    return kg === null ? entry : { ...entry, kg }
+  }
   if (type === 'sleep') {
     const h = number(v.h, 'Часы', 0, 24, { integer: true, optional: true }) ?? 0
     const m = number(v.m, 'Минуты', 0, 59, { integer: true, optional: true }) ?? 0

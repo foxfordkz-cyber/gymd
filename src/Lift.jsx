@@ -100,12 +100,13 @@ export function Lift({
   guard,
   rest,
   following,
+  aim,
   next: another,
 }) {
   const [rows, setRows] = useState(() =>
     initial
       ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: display(s.reps) }))
-      : Array.from({ length: 3 }, fresh),
+      : Array.from({ length: aim?.sets ?? 3 }, fresh),
   )
   const [record, remember] = useState(initial),
     [error, err] = useState(''),
@@ -135,13 +136,13 @@ export function Lift({
     return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i))
   }, [rows, items, date, name])
 
-  // An empty field stands for the target, or for the set before it.
+  // An empty field stands for the target, for the set before it or for the plan of the week.
   const planned = []
   rows.forEach((row, i) => {
     const hint = guide[i].suggestion ?? planned[i - 1]
     planned.push({
       kg: row.kg !== '' ? row.kg : display(hint?.kg),
-      reps: row.reps !== '' ? row.reps : display(hint?.reps),
+      reps: row.reps !== '' ? row.reps : display(hint?.reps || aim?.reps),
     })
   })
   const active = current < 0 ? rows.length - 1 : current
@@ -439,6 +440,8 @@ export function Lift({
         </div>
       </fieldset>
       <p className="lift-note">
+        {aim &&
+          `По плану ${aim.sets} ${plural(aim.sets, 'подход', 'подхода', 'подходов')} по ${aim.reps}. `}
         {guide.some((g) => g.prior)
           ? 'Серые цифры записываются сами. Сделал иначе, впиши свои.' +
             (canStep ? ' Стрелка предлагает ещё один повтор, если прошлые два раза было легко.' : '')

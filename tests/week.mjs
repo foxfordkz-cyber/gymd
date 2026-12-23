@@ -1,0 +1,283 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { days } from '../src/day.js'
+import { norm } from '../src/norms.js'
+import {
+  agenda,
+  aimOf,
+  assign,
+  balance,
+  dayList,
+  habitKey,
+  habitsOn,
+  plannedDays,
+  routines,
+  suggest,
+  weekPatch,
+} from '../src/schedule.js'
+import { askWeek, readWeek, spread, weekFrom } from '../src/weekText.js'
+
+// 2026-12-21 is a Monday.
+const monday = '2026-12-21'
+const routine = (id) => routines.find((r) => r.id === id)
+const done = (date, name = 'Приседания') => ({
+  type: 'workouts',
+  date,
+  name,
+  setsData: [{ kg: 60, reps: 8, done: true }],
+})
+const short = (found) =>
+  found.days.map((d) => [d.days.join('+'), d.name, d.lifts.map((l) => `${l.name} ${l.sets}×${l.reps}`)])
+
+test('a program lands on the chosen weekdays, whatever they are', () => {
+  const week = assign(routine('full'), [5, 1, 3])
+  assert.deepEqual(plannedDays({ week }), [1, 3, 5])
+  assert.deepEqual(
+    [1, 3, 5].map((d) => week[d].name),
+    ['Всё тело А', 'Всё тело Б', 'Всё тело В'],
+  )
+  assert.equal(assign(routine('split'), [0, 1, 2, 3, 4, 5, 6]).filter(Boolean).length, 7)
+  assert.deepEqual(
+    [1, 3, 4, 5, 6, 7].map((n) => suggest('gym', n).id),
+    ['full', 'full', 'split', 'split', 'ppl', 'ppl'],
+  )
+  assert.equal(suggest('home', 6).id, 'home')
+  assert.equal(dayList([1, 3, 5]), 'вт, чт, сб')
+  assert.equal(dayList([0, 1, 2, 3, 4, 5, 6]), 'каждый день')
+})
+
+test('a missed training is offered once and a free day can cover it', () => {
+  const goals = { week: assign(routine('full'), [1, 3, 5]), weekSince: monday }
+  const [, tue, wed, thu, fri] = days(monday, 7)
+  assert.equal(agenda({}, [], tue, tue), null)
+  assert.equal(agenda(goals, [], tue, tue).day.name, 'Всё тело А')
+  assert.equal(agenda(goals, [], tue, tue).missed, null)
+  assert.equal(agenda(goals, [], wed, wed).missed.date, tue)
+  assert.equal(agenda(goals, [], wed, wed).next.date, thu)
+  assert.equal(agenda(goals, [done(tue)], wed, wed).missed, null)
+  // Nothing is owed on a training day, the plan of that day comes first.
+  assert.equal(agenda(goals, [], thu, thu).missed, null)
+  assert.equal(agenda(goals, [done(wed), done(thu)], fri, fri).missed, null)
+  // A plan made on Wednesday does not blame for Tuesday.
+  assert.equal(agenda({ ...goals, weekSince: wed }, [], wed, wed).missed, null)
+})
+
+test('a new week counts from today only if its days have moved', () => {
+  const old = { week: assign(routine('full'), [1, 3, 5]), weekSince: monday }
+  assert.equal(weekPatch(old, assign(routine('home'), [1, 3, 5]), '2026-12-23').weekSince, monday)
+  const moved = weekPatch(old, assign(routine('full'), [0, 2]), '2026-12-23')
+  assert.equal(moved.weekSince, '2026-12-23')
+  assert.equal(moved.perWeek, 2)
+  assert.deepEqual(weekPatch(old, Array(7).fill(null), monday), { week: null, weekSince: null })
+})
+
+test('the plan gives sets for an exercise and shows what the week leaves out', () => {
+  const goals = { week: assign(routine('home'), [0, 3]), weekSince: monday }
+  assert.deepEqual(
+    aimOf(goals, monday, (n) => n === 'Отжимания'),
+    { name: 'Отжимания', sets: 4, reps: 10 },
+  )
+  assert.equal(
+    aimOf(goals, monday, (n) => n === 'Становая тяга'),
+    null,
+  )
+  const { muscles, rows } = balance(goals.week)
+  assert.equal(muscles.chest, 'main')
+  assert.equal(rows.find((r) => r.id === 'chest').sets, 4)
+  assert.equal(rows.find((r) => r.id === 'abs').sets, 6)
+})
+
+test('a weekly habit appears on its days until it is ticked', () => {
+  const id = '6f1c0a52-8f0e-4c37-9d3b-0a1b2c3d4e5f'
+  const habits = [{ id, name: 'Растяжка', days: [1, 3], since: '2026-12-22' }]
+  assert.equal(habitsOn(habits, [], '2026-12-22').length, 1)
+  assert.equal(habitsOn(habits, [], '2026-12-23').length, 0)
+  assert.equal(habitsOn(habits, [], '2026-12-17').length, 0)
+  assert.equal(habitsOn(habits, [{ habit: id }], '2026-12-22').length, 0)
+  const key = habitKey(id, '2026-12-22')
+  assert.match(key, /^[a-f0-9-]{36}$/)
+  assert.notEqual(key, habitKey(id, '2026-12-24'))
+})
+
+test('the daily norm is counted for adults and never cuts food for a thin person', () => {
+  const man = { sex: 'm', age: 21, height: 180, kg: 75, trainings: 3 }
+  const gain = norm({ ...man, aim: 'gain' }),
+    keep = norm({ ...man, aim: 'keep' }),
+    lose = norm({ ...man, aim: 'lose' })
+  assert.ok(lose.kcal < keep.kcal && keep.kcal < gain.kcal)
+  for (const n of [gain, keep, lose])
+    assert.ok(Math.abs(4 * n.protein + 9 * n.fat + 4 * n.carbs - n.kcal) < 25)
+  const thin = norm({ ...man, kg: 55, aim: 'lose' })
+  assert.equal(thin.thin, true)
+  assert.equal(thin.kcal, thin.keep)
+  assert.equal(norm({ ...man, age: 16, aim: 'lose' }).reason, 'young')
+  assert.equal(norm({ sex: 'm', aim: 'keep' }).reason, 'empty')
+})
+
+test('a plan from a chat is read with its days, sets and extra things', () => {
+  const found = readWeek(`Вот твой план на неделю! 💪
+
+### **Вторник — Ноги и ягодицы** 🍑
+1. **Приседания со штангой** — 4×8–10 (отдых 2 мин)
+2. Румынская тяга: 3 подхода по 10-12 повторений
+3. *Жим ногами* 3x12
+4. Планка — 3×40 сек
+- Кардио 20 минут
+
+### Четверг: Верх
+• Жим лёжа 60 кг 4х8
+• Подтягивания — 3 × максимум
+Растяжка 10 минут
+
+**Среда** — отдых
+
+### Суббота (всё тело)
+Bench press 3x8
+Lat pulldown – 3 sets of 12 reps
+Растяжка 10 минут
+
+Питание: 2 600 ккал, белки 140 г, жиры 80 г, углеводы 330 г
+Если что-то болит, пропусти упражнение.`)
+  assert.deepEqual(short(found), [
+    [
+      '1',
+      'Ноги и ягодицы',
+      ['Приседания со штангой 4×8', 'Румынская тяга 3×10', 'Жим ногами 3×12', 'Планка 3×40'],
+    ],
+    ['3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×10']],
+    ['5', 'Всё тело', ['Жим лёжа 3×8', 'Тяга верхнего блока 3×12']],
+  ])
+  assert.deepEqual(found.things, [
+    { name: 'Кардио 20 минут', days: [1] },
+    { name: 'Растяжка 10 минут', days: [3, 5] },
+  ])
+  assert.deepEqual(found.norm, { kcal: 2600, protein: 140, fat: 80, carbs: 330 })
+  assert.deepEqual(found.skipped, ['Если что-то болит, пропусти упражнение.'])
+})
+
+test('tables, English and one-line plans are read too', () => {
+  const cases = [
+    [
+      '| День | Упражнение | Подходы | Повторы |\n|---|---|:-:|---|\n| Пн | Жим лёжа | 4 | 8-10 |\n| | Приседания | 5 | 5 |\n| Пт | Становая тяга | 3 | 5 |',
+      [
+        ['0', 'Грудь, ноги и ягодицы', ['Жим лёжа 4×8', 'Приседания 5×5']],
+        ['4', null, ['Становая тяга 3×5']],
+      ],
+    ],
+    [
+      'День\tГруппа\tУпражнения\nВт\tНоги\tПриседания 4x8, Выпады 3x12\nЧт\tВерх\tЖим лёжа 4x8<br>Подтягивания 3x6',
+      [
+        ['1', 'Ноги', ['Приседания 4×8', 'Выпады 3×12']],
+        ['3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×6']],
+      ],
+    ],
+    [
+      'Tuesday: Legs\nSquat 3x8\nThursday (Upper)\n1) Overhead press — 3 x 8-10 reps\nSaturday - Rest',
+      [
+        ['1', 'Legs', ['Приседания 3×8']],
+        ['3', 'Upper', ['Жим стоя 3×8']],
+      ],
+    ],
+    [
+      'Пн/Чт: Верх. Жим лёжа 4x8, подтягивания 3x6\nВторник и пятница - Низ: присед 80х5х5; выпады 3x12\nСреда: Бассейн',
+      [
+        ['0+3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×6']],
+        ['1+4', 'Низ', ['Присед 5×5', 'Выпады 3×12']],
+        ['2', 'Бассейн', []],
+      ],
+    ],
+    [
+      'Вторник, 18:00 — Ноги\nПриседания: 4 подхода, 8 повторений, 60 кг\nВыпады — 3 подхода\nПланка: 3 подхода по 1 минуте',
+      [['1', 'Ноги', ['Приседания 4×8', 'Выпады 3×10', 'Планка 3×60']]],
+    ],
+    ['Пн: Ноги\nA1. Присед 5x5x80\nA2) Выпады 20х10х3', [['0', 'Ноги', ['Присед 5×5', 'Выпады 3×10']]]],
+    // "Вс" is Sunday, "Всё" is not.
+    ['Понедельник\nВсё тело: приседания 3x8', [['0', 'Всё тело', ['Приседания 3×8']]]],
+    ['Пн\nПриседания 3x8\nНеделя 2\nПн\nВыпады 5x5', [['0', null, ['Приседания 3×8']]]],
+  ]
+  for (const [text, expected] of cases)
+    assert.deepEqual(
+      short(readWeek(text)).map(([on, name, lifts], i) => [on, expected[i]?.[1] && name, lifts]),
+      expected,
+      text,
+    )
+  for (const text of ['', 'Привет, как дела? Сегодня вторник.', 'Не ешь меньше 800 ккал'])
+    assert.deepEqual(readWeek(text).days, [], text)
+  assert.equal(readWeek('Пн: Ноги\nПрисед 3x8\nНорма 800 ккал').norm, null)
+})
+
+test('trainings without weekdays take the usual days and never share one', () => {
+  const text = 'День 1 – Push\nЖим лежа 4*8\nДень 2 – Pull\nПодтягивания 4*10\nДень 3 – Legs\nПрисед 5x5'
+  const on = (goals) => spread(readWeek(text).days, goals).map((d) => d.days)
+  assert.deepEqual(on({}), [[0], [2], [4]])
+  assert.deepEqual(on({ week: assign(routine('full'), [1, 3, 5]) }), [[1], [3], [5]])
+  const clash = [{ days: [1, 3] }, { days: [1] }, { days: [] }]
+  assert.deepEqual(
+    spread(clash, {}).map((d) => d.days),
+    [[1, 3], [0], [2]],
+  )
+})
+
+test('a plan that was read replaces the week, or only its own days', () => {
+  const goals = {
+    week: assign(routine('full'), [1, 3, 5]),
+    weekSince: monday,
+    habits: [{ id: 'old', name: 'Растяжка 10 минут', days: [0], since: monday }],
+  }
+  const found = readWeek('Вт: Ноги\nПриседания 3x8\nРастяжка 10 минут\nКардио 15 минут\n2500 ккал')
+  const all = weekFrom(goals, found, false, '2026-12-23', () => 'new')
+  assert.deepEqual(plannedDays(all), [1])
+  assert.equal(all.week[1].name, 'Ноги')
+  assert.equal(all.kcal, 2500)
+  assert.deepEqual(all.habits, [
+    { id: 'old', name: 'Растяжка 10 минут', days: [0, 1], since: monday },
+    { id: 'new', name: 'Кардио 15 минут', days: [1], since: '2026-12-23' },
+  ])
+  const some = weekFrom(goals, { ...found, things: [], norm: null }, true, '2026-12-23')
+  assert.deepEqual(plannedDays(some), [1, 3, 5])
+  assert.equal(some.week[3].name, 'Всё тело Б')
+  assert.equal('habits' in some || 'kcal' in some, false)
+})
+
+test('the request for another AI holds the diary, and its own example can be read back', () => {
+  const text = askWeek({
+    goals: {
+      about: { sex: 'm', born: 2005, height: 180, aim: 'gain' },
+      goal: 'Подтянуться 10 раз',
+      kcal: 2600,
+      protein: 140,
+      fat: 80,
+      carbs: 330,
+    },
+    items: [
+      { type: 'weight', date: '2026-12-20', kg: 74.5 },
+      { type: 'weight', date: '2026-12-22', waist: 80 },
+      { type: 'sleep', date: '2026-12-22', hours: 7.5 },
+      done('2026-12-20', 'Жим лёжа'),
+    ],
+    date: '2026-12-23',
+    days: [1, 3, 5],
+    place: 'home',
+    wish: 'Упор на грудь.',
+  })
+  for (const part of [
+    'Упор на грудь.',
+    'вт, чт, сб',
+    'дома, без оборудования',
+    'набрать мышцы',
+    'Подтянуться 10 раз',
+    'мужчина, возраст 21, рост 180 см, вес 74,5 кг',
+    '2600 ккал',
+    '7,5 ч',
+    'Жим лёжа: 60 кг × 8',
+  ])
+    assert.ok(text.includes(part), part)
+  const example = text.slice(text.indexOf('Вторник: '), text.indexOf('В строке упражнения'))
+  assert.deepEqual(
+    readWeek(example).days.map((d) => d.days),
+    [[1], [3]],
+  )
+  // An empty diary still gives a usable request without gaps.
+  const empty = askWeek({ goals: {}, items: [], date: monday, days: [], place: 'gym', wish: '' })
+  assert.doesNotMatch(empty, /undefined|null|NaN/)
+})

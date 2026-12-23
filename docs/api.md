@@ -39,9 +39,10 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
 | PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
-| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,perWeek,budget,foods,goal}`. Fields are optional, missing values clear the corresponding target. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
-| GET export | `{app,exportedAt,profile,goals,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
-| POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
+| PUT goals | Change personal targets `{kcal,protein,fat,carbs,sleep,weight,water,perWeek,budget,foods,goal,week,weekSince,habits,about}`. Only the given fields change, `null` clears one. `week` is `null` or seven slots from Monday, each `null` or `{name,lifts:[{name,sets,reps}]}` with up to 15 lifts. `weekSince` is the first date the plan counts from. `habits` holds up to 20 `{id,name,days,since}` with weekdays 0–6. `about` is `{sex,born,height,aim}` for the daily norm. The body is limited to 64 KiB, and a change that keeps colliding with another device gives 409. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
+| PUT water | Set the water of one day with `{date,ml}`, a whole number from 0 through 20000. Returns `{entry}`. History shows it to those who may read `meals` |
+| GET export | `{app,exportedAt,profile,goals,water,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
+| POST ai | Authenticated assistant, `mode` is `meal`, `plan`, `coach` or `week`. Uses only the current member's diary for coaching. `week` takes `{date,text,days,place}` and returns `{days:[{days,name,lifts}],things,note}` without saving anything |
 
 Reads accept an optional `owner` query parameter. Writes always target the signed-in account. `types` lists the visible shareable categories. The member's own entries also include private tasks. Weight and sleep are single daily values, so posting a second reading updates the existing one. Moving an existing reading onto an occupied day via PUT returns 409.
 
@@ -50,7 +51,7 @@ Reads accept an optional `owner` query parameter. Writes always target the signe
 | meals | `name, kcal, protein, fat, carbs, grams?, meal?, price?`. Nutrition values are totals for the actual serving, macros in grams. `price` is what the serving cost in tenge. Other members never receive it, even with access to meals |
 | workouts | `name, minutes?, note?` and either `setsData` or the original `sets?, reps?, kg?` |
 | sleep | `hours` greater than 0 and at most 24 |
-| weight | `kg` greater than 0 and at most 1000 |
+| weight | At least one of `kg` greater than 0 and at most 1000 and the measurements `waist`, `chest`, `hips`, `arm`, `leg`, `neck` in centimeters. A second record on the same date adds to the first |
 | tasks | `name, done?` with a boolean flag defaulting to false |
 
 Send numbers as JSON numbers. Date and field validation lives in `server/shared.js`. Test locally under Node 24 with `node --test tests/backend.mjs`. Tests use in-memory SQLite, synthetic credentials and a stub assistant.

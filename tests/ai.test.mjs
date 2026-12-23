@@ -398,3 +398,74 @@ test('An empty balance is named instead of a general failure', async (t) => {
   assert.equal(answer.status, 503)
   assert.match(answer.body.error, /нет денег/)
 })
+
+test('Week mode returns checked trainings for any days and sends no age, height or sex', async (t) => {
+  const { db, run, log, mock, add } = setup(t)
+  add('workouts', { name: 'Жим лёжа', setsData: [{ kg: 60, reps: 8, done: true }] })
+  db.prepare('INSERT INTO water(owner,date,ml) VALUES (?,?,?)').run('alice', '2026-12-23', 750)
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({
+      kcal: 2100,
+      about: { sex: 'm', born: 2005, height: 187, aim: 'gain' },
+      week: [
+        null,
+        { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] },
+        ...Array(5).fill(null),
+      ],
+      habits: [{ id: 'x', name: 'Растяжка', days: [1, 3], since: '2026-12-01' }],
+    }),
+    'alice',
+  )
+  mock.output = {
+    days: [
+      { weekdays: [5, 1, 1], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 40, reps: 0 }] },
+      { weekdays: [3], name: 'Футбол', lifts: [] },
+    ],
+    things: [
+      { name: 'Растяжка 10 минут', weekdays: [1] },
+      { name: 'Без дня', weekdays: [] },
+    ],
+    note: '',
+  }
+  const ask = { mode: 'week', text: 'Хочу набрать массу', days: [1, 3, 5], place: 'gym' }
+  const { status, body } = await run(ask)
+  assert.equal(status, 200)
+  assert.deepEqual(body.days, [
+    { days: [1, 5], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 20, reps: 1 }] },
+    { days: [3], name: 'Футбол', lifts: [] },
+  ])
+  assert.deepEqual(body.things, [{ name: 'Растяжка 10 минут', days: [1] }])
+  const sent = JSON.parse(log[0].messages[0].content[0].text)
+  assert.deepEqual(sent.days, [1, 3, 5])
+  assert.deepEqual(sent.diary.goals.plan, ['Вторник: Ноги. Приседания 3×8'])
+  assert.deepEqual(sent.diary.goals.habits, ['Растяжка: Вт, Чт'])
+  assert.equal(sent.diary.goals.aim, 'gain')
+  assert.deepEqual(sent.diary.water, [{ date: '2026-12-23', ml: 750 }])
+  assert.doesNotMatch(JSON.stringify(log[0]), /2005|187|"sex"/)
+  assert.ok(log[0].max_tokens > 1600)
+
+  for (const patch of [{ days: [7] }, { days: 'вт' }, { place: 'park' }, { text: 'а'.repeat(6001) }])
+    assert.equal((await run({ ...ask, ...patch })).status, 400)
+  assert.equal(log.length, 1)
+  mock.output = { ...mock.output, days: [{ weekdays: [9], name: 'Ноги', lifts: [] }] }
+  assert.equal((await run(ask)).status, 422)
+})
+
+test('Week mode without a key asks to paste a ready plan', async (t) => {
+  const { run, log } = setup(t, false)
+  const { status, body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })
+  assert.equal(status, 503)
+  assert.match(body.error, /Вставьте готовый план/)
+  assert.equal(log.length, 0)
+})
+
+test('A full week in the goals still leaves room for a question', async (t) => {
+  const { db, run, log } = setup(t)
+  const lifts = Array.from({ length: 15 }, (_, i) => ({ name: 'ы'.repeat(118) + i, sets: 3, reps: 8 }))
+  const week = Array(7).fill({ name: 'День', lifts })
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(JSON.stringify({ kcal: 2100, week }), 'alice')
+  assert.equal((await run({ mode: 'coach', text: 'Как неделя?' })).status, 200)
+  const { goals } = JSON.parse(log[0].messages[0].content[0].text).diary
+  assert.equal(goals.kcal, 2100)
+  assert.equal('plan' in goals, false)
+})

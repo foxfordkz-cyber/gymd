@@ -78,6 +78,68 @@ function foods(rows) {
   })
 }
 
+// Seven weekdays, Monday first. A day without a training is null. A day without exercises is
+// something else at a set time, for example football.
+function week(rows) {
+  if (rows == null) return null
+  requireValue(Array.isArray(rows) && rows.length === 7, 'Проверьте план недели.')
+  return rows.map((day) => {
+    if (day == null) return null
+    const { lifts } = day
+    requireValue(Array.isArray(lifts) && lifts.length <= 15, 'В тренировке может быть до 15 упражнений.')
+    return {
+      name: text(day.name, 40),
+      lifts: lifts.map((lift) => ({
+        name: text(lift?.name, 120),
+        sets: number(lift.sets, 20, { positive: true, integer: true }),
+        reps: number(lift.reps, 1000, { positive: true, integer: true }),
+      })),
+    }
+  })
+}
+
+const uuid = (value) => {
+  requireValue(typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value), 'Проверьте идентификатор.')
+  return value
+}
+
+// Things to do on the same weekdays every week.
+function habits(rows) {
+  if (rows == null) return []
+  requireValue(Array.isArray(rows) && rows.length <= 20, 'Можно повторять до 20 дел.')
+  return rows.map((row) => {
+    const days = row?.days
+    requireValue(
+      Array.isArray(days) &&
+        days.length > 0 &&
+        days.every((d) => Number.isInteger(d) && d >= 0 && d < 7),
+      'Выберите дни недели.',
+    )
+    return {
+      id: uuid(row.id),
+      name: text(row.name, 120),
+      days: [...new Set(days)].sort(),
+      since: dateKey(row.since),
+    }
+  })
+}
+
+const oneOf = (value, list) => {
+  requireValue(value == null || list.includes(value), 'Проверьте поле с выбором.')
+  return value ?? null
+}
+
+// What the daily norm is counted from.
+function about(v) {
+  if (v == null) return null
+  return {
+    sex: oneOf(v.sex, ['m', 'f']),
+    born: number(v.born, 2100, { optional: true, positive: true, integer: true }),
+    height: number(v.height, 260, { optional: true, positive: true }),
+    aim: oneOf(v.aim, ['lose', 'keep', 'gain']),
+  }
+}
+
 export function goals(v) {
   return {
     ...macros(v, true),
@@ -88,6 +150,12 @@ export function goals(v) {
     // Money for food a week, in tenge.
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
+    water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
+    week: week(v.week),
+    // Days before this one were not planned yet, so they never count as missed.
+    weekSince: v.weekSince == null ? null : dateKey(v.weekSince),
+    habits: habits(v.habits),
+    about: about(v.about),
     goal: text(v.goal, 500, false),
   }
 }
@@ -119,11 +187,33 @@ function strengthSets(rows) {
   }
 }
 
+const MEASURES = ['waist', 'chest', 'hips', 'arm', 'leg', 'neck']
+
+// Weight in kg and tape measures in cm. Only what was given is stored.
+function body(v) {
+  const data = {}
+  for (const key of ['kg', ...MEASURES]) {
+    const value = number(v[key], key === 'kg' ? 1000 : 400, { optional: true, positive: true })
+    if (value !== null) data[key] = value
+  }
+  requireValue(Object.keys(data).length, 'Укажите вес или хотя бы один замер.')
+  return data
+}
+
+export function waterData(v) {
+  return { date: dateKey(v.date), ml: number(v.ml, 20000, { integer: true }) }
+}
+
 export function entryData(v) {
   switch (v.type) {
     case 'tasks':
       requireValue(v.done === undefined || typeof v.done === 'boolean', 'Проверьте статус задачи.')
-      return { name: text(v.name, 240), done: v.done ?? false }
+      return {
+        name: text(v.name, 240),
+        done: v.done ?? false,
+        // The weekly habit this mark belongs to.
+        ...(v.habit == null ? {} : { habit: uuid(v.habit) }),
+      }
     case 'meals':
       return {
         name: text(v.name, 120),
@@ -149,7 +239,7 @@ export function entryData(v) {
     case 'sleep':
       return { hours: number(v.hours, 24, { positive: true }) }
     case 'weight':
-      return { kg: number(v.kg, 1000, { positive: true }) }
+      return body(v)
     default:
       throw new UserError('Неизвестный тип записи.')
   }
