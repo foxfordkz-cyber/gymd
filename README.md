@@ -126,4 +126,4 @@ See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers
 
 ## License
 
-Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt) and [Sofia Sans](public/SofiaSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.
+Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt), [Sofia Sans](public/SofiaSans-OFL.txt) and [Fira Sans Extra Condensed](public/FiraSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.

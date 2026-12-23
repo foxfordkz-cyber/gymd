@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/onest/index.css'
 import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
+import './plate-kk.css'
 import './style.css'
 import './gym.css'
 import './week.css'
@@ -51,6 +52,8 @@ import Usual from './Usual'
 import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, normForWeek, visibleGoals } from './norms'
 import FirstSteps from './FirstSteps'
+import Language from './Language'
+import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
@@ -282,7 +285,7 @@ function Dashboard({ session, exit }) {
       if (['lift', 'planDay'].includes(modal?.kind) && guard.current) {
         if (
           guard.current === 'saving' ||
-          !window.confirm('Есть несохранённые изменения. Закрыть без сохранения?')
+          !window.confirm(t('Есть несохранённые изменения. Закрыть без сохранения?'))
         )
           return
         guard.current = null
@@ -1449,6 +1452,7 @@ function Dashboard({ session, exit }) {
               <p>
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
+              <Language />
               <button className="secondary" onClick={() => open('goals')}>
                 <Target />
                 Мои цели
@@ -1621,5 +1625,8 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+prepare()
+  .catch(() => {})
+  .finally(() => root.render(<App />))
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')

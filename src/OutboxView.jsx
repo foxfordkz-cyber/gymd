@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Clock3, ChevronDown } from 'lucide-react'
 import { fmt, labels, money, num } from './day'
 import { measures } from './nutrition'
+import { t } from './lang'
 import './outbox.css'
 
 export function Pending({ entry }) {
@@ -44,15 +45,17 @@ function Waiting({ row, box, api, reload, pick }) {
   async function act(action) {
     if (
       action === 'discard' &&
-      !window.confirm('Убрать эту запись с телефона? Данные на сервере останутся как есть.')
+      !window.confirm(t('Убрать эту запись с телефона? Данные на сервере останутся как есть.'))
     )
       return
     if (
       action === 'replace' &&
       !window.confirm(
-        row.deleted
-          ? 'Удалить эту запись на сервере?'
-          : 'Заменить запись на сервере версией с телефона?',
+        t(
+          row.deleted
+            ? 'Удалить эту запись на сервере?'
+            : 'Заменить запись на сервере версией с телефона?',
+        ),
       )
     )
       return
