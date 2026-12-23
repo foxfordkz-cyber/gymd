@@ -36,7 +36,6 @@ const plans = {
   'legs with empty hands': [
     ['Приседания без веса — 4 × 20', 'повторов', '20'],
     ['Выпады без веса — 3 × 12', 'повторов', '12'],
-    ['Болгарские сплит-приседания — 3 × 10', 'повторов', '10'],
   ],
   'floor and step': [
     ['Ягодичный мостик на полу — 3 × 15', 'повторов', '15'],
@@ -96,8 +95,8 @@ for (const [part, lines] of Object.entries(plans))
       await planned.nth(i).getByRole('button').first().click()
       await expect(dialog(page).locator('.lift-figure .figure'), line).toBeVisible()
       await expect(dialog(page).locator('.barbell'), line).toHaveCount(0)
-      // The iron of the drawings is blue.
-      await expect(dialog(page).locator('.f-plate'), line).toHaveCount(0)
+      // The iron of the drawings is blue, and so is the hand gripper.
+      if (!line.includes('эспандер')) await expect(dialog(page).locator('.f-plate'), line).toHaveCount(0)
       await expect(dialog(page).locator('.dial-kg'), line).toHaveText(first + unit)
       // No field asks for a weight, the set is written down with the numbers of the plan.
       await expect(dialog(page).getByLabel(/^Вес, кг/), line).toHaveCount(0)
@@ -130,7 +129,7 @@ test('the same name is a barbell for a plan of the gym and empty hands for a pla
   page,
 }) => {
   const lines = [
-    'Приседания — 3 × 12',
+    'Болгарские сплит-приседания — 3 × 12',
     'Отжимания — 3 × 10',
     'Подтягивания — 3 × 6',
     'Планка — 3 × 40 сек',
@@ -153,4 +152,18 @@ test('the same name is a barbell for a plan of the gym and empty hands for a pla
   await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
   await expect(dialog(page).locator('.import-day li .figure')).toHaveCount(8)
   await expect(dialog(page).locator('.import-day .f-plate')).toHaveCount(0)
+  await dialog(page)
+    .getByRole('button', { name: /^Поставить в неделю/ })
+    .click()
+
+  // Two days are a whole program, so nothing of the gym is left in the week.
+  await page.locator('.plan-day').nth(2).click()
+  await dialog(page).getByRole('button', { name: 'Тренироваться по нему сегодня' }).click()
+  await expect(page.locator('.session-line .thumb .figure')).toHaveCount(4)
+  await expect(page.locator('.session-line .f-plate')).toHaveCount(0)
+  await page.locator('.session-line').first().getByRole('button').first().click()
+  await expect(dialog(page).locator('.lift-figure .figure')).toBeVisible()
+  await expect(dialog(page).locator('.f-plate')).toHaveCount(0)
+  await expect(dialog(page).locator('.dial-kg')).toHaveText('12повторов')
+  await expect(dialog(page).getByLabel(/^Вес, кг/)).toHaveCount(0)
 })
