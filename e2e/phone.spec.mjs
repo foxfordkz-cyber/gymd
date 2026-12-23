@@ -869,7 +869,7 @@ test('a ready plan pasted into the first field is read, every set keeps its own 
 test('the exercises stand in rows with drawings, the search and the technique work', async ({
   page,
 }) => {
-  await inside(page, 'Тренировки', 'Упражнения')
+  await tab(page, 'Зал')
   const library = page.locator('.library')
   const row = (name) => library.getByRole('region', { name, exact: true })
   await expect(row('Из дневника').locator('.pose').first()).toContainText('Жим лёжа')
