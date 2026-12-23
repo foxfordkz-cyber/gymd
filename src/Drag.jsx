@@ -60,7 +60,7 @@ export function SleepDrag({ h, m, goal = 8, usual, set }) {
   return (
     <div className="drag drag-sleep">
       <Moon part={minutes / aim} />
-      <strong>{known ? hours(minutes / 60) : 'Сколько спал?'}</strong>
+      <strong>{known ? hours(minutes / 60) : 'Сколько сна?'}</strong>
       <p>
         {!known
           ? 'Луна станет полной, когда наберётся ' + hours(goal)
@@ -95,7 +95,7 @@ export function WeightDrag({ kg, last, goal, set }) {
   return (
     <div className="drag drag-weight">
       <Dial kg={now ?? base} goal={goal} middle={base} span={5} />
-      <strong>{now ? num(now) + '\u00a0кг' : 'Сколько сейчас?'}</strong>
+      <strong>{now ? num(now) + '\u00a0кг' : 'Вес сейчас?'}</strong>
       <p>
         {!base
           ? 'Впиши вес, стрелка покажет его'
@@ -126,7 +126,7 @@ export function StepsDrag({ count, goal = 8000, set }) {
   return (
     <div className="drag drag-steps">
       <Road part={(now ?? 0) / goal} />
-      <strong>{now == null ? 'Сколько прошёл?' : num(now)}</strong>
+      <strong>{now == null ? 'Сколько шагов?' : num(now)}</strong>
       <p>{left > 0 ? `До флага ${num(left)}` : 'Флаг взят, цель дня пройдена'}</p>
       <Slide
         label="Путь за день"

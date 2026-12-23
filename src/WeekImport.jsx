@@ -346,7 +346,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
         </div>
         <details className="fold request">
           <summary>Что в запросе</summary>
-          <p>Твои данные из дневника. Они уйдут, только если ты сам вставишь этот текст.</p>
+          <p>Твои данные из дневника. Они уйдут, только если вставить этот текст в чат.</p>
           <pre tabIndex={0}>{request}</pre>
         </details>
       </section>

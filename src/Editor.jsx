@@ -701,7 +701,7 @@ export default function Editor({
               {field('h', 'Часы', { placeholder: '7' })}
               {field('m', 'Минуты', { placeholder: '30' })}
             </div>
-            <p className="ge-help">Запиши весь сон на тот день, когда проснулся.</p>
+            <p className="ge-help">Запиши весь сон на день пробуждения.</p>
           </>
         )}
         {type === 'weight' && (
@@ -719,7 +719,7 @@ export default function Editor({
                 {Object.entries(measures).map(([key, label]) => (
                   <React.Fragment key={key}>{field(key, label)}</React.Fragment>
                 ))}
-                <p className="ge-help">Заполни только то, что измерил. Вес можно не указывать.</p>
+                <p className="ge-help">Заполни только свежие замеры. Вес можно не указывать.</p>
               </div>
             </details>
           </>

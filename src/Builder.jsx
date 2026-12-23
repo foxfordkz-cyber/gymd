@@ -182,7 +182,7 @@ export default function Builder({ items, change, recent, day, byHand }) {
         </div>
         <p>
           {!items.length
-            ? 'Нажимай на то, что ешь. Калории и БЖУ посчитаю сам.'
+            ? 'Нажимай на то, что ешь. Калории и БЖУ посчитаются сами.'
             : left == null
               ? 'Порция ' + whole(sum.grams) + '\u00a0г'
               : left >= 0
