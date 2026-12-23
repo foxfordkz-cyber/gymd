@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
-const save = (page) => dialog(page).getByRole('button', { name: /^Сохранить/ })
+const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 async function register(page, { name, username, code }) {
@@ -45,9 +45,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   // The guest fills the day: a strength set, weight and a private task.
   await guest.getByRole('button', { name: 'Зал' }).click()
   await dialog(guest).getByPlaceholder('Найти или ввести своё').fill('Присед')
-  await dialog(guest)
-    .getByRole('button', { name: 'Добавить «Присед»' })
-    .click()
+  await dialog(guest).getByRole('button', { name: 'Добавить «Присед»' }).click()
   await dialog(guest).getByLabel('Вес, кг · подход 1').fill('60')
   await dialog(guest).getByLabel('Повторы · подход 1').fill('8')
   await dialog(guest).getByRole('button', { name: 'Выполнить подход 1' }).click()
@@ -56,7 +54,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await close(guest)
   await guest.locator('.measure.weight').click()
   await dialog(guest).locator('[name=kg]').fill('82,5')
-  await save(guest).click()
+  await add(guest).click()
   await expect(guest.locator('.measure.weight')).toContainText('82,5 кг')
   await guest.reload()
   await expect(guest.getByText('Присед')).toBeVisible()
