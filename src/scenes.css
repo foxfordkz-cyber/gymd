@@ -303,6 +303,18 @@
   .poured {
     transition: transform 0.6s var(--ease);
   }
+  .hammock {
+    transform-origin: 195px 60px;
+    animation: sway 5s ease-in-out infinite alternate;
+  }
+  @keyframes sway {
+    from {
+      transform: rotate(-1.5deg);
+    }
+    to {
+      transform: rotate(1.5deg);
+    }
+  }
   .walked {
     transition: stroke-dasharray 0.9s var(--ease);
   }
@@ -442,6 +454,11 @@
 }
 .day-facts .night-disc {
   position: relative;
+}
+
+.rest-day {
+  display: block;
+  margin-block: 12px;
 }
 
 /* A card without records shows what will stand here. */

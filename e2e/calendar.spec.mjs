@@ -235,6 +235,33 @@ test('a shared diary shows only what was opened', async ({ page }) => {
   await expect(page.locator('.day-summary')).not.toContainText(/ккал|Вес|Сон|Вода|Шаги|Не сделано/)
 })
 
+test('a day of rest has its own picture and a training has the bar', async ({ page }) => {
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'День отдыха' })).toBeVisible()
+  await expect(page.locator('.rest-day')).toBeVisible()
+  await page.getByRole('button', { name: /^четверг, 24 декабря/ }).click()
+  await expect(page.getByRole('heading', { name: 'Верх' })).toBeVisible()
+  await expect(page.locator('.rest-day')).toHaveCount(0)
+  await expect(page.locator('.week-bar')).toBeVisible()
+})
+
+test('two weeks are fourteen pictures, a tap shows the day', async ({ page }) => {
+  await signIn(page)
+  await tab(page, 'Прогресс')
+  await inside(page).getByRole('button', { name: 'Графики' }).click()
+  const card = page.locator('.daily')
+  await expect(card.locator('.fortnight button')).toHaveCount(14)
+  await expect(card.locator('.daily-now strong')).toHaveText(/^900$/)
+  await card.getByRole('button', { name: /^12 декабря/ }).click()
+  await expect(card.locator('.daily-now')).toContainText('12 декабря')
+  await expect(card.locator('.daily-now strong')).toHaveText(/^1\s860$/)
+  await card.getByLabel('Последние 14 дней').selectOption({ label: 'Вода, мл' })
+  await expect(card.locator('.daily-now strong')).toHaveText(/^1\s750$/)
+  // A day without a record cannot be chosen.
+  await expect(card.getByRole('button', { name: /^12 декабря/ })).toBeDisabled()
+  expect(await wide(page)).toBeLessThanOrEqual(0)
+})
+
 test('an empty diary has a month without failures', async ({ page }) => {
   await signIn(page, { entries: [], own: {} })
   await tab(page, 'Календарь')

@@ -418,3 +418,56 @@ export function Peak({ part }) {
     </svg>
   )
 }
+
+// A day without a training: the walker of the steps lies in a hammock, a cat keeps him company.
+export const RestDay = () => (
+  <svg className="week-bar rest-day" viewBox="0 -12 390 180" aria-hidden="true">
+    <circle cx="206" cy="42" r="20" fill="#f7b04a" />
+    <path d="M-10 124L52 62l28 24 62-56 70 66 48-34 78 54h72v20H-10z" fill="#9db4d6" />
+    <path d="M142 30l70 66 48-34 78 54h72v20H142c18-34 16-72 0-106z" fill="#86a1ca" />
+    <path d="M142 30l24 23-10 7-10-7-9 8-11-13zM260 62l17 12-9 4-8-4-7 4-6-7z" fill="#fff" />
+    <path d="M-10 118c90-20 200 10 410-10v70H-10z" fill="#dc9a5e" />
+    <path d="M-10 146c110-16 230 8 410-6v40H-10z" fill="#c67f43" />
+    {[78, 312].map((x) => (
+      <g key={x}>
+        <ellipse cx={x} cy="142" rx="24" ry="5" fill="#a5622d" />
+        <path d={`M${x - 6} 142L${x - 4} 34h8L${x + 7} 142z`} fill="#7a4a28" />
+        <path d={`M${x + 1} 34h3l3 108h-5z`} fill="#623a1e" />
+        <circle cx={x - 22} cy="34" r="20" fill="#e5902f" />
+        <circle cx={x + 22} cy="36" r="19" fill="#d67c22" />
+        <circle cx={x} cy="18" r="26" fill="#f0a63c" />
+      </g>
+    ))}
+    <ellipse cx="196" cy="146" rx="70" ry="6" fill="#a5622d" />
+    <g className="hammock">
+      <path d="M82 66l46 22M308 66l-46 22" stroke="#623a1e" strokeWidth="2.5" />
+      <path d="M126 86c40 26 100 26 138 0-30 54-108 54-138 0z" fill="#234c92" />
+      <path
+        d="M164 101l18-19 16 25"
+        fill="none"
+        stroke="#17181b"
+        strokeWidth="9"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <path d="M150 98l46 12" stroke="#2c2f35" strokeWidth="9" strokeLinecap="round" />
+      <path d="M200 109l26-9" stroke="#d9303c" strokeWidth="20" strokeLinecap="round" />
+      <path
+        d="M228 98l18-14-6-6"
+        fill="none"
+        stroke="#b8202c"
+        strokeWidth="6"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle cx="238" cy="87" r="9" fill="#f0c39c" />
+      <path d="M233 79c5-4 13-1 14 6 0 3 0 5-2 7-5-2-10-7-12-13z" fill="#17181b" />
+      <path d="M126 86c34 40 104 40 138 0-24 62-114 62-138 0z" fill="#2f62b5" />
+      <path d="M146 105c30 26 70 26 98 0l-7 9c-26 20-58 20-84 0z" fill="#fff" opacity=".85" />
+    </g>
+    <path d="M344 150c0-12 8-18 18-18 11 0 17 8 17 18z" fill="#17181b" />
+    <path d="M337 150c-5-9 0-18 9-17l2-6 5 5h4l5-5 1 8c4 8 0 15-8 15z" fill="#2c2f35" />
+    <path d="M343 142l4 1M353 143l4-1" stroke="#f5bd48" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M378 148c8 2 10-6 4-9" fill="none" stroke="#17181b" strokeWidth="5" strokeLinecap="round" />
+  </svg>
+)
