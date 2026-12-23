@@ -447,7 +447,11 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
             const item = findExercise(lift.name)
             return (
               <li key={lift.name}>
-                {lift.part ? <PartThumb kind={lift.part} name={lift.name} /> : <Thumb item={item} name={lift.name} />}
+                {lift.part ? (
+                  <PartThumb kind={lift.part} name={lift.name} />
+                ) : (
+                  <Thumb item={item} name={lift.name} />
+                )}
                 <b>
                   {lift.name}
                   {lift.volume && <small>{lift.volume}</small>}
