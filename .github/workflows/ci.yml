@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a pull request makes the older run pointless. Runs on main are never stopped.
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.run_id || 'pr' }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,9 +22,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  # Every project of playwright.config.mjs stands in exactly one line of this list.
   phone:
+    name: phone (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: iphone, projects: --project=iphone --project=accounts }
+          - { name: pixel, projects: --project=pixel }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,13 +40,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run build
-      - run: npm run test:phone
+      - run: npm run test:phone -- ${{ matrix.part.projects }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: phone-test-results
+          name: phone-test-results-${{ matrix.part.name }}
           path: test-results
           retention-days: 5
   phone-webkit:
@@ -47,6 +63,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps webkit
       - run: npm run build
       - run: npm run test:webkit
