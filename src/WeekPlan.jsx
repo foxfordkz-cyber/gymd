@@ -176,15 +176,14 @@ function DayRow({ index, day, date, today, trained, since, open }) {
       </span>
       <span className="plan-text">
         {day ? <b>{day.name}</b> : <span>Отдых</span>}
-        {day && (
+        {lifts.length > 0 && (
           <small>
-            {lifts.length
-              ? [joinNames(trainedGroups(lifts).map((id) => groups[id][0])), countLifts(lifts.length)]
-                  .filter(Boolean)
-                  .join(' · ')
-              : !day.lifts.length && 'Без упражнений'}
+            {[joinNames(trainedGroups(lifts).map((id) => groups[id][0])), countLifts(lifts.length)]
+              .filter(Boolean)
+              .join(' · ')}
           </small>
         )}
+        {day && !day.lifts.length && <small>Без упражнений</small>}
         {day && partsLine(day.lifts) && <small>{partsLine(day.lifts)}</small>}
         {missed && <small>Не отмечено</small>}
         {early && <small>Первый раз {fmt(shift(date, 7), { day: 'numeric', month: 'long' })}</small>}

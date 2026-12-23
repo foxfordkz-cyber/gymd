@@ -261,6 +261,7 @@ test('trainings with warm-up and cardio are pasted one by one and stand on sever
   await expect(page.locator('.hero')).toContainText('Ноги и ягодицы')
   // Cardio comes after the last exercise and opens without weight and sets.
   await page.locator('.session-line.planned', { hasText: 'Ягодичный мост' }).locator('.go').click()
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('40')
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
   await dialog(page).getByRole('button', { name: 'К подходам' }).click()
   await expect(dialog(page).getByText('Сохранено')).toBeVisible()
