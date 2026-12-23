@@ -919,3 +919,10 @@ export const programs = [
     free: true,
   },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))
+
+// The order of a shelf: what the ready sets for this person use goes first. Without weights everything
+// that needs none goes before the machines.
+const inSets = (free) => new Set(programs.filter((p) => !!p.free === free).flatMap((p) => p.list))
+const common = { true: inSets(true), false: inSets(false) }
+export const shelfPlace = (item, free = false) =>
+  common[free].has(item?.id) ? 0 : free && item?.load !== 'body' ? 2 : 1

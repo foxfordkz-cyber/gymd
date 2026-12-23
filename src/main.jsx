@@ -1170,6 +1170,7 @@ function Dashboard({ session, exit }) {
                 teach={teach}
                 group={group}
                 choose={choose}
+                free={!withWeights(goals, history, date)}
               />
             )}
           </>
@@ -1431,6 +1432,7 @@ function Dashboard({ session, exit }) {
               date={date}
               start={begin}
               teach={teach}
+              free={!withWeights(goals, history, date)}
               other={() => edit('workouts')}
             />
           )}

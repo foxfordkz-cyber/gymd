@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findExercise, programs } from '../src/catalog.js'
+import { catalog, findExercise, groupOf, programs, shelfPlace } from '../src/catalog.js'
 import { shown, withBarbell, withWeights } from '../src/gear.js'
 
 const date = '2026-12-23'
@@ -78,4 +78,21 @@ test('the ready sets without weights need no iron, every name has a drawing', ()
   )
   for (const name of programs.flatMap((p) => p.names)) assert.ok(findExercise(name), name)
   for (const name of free.flatMap((p) => p.names)) assert.equal(findExercise(name).load, 'body', name)
+})
+
+test('the shelf begins with what the person trains with', () => {
+  const shelf = (group, free) =>
+    catalog
+      .filter((item) => !item.light && !item.cardio && groupOf(item.main[0]) === group)
+      .sort((a, b) => shelfPlace(a, free) - shelfPlace(b, free))
+  assert.equal(shelf('chest', false)[0].name, 'Жим лёжа')
+  for (const group of ['chest', 'back', 'shoulders', 'triceps', 'legs', 'abs']) {
+    const loads = shelf(group, true).map(({ load }) => load === 'body')
+    assert.equal(loads[0], true, group)
+    assert.deepEqual(
+      loads,
+      [...loads].sort((a, b) => b - a),
+      group,
+    )
+  }
 })
