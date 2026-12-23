@@ -13,6 +13,7 @@ import {
   Repeat,
   X,
 } from 'lucide-react'
+import NameField from './NameField'
 import Body from './Body'
 import Figure from './Figure'
 import Thumb from './Thumb'
@@ -424,13 +425,12 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
     <div className="stack day-plan">
       <label>
         Название
-        <input
+        <NameField
           value={name}
           maxLength={40}
-          autoComplete="off"
           placeholder={muscles || 'Ноги, верх или футбол'}
-          onChange={(e) => {
-            rename(e.target.value)
+          change={(next) => {
+            rename(next)
             touch(true)
             guard.current = 'dirty'
             err('')

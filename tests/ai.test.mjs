@@ -485,6 +485,19 @@ test('Week mode returns checked trainings for any days and sends no age, height 
   assert.equal((await run(ask)).status, 422)
 })
 
+test('A person who reads Kazakh gets a Kazakh answer, names of exercises stay as in the catalogue', async (t) => {
+  const { run, log } = setup(t)
+  await run({ mode: 'coach', text: 'Бүгін қалай?', lang: 'kk' })
+  await run({ mode: 'coach', text: 'Как сегодня?' })
+  await run({ mode: 'coach', text: 'Как сегодня?', lang: 'en' })
+  assert.match(log[0].system, /Отвечай по-казахски/)
+  assert.match(log[0].system, /названия упражнений из списка.*оставь по-русски/)
+  for (const { system } of log.slice(1)) {
+    assert.match(system, /Отвечай по-русски/)
+    assert.doesNotMatch(system, /казах/)
+  }
+})
+
 test('Week mode without a key asks to paste a ready plan', async (t) => {
   const { run, log } = setup(t, false)
   const { status, body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })

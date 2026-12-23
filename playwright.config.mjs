@@ -28,6 +28,6 @@ export default defineConfig({
     command: 'node e2e/server.mjs',
     url: baseURL,
     timeout: 180000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
   },
 })
