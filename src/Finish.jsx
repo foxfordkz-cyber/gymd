@@ -4,7 +4,8 @@ import Body from './Body'
 import { ErrorMsg } from './Tools'
 import { findExercise } from './catalog'
 import { fmt, num } from './day'
-import { daySummary, groupNames, inWords, plural } from './gym'
+import { daySummary, groupNames, plural } from './gym'
+import { label } from './Lift'
 import { partOfEntry } from './parts'
 import { drawDay, sharePicture } from './share'
 import { needConnection } from './api'
@@ -78,7 +79,7 @@ export default function Finish({ items, date, close }) {
                 <small>Новый рекорд</small>
                 {r.name}
               </span>
-              <strong>{inWords(r, r.seconds)}</strong>
+              <strong>{label(r, r.seconds)}</strong>
             </li>
           ))}
         </ul>
