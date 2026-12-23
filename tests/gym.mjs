@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog, findExercise, groupOf, programs } from '../src/catalog.js'
+import { back, front } from '../src/outline.js'
+import { box, shapes } from '../src/motions.js'
+import videos from '../src/videos.js'
 import {
   daySummary,
   joinNames,
@@ -98,6 +101,230 @@ test('typed names lead to the right exercise', () => {
   }
   for (const [name, id] of Object.entries(cases)) assert.equal(findExercise(name)?.id, id, name)
   for (const name of ['Велотренажёр', 'Плавание', '', null]) assert.equal(findExercise(name), null)
+})
+
+// How people and their assistants really write it. A new narrow pattern must not take a name of an old one.
+test('real spellings of a plan lead to the right exercise', () => {
+  const spellings = {
+    burpee: ['Бёрпи', 'Берпи с отжиманием', 'Бурпи', 'Burpees'],
+    pushup: ['Отжимания от пола', 'Отжимания с узкой постановкой рук', 'Push-ups', 'Close-grip push-up'],
+    legraise: [
+      'Подъём ног в висе',
+      'Подъёмы прямых ног в висе на турнике',
+      'Подъём коленей в упоре на брусьях',
+      'Пресс: подъём ног в висе или лёжа',
+      'Подтягивание коленей к груди (в висе)',
+      'Hanging leg raise',
+      'Hanging knee raises',
+    ],
+    dips: ['Брусья', 'Отжимания на брусьях с весом', 'Bench dips'],
+    legpress: ['Жим ногами в тренажёре', 'Жим ногами, узкая постановка', 'Leg press'],
+    french: [
+      'Французский жим лёжа',
+      'Французский жим с гантелью сидя',
+      'Разгибание гантели из-за головы',
+      'Разгибания рук со штангой лёжа',
+      'Skull crushers',
+      'Overhead triceps extension',
+    ],
+    hammer: [
+      'Молотки',
+      'Молотковые сгибания с гантелями',
+      'Сгибания рук с гантелями хватом «молот»',
+      'Подъём гантелей молотком',
+      'Hammer curls',
+      'Incline hammer curl',
+    ],
+    rearfly: [
+      'Разведение гантелей в наклоне',
+      'Махи гантелями в стороны в наклоне',
+      'Махи на заднюю дельту',
+      'Обратная бабочка',
+      'Задняя дельта в тренажёре',
+      'Reverse fly',
+      'Rear delt fly',
+      'Bent-over lateral raise',
+    ],
+    pecdeck: [
+      'Сведение рук в тренажёре «Бабочка»',
+      'Бабочка',
+      'Сведения рук в кроссовере',
+      'Сведение рук на верхних блоках',
+      'Pec deck',
+      'Pec fly',
+      'Cable crossover',
+      'Cable fly',
+      'Chest fly machine',
+      'Кроссовер на верхних блоках',
+    ],
+    fly: [
+      'Разведение гантелей лёжа',
+      'Разводка гантелей',
+      'Разведение гантелей в стороны лёжа',
+      'Разводка на наклонной скамье',
+      'Dumbbell fly',
+      'Chest flies',
+      'Incline dumbbell flyes',
+    ],
+    stepup: [
+      'Зашагивания на тумбу с гантелями',
+      'Зашагивание на скамью',
+      'Подъём на платформу',
+      'Step-ups',
+      'Bench step-up',
+    ],
+    shrug: ['Шраги со штангой', 'Шраги с гантелями стоя', 'Barbell shrugs'],
+    incline: ['Жим штанги на наклонной скамье', 'Incline dumbbell press'],
+    dbpress: ['Жим гантелей на плечи', 'Seated dumbbell shoulder press'],
+    ohp: ['Жим штанги над головой', 'Жим гантелей стоя', 'Overhead press'],
+    closegrip: [
+      'Жим лёжа узким хватом',
+      'Жим штанги узким хватом на горизонтальной скамье',
+      'Узкий жим',
+      'Close-grip bench press',
+    ],
+    bench: [
+      'Жим',
+      'Жим штанги',
+      'Жим лёжа широким хватом',
+      'Жим гантелей с разведением лёжа',
+      'Bench press',
+      'Dumbbell bench press',
+    ],
+    swing: ['Махи гири двумя руками', 'Русские махи гирей', 'Свинг с гирей', 'Kettlebell swings'],
+    abduction: [
+      'Разведение ног в тренажёре сидя',
+      'Разведения бёдер',
+      'Отведение ноги в сторону с резинкой',
+      'Hip abduction',
+    ],
+    lateral: [
+      'Разведение гантелей в стороны стоя',
+      'Подъём гантелей в стороны',
+      'Махи гирями в стороны',
+      'Lateral raise',
+    ],
+    pushdown: ['Разгибания рук на верхнем блоке с канатом', 'Трицепс на блоке', 'Triceps pushdown'],
+    legcurl: ['Сгибание ног сидя', 'Lying leg curl'],
+    curl: ['Подъём штанги на бицепс', 'Сгибание рук с гантелями', 'Biceps curl', 'Barbell curl'],
+    pullup: ['Подтягивания широким хватом', 'Подтягивания узким хватом', 'Pull-ups', 'Chin-ups'],
+    facepull: [
+      'Тяга каната к лицу',
+      'Тяга верхнего блока к лицу',
+      'Лицевая тяга',
+      'Фейспул',
+      'Face pull',
+    ],
+    pulldown: ['Тяга верхнего блока узким хватом', 'Lat pulldown'],
+    cablerow: ['Тяга нижнего блока к поясу', 'Тяга нижнего блока одной рукой', 'Seated cable row'],
+    rdl: ['Мёртвая тяга', 'Румынская тяга с гантелью на одной ноге', 'Romanian deadlift'],
+    deadlift: ['Становая тяга сумо', 'Deadlift'],
+    dbrow: [
+      'Тяга гантели одной рукой в наклоне',
+      'Тяга одной гантели к поясу',
+      'Тяга гантели с упором в скамью',
+      'One-arm dumbbell row',
+      'Single arm DB row',
+      'DB row',
+    ],
+    row: [
+      'Тяга гантелей в наклоне',
+      'Тяга штанги к поясу',
+      'Barbell row',
+      'Тяга гантелей в наклоне, колени согнуты',
+      'Тяга гантелей в упоре лёжа',
+    ],
+    hyper: [
+      'Гиперэкстензия с блином',
+      'Экстензия спины',
+      'Разгибания спины в тренажёре',
+      'Back extension',
+      'Hyperextensions',
+    ],
+    thrust: [
+      'Ягодичный мостик на одной ноге',
+      'Hip thrust',
+      'Разведение коленей в ягодичном мосте',
+      'Glute bridge',
+    ],
+    bulgarian: [
+      'Болгарские сплит-приседания',
+      'Болгарские выпады с гантелями',
+      'Выпады с задней ногой на скамье',
+      'Bulgarian split squat',
+    ],
+    lunge: ['Обратные выпады', 'Выпады в ходьбе с гантелями', 'Walking lunges'],
+    goblet: [
+      'Гоблет-присед',
+      'Кубковые приседания с гирей',
+      'Приседания с гантелью у груди',
+      'Goblet squat',
+    ],
+    hack: ['Гакк-присед', 'Приседания в гакк-машине', 'Гак-приседания', 'Hack squat'],
+    squat: ['Приседания со штангой', 'Фронтальные приседания', 'Приседания с гантелями', 'Back squat'],
+    legext: ['Разгибание ног сидя', 'Leg extension'],
+    calf: [
+      'Подъёмы на носки в гакк-машине',
+      'Подъём на носки на платформе',
+      'Икры сидя',
+      'Standing calf raise',
+    ],
+    twist: ['Русские скручивания с блином', 'Русский твист', 'Russian twists'],
+    climber: ['Скалолаз', 'Альпинист', 'Бег в упоре лёжа', 'Mountain climbers'],
+    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Sit-ups'],
+    plank: [
+      'Боковая планка',
+      'Планка с поворотом корпуса',
+      'Side plank',
+      'Планка с отведением ноги',
+      'Отведение ноги в сторону в планке',
+    ],
+  }
+  assert.deepEqual(Object.keys(spellings).sort(), catalog.map((item) => item.id).sort())
+  for (const [id, names] of Object.entries(spellings))
+    for (const name of names) assert.equal(findExercise(name)?.id, id, name)
+  // A wrong technique is worse than none.
+  const unknown = [
+    'Скалолазание',
+    'Растяжка задней дельты',
+    'Баттерфляй (плавание)',
+    'Степпер',
+    'Сведение ног в тренажёре',
+    'Отведение ноги назад',
+    'Обратная гиперэкстензия',
+    'Подъём ног лёжа',
+    'Прыжки на тумбу',
+    'Stair climber',
+  ]
+  for (const name of unknown) assert.equal(findExercise(name), null, name)
+})
+
+test('every exercise has muscles on the map, a whole figure and a video that can be asked for', () => {
+  const drawn = new Set([...front, ...back].map(([muscle]) => muscle))
+  const ids = catalog.map((item) => item.id)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const item of catalog) {
+    for (const muscle of [...item.main, ...item.help])
+      assert.ok(drawn.has(muscle), item.id + ' ' + muscle)
+    assert.ok(
+      item.main.every((muscle) => !item.help.includes(muscle)),
+      item.id,
+    )
+    assert.ok(['body', 'machine', 'dumbbell', 'barbell'].includes(item.load), item.id)
+    // The number of outlines stays the same: the moving figure only rewrites them.
+    const count = shapes(item.id, 0, item.main, item.help).length
+    for (const at of [0, 0.25, 0.5, 0.75, 1]) {
+      const parts = shapes(item.id, at, item.main, item.help)
+      assert.equal(parts.length, count, item.id)
+      for (const [, d] of parts) assert.doesNotMatch(d, /NaN|Infinity|undefined/, item.id)
+    }
+    assert.ok(Object.values(box(item.id)).every(Number.isFinite), item.id)
+  }
+  for (const [id, video] of Object.entries(videos)) {
+    assert.ok(ids.includes(id), id)
+    assert.match(video.id, /^[\w-]{11}$/)
+    assert.ok(video.author)
+  }
 })
 
 test('a week counts days, not records, and ignores a plan without finished sets', () => {
