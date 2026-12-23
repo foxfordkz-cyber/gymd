@@ -125,6 +125,12 @@
   gap: 8px 6px;
   margin: 20px 0;
 }
+/* Without a width Safari gives every drawing 300 px. */
+.glasses svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .water {
   background: #dce8f6;
 }
