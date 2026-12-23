@@ -84,6 +84,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   await tab(page, 'День')
 
   // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
+  await page.getByRole('button', { name: /^План недели/ }).click()
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
   await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
   await expect(dialog(page).getByText('План от проверочного сервера.')).toBeVisible()
@@ -179,8 +180,8 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await tab(owner, 'Еда')
   await expect(owner.locator('.meals')).toContainText('450 ₸')
 
-  // A new diary starts with the week: numbers for the norm, any weekdays, an aim.
-  await guest.getByRole('button', { name: 'Настроить за минуту' }).click()
+  // A new diary starts with five steps, the first asks for the body, the weekdays and the aim.
+  await guest.getByRole('button', { name: /^Цель и норма/ }).click()
   await dialog(guest).getByRole('button', { name: 'Мужской' }).click()
   await dialog(guest).getByLabel('Возраст').fill('21')
   await dialog(guest).getByLabel('Рост, см').fill('180')
