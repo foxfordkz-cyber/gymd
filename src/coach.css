@@ -212,6 +212,11 @@ dialog.story-coach {
   font-size: 13px;
   color: #fff;
 }
+.summer-months small:last-child {
+  right: 8px;
+  left: auto !important;
+  translate: none;
+}
 .summer dl {
   display: flex;
   flex-wrap: wrap;
