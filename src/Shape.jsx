@@ -6,6 +6,7 @@ import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
 import { young } from './norms'
 import { Pending } from './OutboxView'
+import { Glasses, NightCity, NormPlate, TapeBody, Waves } from './Scenes'
 
 export const GLASS = 250
 export const waterGoal = (goals) => goals.water || 2000
@@ -28,6 +29,11 @@ function Weight({ rows, date, own, goal, edit }) {
   const points = rows
     .filter((e) => e.kg != null && e.date > shift(date, -span))
     .map((e) => ({ date: e.date, value: e.kg }))
+  // Water and salt move the weight every day, the mean of the last seven days shows where it goes.
+  const trend = points.map(({ date }) => {
+    const near = points.filter((p) => p.date <= date && p.date > shift(date, -7))
+    return near.reduce((sum, p) => sum + p.value, 0) / near.length
+  })
   const index = point ?? points.length - 1
   const now = points[index]
   const change = now && now.value - points[0].value
@@ -82,17 +88,26 @@ function Weight({ rows, date, own, goal, edit }) {
               select={select}
               unit="кг"
               goal={goal}
+              trend={points.length > 6 ? trend : undefined}
               label="График веса"
             />
           ) : (
             <p className="empty">График появится после второй записи.</p>
           )}
-          {goal > 0 && points.length > 1 && (
+          {points.length > 1 && (goal > 0 || points.length > 6) && (
             <p className="legend goal-legend">
-              <span>
-                <i />
-                цель {num(goal)} кг
-              </span>
+              {points.length > 6 && (
+                <span>
+                  <i className="trend" />
+                  среднее за 7 дней
+                </span>
+              )}
+              {goal > 0 && (
+                <span>
+                  <i />
+                  цель {num(goal)} кг
+                </span>
+              )}
             </p>
           )}
         </>
@@ -125,52 +140,29 @@ function Tape({ rows, own, edit }) {
           которых не видно по весу.
         </p>
       )}
-      <ul>
-        {known.map(({ key, name, last, first }) => (
-          <li key={key}>
-            <span>
-              {name}
-              <Pending entry={last} />
-              <small>{short(last.date)}</small>
-            </span>
-            {first !== last && (
-              <small>
-                {signed(last[key] - first[key])} с {short(first.date)}
-              </small>
-            )}
-            <strong>
-              {num(last[key])} <small>см</small>
-            </strong>
-          </li>
-        ))}
-      </ul>
+      <div className={known.length ? 'taped' : undefined}>
+        {known.length > 0 && <TapeBody known={known.map((m) => m.key)} />}
+        <ul>
+          {known.map(({ key, name, last, first }) => (
+            <li key={key}>
+              <span>
+                {name}
+                <Pending entry={last} />
+                <small>{short(last.date)}</small>
+              </span>
+              {first !== last && (
+                <small>
+                  {signed(last[key] - first[key])} с {short(first.date)}
+                </small>
+              )}
+              <strong>
+                {num(last[key])} <small>см</small>
+              </strong>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
-  )
-}
-
-// A shaker that fills up during the day.
-function Shaker({ share }) {
-  const level = Math.min(1, share)
-  return (
-    <svg className="shaker" viewBox="0 0 96 152" aria-hidden="true">
-      <defs>
-        <clipPath id="cup">
-          <path d="M14 40h68l-7 98a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7Z" />
-        </clipPath>
-      </defs>
-      <path className="cup" d="M14 40h68l-7 98a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7Z" />
-      <g clipPath="url(#cup)">
-        <rect className="drink" x="0" y="40" width="96" height="106" style={{ '--level': level }} />
-      </g>
-      {[0.25, 0.5, 0.75].map((n) => (
-        <path key={n} className="mark-line" d={`M60 ${145 - n * 105}h12`} />
-      ))}
-      <path
-        className="lid"
-        d="M10 26h76a4 4 0 0 1 4 4v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-8a4 4 0 0 1 4-4Z"
-      />
-      <path className="lid" d="M52 8h18a4 4 0 0 1 4 4v14H48V12a4 4 0 0 1 4-4Z" />
-    </svg>
   )
 }
 
@@ -181,7 +173,6 @@ function Water({ entry, ml, goal, own, drink }) {
         <h2>Вода</h2>
       </div>
       <div className="water-now">
-        <Shaker share={ml / goal} />
         <div>
           <strong>{litres(ml)} л</strong>
           <Pending entry={entry} />
@@ -190,6 +181,7 @@ function Water({ entry, ml, goal, own, drink }) {
               ? `Цель ${litres(goal)} л выполнена`
               : `Ещё ${litres(goal - ml)} л до цели ${litres(goal)} л`}
           </small>
+          <Glasses ml={ml} goal={goal} size={GLASS} />
           {own && (
             <div className="water-keys">
               <button className="primary" onClick={() => drink(GLASS)}>
@@ -226,7 +218,7 @@ function Sleep({ rows, date, own, goal, edit }) {
   const top = Math.max(goal || 8, ...known.map((n) => n.value))
   const now = nights.find((n) => n.date === chosen) ?? known.at(-1)
   return (
-    <section className="card sleep-card">
+    <section className="card sleep-card night">
       <div className="card-head">
         <h2>Сон</h2>
         {own && (
@@ -252,7 +244,7 @@ function Sleep({ rows, date, own, goal, edit }) {
             </div>
           </div>
           <div className="nights">
-            {goal > 0 && <span className="goal" style={{ bottom: (goal / top) * 100 + '%' }} />}
+            <NightCity nights={nights} goal={goal} top={top} chosen={now.date} />
             {nights.map((n) => (
               <button
                 key={n.date}
@@ -260,9 +252,7 @@ function Sleep({ rows, date, own, goal, edit }) {
                 aria-label={fmt(n.date) + ', ' + (n.value == null ? 'нет записи' : hours(n.value))}
                 onClick={() => select(n.date)}
                 onPointerEnter={(e) => e.pointerType === 'mouse' && select(n.date)}
-              >
-                <i style={{ height: ((n.value ?? 0) / top) * 100 + '%' }} />
-              </button>
+              />
             ))}
           </div>
           <div className="nights-dates">
@@ -292,14 +282,17 @@ function Norm({ goals, open }) {
             <b>{num(goals.kcal)}</b>
             <span>ккал</span>
           </p>
+          <div className="table-top">
+            <NormPlate goals={goals} />
+          </div>
           <div className="macro-line">
             {[
-              ['Белки', goals.protein],
-              ['Жиры', goals.fat],
-              ['Углеводы', goals.carbs],
-            ].map(([name, grams]) => (
+              ['Белки', goals.protein, 'red'],
+              ['Жиры', goals.fat, 'yellow'],
+              ['Углеводы', goals.carbs, 'blue'],
+            ].map(([name, grams, color]) => (
               <div key={name}>
-                <small>{name}</small>
+                <small className={'key ' + color}>{name}</small>
                 <strong>
                   {grams ? num(grams) : '—'}
                   <small> г</small>
@@ -362,6 +355,7 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
 
 export const WaterLine = ({ entry, ml, goal, own, drink, open }) => (
   <section className="card eaten water-line">
+    <Waves part={ml / goal} />
     <button className="eaten-open" onClick={open}>
       <span>
         <Droplet />
@@ -372,9 +366,6 @@ export const WaterLine = ({ entry, ml, goal, own, drink, open }) => (
         {litres(ml)}
         <small>из {litres(goal)} л</small>
       </strong>
-      <span className="meter">
-        <i style={{ transform: `scaleX(${Math.min(1, ml / goal)})` }} />
-      </span>
     </button>
     {own && (
       <button className="glass" aria-label="Добавить стакан воды" onClick={() => drink(GLASS)}>

@@ -396,12 +396,6 @@ dialog .stack > div > h3 {
 .tape li strong small {
   font-family: 'Onest Variable';
 }
-.water-now {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-}
 .water-now strong {
   display: block;
   font: 800 56px/48px var(--plate);
@@ -421,28 +415,6 @@ dialog .stack > div > h3 {
   min-height: 48px;
   padding-inline: 12px;
 }
-.shaker .cup {
-  fill: var(--soft);
-  stroke: #aeb3ba;
-  stroke-width: 2;
-}
-.shaker .drink {
-  fill: #3a72cf;
-  transform-origin: 50% 100%;
-  transform-box: fill-box;
-  transform: scaleY(var(--level));
-  transition: transform 0.6s var(--ease);
-}
-.shaker .lid {
-  fill: var(--ink);
-}
-.shaker .mark-line {
-  stroke: #7d838c;
-  stroke-width: 1.5;
-}
-.water-line .meter i {
-  background: #3a72cf;
-}
 .eaten .glass {
   display: flex;
   align-items: center;
@@ -459,30 +431,16 @@ dialog .stack > div > h3 {
   position: relative;
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
-  height: 128px;
-  margin-top: 16px;
+  aspect-ratio: 350 / 196;
+  margin: 16px -20px 0;
 }
 .nights button {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   height: 100%;
   border-radius: 0;
-}
-.nights button i {
-  width: calc(100% - 4px);
-  max-width: 24px;
-  border-radius: 4px 4px 0 0;
-  background: #b4bac3;
-}
-.nights [aria-pressed='true'] i {
-  background: var(--blue);
-}
-.nights .goal {
-  position: absolute;
-  inset-inline: 0;
-  border-top: 2px dashed var(--blue);
-  pointer-events: none;
 }
 .nights-dates {
   display: flex;
@@ -512,14 +470,6 @@ dialog .stack > div > h3 {
 @media (max-width: 359px) {
   .top nav {
     padding-inline: 0;
-  }
-  .water-now {
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 12px;
-  }
-  .shaker {
-    width: 72px;
-    height: auto;
   }
   .plan-lifts {
     padding-inline: 12px;

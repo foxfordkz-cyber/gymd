@@ -1,32 +1,11 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
-import { macros, money, num, total } from './day'
+import { money, num, total } from './day'
 import { young } from './norms'
 import { Pending } from './OutboxView'
+import { DayPlate, FoodPic, MacroRings } from './Plate'
 
-const share = (n, target) => (target ? Math.min(1, n / target) : 0)
-
-// Protein, fat and carbohydrates of a day against the goal. `sum` tells the grams of each.
-export const Macros = ({ sum, goals }) => (
-  <div className="macro-line">
-    {Object.entries(macros).map(([k, name]) => (
-      <div key={k}>
-        <small>{name}</small>
-        <strong>
-          {num(sum(k))}
-          <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
-        </strong>
-        {goals[k] > 0 && (
-          <div className="meter">
-            <i style={{ transform: `scaleX(${share(sum(k), goals[k])})` }} />
-          </div>
-        )}
-      </div>
-    ))}
-  </div>
-)
-
-export function Summary({ meals, goals, edit }) {
+export function Summary({ meals, goals, edit, children }) {
   const kcal = total(meals, 'kcal')
   const left = Math.round(goals.kcal - kcal)
   return (
@@ -49,17 +28,17 @@ export function Summary({ meals, goals, edit }) {
           )}
         </span>
       </div>
-      {goals.kcal > 0 && (
-        <div className="meter wide">
-          <i style={{ transform: `scaleX(${share(kcal, goals.kcal)})` }} />
-        </div>
-      )}
-      <Macros sum={(k) => total(meals, k)} goals={goals} />
+      <div className="table-top">
+        <DayPlate meals={meals} goal={goals.kcal} />
+        {!meals.length && <p>Пока пусто</p>}
+      </div>
+      <MacroRings sum={(k) => total(meals, k)} goals={goals} />
       {edit && !goals.kcal && !young(goals.about) && (
         <button onClick={edit} className="text-btn">
           Задать дневную цель <ArrowRight />
         </button>
       )}
+      {children}
     </section>
   )
 }
@@ -77,6 +56,7 @@ export function Meals({ entries, own, edit }) {
       )}
       {entries.map((e) => (
         <div key={e.id} className="record">
+          <FoodPic name={e.name} />
           <div>
             <b>{e.name}</b>
             <Pending entry={e} />

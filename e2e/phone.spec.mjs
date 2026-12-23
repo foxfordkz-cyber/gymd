@@ -444,6 +444,8 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
 
 test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await tab(page, 'Еда')
+  const plate = page.locator('.day-plate .served')
+  const lying = await plate.count()
   await page.getByRole('button', { name: 'Вручную' }).click()
   await dialog(page).getByLabel('Блюдо').pressSequentially('Омлет')
   for (const [label, value] of [
@@ -454,10 +456,13 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
     await dialog(page).getByLabel(label).pressSequentially(value)
   await expect(dialog(page).getByText('150 ккал')).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
-  const omelette = page.locator('.record', { hasText: 'Омлет' })
+  // The omelette may also stand among the meals that are eaten often.
+  const omelette = page.locator('.meals .record', { hasText: 'Омлет' })
   await expect(omelette).toContainText('Б 12,5 · Ж 10 · У 2,5')
   // Calories counted from the macros follow a correction.
   await expect(omelette).toContainText('150 ккал')
+  // It lies on the plate of the day.
+  await expect(plate).toHaveCount(lying + 1)
   await omelette.getByRole('button', { name: /^Изменить/ }).click()
   await dialog(page).getByLabel('Белки, г').fill('20')
   await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
@@ -611,6 +616,47 @@ test('text fields never trigger the iOS zoom', async ({ page }) => {
     .evaluateAll((fields) => fields.map((f) => parseFloat(getComputedStyle(f).fontSize)))
   expect(sizes.length).toBeGreaterThan(3)
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+})
+
+test('vitamins open under the macros with percents, a week and the reason of a number', async ({
+  page,
+}) => {
+  await tab(page, 'Еда')
+  const panel = page.locator('.micro')
+  await panel.getByText('Витамины и минералы').click()
+  await expect(panel.locator('.micro-grid button')).toHaveCount(18)
+  await expect(panel.getByText(/^\d+ из 17$/)).toBeVisible()
+  await panel.getByRole('button', { name: /^Кальций/ }).click()
+  await expect(panel.getByText(/из 1\s000 мг/)).toBeVisible()
+  await expect(panel.getByText(/Верхний предел 2\s500 мг/)).toBeVisible()
+  // A suggested food opens the form with its portion.
+  const food = panel.locator('.micro-add button').first()
+  const name = await food.locator('b').textContent()
+  await food.click()
+  await expect(dialog(page).getByLabel('Блюдо')).toHaveValue(name)
+  await close(page)
+  await panel.getByRole('button', { name: 'За 7 дней' }).click()
+  await expect(panel.getByText(/В среднем за день/)).toBeVisible()
+  await panel.getByRole('button', { name: 'За день' }).click()
+  await panel.getByText('Как посчитан состав').click()
+  await expect(panel.getByText(/Health Canada/)).toBeVisible()
+})
+
+test('a meal that is eaten often is written with one tap', async ({ page }) => {
+  await tab(page, 'Еда')
+  const records = page.locator('.meals .record')
+  await expect(records.first()).toBeVisible()
+  const before = await records.count()
+  const first = page.locator('.usual .record').first()
+  const name = await first.locator('b').textContent()
+  await first.getByRole('button', { name: 'Записать ' + name }).click()
+  await expect(records).toHaveCount(before + 1)
+  await expect(records.filter({ hasText: name }).first()).toBeVisible()
+  // Another portion opens the form with the numbers of the usual one.
+  await first.getByRole('button', { name: 'Другая порция: ' + name }).click()
+  await expect(dialog(page).getByLabel('Блюдо')).toHaveValue(name)
+  await close(page)
+  await expect(records).toHaveCount(before + 1)
 })
 
 test('food sets a moderate weight goal and shows a time range', async ({ page }) => {

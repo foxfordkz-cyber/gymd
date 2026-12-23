@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Copy, Footprints, Pencil, Smartphone } from 'lucide-react'
-import { short } from './Chart'
 import { days, fmt, iso, num, shift } from './day'
 import { number } from './nutrition'
+import { Peaks, Road } from './Scenes'
 import { ErrorMsg } from './Tools'
 
 const GOAL = 8000
@@ -21,11 +21,7 @@ export function StepsLine({ count, goal, open, write }) {
           {count == null ? '—' : num(count)}
           {write && <small>из {num(target)}</small>}
         </strong>
-        {write && (
-          <span className="meter">
-            <i style={{ transform: `scaleX(${Math.min(1, (count ?? 0) / target)})` }} />
-          </span>
-        )}
+        <Road part={(count ?? 0) / target} />
       </button>
       {write && (
         <button className="icon" aria-label="Записать шаги" onClick={write}>
@@ -45,7 +41,7 @@ export default function Steps({ rows, date, own, goal, open }) {
   const target = own ? goal || GOAL : null
   const peak = Math.max(1, target, ...week.map((d) => d.count ?? 0))
   return (
-    <section className="card week-load">
+    <section className="card steps-card">
       <div className="card-head">
         <h2>Шаги</h2>
         {own && date <= iso() && (
@@ -74,19 +70,11 @@ export default function Steps({ rows, date, own, goal, open }) {
       {own && count != null && (
         <small>{count >= target ? 'Цель выполнена' : 'До цели ещё ' + num(target - count)}</small>
       )}
+      <Peaks week={week} goal={target} top={peak} chosen={date} />
       <ul aria-label="Шаги за семь дней">
         {week.map(({ day, count }) => (
-          <li key={day}>
-            <span>{short(day)}</span>
-            <i>
-              <b
-                style={{
-                  transform: `scaleX(${(count ?? 0) / peak})`,
-                  background: day === date ? 'var(--red)' : 'var(--mute)',
-                  transition: 'none',
-                }}
-              />
-            </i>
+          <li key={day} aria-current={day === date ? 'date' : undefined}>
+            <span>{fmt(day, { weekday: 'short' })}</span>
             <strong>{count == null ? '—' : num(count)}</strong>
           </li>
         ))}

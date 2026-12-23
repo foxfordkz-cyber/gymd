@@ -5,6 +5,7 @@ import {
   frequentMeals,
   makeEntry,
   mealDraft,
+  mealNow,
   mealPrice,
   mealRequest,
   mealTotals,
@@ -15,11 +16,6 @@ import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
 const meals = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
-const localMeal = () => {
-  const hour = new Date().getHours()
-  return hour < 11 ? 'Завтрак' : hour < 16 ? 'Обед' : hour < 21 ? 'Ужин' : 'Перекус'
-}
-
 async function preparePhoto(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error('Выберите фото до 20 МБ.')
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) {
@@ -397,7 +393,7 @@ export default function Editor({
       return mins ? { h: Math.floor(mins / 60), m: mins % 60 } : {}
     }
     if (isMeal)
-      return { meal: localMeal(), ...(initial && mealDraft(initial)), originalGrams: initial?.grams }
+      return { meal: mealNow(), ...(initial && mealDraft(initial)), originalGrams: initial?.grams }
     return initial || {}
   })
   const [basis, setBasis] = useState(isMeal ? initial?.grams || 0 : 0)

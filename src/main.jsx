@@ -36,6 +36,10 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
+import { DayPlate } from './Plate'
+import { Dial, Moon as NightMoon } from './Scenes'
+import Vitamins from './Vitamins'
+import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
 import { latestWeight } from './weight'
@@ -73,7 +77,7 @@ import {
   weekTraining,
 } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
-import { makeEntry } from './nutrition'
+import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { PartForm } from './Part'
 import { exercises, namesOf, partOfEntry } from './parts'
@@ -142,6 +146,11 @@ function Measures({ list, visible, own, goals, edit }) {
         disabled={!own}
         onClick={() => edit(type, e)}
       >
+        {type === 'sleep' ? (
+          <NightMoon part={known ? e.hours / (goals.sleep || 8) : 0} />
+        ) : (
+          <Dial kg={e?.kg} goal={own ? goals.weight : null} />
+        )}
         <span>
           <Icon />
           {type === 'sleep' ? 'Сон' : 'Вес'}
@@ -885,7 +894,7 @@ function Dashboard({ session, exit }) {
             <div className="col">
               <div className="glance">
                 {visible('meals') && (
-                  <section className="card eaten">
+                  <section className="card eaten food-line">
                     <button className="eaten-open" onClick={() => go('food')}>
                       <span>
                         <Utensils />
@@ -895,11 +904,7 @@ function Dashboard({ session, exit }) {
                         {num(Math.round(kcal))}
                         <small>{own && goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
                       </strong>
-                      {own && goals.kcal > 0 && (
-                        <span className="meter">
-                          <i style={{ transform: `scaleX(${Math.min(1, kcal / goals.kcal)})` }} />
-                        </span>
-                      )}
+                      <DayPlate meals={list('meals')} goal={own ? goals.kcal : 0} bare />
                     </button>
                     {own && (
                       <button
@@ -1013,7 +1018,21 @@ function Dashboard({ session, exit }) {
                   meals={list('meals')}
                   goals={own ? goals : {}}
                   edit={own ? () => open('goals') : null}
-                />
+                >
+                  {own && (
+                    <Vitamins
+                      key={date}
+                      items={history}
+                      date={date}
+                      today={now}
+                      goals={goals}
+                      ask={() => open('norm')}
+                      eat={({ gives, ...food }) =>
+                        edit('meals', { ...mealDraft(food), meal: mealNow() })
+                      }
+                    />
+                  )}
+                </Summary>
                 {own && (
                   <div className="food-keys">
                     <button className="primary" onClick={addMeal}>
@@ -1031,6 +1050,15 @@ function Dashboard({ session, exit }) {
                       Вручную
                     </button>
                   </div>
+                )}
+                {own && date <= now && (
+                  <Usual
+                    items={history}
+                    date={date}
+                    today={now}
+                    add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                    change={(meal) => edit('meals', meal)}
+                  />
                 )}
                 {own && date === now && (
                   <WeightGoal
@@ -1350,7 +1378,7 @@ function Dashboard({ session, exit }) {
                 api={api}
                 configured={claude}
                 connect={connect}
-                recent={items
+                recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
                 onCancel={close}

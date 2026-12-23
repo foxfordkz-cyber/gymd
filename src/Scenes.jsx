@@ -1,0 +1,381 @@
+import React from 'react'
+import { front } from './outline.js'
+import { art } from './foodArt'
+import './scenes.css'
+
+// The drawn moments of the day: water, a road, a night, a plate. Everything here is a picture of a
+// number that stands next to it as text, so the pictures are hidden from screen readers.
+
+const limit = (n) => Math.min(1, Math.max(0, n || 0))
+
+// Water that rises inside a card.
+export const Waves = ({ part }) => (
+  <span className="waves" style={{ '--level': limit(part) }} aria-hidden="true">
+    {['back', 'fore'].map((name) => (
+      <svg key={name} className={name} viewBox="0 0 800 200" preserveAspectRatio="none">
+        <path d="M0 12C50 0 50 0 100 12s50 12 100 0 50-12 100 0 50 12 100 0 50-12 100 0 50 12 100 0 50-12 100 0 50 12 100 0v188H0z" />
+      </svg>
+    ))}
+  </span>
+)
+
+// A glass for every 250 ml of the goal, the last one can be half full.
+export function Glasses({ ml, goal, size = 250 }) {
+  const count = Math.min(16, Math.max(1, Math.round(goal / size)))
+  return (
+    <div className="glasses" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const full = limit(ml / size - i)
+        return (
+          <svg key={i} viewBox="0 0 40 48">
+            <path d="M4 3h32l-3 38c0 3-2 5-5 5H12c-3 0-5-2-5-5z" fill="#fff" />
+            <clipPath id={'glass-' + i}>
+              <path d="M7 10h26l-2.4 30c0 2-1 3-3 3H12.4c-2 0-3-1-3-3z" />
+            </clipPath>
+            <g clipPath={`url(#glass-${i})`}>
+              <rect
+                className="poured"
+                x="4"
+                y="10"
+                width="32"
+                height="34"
+                fill="#4d8fe0"
+                style={{ '--level': full, '--order': i }}
+              />
+            </g>
+            <path
+              d="M10 9l2 26"
+              stroke="#fff"
+              strokeOpacity=".8"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+        )
+      })}
+    </div>
+  )
+}
+
+// The road of the day goes from the lower left corner to the flag in the mountains.
+const ROAD = [
+  [-6, 128, 60, 134, 70, 98, 132, 104],
+  [132, 104, 194, 110, 186, 128, 246, 116],
+  [246, 116, 296, 106, 250, 84, 312, 74],
+]
+const bezier = ([x0, y0, x1, y1, x2, y2, x3, y3], t) => {
+  const u = 1 - t
+  const at = (a, b, c, d) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+  return [at(x0, x1, x2, x3), at(y0, y1, y2, y3)]
+}
+const TRAIL = ROAD.flatMap((curve) => Array.from({ length: 20 }, (_, i) => bezier(curve, i / 19)))
+const LONG = TRAIL.reduce((all, [x, y], i) => {
+  all.push(i ? all[i - 1] + Math.hypot(x - TRAIL[i - 1][0], y - TRAIL[i - 1][1]) : 0)
+  return all
+}, [])
+
+export function Road({ part }) {
+  const share = limit(part)
+  // The walker is always seen: he starts a little inside the card and stops in front of the flag.
+  const way = (0.06 + share * 0.9) * LONG.at(-1)
+  const [x, y] = TRAIL[LONG.findIndex((n) => n >= way)]
+  const line = ROAD.map(([a, b, ...rest], i) => (i ? '' : `M${a} ${b}`) + 'C' + rest.join(' ')).join('')
+  return (
+    <svg className="road" viewBox="0 0 350 140" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <circle cx="214" cy="40" r="17" fill="#f7b04a" />
+      <path d="M92 108l46-32 26 8 44-62 48 48 30-28 74 50v48H92z" fill="#9db4d6" />
+      <path d="M208 22l48 48 30-28 74 50v48H214c14-40 10-80-6-118z" fill="#86a1ca" />
+      <path d="M208 22l19 19-9 7-8-6-9 8-9-9zM286 42l19 13-10 5-9-5-8 4-7-5z" fill="#fff" />
+      <path d="M-10 100c60-26 110-18 160-2s130-34 210-22v80H-10z" fill="#dc9a5e" />
+      <path d="M-10 122c70-18 120-6 180 2s110-18 190-14v40H-10z" fill="#c67f43" />
+      <path d={line} fill="none" stroke="#a5622d" strokeWidth="13" strokeLinecap="round" />
+      <path d={line} fill="none" stroke="#e9b98a" strokeWidth="9" strokeLinecap="round" />
+      <path
+        className="walked"
+        d={line}
+        fill="none"
+        stroke="#fff"
+        strokeWidth="9"
+        strokeLinecap="round"
+        strokeDasharray={`${way} 999`}
+      />
+      <path d="M322 72V36" stroke="#17181b" strokeWidth="3" strokeLinecap="round" />
+      <path d="M323 36l20 7-20 8z" fill="#d9303c" />
+      <g className="walker" style={{ transform: `translate(${x}px, ${y}px)` }}>
+        <ellipse cx="0" cy="1" rx="9" ry="3" fill="#8f5123" />
+        <path d="M-1-10l-4 10M1-10l5 9" stroke="#17181b" strokeWidth="4" strokeLinecap="round" />
+        <path d="M-5-22c0-3 2-5 5-5s5 2 5 5v12H-5z" fill="#d9303c" />
+        <path d="M3-22l6 6M-4-21l-4 7" stroke="#d9303c" strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="0" cy="-32" r="5" fill="#f0c39c" />
+        <path d="M-5-32c0-4 2-6 5-6s5 2 5 5z" fill="#17181b" />
+      </g>
+    </svg>
+  )
+}
+
+// Seven days as seven mountains: the more steps, the higher. Snow lies where the goal was reached.
+export function Peaks({ week, goal, top, chosen }) {
+  const base = 150,
+    y = (n) => base - (n / top) * 122
+  return (
+    <svg className="peaks" viewBox="0 0 350 150" aria-hidden="true">
+      <circle cx="42" cy="26" r="13" fill="#f7b04a" />
+      {week
+        .map((d, i) => ({ ...d, i }))
+        .sort((a, b) => (a.day === chosen) - (b.day === chosen) || b.count - a.count)
+        .map(({ day, count, i }) => {
+          if (!count) return null
+          const x = 25 + i * 50,
+            peak = y(count),
+            now = day === chosen,
+            // The snow is a piece of the same slope.
+            cap = Math.min(20, (base - peak) * 0.34),
+            wide = (cap / (base - peak)) * 38
+          return (
+            <g key={day} className="peak" style={{ '--order': i }}>
+              <path
+                d={`M${x - 38} ${base}L${x} ${peak}L${x + 38} ${base}z`}
+                fill={now ? '#2f62b5' : '#8ea9d2'}
+              />
+              <path d={`M${x} ${peak}L${x + 38} ${base}H${x + 6}z`} fill={now ? '#234c92' : '#7490bf'} />
+              {goal > 0 && count >= goal && (
+                <path
+                  d={`M${x} ${peak}L${x + wide} ${peak + cap}l${-wide * 0.6} ${-cap * 0.25}l${-wide * 0.4} ${cap * 0.4}l${-wide * 0.5} ${-cap * 0.4}l${-wide * 0.5} ${cap * 0.25}z`}
+                  fill="#fff"
+                />
+              )}
+            </g>
+          )
+        })}
+      {goal > 0 && (
+        <>
+          <path d={`M0 ${y(goal)}h350`} stroke="#17181b" strokeWidth="1.5" strokeDasharray="4 5" />
+          <path d={`M338 ${y(goal)}v-20`} stroke="#17181b" strokeWidth="2" strokeLinecap="round" />
+          <path d={`M338 ${y(goal) - 20}l-14 5 14 5z`} fill="#d9303c" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+const STARS = [
+  [18, 20],
+  [52, 44],
+  [84, 14],
+  [120, 34],
+  [158, 12],
+  [196, 30],
+  [232, 16],
+  [262, 44],
+  [336, 58],
+]
+const Stars = ({ list }) =>
+  list.map(([x, y], i) => (
+    <circle key={i} cx={x} cy={y} r={i % 3 ? 1.2 : 2} fill="#dbe6ff" opacity={i % 2 ? 0.7 : 1} />
+  ))
+
+// The moon of the night: a thin one after a short sleep, a full one when the goal is reached.
+export function Moon({ part }) {
+  const share = limit(part)
+  return (
+    <svg className="moon" viewBox="0 0 96 96" aria-hidden="true">
+      <Stars
+        list={[
+          [12, 22],
+          [24, 70],
+          [80, 84],
+          [88, 14],
+          [8, 48],
+        ]}
+      />
+      <circle cx="52" cy="46" r="26" fill="#34487f" />
+      <clipPath id="moon-disc">
+        <circle cx="52" cy="46" r="26" />
+      </clipPath>
+      <g clipPath="url(#moon-disc)">
+        <circle cx="52" cy="46" r="26" fill="#ffe29a" />
+        <circle cx="60" cy="37" r="5" fill="#efc768" />
+        <circle cx="45" cy="53" r="6" fill="#efc768" />
+        <circle cx="62" cy="57" r="3.5" fill="#efc768" />
+        {share < 1 && <circle className="shade" cx={52 - share * 54} cy="46" r="27" fill="#34487f" />}
+      </g>
+    </svg>
+  )
+}
+
+// Bathroom scales: the needle stands at the weight, the red mark at the goal, 10 kg to each side.
+export function Dial({ kg, goal }) {
+  const middle = kg ?? goal ?? 0
+  const turn = (n) => Math.max(-1, Math.min(1, (n - middle) / 10)) * 80
+  const mark = goal > 0 && kg ? turn(goal) : null
+  return (
+    <svg className="scales" viewBox="0 0 96 96" aria-hidden="true">
+      <rect x="6" y="14" width="84" height="78" rx="16" fill="#8ea9d2" />
+      <rect x="6" y="14" width="84" height="70" rx="16" fill="#b9cbe6" />
+      <path d="M18 60a30 30 0 0 1 60 0z" fill="#fff" />
+      {[-80, -60, -40, -20, 0, 20, 40, 60, 80].map((a) => (
+        <path key={a} d="M48 33v5" stroke="#8b9098" strokeWidth="2" transform={`rotate(${a} 48 60)`} />
+      ))}
+      {mark != null && <path d="M44 30h8l-4 9z" fill="#d9303c" transform={`rotate(${mark} 48 60)`} />}
+      {kg > 0 && <path d="M48 60V38" stroke="#17181b" strokeWidth="3" strokeLinecap="round" />}
+      <circle cx="48" cy="60" r="4" fill="#17181b" />
+      <path
+        d="M26 70h12M58 70h12M26 76h12M58 76h12"
+        stroke="#8ea9d2"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+// Fourteen nights as a street: every floor is an hour of sleep. The windows are lit where the goal was
+// reached.
+export function NightCity({ nights, goal, top, chosen }) {
+  const H = 196,
+    floor = 150 / Math.max(top, 9)
+  return (
+    <svg className="city" viewBox={`0 0 350 ${H}`} aria-hidden="true">
+      <Stars list={STARS} />
+      <circle cx="308" cy="28" r="15" fill="#ffe29a" />
+      <circle cx="313" cy="24" r="3" fill="#efc768" />
+      <circle cx="303" cy="33" r="2.5" fill="#efc768" />
+      {nights.map(({ date, value }, i) => {
+        if (value == null) return null
+        const x = i * 25 + 2,
+          h = value * floor,
+          y = H - 8 - h,
+          now = date === chosen,
+          lit = goal > 0 ? value >= goal : true
+        return (
+          <g key={date} className="house" style={{ '--order': i }}>
+            <rect x={x} y={y - 3} width="21" height={h + 3} rx="2" fill={now ? '#5b7fd6' : '#2c4180'} />
+            <rect
+              x={x + 14}
+              y={y - 3}
+              width="7"
+              height={h + 3}
+              rx="2"
+              fill={now ? '#476ac0' : '#243670'}
+            />
+            {Array.from({ length: Math.round(value) }, (_, k) => {
+              const wy = H - 8 - (k + 1) * floor + floor * 0.22
+              if (wy < y) return null
+              return [4, 12].map((dx) => (
+                <rect
+                  key={k + '-' + dx}
+                  x={x + dx}
+                  y={wy}
+                  width="5"
+                  height={floor * 0.5}
+                  rx="1"
+                  fill={lit ? '#ffd467' : now ? '#a9c0f5' : '#4a62a8'}
+                />
+              ))
+            })}
+          </g>
+        )
+      })}
+      {goal > 0 && (
+        <path
+          d={`M0 ${H - 8 - goal * floor}h350`}
+          stroke="#fff"
+          strokeOpacity=".75"
+          strokeWidth="1.5"
+          strokeDasharray="4 5"
+        />
+      )}
+      <rect x="0" y={H - 8} width="350" height="8" fill="#0f1a3d" />
+    </svg>
+  )
+}
+
+// Where the tape lies on the body: centre, half width and height in the box of the outline.
+const TAPE = {
+  neck: [362, 296, 46],
+  chest: [362, 432, 124],
+  arm: [205, 476, 42],
+  waist: [362, 590, 96],
+  hips: [362, 712, 112],
+  leg: [296, 846, 66],
+}
+
+export const TapeBody = ({ known }) => (
+  <svg className="tape-body" viewBox="120 110 484 1240" aria-hidden="true">
+    {front.map(([muscle, outlines], i) => (
+      // The wide outline closes the gaps between the muscles: a tape does not need them.
+      <g
+        key={i}
+        fill={muscle === 'hair' ? '#3b3e44' : '#ccd2da'}
+        stroke={muscle === 'hair' ? 'none' : '#ccd2da'}
+        strokeWidth="14"
+        strokeLinejoin="round"
+      >
+        {outlines.map((d, j) => (
+          <path key={j} d={d} />
+        ))}
+      </g>
+    ))}
+    {Object.entries(TAPE)
+      .filter(([key]) => known.includes(key))
+      .map(([key, [x, y, w]]) => (
+        <g key={key} fill="none" strokeLinecap="butt">
+          <path d={`M${x - w} ${y}q${w} 34 ${w * 2} 0`} stroke="#f0ae1e" strokeWidth="26" />
+          <path
+            d={`M${x - w} ${y - 5}q${w} 34 ${w * 2} 0`}
+            stroke="#17181b"
+            strokeWidth="9"
+            strokeDasharray="3 13"
+          />
+        </g>
+      ))}
+  </svg>
+)
+
+// The norm of the day as a plate cut into protein, fat and carbohydrates.
+export function NormPlate({ goals }) {
+  const parts = [
+    ['#d9303c', (goals.protein ?? 0) * 4, 'chicken'],
+    ['#f0ae1e', (goals.fat ?? 0) * 9, 'cheese'],
+    ['#2f62b5', (goals.carbs ?? 0) * 4, 'rice'],
+  ]
+  const all = parts.reduce((sum, [, n]) => sum + n, 0)
+  let from = -0.25
+  const point = (turn, r) => [
+    100 + Math.cos(turn * 2 * Math.PI) * r,
+    100 + Math.sin(turn * 2 * Math.PI) * r,
+  ]
+  return (
+    <svg className="norm-plate" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="104" r="94" fill="#d99a22" opacity=".55" />
+      <circle cx="100" cy="100" r="94" fill="#fff" />
+      <circle cx="100" cy="100" r="76" fill="#e9edf2" />
+      {all > 0 &&
+        parts.map(([color, n, of]) => {
+          const share = n / all
+          if (!share) return null
+          const [a, b] = point(from, 72),
+            [c, d] = point(from + share, 72),
+            [x, y] = point(from + share / 2, 45)
+          const slice = `M100 100L${a} ${b}A72 72 0 ${share > 0.5 ? 1 : 0} 1 ${c} ${d}z`
+          from += share
+          const size = share < 0.2 ? 34 : 46
+          return (
+            <g key={of}>
+              <path
+                d={slice}
+                fill={color}
+                opacity=".2"
+                stroke="#fff"
+                strokeWidth="4"
+                strokeLinejoin="round"
+              />
+              <svg x={x - size / 2} y={y - size / 2} width={size} height={size} viewBox="0 0 64 64">
+                {art[of]}
+              </svg>
+            </g>
+          )
+        })}
+    </svg>
+  )
+}
