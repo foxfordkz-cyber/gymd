@@ -911,3 +911,40 @@ test('the request for another AI asks for warm-up and cardio with minutes', () =
   assert.ok(kinds.includes('warm') && kinds.includes('cardio'))
   assert.match(text, /отдельными строками с минутами/)
 })
+
+test('weekdays in Kazakh are read, with or without its own letters', () => {
+  const on = (text) => readWeek(text).days.map((d) => [d.days, d.name])
+  const text = `Дүйсенбі: Аяқ
+Қыздыру 10 минут
+Приседания 4x12
+
+Сәрсенбі күні: Арқа
+Тяга верхнего блока 3x12
+
+ЖҰМА
+Жим лёжа 4x8`
+  assert.deepEqual(on(text), [
+    [[0], 'Аяқ'],
+    [[2], 'Арқа'],
+    [[4], 'Грудь'],
+  ])
+  const names = [
+    ['Дүйсенбі', 'дуйсенби', 'Дс'],
+    ['Сейсенбі', 'сейсенби', 'Сс'],
+    ['Сәрсенбі', 'сарсенби', 'Ср'],
+    ['Бейсенбі', 'бейсенби', 'Бс'],
+    ['Жұма', 'жума', 'Жм'],
+    ['Сенбі', 'сенби', 'Сб'],
+    ['Жексенбі', 'жексенби', 'Жс'],
+  ]
+  for (const [day, spellings] of names.entries())
+    for (const name of spellings)
+      assert.deepEqual(readWeek(name + ':\nПриседания 3x8').days[0].days, [day], name)
+  assert.deepEqual(readWeek('Дс, Ср, Жм: Аяқ\nПриседания 3x8').days[0].days, [0, 2, 4])
+  // A shortened "жим" is not a Friday.
+  assert.deepEqual(
+    readWeek('Понедельник: Верх\nЖм лёжа 3x8').days.map((d) => d.days),
+    [[0]],
+  )
+  assert.equal(readWeek('Дүйсенбі: Аяқ\nПриседания 3x8\n\nСейсенбі: Демалыс').days.length, 1)
+})

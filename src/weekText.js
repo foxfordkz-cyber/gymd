@@ -27,17 +27,18 @@ import {
   weekPatch,
 } from './schedule.js'
 
+// Russian, English and Kazakh, which many type without its own letters: "дуйсенби", "жума".
 const WEEKDAYS = [
-  'понедельник|пон|пн|monday|mon',
-  'вторник|вт|tuesday|tues|tue',
-  'среда|ср|wednesday|wed',
-  'четверг|чт|thursday|thurs|thu',
-  'пятница|пт|friday|fri',
-  'суббота|сб|saturday|sat',
-  'воскресенье|вс|sunday|sun',
-].map((names) => new RegExp(`^(?:${names})(?![a-zа-яё])\\.?`, 'i'))
+  'понедельник|пон|пн|monday|mon|д[үуұ]йсенб[іи]|дс',
+  'вторник|вт|tuesday|tues|tue|сейсенб[іи]|сс',
+  'среда|ср|wednesday|wed|с[әаэ]рсенб[іи]',
+  'четверг|чт|thursday|thurs|thu|бейсенб[іи]|бс',
+  'пятница|пт|friday|fri|ж[ұуү]ма|жм(?=\\s*(?:[:.,;–—-]|$))',
+  'суббота|сб|saturday|sat|сенб[іи]',
+  'воскресенье|вс|sunday|sun|жексенб[іи]|жс',
+].map((names) => new RegExp(`^(?:${names})(?!\\p{L})\\.?(?:\\s+к[үуұ]н[іи](?!\\p{L}))?`, 'iu'))
 const NUMBERED = /^(?:день|тренировка|day|workout|training)\s*(?:№\s*)?(?:\d+|[a-zа-я])(?![a-zа-яё])/i
-const REST = /^(?:полный |активный )?(?:отдых|выходной|восстановление|rest|off|recovery)/i
+const REST = /^(?:полный |активный )?(?:отдых|выходной|восстановление|демалыс|rest|off|recovery)/i
 // "Полная тренировка (все 21 упражнение)" in a timetable owns the exercises listed below it.
 const WHOLE = /полн|основн|вс[её] тело|силов|трениров|full|workout|training/i
 const LIGHT =
