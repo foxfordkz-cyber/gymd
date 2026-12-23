@@ -6,7 +6,7 @@ import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
 import { young } from './norms'
 import { Pending } from './OutboxView'
-import { Glasses, NightCity, NormPlate, TapeBody, Waves } from './Scenes'
+import { Dial, Glasses, Moon as NightSky, NightCity, NormPlate, TapeBody, Waves } from './Scenes'
 
 export const GLASS = 250
 export const waterGoal = (goals) => goals.water || 2000
@@ -63,7 +63,10 @@ function Weight({ rows, date, own, goal, edit }) {
         ))}
       </div>
       {!now ? (
-        <p className="empty">За этот период записей веса нет.</p>
+        <div className="blank">
+          <Dial />
+          <p className="empty">За этот период записей веса нет.</p>
+        </div>
       ) : (
         <>
           <div className="strength-now" aria-live="polite">
@@ -135,10 +138,13 @@ function Tape({ rows, own, edit }) {
         )}
       </div>
       {!known.length && (
-        <p className="empty">
-          Измерь талию, грудь или руку сантиметром. Раз в две недели хватит, чтобы увидеть перемены,
-          которых не видно по весу.
-        </p>
+        <div className="blank">
+          <TapeBody known={['chest', 'arm', 'waist']} half />
+          <p className="empty">
+            Измерь талию, грудь или руку сантиметром. Раз в две недели хватит, чтобы увидеть перемены,
+            которых не видно по весу.
+          </p>
+        </div>
       )}
       <div className={known.length ? 'taped' : undefined}>
         {known.length > 0 && <TapeBody known={known.map((m) => m.key)} />}
@@ -229,7 +235,10 @@ function Sleep({ rows, date, own, goal, edit }) {
         )}
       </div>
       {!known.length ? (
-        <p className="empty">За две недели записей сна нет.</p>
+        <div className="blank">
+          <NightSky part={1} />
+          <p className="empty">За две недели записей сна нет.</p>
+        </div>
       ) : (
         <>
           <div className="strength-now" aria-live="polite">
@@ -302,7 +311,10 @@ function Norm({ goals, open }) {
           </div>
         </>
       ) : (
-        <p className="empty">Посчитаю калории, белки, жиры и углеводы по росту, весу и цели.</p>
+        <div className="blank">
+          <NormPlate goals={{ protein: 3, fat: 1, carbs: 3 }} />
+          <p className="empty">Посчитаю калории, белки, жиры и углеводы по росту, весу и цели.</p>
+        </div>
       )}
       <button className="secondary full" onClick={() => open('norm')}>
         <Target />

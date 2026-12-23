@@ -267,6 +267,11 @@
   }
 }
 @media (max-width: 359px) {
+  /* The walker needs the third line. */
+  .steps-line strong small {
+    display: inline;
+    margin: 0 0 0 4px;
+  }
   .food-line .day-plate {
     right: 64px;
     width: 96px;
@@ -437,4 +442,47 @@
 }
 .day-facts .night-disc {
   position: relative;
+}
+
+/* A card without records shows what will stand here. */
+.blank {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.blank svg {
+  position: static;
+  width: 112px;
+  height: auto;
+  margin: 0;
+}
+/* The shadow belongs to the table cloth. */
+.blank .norm-plate circle:first-child {
+  display: none;
+}
+.week-picture {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute);
+}
+.week-picture span {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  margin-top: 4px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.week-picture .on {
+  font-weight: 600;
+  color: var(--ink);
+}
+.week-picture .on span {
+  background: #f5bd48;
 }

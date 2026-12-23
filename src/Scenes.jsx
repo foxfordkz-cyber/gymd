@@ -72,12 +72,18 @@ const LONG = TRAIL.reduce((all, [x, y], i) => {
 
 export function Road({ part }) {
   const share = limit(part)
-  // The walker is always seen: he starts a little inside the card and stops in front of the flag.
-  const way = (0.06 + share * 0.9) * LONG.at(-1)
+  // The walker is always seen, a narrow phone cuts the left side of the picture off. He stops in
+  // front of the flag.
+  const way = (0.31 + share * 0.65) * LONG.at(-1)
   const [x, y] = TRAIL[LONG.findIndex((n) => n >= way)]
   const line = ROAD.map(([a, b, ...rest], i) => (i ? '' : `M${a} ${b}`) + 'C' + rest.join(' ')).join('')
   return (
-    <svg className="road" viewBox="0 0 350 140" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <svg
+      className="road"
+      viewBox="0 -28 350 168"
+      preserveAspectRatio="xMaxYMax slice"
+      aria-hidden="true"
+    >
       <circle cx="214" cy="40" r="17" fill="#f7b04a" />
       <path d="M92 108l46-32 26 8 44-62 48 48 30-28 74 50v48H92z" fill="#9db4d6" />
       <path d="M208 22l48 48 30-28 74 50v48H214c14-40 10-80-6-118z" fill="#86a1ca" />
@@ -112,10 +118,10 @@ export function Road({ part }) {
 // Seven days as seven mountains: the more steps, the higher. Snow lies where the goal was reached.
 export function Peaks({ week, goal, top, chosen }) {
   const base = 150,
-    y = (n) => base - (n / top) * 122
+    y = (n) => base - (n / top) * 116
   return (
     <svg className="peaks" viewBox="0 0 350 150" aria-hidden="true">
-      <circle cx="42" cy="26" r="13" fill="#f7b04a" />
+      <circle cx="42" cy="14" r="12" fill="#f7b04a" />
       {week
         .map((d, i) => ({ ...d, i }))
         .sort((a, b) => (a.day === chosen) - (b.day === chosen) || b.count - a.count)
@@ -296,8 +302,9 @@ const TAPE = {
   leg: [296, 846, 66],
 }
 
-export const TapeBody = ({ known }) => (
-  <svg className="tape-body" viewBox="120 110 484 1240" aria-hidden="true">
+// `half` shows it down to the waist.
+export const TapeBody = ({ known, half }) => (
+  <svg className="tape-body" viewBox={half ? '120 110 484 570' : '120 110 484 1240'} aria-hidden="true">
     {front.map(([muscle, outlines], i) => (
       // The wide outline closes the gaps between the muscles: a tape does not need them.
       <g
