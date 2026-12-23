@@ -276,8 +276,8 @@ export const motions = {
     back: () => [['pad', 'M-.8 0H1.12V.02H-.8Z']],
   },
 
-  // Figure.jsx plays the movements below as one second there and two seconds back. So `a` is the lowest
-  // point even when the exercise begins at the top: that is one second up and two down.
+  // Figure.jsx plays the movements below as one second there and two seconds back. So a press, a squat
+  // or a fly starts from its lowest point here, and the weight goes up for one second and down for two.
   burpee: {
     a: { hip: [0, 0.94], lean: 0, foot: [-0.03, 0.09], sole: [0.17, -0.045], hand: [0.1, 1.98] },
     via: { hip: [-0.26, 0.37], lean: 62, foot: [-0.05, 0.09], sole: [0.17, -0.045], hand: [0.3, 0.05] },
