@@ -30,6 +30,12 @@ The interface is in Russian. **Попробовать демо без входа
   <img src="docs/screens/calendar.png" width="200" alt="A month as squares: trained, planned and missed days" />
   <img src="docs/screens/progress.png" width="200" alt="Weeks in a row and personal records" />
 </p>
+<p>
+  <img src="docs/screens/story-week.png" width="200" alt="The story of a week: seven days with the training and the plate of each" />
+  <img src="docs/screens/story-training.png" width="200" alt="The muscles of the week, and the lifted weight in cars" />
+  <img src="docs/screens/story-food.png" width="200" alt="Seven plates of the week" />
+  <img src="docs/screens/story-sleep.png" width="200" alt="The nights of the week as a street, the windows are lit where the sleep was long enough" />
+</p>
 
 ## What it does
 
@@ -57,6 +63,7 @@ The interface is in Russian. **Попробовать демо без входа
 **Every day**
 
 - Water, [steps from a phone](docs/steps.md), sleep, weight and six measurements, set with a slider or typed exactly.
+- Every week becomes a story: pages with the muscles, records, plates, weight, nights, steps and money of these seven days, and a picture to share that leaves out food, weight and money.
 - Things to do that repeat on chosen weekdays, and a pasted list that becomes a checklist after a preview.
 - **Вместе** shows the week of two people on one road, if both have opened their trainings to each other.
 - An optional assistant answers questions about the diary. All own records can be downloaded as one JSON file.
