@@ -635,7 +635,7 @@ export const catalog = [
   {
     id: 'squat',
     name: 'Приседания',
-    match: /присед|squat/,
+    match: /^(?!.*(казач|cossack)).*(присед|squat)/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring', 'lower-back', 'adductors'],
     load: 'barbell',
@@ -727,7 +727,7 @@ export const catalog = [
   {
     id: 'plank',
     name: 'Планка',
-    match: /планк|plank/,
+    match: /^(?!.*(касан|\btap)).*(планк|plank)/,
     main: ['abs'],
     help: ['obliques', 'deltoids'],
     load: 'body',
@@ -826,14 +826,20 @@ export function findExercise(name) {
 
 // Before the countdown came only planks were counted in seconds. Sets of the other timed exercises that
 // were written down until then hold repetitions and are shown as such: the server marks those records
-// with `inReps` when it sends them. Nothing in the diary is rewritten.
-const COUNTDOWN_SINCE = Date.parse('2026-12-23T20:50:00+05:00')
+// with `inReps` when it sends them. Nothing in the diary is rewritten. New records say themselves what
+// they hold (`sec`), so this date only has to lie after the day when the countdown was deployed.
+const COUNTDOWN_SINCE = Date.parse('2027-01-01T00:00:00+05:00')
 export const wasInReps = (name, created) =>
   findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
 
-// Seconds or repetitions? Every screen asks here.
+// Does the catalogue count the exercise in seconds? It decides only where nothing else is said.
 export const isTimed = (name) => !!findExercise(name)?.timed
-export const inSeconds = (row) => isTimed(row.name) && !row.inReps
+// Seconds or repetitions? Every screen asks here about a record. Its own `sec` wins over the catalogue,
+// because a plan may count any exercise in seconds.
+export const inSeconds = (row) => row.sec ?? (isTimed(row.name) && !row.inReps)
+// The same for an exercise of a plan. Plans mark seconds with `sec`. A plan without the mark is counted
+// in repetitions, as it was when it was saved. Only planks always were seconds.
+export const plannedInSeconds = (lift) => inSeconds({ inReps: wasInReps(lift.name, 0), ...lift })
 // A walk with dumbbells gets harder with their weight, a plank or a run with its length.
 export const weighed = (name) => findExercise(name)?.load !== 'body'
 

@@ -1,7 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { assemble, explanation } from './normCoach.js'
+import { young, visibleGoals } from '../src/norms.js'
+import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
-import { catalog, isTimed, wasInReps } from '../src/catalog.js'
-import { dayNames, shortDays } from '../src/schedule.js'
+import { catalog, inSeconds, wasInReps } from '../src/catalog.js'
+import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
 const MODEL = 'claude-sonnet-5-6'
@@ -9,7 +12,7 @@ const MAX_TASKS = 14
 const WORKOUT_HISTORY = 12
 const MAX_INPUT_BYTES = 24000
 // A whole week is a longer answer than a comment on one day.
-const LIMITS = { week: { max_tokens: 6000, timeout: 90000 } }
+const LIMITS = { week: { max_tokens: 12000, timeout: 150000 } }
 const INPUT = { plan: 2000, week: 6000 }
 const round = (n) => Math.round(n * 10) / 10
 
@@ -86,7 +89,7 @@ function jpeg(url) {
 }
 
 function workoutHistory({ date, data, created }) {
-  const { name, minutes, kg, sets, reps, setsData } = JSON.parse(data)
+  const { name, minutes, kg, sets, reps, setsData, sec } = JSON.parse(data)
   // Keep the full exercise name. Two variants may only differ at the end.
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
   // Position is significant. Never expose unperformed targets as actual loads,
@@ -99,7 +102,7 @@ function workoutHistory({ date, data, created }) {
     date,
     name,
     minutes,
-    ...(isTimed(name) && !wasInReps(name, created) && { inSeconds: true }),
+    ...(inSeconds({ name, sec, inReps: wasInReps(name, created) }) && { inSeconds: true }),
     sets: completed,
     incomplete: completed !== setsData.length,
     setsData: performed,
@@ -107,13 +110,13 @@ function workoutHistory({ date, data, created }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals({ week, weekSince, habits, about, ...goals }) {
+function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, ...goals }) {
   return {
     ...goals,
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${l.sets}×${isTimed(l.name) ? lasting(l.reps) : l.reps}`).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l)}`).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
@@ -129,8 +132,14 @@ async function diary(db, owner, date) {
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
-  const [users, daily, exercises, plans, water] = await db.batch([
-    db.prepare('SELECT goals FROM users WHERE id = ?').bind(owner),
+  const [users, daily, exercises, plans, water, steps] = await db.batch([
+    db
+      .prepare(
+        `SELECT goals, (SELECT json_extract(data,'$.kg') FROM entries
+      WHERE owner=? AND type='weight' AND date<=? AND json_extract(data,'$.kg') IS NOT NULL
+      ORDER BY date DESC LIMIT 1) kg FROM users WHERE id = ?`,
+      )
+      .bind(owner, currentDay(), owner),
     db
       .prepare(
         `SELECT date,
@@ -154,6 +163,9 @@ async function diary(db, owner, date) {
     db
       .prepare('SELECT date, ml FROM water WHERE owner = ? AND date BETWEEN ? AND ? ORDER BY date')
       .bind(owner, start, date),
+    db
+      .prepare('SELECT date,count FROM steps WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
+      .bind(owner, start, date),
   ])
   requireValue(users.results[0], 'Войдите снова.', 401)
   const workouts = exercises.results.slice(0, WORKOUT_HISTORY).map(workoutHistory)
@@ -161,19 +173,23 @@ async function diary(db, owner, date) {
     const { name, done } = JSON.parse(data)
     return { date, name: name.slice(0, 80), done }
   })
+  const saved = JSON.parse(users.results[0].goals)
+  const { kg } = users.results[0]
   return {
     start,
     date,
-    goals: shortGoals(JSON.parse(users.results[0].goals)),
+    minor: young(saved.about, Number(currentDay().slice(0, 4))),
+    goals: shortGoals(visibleGoals(saved, kg, currentDay())),
     days: daily.results,
     water: water.results,
+    steps: steps.results,
     workouts,
     tasks,
     workoutHistoryTruncated: exercises.results.length > WORKOUT_HISTORY,
   }
 }
 
-function localCoach({ date, days, goals, tasks, workouts }) {
+function localCoach({ date, days, goals, tasks, workouts, steps }) {
   const day = days.find((d) => d.date === date)
   const pending = tasks.filter((t) => !t.done && t.date === date)
   const sleep = days.filter((d) => d.sleep != null)
@@ -185,6 +201,8 @@ function localCoach({ date, days, goals, tasks, workouts }) {
     )
   } else lines.push('Добавьте питание за этот день, чтобы сравнить его с целью.')
   if (day?.weight != null) lines.push(`Вес — ${day.weight} кг.`)
+  const count = steps.find((s) => s.date === date)?.count
+  if (count != null) lines.push(`Шаги — ${count}${goals.steps ? ' из ' + goals.steps : ''}.`)
   if (day?.sleep != null)
     lines.push(
       `Сон — ${Math.floor(Math.round(day.sleep * 60) / 60)} ч ${Math.round(day.sleep * 60) % 60} мин.`,
@@ -248,6 +266,9 @@ const schema = {
     note: str,
   }),
   coach: asObject({ answer: str }),
+  norm: asObject({
+    lines: { type: 'array', items: asObject({ key: str, index: { type: 'integer' } }) },
+  }),
   week: asObject({
     days: {
       type: 'array',
@@ -256,7 +277,14 @@ const schema = {
         name: str,
         lifts: {
           type: 'array',
-          items: asObject({ name: str, sets: { type: 'integer' }, reps: { type: 'integer' } }),
+          items: asObject({
+            name: str,
+            sets: { type: 'integer' },
+            reps: { type: 'integer' },
+            seconds: { type: 'boolean' },
+            volume: str,
+            note: str,
+          }),
         },
       }),
     },
@@ -275,6 +303,7 @@ const known =
   '.'
 
 const prompts = {
+  norm: 'Составь объяснение нормы из готовых фраз facts. Начни с самого важного изменения. Выбери понятные фразы и пример продукта с удобной порцией. Для каждого ключа верни ровно один key и index варианта с нуля. Не добавляй текст.',
   meal:
     'Оцени съедобную часть одной описанной или видимой порции. Учитывай уточнение о массе. ' +
     'Дай короткое название, массу и БЖУ в граммах на всю порцию. В note укажи возможные источники погрешности и допущения. ' +
@@ -284,6 +313,7 @@ const prompts = {
     'offset — число дней от указанной даты, целое от 0 до 6. Без даты ставь 0. Не додумывай задачи. ' +
     'Не включай даты вне недели, пропуски объясни в note. Верни пустой список, если нет задач.',
   coach:
+    'Не хвали за малое количество еды, не предлагай компенсировать вчерашнее или менять норму. За расчётом нормы направляй в раздел Еда. ' +
     'Отвечай по-русски на вопрос о привычках, опираясь только на записи пользователя за 14 дней и его цели. ' +
     'Если вопрос пустой, дай короткую сводку на выбранный день. Еда указана как дневная сумма. ' +
     'Пустые даты и null — нет записи, а не ноль. Привязка дат к выбранному дню, последняя дата может быть неполной. ' +
@@ -300,6 +330,7 @@ const prompts = {
     'Учитывай выполненное, при пропуске предложи ' +
     'реалистичный следующий шаг на завтра без наказания и компенсаций. Не утверждай, что что-то изменил. До 900 знаков. ' +
     'goals.plan — его план тренировок по дням недели, goals.habits — дела по дням недели, water — выпитая вода в мл. ' +
+    'В steps поле count — число шагов за день, goals.steps — цель на день. ' +
     'Если просят составить, изменить или перенести план недели, ответь только планом на всю неделю, до 2000 знаков: ' +
     'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8» или «Планка 3x40 сек», между днями пустая строка. ' +
     'Под ответом у человека есть кнопка, которая поставит такой план в неделю. ' +
@@ -311,10 +342,14 @@ const prompts = {
     'на дни days и место place (gym — зал, home — дома без оборудования), с учётом цели, прошлых тренировок и нынешнего плана из diary. ' +
     'До 8 упражнений в день, у новых упражнений начинай с умеренного объёма. При упоминании боли или травмы не давай нагрузку ' +
     'на это место и напиши об этом в note. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
-    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000. ' +
-    `На время, а не на повторы: ${timed.join(', ')}. У них reps — секунды, до ${LONGEST}. ` +
+    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, из диапазона бери меньшее число. ' +
+    `Если упражнение держат или делают на время, reps — секунды до ${LONGEST} и seconds=true. ` +
+    `На время делают ${timed.join(', ')}. Если план считает в секундах другое упражнение, тоже ставь seconds=true. ` +
     'Занятие на кардиотренажёре из этого списка — lifts с sets 1: 20 минут на дорожке это reps 1200. ' +
-    'Если для другого упражнения в плане даны секунды, поставь reps 10 и напиши в note, сколько секунд было. ' +
+    'volume — подходы и повторы словами плана до 60 знаков, если двух чисел мало, например «3 × 8–12 на ногу», иначе пустая строка. ' +
+    'note — отдых и техника этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
+    'Если в плане сначала расписание по дням, а ниже один список упражнений, это состав тренировки из расписания, а не последнего дня. ' +
+    `В одной тренировке до ${MAX_LIFTS} упражнений. ` +
     'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и прочее кардио — ' +
     'things с названием и длительностью. note до 300 знаков: что допущено или пропущено, иначе пустая строка. ' +
     known,
@@ -333,14 +368,17 @@ function plannedWeek({ days, things, note }) {
   requireValue(days.length <= 7 && things.length <= 14, 'Проверьте объём плана.')
   return {
     days: days.map(({ weekdays, name, lifts }) => {
-      requireValue(lifts.length <= 15, 'Проверьте объём плана.')
+      requireValue(lifts.length <= MAX_LIFTS, 'Проверьте объём плана.')
       return {
         days: on(weekdays),
         name: text(name.slice(0, 40), 40),
         lifts: lifts.map((l) => ({
           name: text(l.name, 120),
           sets: whole(l.sets, 20),
-          reps: whole(l.reps, isTimed(l.name) ? LONGEST : 1000),
+          reps: whole(l.reps, l.seconds ? LONGEST : 1000),
+          ...(l.seconds && { sec: true }),
+          ...(l.volume?.trim() && { volume: text(l.volume.slice(0, 60), 60) }),
+          ...(l.note?.trim() && { note: text(l.note.slice(0, 240), 240) }),
         })),
       }
     }),
@@ -351,7 +389,8 @@ function plannedWeek({ days, things, note }) {
   }
 }
 
-function validated(mode, value) {
+function validated(mode, value, facts) {
+  if (mode === 'norm') return assemble(value, facts)
   if (mode === 'coach') return { mode: 'claude', answer: text(value.answer, 3000) }
   if (mode === 'week') return { mode: 'claude', ...plannedWeek(value) }
   if (mode === 'plan') {
@@ -420,7 +459,7 @@ export async function checkKey(apiKey) {
   }
 }
 
-async function respond(mode, content, apiKey) {
+async function respond(mode, content, apiKey, facts) {
   const client = connect(apiKey)
   const { max_tokens = 1600, timeout } = LIMITS[mode] ?? {}
   let response
@@ -462,7 +501,7 @@ async function respond(mode, content, apiKey) {
   )
   try {
     const block = response.content.find((b) => b.type === 'text')
-    return validated(mode, JSON.parse(block.text))
+    return validated(mode, JSON.parse(block.text), facts)
   } catch {
     throw new UserError(
       mode === 'meal'
@@ -489,9 +528,15 @@ export async function handleAI(request, env, user, apiKey) {
       requireValue(input || body.image, 'Добавьте описание или фото блюда.')
       requireValue(key, 'Claude пока не подключён. Укажите данные с упаковки вручную.', 503)
       if (body.image) content.push(jpeg(body.image))
+    } else if (mode === 'norm') {
+      const { facts, local } = await explanation(env.DB, user.id)
+      if (!key || facts.setup || facts.health) return json(local)
+      delete payload.text
+      payload.facts = facts
     } else if (mode === 'coach') {
       payload.diary = await diary(env.DB, user.id, date)
-      if (!key) return json(localCoach(payload.diary))
+      if (!key || payload.diary.minor) return json(localCoach(payload.diary))
+      delete payload.diary.minor
     } else if (mode === 'week') {
       const { days, place } = body
       requireValue(
@@ -503,6 +548,7 @@ export async function handleAI(request, env, user, apiKey) {
       requireValue(['gym', 'home'].includes(place), 'Выберите зал или дом.')
       requireValue(key, 'Claude пока не подключён. Вставьте готовый план текстом.', 503)
       Object.assign(payload, { days, place, diary: await diary(env.DB, user.id, date) })
+      delete payload.diary.minor
     } else if (!key) return json(localPlan(input))
 
     let prompt = JSON.stringify(payload)
@@ -525,7 +571,7 @@ export async function handleAI(request, env, user, apiKey) {
     )
     content.push({ type: 'text', text: prompt })
     await reserve(env.DB, user.id)
-    return json(await respond(mode, content, key))
+    return json(await respond(mode, content, key, payload.facts))
   } catch (e) {
     // Never expose prompts, headers, raw upstream errors, or diary fields.
     if (e instanceof UserError) return json({ error: e.message }, e.status)

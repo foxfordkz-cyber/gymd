@@ -3,7 +3,7 @@ import { catalog, findExercise } from './catalog.js'
 import { LONGEST, fmt, lasting, shift } from './day.js'
 import { groupNames, plural } from './gym.js'
 import { exercise, strengthNames, strengthProgress } from './lifting.js'
-import { dayList, dayNames, plannedDays, shortDays, weekPatch } from './schedule.js'
+import { MAX_LIFTS, dayList, dayNames, plannedDays, shortDays, weekPatch } from './schedule.js'
 
 const WEEKDAYS = [
   'понедельник|пон|пн|monday|mon',
@@ -16,10 +16,18 @@ const WEEKDAYS = [
 ].map((names) => new RegExp(`^(?:${names})(?![a-zа-яё])\\.?`, 'i'))
 const NUMBERED = /^(?:день|тренировка|day|workout|training)\s*(?:№\s*)?(?:\d+|[a-zа-я])(?![a-zа-яё])/i
 const REST = /^(?:полный |активный )?(?:отдых|выходной|восстановление|rest|off|recovery)/i
+// "Полная тренировка (все 21 упражнение)" in a timetable owns the exercises listed below it.
+const WHOLE = /полн|основн|вс[её] тело|силов|трениров|full|workout|training/i
+const LIGHT =
+  /^(?:лёгк|легк|разгруз|мобильн|растяж|разминк|зарядк|активн|прогулк|light|mobility|active)/i
+const PAUSE = /^(?:отдых|пауза|rest)(?![а-яёa-z]).*\d/i
 const TIMES = '\\s*[xх×*]\\s*'
 const RANGE = '(\\d+)(?:\\s*[-–—]\\s*\\d+)?'
 const LOADED = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:кг|kg)?${TIMES}(\\d+)${TIMES}(\\d+)`, 'i')
-const SETS = new RegExp(`(\\d+)${TIMES}(?:по\\s*)?(?:${RANGE}|(макс|max|до отказа|amrap))`, 'i')
+const SETS = new RegExp(
+  `(\\d+)(?:\\s*[-–—]\\s*\\d+)?${TIMES}(?:по\\s*)?(?:${RANGE}|(макс|max|до отказа|amrap))`,
+  'i',
+)
 const WORDS = new RegExp(
   `(\\d+)(?:\\s*[-–—]\\s*\\d+)?\\s*(?:подход[а-я]*|сет[а-я]*|sets?)[\\s,.:;–—-]*(?:(?:по|of|на|x|х|×)\\s*)?(?:${RANGE}|(макс|max|до отказа|amrap))`,
   'i',
@@ -28,9 +36,9 @@ const ONLY_SETS = /(\d+)\s*(?:подход[а-я]*|сет[а-я]*|sets?)(?![а-�
 // What a number counts, by the words right after it. "40 с" is a time, "10 с гантелями" is not.
 const TIME = "(?:сек|sec|мин|min)[а-яa-z]*\\.?|[сs](?![а-яёa-z]|\\s+[а-яёa-z])|''|[′″'\"]"
 const COUNTED = {
-  time: new RegExp(`^\\s*(?:${TIME})`, 'i'),
+  time: new RegExp(`^(?:s(?![a-z])|\\s*(?:${TIME}))`, 'i'),
   way: /^\s*(?:км|km|м(?:етр[а-я]*)?|m(?:et(?:er|re)s?)?)(?![а-яёa-z])/i,
-  reps: /^\s*(?:повт|раз(?![а-яё])|прыж|шаг|reps?(?![a-z])|times|jumps?|steps?|на (?:кажд[а-я]* )?ног|per leg|each leg)/i,
+  reps: /^\s*(?:повт|раз(?![а-яё])|касан|прыж|шаг|reps?(?![a-z])|times|jumps?|steps?|на (?:кажд[а-я]* )?ног|per leg|each leg)/i,
 }
 const LASTS = new RegExp(`${RANGE}\\s*(${TIME})`, 'i')
 // "40 сек x 3", "1 мин, 3 подхода": the time comes before the sets.
@@ -39,8 +47,11 @@ const TIME_FIRST = new RegExp(
   'i',
 )
 const WARMUP = /^(?:разминк|заминк|разогрев|растяжк|warm|cool|stretch)/i
-const PAUSE = /отдых|пауз|перерыв|rest|break/i
+const BREAK = /отдых|пауз|перерыв|rest|break/i
 const CARDIO = /кардио|cardio|аэробн/i
+// Words that sets and repetitions alone would lose: "8–12 на ногу", "до отказа", "60 кг".
+const SPECIAL =
+  /\d\s*[-–—]\s*\d|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|each|side|leg|arm|max|amrap|kg/i
 const LENGTH = /\d+\s*(?:[-–—]\s*\d+\s*)?(?:мин|min|км|km|шаг|step)/i
 const within = (n, max) => Math.min(max, Math.max(1, Number(n)))
 
@@ -74,6 +85,22 @@ function titled(name) {
   return name[0].toUpperCase() + name.slice(1)
 }
 
+const cut = (s, max) => (s.length > max ? s.slice(0, max).replace(/[\s,.;]+\S*$/, '') + '…' : s)
+const joined = (...parts) =>
+  cut(
+    parts
+      .filter(Boolean)
+      .map((p) => p.replace(/[\s.;,|]+$/, ''))
+      .join('. '),
+    240,
+  )
+const inOrder = (s) =>
+  s
+    .replace(/\s*(?:повт[а-я]*|раза?|reps?)(?![а-яa-z])\.?/gi, '')
+    .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1–')
+    .replace(/(\d|кг|kg)\s*[xх×*]\s*(?=[\dмmпa])/gi, '$1 × ')
+    .trim()
+
 // One way to write a time: "1:30", "1,5 мин" and "1 мин 30 сек" become "90 сек".
 const evenTimes = (line) =>
   line
@@ -100,31 +127,47 @@ function measure(n, after) {
   const unit = Object.keys(COUNTED).find((key) => COUNTED[key].test(after))
   if (unit !== 'time') return { n: Number(n), unit }
   const [word] = COUNTED.time.exec(after)
-  if (PAUSE.test(after.slice(word.length).trim().split(' ')[0])) return {}
+  if (BREAK.test(after.slice(word.length).trim().split(' ')[0])) return {}
   return { n: inSeconds(n, word.trim()), unit }
 }
 
-// The catalogue says whether an exercise is counted in seconds or in repetitions. A plan that counts
-// it the other way gets the usual number instead, and `said` keeps what the plan has asked for.
+// A plan may count any exercise in seconds, and `sec` says so. An exercise that is always done for a
+// time gets its usual seconds when the plan counts it otherwise, and `said` keeps what the plan asked for.
 function counted(name, sets, { n, unit }) {
   const item = findExercise(name)
   const lift = { name: titled(name.slice(0, 120)), sets: within(sets, 20) }
-  if (!item?.timed) {
-    if (unit === 'time') return { ...lift, reps: 10, said: lasting(n) }
-    return { ...lift, reps: within(n ?? 10, 1000) }
-  }
-  if (n === undefined) return { ...lift, reps: item.aim[1] }
-  if (unit === 'time' || !unit) return { ...lift, reps: within(n, LONGEST) }
+  if (unit !== 'time' && !item?.timed) return { ...lift, reps: within(n ?? 10, 1000) }
+  if (n !== undefined && (unit === 'time' || !unit))
+    return { ...lift, reps: within(n, LONGEST), sec: true }
+  const usual = { ...lift, reps: item.aim[1], sec: true }
+  if (n === undefined) return usual
   // Five hundred metres on a machine cannot become a time. The line stays a thing to do.
   if (unit === 'way' && item.cardio) return null
   const said = unit === 'way' ? n + ' м' : n + ' ' + plural(n, 'повтор', 'повтора', 'повторов')
-  return { ...lift, reps: item.aim[1], said }
+  return { ...usual, said }
 }
-const nameIn = (before, after) => {
+
+// The name stands before the numbers or after them.
+function naming(before, after) {
+  // "Поза ворона (Crow Pose)" is one exercise with one name.
+  const head = /[а-яё]/i.test(before)
+    ? trimmed(before.replace(/\([^()а-яё]*[a-z][^()а-яё]*\)/gi, ''))
+    : before
+  const leads = head.length > 2
   // "3x40 сек планка": the unit is not a part of the name.
-  const rest = after.replace(COUNTED.time, '')
-  const name = before.length > 2 ? before : trimmed(rest.split(/[,;(]/)[0])
-  return name.length < 3 || !/[a-zа-яё]{3}/i.test(name) ? null : name
+  const name = leads ? head : trimmed(after.replace(COUNTED.time, '').split(/[,;(]/)[0])
+  return name.length < 3 || !/[a-zа-яё]{3}/i.test(name) ? null : { name, leads }
+}
+
+// `volume` keeps the words of the plan where a pair of numbers is not enough, `note` what else the line
+// says: "2–3 × 10–20 на руку", "отдых 2 мин".
+function wording(line, numbers, after, loaded) {
+  const [first, ...more] = inOrder(after).split(/\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\(/)
+  const words = inOrder(numbers + (/^\s/.test(after) ? ' ' : '') + first)
+  const kg = /\d+(?:[.,]\d+)?\s*(?:кг|kg)(?![а-яa-z])/i.exec(line)?.[0]
+  const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
+  const note = joined(...more.map((m) => m.replace(/\)$/, '')).filter((m) => m !== kg))
+  return { ...((loaded || SPECIAL.test(volume)) && { volume }), ...(note && { note }) }
 }
 
 // "Приседания 3x8-10", "4 подхода по 8 жим лёжа", "Bench press 60x8x4", "40 сек x 3 планка".
@@ -135,38 +178,39 @@ function readLift(source) {
   const found = loaded ?? first ?? WORDS.exec(line) ?? SETS.exec(line)
   if (!found) return readSets(line) ?? readLength(line)
   const after = line.slice(found.index + found[0].length)
-  const name = nameIn(trimmed(line.slice(0, found.index)).replace(/\s+[xх×]$/i, ''), after)
-  if (!name) return null
-  if (first) {
-    const n = inSeconds(first[1], first[2])
-    return counted(name, first[3] ?? first[4], { n, unit: 'time' })
+  const named = naming(trimmed(line.slice(0, found.index)).replace(/\s+[xх×]$/i, ''), after)
+  if (!named) return null
+  const lift = (sets, amount) => {
+    const read = counted(named.name, sets, amount)
+    return read && { ...read, ...wording(line, found[0], named.leads ? after : '', loaded) }
   }
+  if (first) return lift(first[3] ?? first[4], { n: inSeconds(first[1], first[2]), unit: 'time' })
   const amount = measure(loaded ? found[3] : found[2], after)
   // "24 кг x 3 x 40 сек" ends with the time.
-  if (loaded && amount.unit === 'time') return counted(name, found[2], amount)
+  if (loaded && amount.unit === 'time') return lift(found[2], amount)
   // "60x8x4" begins with the weight, "5x5x80" ends with it.
-  if (loaded)
-    return Number(found[3]) > 12
-      ? counted(name, found[1], { n: Number(found[2]) })
-      : counted(name, found[3], { n: Number(found[2]) })
+  if (loaded) return lift(Number(found[3]) > 12 ? found[1] : found[3], { n: Number(found[2]) })
   // "12x3" means three sets of twelve.
   if (Number(found[1]) > 8 && amount.n < 7 && amount.unit !== 'time')
-    return counted(name, amount.n, { ...amount, n: Number(found[1]) })
-  return counted(name, found[1], amount)
+    return lift(amount.n, { ...amount, n: Number(found[1]) })
+  return lift(found[1], amount)
 }
 
 // "Выпады 3 подхода", "3 подхода планка 40 сек", "Приседания 4 подхода, отдых 2 мин".
 function readSets(line) {
   const found = ONLY_SETS.exec(line)
   if (!found) return null
-  const before = trimmed(line.slice(0, found.index)),
-    after = line.slice(found.index + found[0].length)
+  const after = line.slice(found.index + found[0].length)
   const time = LASTS.exec(after)
   const between = time ? after.slice(0, time.index) : after
-  const name = nameIn(before, between)
-  if (!name) return null
-  const held = time && findExercise(name)?.timed && !PAUSE.test(between)
-  return counted(name, found[1], held ? { n: inSeconds(time[1], time[2]), unit: 'time' } : {})
+  const named = naming(trimmed(line.slice(0, found.index)), between)
+  if (!named) return null
+  const held = time && findExercise(named.name)?.timed && !BREAK.test(between)
+  const amount = held ? { n: inSeconds(time[1], time[2]), unit: 'time' } : {}
+  return {
+    ...counted(named.name, found[1], amount),
+    ...wording(line, found[0], named.leads ? after : '', false),
+  }
 }
 
 // "Treadmill 20 min", "20 минут на дорожке", "Кардио 15 минут (велотренажёр)": one set as long as it says.
@@ -175,11 +219,13 @@ function readLength(line) {
   if (!found || WARMUP.test(line)) return null
   const amount = { n: inSeconds(found[1], found[2]), unit: 'time' }
   const before = trimmed(line.slice(0, found.index)),
-    after = trimmed(line.slice(found.index + found[0].length))
+    rest = line.slice(found.index + found[0].length),
+    after = trimmed(rest)
   const item = findExercise(before)
-  if (item?.timed) return counted(before, 1, amount)
+  const words = wording(line, found[0], rest, false)
+  if (item?.timed) return { ...counted(before, 1, amount), ...words }
   // "Бёрпи 40 сек" is a part of a circle. Minutes of such an exercise stay a thing to do.
-  if (item) return amount.n < 60 ? counted(before, 3, amount) : null
+  if (item) return amount.n < 60 ? { ...counted(before, 3, amount), ...words } : null
   const place = findExercise(after)
   if (!place?.timed || before.split(' ').length > 2) return null
   const plainName = !before || CARDIO.test(before) || !/^(?:на|в|on)\s/i.test(after)
@@ -194,8 +240,13 @@ function readRow(cells) {
   const counts = cells.slice(at + 1).filter((c) => /^\d+/.test(c) && !/кг|kg/i.test(c))
   if (counts.length > 1 && counts.every((c) => !SETS.test(c))) {
     const [whole, n] = new RegExp('^' + RANGE).exec(evenTimes(counts[1]))
-    const amount = measure(n, evenTimes(counts[1]).slice(whole.length))
-    return counted(cells[at], parseInt(counts[0]), amount)
+    const lift = counted(
+      cells[at],
+      parseInt(counts[0]),
+      measure(n, evenTimes(counts[1]).slice(whole.length)),
+    )
+    const volume = cut(inOrder(`${counts[0]}×${counts[1]}`), 60)
+    return lift && { ...lift, ...(SPECIAL.test(volume) && { volume }) }
   }
   const whole = readLift(cells.slice(at).join(' | '))
   return whole && !whole.name.includes('|') ? whole : null
@@ -203,7 +254,12 @@ function readRow(cells) {
 
 // "Вторник и четверг: Верх", "День 1 (вт) — Ноги", "Day 2: Push". Returns the days and the rest.
 function readHeading(line) {
-  let rest = line.replace(/^(?:в|во|on)\s+/i, '')
+  let rest = line
+    .replace(
+      /^(?:график|расписание|дни(?: тренировок)?|тренировки|schedule|training days)\s*[:–—-]\s*/i,
+      '',
+    )
+    .replace(/^(?:в|во|on)\s+/i, '')
   const numbered = NUMBERED.exec(rest)
   if (numbered) rest = rest.slice(numbered[0].length)
   const list = []
@@ -217,7 +273,12 @@ function readHeading(line) {
   if (!numbered && !list.length) return null
   // A sentence that merely begins with a weekday is not a heading.
   if (list.length && /^\s+[a-zа-яё]/i.test(rest) && rest.length > 40 && !SETS.test(rest)) return null
-  return { list, rest: trimmed(rest.replace(/\([^()]*(?:мин|min|час|hour)[^()]*\)/gi, '')) }
+  return {
+    list,
+    label: numbered?.[0],
+    rest: trimmed(rest.replace(/\([^()]*(?:мин|min|час|hour)[^()]*\)/gi, '')),
+    full: trimmed(rest),
+  }
 }
 
 function readNorm(text) {
@@ -251,32 +312,80 @@ export function readWeek(text) {
   const days = [],
     things = [],
     skipped = []
-  let current = null
+  let current = null,
+    // The exercise that the line above was about.
+    last = null,
+    // Weekdays listed one under another.
+    run = []
   const norm = readNorm(text)
-  const put = (line, ready) => {
+  const empty = (d) => !d.lifts.length && d.days.length > 0 && d.name
+  const merge = (list) => {
+    const [first, ...others] = list
+    first.days = [...new Set(list.flatMap((d) => d.days))].sort()
+    for (const d of others) days.splice(days.indexOf(d), 1)
+    return (current = first)
+  }
+  // Exercises under a timetable belong to the training it names, not to its last line: "Вт, Чт, Сб:
+  // полная тренировка / Ср: лёгкий день / Вс: отдых", then one list.
+  const awaited = () => {
+    const free = days.filter((d) => empty(d) && !REST.test(d.name) && !LIGHT.test(d.name))
+    const same = free.map((d) => free.filter((o) => exercise(o.name) === exercise(d.name)))
+    const rank = (list) => (WHOLE.test(list[0].name) ? 10 : 0) + list.flatMap((d) => d.days).length
+    const best = same.reduce((a, b) => (a && rank(a) > rank(b) ? a : b), null)
+    return best && merge(best)
+  }
+  const close = () => {
+    const timetable = run.length > 1 && run.every(empty)
+    const off = current && empty(current) && REST.test(current.name) && !/^актив/i.test(current.name)
+    if (timetable || off) current = null
+    run = []
+    last = null
+  }
+  const add = (lift, line = '') => {
+    if (!current && !awaited()) days.push((current = { days: [], name: '', lifts: [] }))
+    const { lifts } = current
+    const twice = lifts.some((l) => exercise(l.name) === exercise(lift.name))
+    // Ten more minutes on the same machine at the end are kept as a thing to do.
+    if (twice && LENGTH.test(line) && findExercise(lift.name)?.cardio) return null
+    if (!twice) {
+      if (lifts.length < MAX_LIFTS) lifts.push(lift)
+      else skipped.push(lift.name)
+    }
+    run = []
+    return lift
+  }
+  const put = (line, advice) => {
+    const bare = [SETS, WORDS, ONLY_SETS].every((form) => !form.test(line))
     // "Разминка: 5 минут на дорожке" is not the training itself.
-    if (!ready && WARMUP.test(line) && [SETS, WORDS, ONLY_SETS].every((form) => !form.test(line)))
-      return false
+    if (bare && WARMUP.test(line)) return null
     // "Всё тело: приседания 3x8" names the day first.
     const title = /^([^\d:]{3,40}):\s+(?=\S)/.exec(line)
     const named = title && !findExercise(title[1]) && readLift(line.slice(title[0].length))
-    const lift = ready ?? (named && findExercise(named.name) ? named : readLift(line))
-    if (!lift) return false
-    if (!current) days.push((current = { days: [], name: '', lifts: [] }))
-    if (lift === named && !current.lifts.length) current.name ||= title[1].trim()
-    const twice = current.lifts.some((l) => exercise(l.name) === exercise(lift.name))
-    // Ten more minutes on the same machine at the end are kept as a thing to do.
-    if (twice && LENGTH.test(line) && findExercise(lift.name)?.cardio) return false
-    if (current.lifts.length < 15 && !twice) current.lifts.push(lift)
-    return true
+    const lift = named && findExercise(named.name) ? named : readLift(line)
+    if (!lift) return null
+    // A sentence of advice may hold numbers too.
+    const words = lift.name.split(' ').length
+    if (words > 10 || (words > 6 && /[.;]\s/.test(lift.name))) return null
+    // "Держи планку 20 сек" below an exercise is advice, "Планка 40 сек" is the next exercise.
+    if (bare && advice && exercise(findExercise(lift.name)?.name) !== exercise(lift.name)) return null
+    if (!add(lift, line)) return null
+    if (lift === named && current.lifts.length === 1) current.name ||= title[1].trim()
+    return lift
   }
-  const open = ({ list, rest }) => {
-    // A table may repeat the weekday in every row.
-    const same = list.length && days.find((d) => d.days.join() === list.join())
-    current = same || { days: list, name: '', lifts: [] }
-    if (!same) days.push(current)
+  const open = ({ list, label, rest, full }) => {
+    // A table may repeat the weekday in every row. "Тренировка А" may stand in a timetable above.
+    const known = list.length
+      ? days.filter((d) => d.days.join() === list.join()).slice(0, 1)
+      : days.filter((d) => empty(d) && (exercise(d.name) + ' ').startsWith(exercise(label) + ' '))
+    if (known.length) merge(known)
+    else days.push((current = { days: list, name: '', lifts: [] }))
+    if (!run.includes(current)) run.push(current)
     if (!rest) return
-    if (!readLift(rest)) return (current.name ||= rest)
+    current.full ??= full
+    if (!readLift(rest)) {
+      if (known.length && !list.length) current.name = rest
+      return (current.name ||= rest)
+    }
     // "Вторник: Ноги. Приседания 3x8, жим ногами 3x12".
     rest.split(/[;,](?!\d)/).forEach((part, i) => {
       const title = i ? null : /^([^\d:]{3,40})[:.]\s+(?=\S)/.exec(part)
@@ -286,52 +395,100 @@ export function readWeek(text) {
   }
   for (const raw of text.split(/\r?\n/)) {
     // A table copied from a chat comes with tabs instead of lines.
-    const cells = raw
+    const parts = raw
       .split(/[|\t]/)
       .map(plain)
       .filter((c) => c && !/^[\s:–—-]*$/.test(c))
-    if (!cells.length) continue
+    if (!parts.length) {
+      close()
+      continue
+    }
+    // "Приседания 3x8 | Отдых: 90 сек" is an exercise and not a table.
+    const pause = parts.filter((c) => PAUSE.test(c)).join(', ')
+    const cells = parts.filter((c) => !PAUSE.test(c))
+    if (!cells.length) {
+      if (last) last.lift.note = joined(last.lift.note, pause)
+      continue
+    }
     if (cells.length > 1) {
+      last = null
       const heading = readHeading(cells[0])
       const row = heading ? cells.slice(1) : cells
       const lift = readRow(row)
-      if (heading)
-        open(lift ? heading : { ...heading, rest: [heading.rest, ...row].filter(Boolean).join(', ') })
-      if (lift) put(cells.join(' '), lift)
+      if (heading) {
+        const named = lift ? '' : [heading.rest, ...row].filter(Boolean).join(', ')
+        open(lift ? heading : { ...heading, rest: named, full: named })
+      }
+      if (lift) add(pause ? { ...lift, note: joined(lift.note, pause) } : lift)
       else if (!heading && !row.map((cell) => put(cell)).some(Boolean) && /\d/.test(raw))
         skipped.push(cells.join(' '))
       continue
     }
     const [line] = cells
+    const indent = /^\s*/.exec(raw)[0].length
+    const marked = /^[\s#>*_]*(?:[-–—•·▪◦+*]\s|\d+[.)])/.test(raw)
     // Only the first week of a longer program fits a week that repeats.
     if (days.length && /^(?:неделя|week)\s*(?:№\s*)?[2-9]/i.test(line)) {
       skipped.push(line + ' и всё после неё')
       break
     }
-    const heading = readHeading(line),
-      known = findExercise(line)
-    if (heading) open(heading)
-    else if (put(line) || /ккал|kcal/i.test(line)) continue
-    else if (!current || /^(?:отдых|rest|пауза)/i.test(line)) continue
-    else if (line.length <= 60 && (LENGTH.test(line) || (/\d\s*(?:м|m)/i.test(line) && known?.cardio)))
-      things.push({ name: line, days: current.days })
-    else if (line.length <= 60 && !/[:.]$/.test(line) && known)
-      put(line, counted(trimmed(line), known.aim?.[0] ?? 3, {}))
-    else skipped.push(line)
+    const heading = readHeading(line)
+    if (heading) {
+      open(heading)
+      last = null
+      continue
+    }
+    // A line without a number under a numbered exercise tells how to do it.
+    const advice = last?.marked && !marked
+    const lift = put(line, advice)
+    if (lift) {
+      if (pause) lift.note = joined(lift.note, pause)
+      last = { lift, marked, indent }
+      continue
+    }
+    if (/ккал|kcal/i.test(line) || !days.length || /^(?:отдых|rest|пауза)/i.test(line)) continue
+    // "2. БАЛАНС" is a chapter of the plan.
+    const chapter = !/\d/.test(line) && line.length <= 60 && line === line.toUpperCase()
+    if (chapter) close()
+    const same = days.filter((d) => empty(d) && exercise(d.name) === exercise(trimmed(line)))
+    if (same.length) merge(same)
+    if (same.length || chapter) continue
+    const known = findExercise(line)
+    const metres = known?.cardio && /\d\s*(?:м|m)/i.test(line)
+    if (line.length <= 60 && (LENGTH.test(line) || metres)) {
+      const day = current ?? awaited()
+      if (day) things.push({ name: line, day })
+      last = null
+    } else if (!advice && line.length <= 60 && !/[:.]$/.test(line) && known) {
+      last = { lift: add(counted(trimmed(line), known.aim?.[0] ?? 3, {})), marked, indent }
+    } else if (
+      last &&
+      (marked ? indent > last.indent : advice || line.length > 40 || /[.!]$/.test(line))
+    )
+      last.lift.note = joined(last.lift.note, line)
+    else if (current) skipped.push(line)
   }
-  const training = days.filter((d) => d.lifts.length || (d.name && !REST.test(d.name) && d.days.length))
+  // A light day has nothing to count in sets. It becomes a thing to tick off.
+  const light = (d) =>
+    !d.lifts.length && LIGHT.test(d.name) && (!REST.test(d.name) || LENGTH.test(d.full))
+  for (const day of days.filter(light)) things.push({ name: cut(day.full, 120), day })
+  const training = days.filter(
+    (d) => d.lifts.length || (d.name && !REST.test(d.name) && !light(d) && d.days.length),
+  )
   for (const day of training) {
-    const name = REST.test(day.name) || !day.name ? nameOfDay(day.lifts) : day.name
+    const own = day.name.replace(/\s*\([^()]*(?:упражн|exercis)[^()]*\)/i, '')
+    const name = REST.test(own) || !own ? nameOfDay(day.lifts) : own
     day.name = (name[0].toUpperCase() + name.slice(1)).slice(0, 40)
+    delete day.full
   }
   // The same thing on several days becomes one weekly habit.
-  const joined = []
-  for (const thing of things) {
-    const same = joined.find((t) => exercise(t.name) === exercise(thing.name))
-    if (same) same.days = [...new Set([...same.days, ...thing.days])].sort()
-    else joined.push({ ...thing, days: [...thing.days] })
+  const habits = []
+  for (const { name, day } of things) {
+    const same = habits.find((t) => exercise(t.name) === exercise(name))
+    if (same) same.days = [...new Set([...same.days, ...day.days])].sort()
+    else habits.push({ name: name[0].toUpperCase() + name.slice(1), days: [...day.days] })
   }
-  return { days: training, things: joined.filter((t) => t.days.length), norm, skipped }
+  return { days: training, things: habits.filter((t) => t.days.length), norm, skipped }
 }
 
 const SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]]
@@ -361,10 +518,7 @@ export function weekFrom(goals, { days, things, norm }, keep, today, newId) {
   const week = keep && goals.week ? [...goals.week] : Array(7).fill(null)
   for (const row of days)
     for (const d of row.days)
-      week[d] = {
-        name: row.name,
-        lifts: row.lifts.map(({ name, sets, reps }) => ({ name, sets, reps })),
-      }
+      week[d] = { name: row.name, lifts: row.lifts.map(({ said, ...lift }) => lift) }
   const habits = [...(goals.habits ?? [])]
   for (const { name, days: on } of things) {
     const at = habits.findIndex((h) => exercise(h.name) === exercise(name))

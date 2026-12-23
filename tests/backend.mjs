@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { outbox } from '../src/outbox.js'
 
 const origin = 'https://example.test'
 const seed = 'synthetic single use secret for the offline test only'
@@ -117,6 +118,87 @@ function fixture(t) {
   }
   return { db, env, client }
 }
+
+test('replay through the Worker after a committed POST loses its reply', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const task = await a.record('tasks', { name: 'Walk' })
+  let online = false,
+    lost = false,
+    local = null
+  const open = () =>
+    outbox({
+      owner: a.id,
+      online: () => online,
+      lock: (key, fn) => navigator.locks.request(key, fn),
+      storage: () => ({
+        getItem: () => local,
+        setItem: (key, value) => {
+          local = value
+        },
+        removeItem: () => {
+          local = null
+        },
+      }),
+      send: async (path, body, method) => {
+        const result = await a.call(path, method, body, 200, { 'X-Gymd-Account': a.id })
+        if (!lost) {
+          lost = true
+          throw Error('lost after commit')
+        }
+        return result
+      },
+      change: () => {},
+      saved: () => {},
+    })
+  const box = open()
+  const set = { kg: 40, reps: 8, done: true }
+  const workout = { type: 'workouts', date: day, name: 'Press', setsData: [set] }
+  const first = await box.write(workout)
+  await box.write({ type: 'meals', date: day, name: 'Soup', kcal: 200, protein: 20, fat: 8, carbs: 12 })
+  await box.write({ type: 'weight', date: day, kg: 70 })
+  await box.write({ type: 'sleep', date: day, hours: 8 })
+  await box.write({ type: 'water', date: day, ml: 500 })
+  await box.write({ ...task, done: true }, task)
+  online = true
+  await box.flush()
+  assert.equal((await a.call('day?date=' + day)).entries.length, 2)
+  online = false
+  await open().write({ ...workout, setsData: [set, set] }, first.entry)
+  online = true
+  await open().flush()
+  const { entries } = await a.call('day?date=' + day)
+  assert.equal(local, null)
+  assert.equal(entries.length, 6)
+  const byType = Object.fromEntries(entries.map((e) => [e.type, e]))
+  assert.deepEqual(byType.workouts.setsData, [set, set])
+  assert.equal(byType.meals.name, 'Soup')
+  assert.equal(byType.weight.kg, 70)
+  assert.equal(byType.sleep.hours, 8)
+  assert.equal(byType.water.ml, 500)
+  assert.equal(byType.tasks.done, true)
+})
+
+test('queued requests reject a switched session and stale deletes leave the newer entry intact', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Member', await a.invite())
+  const account = { 'X-Gymd-Account': a.id }
+  const body = { date: day, type: 'tasks', name: 'Walk', clientId: crypto.randomUUID() }
+  await b.call('entries', 'POST', body, 401, account)
+  await b.call('water', 'PUT', { date: day, ml: 250 }, 401, account)
+  await b.call('logout', 'POST', {}, 401, account)
+  assert.deepEqual((await b.call('day?date=' + day)).entries, [])
+  const { entry } = await a.call('entries', 'POST', body, 200, account)
+  const path = 'entries/' + entry.id
+  const changed = await a.call(path, 'PUT', { ...entry, done: true, previous: entry })
+  await a.call(path, 'DELETE', { previous: entry }, 409, account)
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [changed.entry])
+  await a.call(path, 'DELETE', { previous: changed.entry }, 200, account)
+  await a.call(path, 'DELETE', { previous: changed.entry }, 404, account)
+})
 
 test('owner can register once, guest registration requires an unused invite', async (t) => {
   const { db, env, client } = fixture(t)
@@ -350,7 +432,7 @@ test('an export holds every record of its owner and nothing of anybody else', as
   const time = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
   assert.match(exportedAt, time)
   assert.match(profile.created, time)
-  assert.deepEqual(rest, { app: 'gymd', goals, water: [{ date: day, ml: 750 }] })
+  assert.deepEqual(rest, { app: 'gymd', goals, water: [{ date: day, ml: 750 }], steps: [] })
   assert.deepEqual({ ...profile, created: 0 }, { username: 'bob', name: 'Bob', created: 0 })
   for (const { created } of entries) assert.match(created, time)
   const byId = (x, y) => x.id.localeCompare(y.id)
@@ -448,7 +530,15 @@ test('the week plan and weekly habits are kept, checked and changed part by part
   const { client } = fixture(t)
   const a = client()
   await a.join('Owner', seed)
-  const legs = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
+  const crow = {
+    name: 'Поза ворона',
+    sets: 3,
+    reps: 10,
+    sec: true,
+    volume: '3 × 10–30 сек',
+    note: 'Дыши',
+  }
+  const legs = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }, crow] }
   const week = [null, legs, null, { name: 'Футбол', lifts: [] }, null, null, null]
   const habit = {
     id: '6f1c0a52-8f0e-4c37-9d3b-0a1b2c3d4e5f',
@@ -475,8 +565,11 @@ test('the week plan and weekly habits are kept, checked and changed part by part
     bad({ sets: 21 }),
     bad({ reps: 1.5 }),
     bad({ name: '' }),
+    bad({ volume: 'x'.repeat(61) }),
+    bad({ note: 'x'.repeat(241) }),
+    bad({ note: 5 }),
     { week: [{ name: '', lifts: [] }, ...Array(6).fill(null)] },
-    { week: [{ name: 'Много', lifts: Array(16).fill(legs.lifts[0]) }, ...Array(6).fill(null)] },
+    { week: [{ name: 'Много', lifts: Array(31).fill(legs.lifts[0]) }, ...Array(6).fill(null)] },
     { habits: [{ ...habit, days: [] }] },
     { habits: [{ ...habit, days: [7] }] },
     { habits: [{ ...habit, id: 'x' }] },
@@ -530,7 +623,7 @@ test('validation rejects invalid dates, malformed goals and out of range entries
   await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
   await a.call('goals', 'PUT', { weight: -1 }, 400)
   for (const perWeek of [0, 8, 2.5, '3']) await a.call('goals', 'PUT', { perWeek }, 400)
-  await a.call('goals', 'PUT', { goal: 'a'.repeat(66000) }, 413)
+  await a.call('goals', 'PUT', { goal: 'a'.repeat(201_000) }, 413)
   await a.call('goals', 'PUT', [1], 400)
   for (const data of [
     { type: 'tasks', name: 'task', done: 1 },
@@ -656,6 +749,35 @@ test('old repetitions of an exercise that is timed now are marked, never rewritt
   assert.equal(created, Date.parse('2026-12-01'))
 })
 
+test('a record says itself that it holds seconds, whenever and of whatever it was made', async (t) => {
+  const { client, db } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const setsData = [{ kg: 0, reps: 20, done: true }]
+  const pose = await a.record('workouts', { name: 'Поза ворона', setsData, sec: true })
+  assert.equal(pose.sec, true)
+  await a.record('workouts', { name: 'Скалолаз', setsData, sec: true })
+  await a.record('workouts', { name: 'Прогулка фермера', setsData, sec: false })
+  await a.record('workouts', { name: 'Скакалка', sets: 3, reps: 100 })
+  await a.record('workouts', { name: 'Приседания', setsData })
+  db.prepare('UPDATE entries SET created = ?').run(Date.parse('2026-12-01'))
+  const { entries } = await a.call('day?date=' + day)
+  const marks = Object.fromEntries(entries.map((e) => [e.name, [e.sec, e.inReps]]))
+  assert.deepEqual(marks, {
+    'Поза ворона': [true, undefined],
+    Скалолаз: [true, undefined],
+    'Прогулка фермера': [false, undefined],
+    // Written down before with a form that had one line for all sets.
+    Скакалка: [undefined, true],
+    Приседания: [undefined, undefined],
+  })
+  // The mark is a part of the record when it is changed.
+  const { entry } = await a.call('entries/' + pose.id, 'PUT', { ...pose, previous: pose, note: 'Легко' })
+  assert.deepEqual([entry.sec, entry.note], [true, 'Легко'])
+  const stale = { ...entry, note: 'Тяжело', previous: { ...entry, sec: false } }
+  await a.call('entries/' + pose.id, 'PUT', stale, 409)
+})
+
 test('a plan holds minutes of cardio in seconds', async (t) => {
   const a = fixture(t).client()
   await a.join('Owner', seed)
@@ -666,6 +788,10 @@ test('a plan holds minutes of cardio in seconds', async (t) => {
   assert.equal(goals.week[0].lifts[0].reps, 3600)
   await a.call('goals', 'PUT', plan('Беговая дорожка', 10001), 400)
   await a.call('goals', 'PUT', plan('Приседания', 1001), 400)
+  // Any exercise may be planned in seconds.
+  const pose = plan('Поза ворона', 1200)
+  Object.assign(pose.week[0].lifts[0], { sec: true, volume: '1 × 20 мин', note: 'Дыши' })
+  assert.deepEqual((await a.call('goals', 'PUT', pose)).goals.week[0].lifts, pose.week[0].lifts)
 })
 
 test('planned sets retain blank fields and their positions when a workout is saved and resumed', async (t) => {
@@ -899,4 +1025,289 @@ test('a reset that lands during a login or a password change wins', async (t) =>
   interrupt()
   await a.call('password', 'PUT', { current: password, password: 'one more password' }, 409)
   assert.equal(db.prepare('SELECT password_hash FROM users').get().password_hash, '0'.repeat(64))
+})
+
+async function stepsFixture(t) {
+  let now = Date.parse('2026-12-23T10:00:00Z')
+  t.mock.method(Date, 'now', () => now)
+  const { client, env, db } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Alice', seed)
+  await b.join('Bob', await a.invite())
+  const { key, device } = await b.call('steps/keys', 'POST', { name: 'Pixel' })
+  const send = async (data, status = 200, token = key, headers = {}) => {
+    const request = new Request(origin + '/api/steps/device', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(data),
+    })
+    const response = await worker.fetch(request, env)
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(response.headers.get('Set-Cookie'), null)
+    const body = await response.json()
+    if (status === 200) assert.deepEqual(body, { ok: true })
+    else assert.deepEqual(Object.keys(body), ['error'])
+    return body
+  }
+  return { a, b, client, db, env, key, device, send, advance: (ms) => (now += ms) }
+}
+
+test('step keys are write-only, scoped to their creator and individually revocable', async (t) => {
+  const { a, b, db, key, device, send, client } = await stepsFixture(t)
+  const row = { date: day, count: 1250 }
+  const auth = { Authorization: 'Bearer ' + key }
+  assert.deepEqual(Object.keys(device).sort(), ['created', 'id', 'name'])
+  assert.equal(device.name, 'Pixel')
+  assert.deepEqual(await b.call('steps/keys'), { keys: [device] })
+  assert.deepEqual(await a.call('steps/keys?owner=' + b.id), { keys: [] })
+  assert.equal(db.prepare('SELECT hash FROM step_keys').get().hash, sha(key))
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM step_keys').all()).includes(key))
+  await a.call('steps/keys', 'DELETE', { id: device.id }, 404)
+  await client().call('steps/keys', 'POST', {}, 401)
+  await client().call('steps', 'PUT', row, 401)
+  await b.call('steps/device', 'POST', row, 401)
+  await send(row, 401, b.cookie.split('=')[1])
+  await send(row, 403, key, { Origin: 'https://other.test' })
+  await send(row, 415, key, { 'Content-Type': 'text/plain' })
+  for (const route of ['me', 'day?date=' + day, 'people', 'steps/keys', 'export', 'steps/device']) {
+    await client().call(route, 'GET', undefined, 401, auth)
+    await a.call(route, 'GET', undefined, 401, auth)
+  }
+  await a.call('water', 'PUT', { date: day, ml: 100 }, 401, auth)
+  await a.call('steps', 'PUT', row, 401, auth)
+  await a.call('steps/keys', 'POST', {}, 401, auth)
+  await a.call('steps/keys', 'DELETE', { id: device.id }, 401, auth)
+  await a.call('steps/device?owner=' + a.id, 'POST', row, 400, auth)
+  await send({ ...row, owner: a.id }, 400)
+  await send({ days: [{ ...row, owner: a.id }] }, 400)
+  await send(row, 200, key, { Cookie: a.cookie })
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [])
+  assert.equal((await b.call('day?date=' + day)).entries[0].count, 1250)
+  await b.call('steps/keys', 'DELETE', { id: device.id })
+  const revoked = await send(row, 401)
+  assert.deepEqual(revoked, await send(row, 401, 'gymd_steps_' + '0'.repeat(64)))
+})
+
+test('step totals replace a day, manual corrections win in both orders including zero', async (t) => {
+  const { send, b, advance } = await stepsFixture(t)
+  const date = '2026-12-22'
+  const total = { date: day, count: 4555 }
+  await send(total)
+  const first = (await b.call('export')).steps
+  advance(5)
+  await send(total)
+  assert.deepEqual((await b.call('export')).steps, first)
+  await send({ ...total, count: 4123 })
+  assert.equal((await b.call('day?date=' + day)).entries[0].count, 4123)
+  await b.call('steps', 'PUT', { date, count: 56 })
+  await b.call('steps', 'PUT', { date: day, count: 0, source: 'device' })
+  await send({ days: [total, { date, count: 999 }, { date: '2026-12-21', count: 0 }] })
+  await send(total)
+  const { entries } = await b.call('history?from=2026-12-21&to=' + day)
+  assert.deepEqual(
+    entries.map((r) => [r.date, r.count, r.source]),
+    [
+      ['2026-12-21', 0, 'device'],
+      [date, 56, 'manual'],
+      [day, 0, 'manual'],
+    ],
+  )
+  assert.equal((await b.call('steps', 'PUT', total)).entry.count, total.count)
+})
+
+test('step dates and counts are validated before any writes, batches are bounded', async (t) => {
+  const { send, b, advance } = await stepsFixture(t)
+  const ok = { date: day, count: 1 }
+  for (const bad of [
+    ...['2025-02-29', '2026-12-24', '2026-1-01', '0000-01-01', '2026-04-31', null].map((date) => ({
+      date,
+    })),
+    ...[-1, 200001, 0.5, '12', null, true].map((count) => ({ count })),
+  ]) {
+    await b.call('steps', 'PUT', { ...ok, ...bad }, 400)
+    await send(
+      {
+        days: [
+          { date: '2026-01-01', count: 9 },
+          { ...ok, ...bad },
+        ],
+      },
+      400,
+    )
+  }
+  for (const days of [null, [], [null], [ok, ok], {}, Array(32).fill(ok)]) await send({ days }, 400)
+  await send({ ...ok, filler: 'x'.repeat(256 * 1024) }, 413)
+  assert.deepEqual((await b.call('export')).steps, [])
+  const days = Array.from({ length: 31 }, (_, i) => ({
+    date: '2026-01-' + String(i + 1).padStart(2, '0'),
+    count: i,
+  }))
+  await send({ days: [...days, ok] }, 400)
+  await send({ days })
+  assert.equal((await b.call('export')).steps.length, 31)
+  advance(9 * 3600000)
+  await send({ date: '2026-12-24', count: 200000 })
+  await b.call('goals', 'PUT', { steps: 1.5 }, 400)
+  await b.call('goals', 'PUT', { steps: 7500 })
+  assert.equal((await b.call('goals', 'PUT', { water: 2000 })).goals.steps, 7500)
+})
+
+test('Android webhook uses daily totals only and never adds overlapping intervals', async (t) => {
+  const { send, b } = await stepsFixture(t)
+  await send({ test: true, message: 'test' })
+  const payload = {
+    source: 'health_connect',
+    sequence: 1,
+    daily_totals: [{ date: day, steps: 1234 }],
+    steps: [
+      { count: 1200, source: 'watch' },
+      { count: 1100, source: 'phone' },
+    ],
+  }
+  await send(payload)
+  await send({ ...payload, daily_totals: [{ date: day, steps: -1 }] }, 400)
+  await send({ ...payload, daily_totals: undefined }, 400)
+  const { steps } = await b.call('export')
+  assert.deepEqual(steps, [
+    { date: day, count: 1234, source: 'device', updated: new Date(Date.now()).toISOString() },
+  ])
+})
+
+test('steps have a separate read grant, private export and cascading account deletion', async (t) => {
+  const { a, b, db, key, send } = await stepsFixture(t)
+  const grant = (types) => a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  const path = 'day?date=' + day + '&owner=' + b.id
+  await grant(['meals', 'workouts', 'sleep', 'weight'])
+  await send({ date: day, count: 17 })
+  await a.call('steps', 'PUT', { date: day, count: 42 })
+  assert.deepEqual((await a.call(path)).entries, [])
+  await grant(['steps'])
+  await b.call('water', 'PUT', { date: day, ml: 500 })
+  const shared = {
+    types: ['steps'],
+    entries: [{ type: 'steps', id: 'steps-' + day, date: day, count: 17 }],
+  }
+  assert.deepEqual(await a.call(path), shared)
+  assert.deepEqual(await a.call('history?from=' + day + '&to=' + day + '&owner=' + b.id), shared)
+  const exported = await b.call('export?owner=' + a.id)
+  assert.deepEqual(
+    exported.steps.map((r) => r.count),
+    [17],
+  )
+  for (const hidden of [key, sha(key), 'Pixel', 'step_keys'])
+    assert.ok(!JSON.stringify(exported).includes(hidden))
+  await grant([])
+  await a.call(path, 'GET', undefined, 403)
+  db.prepare('DELETE FROM users WHERE id=?').run(b.id)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM step_keys').get().n, 0)
+  assert.deepEqual(
+    db
+      .prepare('SELECT count FROM steps')
+      .all()
+      .map((r) => r.count),
+    [42],
+  )
+  await send({ date: day, count: 55 }, 401)
+})
+
+test('step key capacity and fixed windows are independent per person and per key', async (t) => {
+  const { a, b, device, send, advance } = await stepsFixture(t)
+  const create = () => b.call('steps/keys', 'POST', {})
+  const others = await Promise.all(Array.from({ length: 4 }, create))
+  await b.call('steps/keys', 'POST', {}, 409)
+  await a.call('steps/keys', 'POST', {})
+  assert.equal((await b.call('steps/keys')).keys.length, 5)
+  const data = { date: day, count: 100 }
+  for (let i = 0; i < 30; i++) await send(data)
+  await send({ ...data, count: 25 }, 429)
+  assert.equal((await b.call('export')).steps[0].count, 100)
+  await send(data, 200, others[0].key)
+  advance(15 * 60000)
+  await send(data)
+  await b.call('steps/keys', 'DELETE', { id: device.id })
+  await create()
+})
+
+test('revocation between authentication and upload stops a device write', async (t) => {
+  const { db, env, send } = await stepsFixture(t)
+  const prepare = env.DB.prepare
+  t.mock.method(env.DB, 'prepare', (sql) => {
+    if (sql.includes('INSERT INTO steps')) db.exec('DELETE FROM step_keys')
+    return prepare(sql)
+  })
+  await send({ date: day, count: 43 }, 401)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM steps').get().n, 0)
+})
+
+test('weight targets, age changes and food coverage are checked and kept private', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('owner', seed)
+  await b.join('guest', await a.invite())
+  const about = { sex: 'm', born: 2001, height: 180, aim: 'lose' }
+  await a.record('weight', { kg: 80 })
+  const set = (body, status) => a.call('goals', 'PUT', body, status)
+  await set({ weight: 70 }, 400)
+  await set({ about, weight: 55, pace: 0.5 }, 400)
+  await set({ about, weight: 70, pace: 1 }, 400)
+  await set({ about, weight: 70, pace: 0.5, kcal: 1300 }, 400)
+  await set({ about, weight: 70, pace: 0.5, kcal: 2200 })
+  await set({ foodDay: { date: day, complete: false } })
+  await set({ foodDay: { date: 'bad', complete: true } }, 400)
+  await set({ foodDay: { date: day, complete: 'yes' } }, 400)
+  await set({ review: { date: day }, foodDays: {}, weightSince: '2000-01-01' })
+  const { goals } = await a.call('me')
+  assert.equal(goals.weightSince, day)
+  assert.equal(goals.pace, 0.5)
+  assert.equal(goals.foodDays[day], false)
+  assert.equal(goals.review, null)
+  assert.equal((await b.call('me')).goals.foodDays, undefined)
+  await set({ foodDay: { date: day, complete: null } })
+  assert.deepEqual((await a.call('me')).goals.foodDays, {})
+  const minor = { ...about, aim: 'keep', born: 2011 }
+  await set({ about: minor })
+  const young = (await a.call('me')).goals
+  assert.equal(young.kcal, null)
+  assert.equal(young.weight, null)
+  await set({ kcal: 2100 }, 400)
+  await set({ weight: 72 }, 400)
+  await set({ about: null, kcal: 2100 }, 400)
+  await b.record('weight', { kg: 50 })
+  await b.call('goals', 'PUT', { about, kcal: 1800 }, 400)
+})
+
+test('server recomputes a weekly proposal, rejects a forged step and stale decisions', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { db, client } = fixture(t)
+  const a = client()
+  await a.join('owner', seed)
+  const insert = db.prepare('INSERT INTO entries (id,owner,date,type,data,created) VALUES (?,?,?,?,?,0)')
+  for (let i = 1; i <= 56; i++) {
+    const date = new Date(Date.parse(day) - 86400000 * i).toISOString().slice(0, 10)
+    insert.run(crypto.randomUUID(), a.id, date, 'weight', JSON.stringify({ kg: 80 }))
+    for (let j = 0; j < 3; j++)
+      insert.run(crypto.randomUUID(), a.id, date, 'meals', JSON.stringify({ kcal: 850 }))
+  }
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({
+      about: { sex: 'm', born: 1996, height: 180, aim: 'lose' },
+      weightSince: '2026-10-28',
+      weight: 70,
+      pace: 0.5,
+      kcal: 2500,
+    }),
+    a.id,
+  )
+  const decide = (kcal, status) =>
+    a.call('goals', 'PUT', { decision: { end: day, kcal, accept: true } }, status)
+  await decide(1900, 409)
+  const { goals } = await decide(2350)
+  assert.equal(goals.kcal, 2350)
+  assert.equal(goals.review.accepted, true)
+  assert.equal(goals.protein, 145)
+  await decide(2350, 409)
 })

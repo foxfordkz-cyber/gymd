@@ -28,7 +28,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Bring a plan from your own AI. **Вставить план от ИИ** copies a request with your days, aim, norm and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names. You choose the weekday of every training before anything is saved. Reading happens on your device and needs no key.
 - Without a plan the day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
 - The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
-- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 53 exercises have this, your own names work without it. 11 of them are done for time: **Засечь** counts the set down and keeps the seconds that were held.
+- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 53 exercises have this, your own names work without it. 11 of them are done for time, and a plan may count any other exercise in seconds: **Засечь** counts the set down and keeps the seconds that were held.
 - The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
 - Close the protein gap for less. **Чем добрать белок** compares the products you buy by the price of 100 g of protein, says how much to eat for the rest of the day and logs the portion with its cost. Prices and a weekly food budget are optional and stay private.
@@ -37,7 +37,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
 - A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
 - Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
-- **Тело** keeps body weight, six measurements, water and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
+- **Тело** keeps body weight, six measurements, water, [steps from a phone](docs/steps.md) and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
 - Things to do can repeat on chosen weekdays, for example stretching on Tuesday and Thursday.
 - The 14-day view distinguishes missing data from zero.
 - Paste a list of things to do, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
@@ -58,7 +58,11 @@ Calories calculated with the approximate 4/9/4 factors can differ from food labe
 
 On Android, open the profile menu and choose **Установить на телефон**. On an iPhone, open the site in Safari, tap Share and choose **На экран „Домой“**. The installed app has its own sign-in.
 
-A service worker stores the app's own files, so the app opens without a network and says that it is offline. It never stores diary data. New entries need a connection. If the network drops while a set is being saved, tick it again: the retry neither fails nor adds a second record.
+A service worker stores only the app's own files. It never stores diary data. Open Gymd and sign in online first. With browser storage and Web Locks available, you can log sets, exercises, weight, water, sleep, meals and task ticks offline. A clock marks each waiting entry. Tap **Ждут отправки** to review the queue.
+
+The page keeps the active account ID and a separate queue per account in local storage. Pending writes can include the previous version needed to detect conflicts. Anyone with access to the unlocked browser profile may be able to read them. After an offline reload only pending entries are available. Clearing site data can lose them. The demo stays in memory.
+
+Gymd sends entries in order on reconnect, reopening or signing back into the same account. Edits to a waiting workout keep its place. A rejected entry pauses the queue until you correct, retry or discard it. Confirmed entries leave the queue. Signing out warns before deleting that account's queue. Offline sign-out takes effect locally first and closes the server session when the app next connects. Photos, the assistant, sharing, account settings, goals, weekly decisions and food-day marks require a connection.
 
 ## Development
 
@@ -79,6 +83,8 @@ npm run test:webkit
 `test:webkit` runs the same tests at iPhone size in the WebKit build that ships with Playwright. It uses a second local Worker over HTTPS, because WebKit drops the Secure session cookie on plain `http://localhost`. **Playwright WebKit is not Safari on an iPhone.** It shares Safari's engine, but it runs on Linux in CI. It does not check the iOS keyboard, zoom, camera, Home Screen app or file downloads. Those still need a check on a real iPhone.
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
+
+When upgrading an existing installation for steps, apply the additive `schema.sql` before rolling out the Worker. Existing shares do not include steps.
 
 ## Deploy a separate installation
 

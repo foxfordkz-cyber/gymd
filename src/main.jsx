@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   Dumbbell,
+  ImagePlus,
   KeyRound,
   LockKeyhole,
   LogOut,
@@ -39,11 +40,15 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
+import WeightGoal, { FoodMark } from './WeightGoal'
+import { formula, visibleGoals } from './norms'
+import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
 import Progress from './Progress'
 import Setup from './Setup'
+import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
@@ -52,7 +57,11 @@ import Technique from './Technique'
 import { AddMenu, Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
-import { request } from './api'
+import { needConnection } from './api'
+import { useSession } from './offlineSession'
+import { useOutbox } from './useOutbox'
+import { overlay } from './outbox'
+import { OutboxLine, Pending } from './OutboxView'
 import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
@@ -134,6 +143,7 @@ function Measures({ list, visible, own, goals, edit }) {
           {own && (known ? <Pencil /> : <Plus />)}
         </span>
         <strong className={known ? '' : 'none'}>{value}</strong>
+        <Pending entry={e} />
         {own && goals[type] > 0 && (
           <small>
             Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
@@ -175,12 +185,12 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
 }
 
 function Dashboard({ session, exit }) {
-  const { me, api } = session,
-    { user } = me
+  const [me, profile] = useState(session.me)
+  const { user } = me
   const [date, pick] = useState(iso()),
     [tab, turn] = useState('day'),
     [owner, view] = useState(user.id),
-    [goals, setGoals] = useState(me.goals || {}),
+    [savedGoals, setGoals] = useState(me.goals || {}),
     [claude, setClaude] = useState(me.aiConfigured)
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
@@ -192,10 +202,14 @@ function Dashboard({ session, exit }) {
     [rev, refresh] = useState(0),
     [group, choose] = useState(null)
   const camera = useRef(null),
+    gallery = useRef(null),
     guard = useRef(null)
   const rest = useRest()
   // The sign-in page may have been scrolled down to its form.
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => {
+    // Chrome returns a promise here. React would call it as a cleanup and empty the page.
+    window.scrollTo(0, 0)
+  }, [])
   // Exercises chosen for a day but not started yet. They stay on this device.
   const [plan, setPlan] = useState(() => (me.demo ? null : recall('plan-' + user.id, null)))
   const enqueue = (next) => {
@@ -243,17 +257,31 @@ function Dashboard({ session, exit }) {
   // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
   const place = (entry, gone) => {
     const change = (d) =>
-      d && {
-        ...d,
-        entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
-      }
+      !d || !d.mark.endsWith('/' + user.id)
+        ? d
+        : {
+            ...d,
+            entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
+          }
     setData(change)
     setYear(change)
   }
   const store = (entry, gone) => {
+    if (entry.pending) return
     place(entry, gone)
     reload()
   }
+  const pending = useOutbox(session, {
+    place,
+    reload,
+    restore: (next) => {
+      profile(next)
+      setGoals(next.goals)
+      setClaude(next.aiConfigured)
+    },
+  })
+  const { api, online, rows } = pending
+  const [unreachable, failed] = useState(false)
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
   const fetchKey = own ? mark : date + '/' + owner
@@ -266,17 +294,19 @@ function Dashboard({ session, exit }) {
     let active = true
     err('')
     const start = month(date)
-    const from = shift(start, -45),
+    const from = shift(start, -62),
       to = shift(month(start, 1), 13)
     Promise.all([api('people'), api('history?from=' + from + '&to=' + to + '&owner=' + owner)])
       .then(([users, h]) => {
         if (active) {
+          failed(false)
           people(users)
           setData({ ...h, from, to, mark: fetchKey })
         }
       })
       .catch((e) => {
         if (active) {
+          if (own && e.offline) return failed(true)
           if (!own && !e.unsure) setData(null)
           err(e.message)
         }
@@ -314,44 +344,40 @@ function Dashboard({ session, exit }) {
     return () => {
       active = false
     }
-  }, [yearKey])
+  }, [yearKey, online])
   useEffect(() => {
     if (toast) {
       const id = setTimeout(() => say(''), 3200)
       return () => clearTimeout(id)
     }
   }, [toast])
-  const [online, connection] = useState(navigator.onLine)
-  useEffect(() => {
-    const update = () => {
-      connection(navigator.onLine)
-      if (navigator.onLine) reload()
-    }
-    window.addEventListener('online', update)
-    window.addEventListener('offline', update)
-    return () => {
-      window.removeEventListener('online', update)
-      window.removeEventListener('offline', update)
-    }
-  }, [])
-  const ready = data?.mark === fetchKey,
-    items = ready ? data.entries : [],
-    types = ready ? data.types : []
+  const loaded = data?.mark === fetchKey
+  const ready = loaded || (own && (!online || unreachable || me.local))
+  const items = useMemo(
+    () => overlay(loaded ? data.entries : [], own ? rows : []),
+    [loaded, data, own, rows],
+  )
+  const types = loaded ? data.types : own ? ['workouts', 'weight', 'sleep', 'meals'] : []
   const history = useMemo(() => {
     if (!ready) return []
-    if (year?.mark !== yearKey) return data.entries
+    if (!loaded || year?.mark !== yearKey) return items
     const older = year.entries.filter(
       (e) =>
         (e.date < data.from || e.date > data.to) &&
         types.includes(e.type === 'water' ? 'meals' : e.type),
     )
-    return [...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date))
-  }, [ready, data, year, yearKey])
+    return overlay(
+      [...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date)),
+      own ? rows : [],
+    )
+  }, [ready, loaded, data, year, yearKey, items])
   const visible = (t) => types.includes(t),
     list = (t) => items.filter((e) => e.date === date && e.type === t)
   // The plan of the week fills the day by itself. A choice made for this date comes first, even an
   // empty one.
   const now = iso()
+  const lastKg = latestWeight(history, now)?.kg
+  const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   const schedule = useMemo(
     () => (own && ready ? agenda(goals, history, date, now) : null),
     [own, ready, goals, history, date, now],
@@ -383,9 +409,14 @@ function Dashboard({ session, exit }) {
     const entry = { id: 'water-' + date, type: 'water', date, ml: Math.max(0, before + ml) }
     entry.ml = Math.min(20000, entry.ml)
     cup.current[date] = entry.ml
-    place(entry)
     sending.current = sending.current
-      .then(() => api('water', { date: entry.date, ml: entry.ml }, 'PUT'))
+      .then(() => api('water', { date: entry.date, ml: entry.ml, ...(!loaded && { delta: ml }) }, 'PUT'))
+      .then(({ entry }) => {
+        if (!entry.pending) {
+          place(entry)
+          if (cup.current[entry.date] === entry.ml) reload()
+        }
+      })
       .catch((e) => {
         delete cup.current[entry.date]
         err(e.message)
@@ -394,21 +425,20 @@ function Dashboard({ session, exit }) {
         // Only the last tap reads the diary again, an earlier one would show an old number.
         if (cup.current[entry.date] !== undefined && cup.current[entry.date] !== entry.ml) return
         delete cup.current[entry.date]
-        reload()
       })
   }
   async function write(entry, prior, clientId = draft.current) {
     const id = prior?.id
-    if (['meals', 'tasks', 'workouts'].includes(entry.type))
-      entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
+    entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
     try {
-      store((await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')).entry)
+      const result = await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
+      store(result.entry)
+      if (!result.entry.pending) say('Запись сохранена')
     } catch (e) {
-      reload()
+      if (e.status) reload()
       throw e
     }
     close()
-    say('Запись сохранена')
   }
   async function change(t, patch) {
     lock(true)
@@ -435,12 +465,13 @@ function Dashboard({ session, exit }) {
     if (!confirm) return ask(true)
     lock(true)
     try {
-      await api('entries/' + modal.initial.id, {}, 'DELETE')
-      store(modal.initial, true)
-      say('Запись удалена')
+      const result = await api('entries/' + modal.initial.id, { previous: modal.initial }, 'DELETE')
+      if (!result.entry?.pending) {
+        store(modal.initial, true)
+        say('Запись удалена')
+      }
     } catch (e) {
       err(e.message)
-      reload()
     } finally {
       close()
       lock(false)
@@ -470,7 +501,8 @@ function Dashboard({ session, exit }) {
   const saveDay = (index, day) =>
     saveWeek((goals.week ?? Array(7).fill(null)).map((old, i) => (i === index ? day : old)))
   async function finishSetup({ goals: patch, kg }) {
-    if (kg) store((await api('entries', { type: 'weight', date: now, kg })).entry)
+    if (kg)
+      store((await session.api('entries', { type: 'weight', date: now, kg }, 'POST', user.id)).entry)
     await saveGoals(patch)
     if (patch.week) {
       enqueue(null)
@@ -525,7 +557,7 @@ function Dashboard({ session, exit }) {
   }
   async function logout() {
     try {
-      await api('logout', {})
+      if (!(await pending.logout())) return
       remember('plan-' + user.id, null)
       exit()
     } catch (e) {
@@ -549,6 +581,8 @@ function Dashboard({ session, exit }) {
     coach: 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
+    stepEdit: 'Шаги',
+    phone: 'Подключить телефон',
     access: 'Участники и доступ',
     account: user.name,
     password: 'Сменить пароль',
@@ -564,11 +598,15 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
-  const needs = { plan: [], gym: ['workouts'], food: ['meals'], body: ['weight', 'sleep', 'meals'] }
+  const needs = {
+    plan: [],
+    gym: ['workouts'],
+    food: ['meals'],
+    body: ['weight', 'sleep', 'meals', 'steps'],
+  }
   const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
   const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
   const workouts = list('workouts')
-  const lastKg = history.findLast((e) => e.type === 'weight' && e.kg != null && e.date <= now)?.kg
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
@@ -651,7 +689,7 @@ function Dashboard({ session, exit }) {
     enqueue({ date, names: list })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
-  const addMeal = () => (claude ? camera.current?.click() : edit('meals', null, true))
+  const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   return (
     <>
       <header className="top">
@@ -708,10 +746,8 @@ function Dashboard({ session, exit }) {
             </select>
           </label>
         )}
-        {!online && !me.demo && (
-          <div role="status" className="note-line">
-            Нет интернета. Новые записи сохранятся только после подключения.
-          </div>
+        {own && !me.demo && (
+          <OutboxLine {...pending} online={online && !unreachable} reload={reload} pick={pick} />
         )}
         <ErrorMsg value={error} />
         {error && (
@@ -735,18 +771,24 @@ function Dashboard({ session, exit }) {
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
         {!ready && !error && <p className="wait">Загружаю дневник…</p>}
-        <input
-          type="file"
-          ref={camera}
-          hidden
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => {
-            const photoFile = e.target.files?.[0]
-            e.target.value = ''
-            if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
-          }}
-        />
+        {[
+          [camera, 'environment'],
+          [gallery, undefined],
+        ].map(([ref, capture], i) => (
+          <input
+            key={i}
+            type="file"
+            ref={ref}
+            hidden
+            accept="image/*"
+            capture={capture}
+            onChange={(e) => {
+              const photoFile = e.target.files?.[0]
+              e.target.value = ''
+              if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
+            }}
+          />
+        ))}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -797,7 +839,11 @@ function Dashboard({ session, exit }) {
                       )}
                     </button>
                     {own && (
-                      <button className="icon" aria-label="Фото еды" onClick={addMeal}>
+                      <button
+                        className="icon"
+                        aria-label="Фото еды"
+                        onClick={() => edit('meals', null, true)}
+                      >
                         <Camera />
                       </button>
                     )}
@@ -805,11 +851,20 @@ function Dashboard({ session, exit }) {
                 )}
                 {visible('meals') && (
                   <WaterLine
+                    entry={list('water')[0]}
                     ml={list('water')[0]?.ml ?? 0}
                     goal={waterGoal(own ? goals : {})}
                     own={own}
                     drink={drink}
                     open={() => go('body')}
+                  />
+                )}
+                {visible('steps') && (
+                  <StepsLine
+                    count={list('steps')[0]?.count}
+                    goal={goals.steps}
+                    open={() => go('body')}
+                    write={own && date <= iso() ? () => open('stepEdit') : null}
                   />
                 )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
@@ -907,13 +962,30 @@ function Dashboard({ session, exit }) {
                   <div className="food-keys">
                     <button className="primary" onClick={addMeal}>
                       <Camera />
-                      Фото еды
+                      {claude ? 'Снять еду' : 'Фото еды'}
                     </button>
+                    {claude && online && (
+                      <button className="secondary" onClick={() => gallery.current?.click()}>
+                        <ImagePlus />
+                        Галерея
+                      </button>
+                    )}
                     <button className="secondary" onClick={() => edit('meals')}>
                       <Plus />
                       Вручную
                     </button>
                   </div>
+                )}
+                {own && date === now && (
+                  <WeightGoal
+                    items={history}
+                    goals={goals}
+                    today={now}
+                    save={saveGoals}
+                    edit={() => open('norm')}
+                    api={api}
+                    claude={claude}
+                  />
                 )}
                 {own && date === iso() && (
                   <Protein
@@ -927,6 +999,16 @@ function Dashboard({ session, exit }) {
               </div>
               <div className="col">
                 <Meals entries={list('meals')} own={own} edit={edit} />
+                {own && date <= now && (
+                  <FoodMark
+                    key={date}
+                    date={date}
+                    goals={goals}
+                    meals={list('meals')}
+                    save={saveGoals}
+                    rest={formula(goals, lastKg, now).rest}
+                  />
+                )}
                 {own && <Money items={items} date={date} budget={goals.budget} />}
               </div>
             </div>
@@ -975,6 +1057,18 @@ function Dashboard({ session, exit }) {
               : ''
           }
         >
+          {modal.kind === 'phone' && own && <Phone api={api} demo={me.demo} />}
+          {modal.kind === 'stepEdit' && own && (
+            <StepForm
+              date={date}
+              entry={list('steps')[0]}
+              api={api}
+              save={(entry) => {
+                store(entry)
+                close()
+              }}
+            />
+          )}
           {modal.kind === 'add' && own && (
             <AddMenu
               pick={{
@@ -983,7 +1077,6 @@ function Dashboard({ session, exit }) {
                 water: () => {
                   drink(250)
                   close()
-                  say('Стакан воды записан')
                 },
                 weight: () => record('weight'),
                 tape: () => record('weight', { tape: true }),
@@ -1030,6 +1123,7 @@ function Dashboard({ session, exit }) {
           )}
           {isLift(modal.kind) && own && (
             <Lift
+              pending={pending}
               items={history}
               date={date}
               name={modal.name}
@@ -1064,6 +1158,7 @@ function Dashboard({ session, exit }) {
           {modal.kind === 'finish' && <Finish items={history} date={date} close={close} />}
           {modal.kind === 'account' && (
             <div className="stack">
+              {!online && !me.demo && <p>{needConnection}</p>}
               <p>
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
@@ -1097,6 +1192,11 @@ function Dashboard({ session, exit }) {
               <Install />
             </div>
           )}
+          {!online &&
+            !me.demo &&
+            ['coach', 'plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(
+              modal.kind,
+            ) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
             <Password
               save={async (body) => {
@@ -1155,6 +1255,7 @@ function Dashboard({ session, exit }) {
           {modal.kind === 'edit' && own && (
             <>
               <Editor
+                online={online}
                 {...modal}
                 date={date}
                 api={api}
@@ -1193,28 +1294,7 @@ function Dashboard({ session, exit }) {
   )
 }
 function App() {
-  const [session, set] = useState(undefined),
-    [warning, warn] = useState(''),
-    [offline, lost] = useState('')
-  function connect() {
-    lost('')
-    request('me')
-      .then((me) => set(me.user ? { me, api: request } : null))
-      .catch((e) => {
-        if (e.offline) return lost(e.message)
-        warn(e.message)
-        set(null)
-      })
-  }
-  useEffect(() => {
-    const expired = () => {
-      set(null)
-      warn('Сессия истекла. Войди ещё раз.')
-    }
-    window.addEventListener('expired', expired)
-    connect()
-    return () => window.removeEventListener('expired', expired)
-  }, [])
+  const { session, exit, enter, offline, warning, connect } = useSession()
   if (session === undefined)
     return (
       <div className="loading">
@@ -1233,15 +1313,9 @@ function App() {
     <>
       <Metal />
       {session ? (
-        <Dashboard
-          session={session}
-          exit={() => {
-            set(null)
-            warn('')
-          }}
-        />
+        <Dashboard key={session.me.user.id} session={session} exit={exit} />
       ) : (
-        <Auth warning={warning} enter={set} />
+        <Auth warning={warning} enter={enter} />
       )}
     </>
   )

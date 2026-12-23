@@ -1,17 +1,24 @@
 import React, { useState } from 'react'
-import { Activity, ArrowRight, Check, ChevronRight, Dumbbell, Flag, Plus, X } from 'lucide-react'
+import { Activity, ArrowRight, Check, ChevronRight, Flag, Plus, X } from 'lucide-react'
 import Body from './Body'
 import Figure from './Figure'
 import { display, label } from './Lift'
-import { byId, catalog, findExercise, groupOf, groups, inSeconds, isTimed, programs } from './catalog'
+import Thumb from './Thumb'
+import { Pending } from './OutboxView'
+import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs } from './catalog'
 import { fmt, lasting, num } from './day'
 import { groupNames, plural, recovery } from './gym'
-import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
+import {
+  lastWorkout,
+  nextInSeconds,
+  sameExercise,
+  strengthNames,
+  strengthSummary,
+  targets,
+} from './lifting'
+import { amount } from './schedule'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
-const Thumb = ({ item }) => (
-  <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
-)
 
 // Exercises of one day: what is written down and what is still planned.
 // `offer` is a training to start with one tap, `aim` tells the planned sets of an exercise. On a
@@ -91,9 +98,10 @@ export function Session({
         const Wrapper = own ? 'button' : 'div'
         return (
           <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
-            <Thumb item={findExercise(e.name)} />
+            <Thumb item={findExercise(e.name)} name={e.name} />
             <span>
               <b>{e.name}</b>
+              <Pending entry={e} />
               <small>
                 {[...text, e.minutes && num(e.minutes) + ' мин', e.note].filter(Boolean).join(' · ')}
               </small>
@@ -115,15 +123,10 @@ export function Session({
         left.map((name) => (
           <div key={name} className="session-line planned">
             <button className="go" disabled={!!replan} onClick={() => start(name)}>
-              <Thumb item={findExercise(name)} />
+              <Thumb item={findExercise(name)} name={name} />
               <span>
                 <b>{name}</b>
-                {aim?.(name) && (
-                  <small>
-                    {aim(name).sets} {plural(aim(name).sets, 'подход', 'подхода', 'подходов')} по{' '}
-                    {isTimed(name) ? lasting(aim(name).reps) : aim(name).reps}
-                  </small>
-                )}
+                {aim?.(name) && <small>{amount(aim(name))}</small>}
               </span>
             </button>
             {!replan && (
@@ -252,16 +255,15 @@ export function Again({ items, date, repeat, start }) {
           items.find((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, name))
             ?.setsData,
         ).completed
-        const { prior } = targets(items, date, name, 1)[0]
+        const seconds = nextInSeconds(items, date, name)
+        const { prior } = targets(items, date, name, 1, !seconds)[0]
         return (
           <button key={name} className="line" onClick={() => start(name)}>
-            <Thumb item={findExercise(name)} />
+            <Thumb item={findExercise(name)} name={name} />
             <span>
               <b>{name}</b>
               <small>
-                {done
-                  ? `Сегодня · ${done} подх.`
-                  : prior && 'Первый подход ' + label(prior, isTimed(name))}
+                {done ? `Сегодня · ${done} подх.` : prior && 'Первый подход ' + label(prior, seconds)}
               </small>
             </span>
             {done ? <Check className="all-done" /> : <ChevronRight />}
@@ -358,7 +360,8 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
         {!shown.length && <p className="empty">Такого упражнения нет в списке. Можно добавить своё.</p>}
         {shown.map((name) => {
           const item = findExercise(name)
-          const prior = targets(items, date, name, 1)[0].prior
+          const seconds = nextInSeconds(items, date, name)
+          const prior = targets(items, date, name, 1, !seconds)[0].prior
           return (
             <div key={name} className="line">
               {item && teach ? (
@@ -367,10 +370,10 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
                   aria-label={'Техника · ' + name}
                   onClick={() => teach(item, name)}
                 >
-                  <Thumb item={item} />
+                  <Thumb item={item} name={name} />
                 </button>
               ) : (
-                <Thumb item={item} />
+                <Thumb item={item} name={name} />
               )}
               <button className="go" onClick={() => start(name)}>
                 <span>
@@ -379,7 +382,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
                     {prior
                       ? fmt(prior.date, { day: 'numeric', month: 'short' }) +
                         ' · ' +
-                        label(prior, isTimed(name))
+                        label(prior, seconds)
                       : item && groupNames([{ name }])}
                   </small>
                 </span>

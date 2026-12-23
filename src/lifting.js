@@ -1,4 +1,4 @@
-import { isTimed, weighed } from './catalog.js'
+import { inSeconds, isTimed, plannedInSeconds, weighed } from './catalog.js'
 import { stretch } from './day.js'
 import { exercise } from './names.js'
 
@@ -60,14 +60,24 @@ function sameCompleteSessions(a, b) {
   return true
 }
 
-// Seconds are never compared with repetitions: `inReps` asks for the records made before the exercise
-// was counted in seconds.
-export const targets = remembered((items, date, name, count = 3, inReps = false) => {
+// How the next sets of an exercise are counted: as the plan says, or as the last time, or as the
+// catalogue does. Records from before the countdown (`inReps`) decide nothing.
+export const nextInSeconds = remembered((items, date, name, lift = null) => {
+  if (lift) return plannedInSeconds(lift)
+  const last = items
+    .filter((row) => row.type === 'workouts' && row.date <= date && sameExercise(row.name, name))
+    .filter((row) => !row.inReps && completedSets(row).length)
+    .reduce((a, b) => (a && a.date > b.date ? a : b), null)
+  return last ? inSeconds(last) : isTimed(name)
+})
+
+// Seconds are never compared with repetitions: `inReps` says which records are asked for.
+export const targets = remembered((items, date, name, count = 3, inReps = !isTimed(name)) => {
   const key = exercise(name)
-  const more = isTimed(name) && !inReps ? (reps) => stretch(reps, 1) : (reps) => reps + 1
+  const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
   const history = items
     .filter((row) => row.type === 'workouts' && row.date < date && key && exercise(row.name) === key)
-    .filter((row) => !!row.inReps === inReps)
+    .filter((row) => inSeconds(row) !== inReps)
     .map(session)
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -127,19 +137,20 @@ export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min
 
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.
-// A timed exercise is judged by its seconds, or by the weight if it is done with one. Records from
-// the time when it was counted in repetitions are left out and counted in `older`.
-export const strengthProgress = remembered((items, name) => {
+// A timed exercise is judged by its seconds, or by the weight if it is done with one. Records that are
+// counted the other way are left out, `older` says on how many days. Without `inReps` the last record
+// decides which of the two is asked for.
+export const strengthProgress = remembered((items, name, inReps = null) => {
   const rows = items
     .filter((row) => row.type === 'workouts' && sameExercise(row.name, name))
-    .map((row) => ({ date: row.date, inReps: !!row.inReps, sets: completedSets(row) }))
+    .map((row) => ({ date: row.date, seconds: inSeconds(row), sets: completedSets(row) }))
     .filter((row) => row.sets.length)
-  const inReps = rows.length > 0 && rows.every((row) => row.inReps)
-  const seconds = isTimed(name) && !inReps
+  const last = rows.reduce((a, b) => (a && a.date > b.date ? a : b), null)
+  const seconds = inReps === null ? !!last?.seconds : !inReps
   const byDate = new Map()
   for (const row of rows)
-    if (row.inReps === inReps) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...row.sets])
-  const older = new Set(rows.filter((row) => row.inReps !== inReps).map((row) => row.date)).size
+    if (row.seconds === seconds) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...row.sets])
+  const older = new Set(rows.filter((row) => row.seconds !== seconds).map((row) => row.date)).size
   const loaded =
     (!seconds || weighed(name)) && [...byDate.values()].some((sets) => sets.some((set) => set.kg > 0))
   const score = (set) => (!loaded ? set.reps : seconds ? set.kg : oneRepMax(set))

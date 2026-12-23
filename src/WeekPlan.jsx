@@ -15,13 +15,15 @@ import {
 } from 'lucide-react'
 import Body from './Body'
 import Figure from './Figure'
+import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { Library } from './Training'
-import { findExercise, isTimed } from './catalog'
+import { findExercise, isTimed, plannedInSeconds } from './catalog'
 import { LONGEST, clock, days, fmt, local, monday, shift, stretch } from './day'
 import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import {
+  MAX_LIFTS,
   assign,
   balance,
   dayList,
@@ -354,10 +356,13 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
     guard.current = 'dirty'
     err('')
   }
-  const patch = (i, values) => update(lifts.map((l, j) => (i === j ? { ...l, ...values } : l)))
+  // New numbers replace the words that the plan had for them.
+  const patch = (i, values) =>
+    update(lifts.map((l, j) => (i === j ? { ...l, ...values, volume: undefined } : l)))
   const add = (title) => {
     const [sets, reps] = findExercise(title)?.aim ?? [3, 10]
-    if (!lifts.some((l) => sameExercise(l.name, title))) update([...lifts, { name: title, sets, reps }])
+    if (!lifts.some((l) => sameExercise(l.name, title)))
+      update([...lifts, { name: title, sets, reps, ...(isTimed(title) && { sec: true }) }])
     pick(false)
   }
   const muscles = groupNames(lifts)
@@ -415,11 +420,14 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
         <ol className="card plan-lifts">
           {lifts.map((lift, i) => {
             const item = findExercise(lift.name)
-            const timed = isTimed(lift.name)
+            const timed = plannedInSeconds(lift)
             return (
               <li key={lift.name}>
-                <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
-                <b>{lift.name}</b>
+                <Thumb item={item} name={lift.name} />
+                <b>
+                  {lift.name}
+                  {lift.volume && <small>{lift.volume}</small>}
+                </b>
                 <span className="lift-keys">
                   {i > 0 && (
                     <button
@@ -476,7 +484,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
           Можно оставить только название, если это футбол, бассейн или другое занятие без упражнений.
         </p>
       )}
-      <button className="secondary" disabled={lifts.length >= 15} onClick={() => pick(true)}>
+      <button className="secondary" disabled={lifts.length >= MAX_LIFTS} onClick={() => pick(true)}>
         <Plus />
         Добавить упражнение
       </button>

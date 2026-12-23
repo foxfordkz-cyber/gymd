@@ -8,23 +8,21 @@ import {
   json,
   text,
   dateKey,
-  goals,
   waterData,
   entryData,
   readBody,
 } from './shared.js'
+import { digest, random, throttle, toHex } from './limits.js'
+import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { wasInReps } from '../src/catalog.js'
 import { exportData } from './export.js'
+import { checkedGoals, safeAccountGoals } from './weight.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
 const invalidInvite = 'Приглашение недействительно или истекло.'
 const notFound = 'Запись не найдена.'
 const denied = 'Нет доступа.'
-const toHex = (bytes) =>
-  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
-const random = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
-const digest = async (input) => toHex(await crypto.subtle.digest('SHA-256', encoder.encode(input)))
 const profile = (row) => ({
   id: row.id,
   username: row.username,
@@ -32,10 +30,14 @@ const profile = (row) => ({
   admin: Boolean(row.admin),
 })
 // `inReps` is not stored. It tells the screens that an old record of an exercise that is counted in
-// seconds now still holds repetitions.
+// seconds now still holds repetitions. A record with `sec` says itself what it holds.
 function entry(row) {
   const data = JSON.parse(row.data)
-  const old = row.type === 'workouts' && data.setsData && wasInReps(data.name, row.created)
+  const old =
+    row.type === 'workouts' &&
+    data.sec === undefined &&
+    (data.setsData || data.reps) &&
+    wasInReps(data.name, row.created)
   return { id: row.id, type: row.type, date: row.date, ...data, ...(old && { inReps: true }) }
 }
 
@@ -94,33 +96,8 @@ async function extendSession(db, session, headers) {
   headers.set('Set-Cookie', sessionCookie(session.token))
 }
 
-// Fixed windows, short retention. Only digests of account names and client IPs enter the limiter.
-async function throttle(db, identities, intervalMS) {
-  const now = Date.now()
-  const end = (Math.floor(now / intervalMS) + 1) * intervalMS
-  const increments = await Promise.all(
-    identities.map(async ([identity]) => {
-      const key = await digest(`${end}:${identity}`)
-      return db
-        .prepare(
-          `INSERT INTO request_limits (bucket,count,expires) VALUES (?,1,?)
-      ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count`,
-        )
-        .bind(key, end)
-    }),
-  )
-  const counts = await db.batch([
-    ...increments,
-    db.prepare('DELETE FROM request_limits WHERE expires<=?').bind(now),
-  ])
-  requireValue(
-    identities.every(([, max], i) => counts[i].results[0].count <= max),
-    'Слишком много запросов. Попробуйте позже.',
-    429,
-  )
-}
-
 async function accountResponse(env, user, accountGoals, headers) {
+  accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
   return json({ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)) }, 200, headers)
 }
 
@@ -365,7 +342,7 @@ async function history(db, user, path, query) {
   )
 
   // Fetch permissions and data in one snapshot. Even admins only read shared categories.
-  const [permissions, records, drinks] = await db.batch([
+  const [permissions, records, drinks, steps] = await db.batch([
     db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
     db
       .prepare(
@@ -387,13 +364,17 @@ async function history(db, user, path, query) {
       ORDER BY date`,
       )
       .bind(owner, from, to, user.id, owner, user.id),
+    stepHistory(db, owner, user.id, from, to),
   ])
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
   // What a meal cost stays private, like the goals and the budget.
   if (owner !== user.id) for (const item of entries) delete item.price
-  return json({ types, entries: [...entries, ...drinks.results.map(waterEntry)] })
+  return json({
+    types,
+    entries: [...entries, ...drinks.results.map(waterEntry), ...steps.results.map(stepEntry)],
+  })
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
@@ -442,12 +423,12 @@ async function saveGoals(db, user, patch) {
       .prepare('SELECT goals FROM users WHERE id=?')
       .bind(user.id)
       .first()
-    const updated = goals({ ...JSON.parse(stored), ...patch })
+    const updated = await checkedGoals(db, user.id, JSON.parse(stored), patch)
     const saved = await db
       .prepare('UPDATE users SET goals=? WHERE id=? AND goals=? RETURNING id')
       .bind(JSON.stringify(updated), user.id, stored)
       .first()
-    if (saved) return json({ goals: updated })
+    if (saved) return json({ goals: await safeAccountGoals(db, user.id, updated) })
   }
   throw new UserError('Цели сейчас меняются на другом устройстве. Повторите ещё раз.', 409)
 }
@@ -577,17 +558,30 @@ async function route(request, env, url, headers) {
   const routeKey = `${method} ${path}`
   const db = env.DB
 
+  const device = routeKey === 'POST steps/device'
+  // A bearer request must never fall back to a browser session, even with a valid cookie.
+  requireValue(device || !request.headers.has('Authorization'), 'Нет доступа.', 401)
   if (method !== 'GET') {
-    requireValue(request.headers.get('Origin') === url.origin, 'Недопустимый источник запроса.', 403)
+    const origin = request.headers.get('Origin')
+    requireValue(
+      origin === url.origin || (device && origin === null),
+      'Недопустимый источник запроса.',
+      403,
+    )
     const mime = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
     requireValue(mime === 'application/json', 'Ожидается JSON.', 415)
   }
 
+  if (device) return deviceSteps(db, request)
   if (routeKey === 'POST login' || routeKey === 'POST register') {
     return auth(request, env, path === 'register')
   }
   if (routeKey === 'POST reset') return resetPassword(request, env)
   const session = await currentSession(request, db)
+  // The cookie is shared by tabs. Never replay another account's pending writes.
+  const expected = request.headers.get('X-Gymd-Account')
+  if (expected !== null && session?.user.id !== expected)
+    throw new UserError('Войди в свой аккаунт ещё раз.', 401)
   if (session && routeKey !== 'POST logout') await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
@@ -625,7 +619,13 @@ async function route(request, env, url, headers) {
     case 'GET export':
       return exportData(db, user)
     case 'PUT goals':
-      return saveGoals(db, user, await readBody(request, 65536))
+      return saveGoals(db, user, await readBody(request, 200_000))
+    case 'PUT steps':
+      return saveSteps(db, user.id, await readBody(request))
+    case 'GET steps/keys':
+    case 'POST steps/keys':
+    case 'DELETE steps/keys':
+      return stepKeys(db, user.id, request)
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
     case 'POST entries':
@@ -635,10 +635,24 @@ async function route(request, env, url, headers) {
   const id = /^entries\/([a-f0-9-]{36})$/.exec(path)?.[1]
   if (method === 'PUT' && id) return saveEntry(db, user, request, id)
   if (method === 'DELETE' && id) {
+    const { previous } = await readBody(request)
+    const compare = previous && repeated.includes(previous.type)
+    const original = compare
+      ? [previous.type, dateKey(previous.date), JSON.stringify(entryData(previous))]
+      : []
     const deleted = await db
-      .prepare('DELETE FROM entries WHERE id=? AND owner=? RETURNING id')
-      .bind(id, user.id)
+      .prepare(
+        `DELETE FROM entries WHERE id=? AND owner=?
+        ${compare ? 'AND type=? AND date=? AND data=?' : ''} RETURNING id`,
+      )
+      .bind(id, user.id, ...original)
       .first()
+    if (
+      !deleted &&
+      compare &&
+      (await db.prepare('SELECT id FROM entries WHERE id=? AND owner=?').bind(id, user.id).first())
+    )
+      throw new UserError('Запись изменилась. Проверь её перед удалением.', 409)
     requireValue(deleted, notFound, 404)
     return json({ ok: true })
   }

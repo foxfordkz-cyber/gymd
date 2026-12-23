@@ -61,11 +61,7 @@ export function Protein({ meals, goals, eat, edit, aim }) {
         )
       })}
       <p className="hint">
-        {priced > 1
-          ? 'Сверху самый дешёвый белок. '
-          : priced
-            ? ''
-            : 'Впиши цену из магазина, и станет видно, какой белок дешевле. '}
+        {priced > 1 ? 'Сверху самый дешёвый белок. ' : priced ? '' : 'Впиши цену для сравнения. '}
         Плюс записывает порцию в дневник.
       </p>
     </section>
@@ -98,9 +94,7 @@ export function Money({ items, date, budget }) {
           <i style={{ transform: `scaleX(${Math.min(1, sum / budget)})` }} />
         </div>
       )}
-      <p className="hint">
-        {today ? 'За этот день ' + money(today) + '. ' : ''}Считается только еда, у которой указана цена.
-      </p>
+      <p className="hint">{today ? 'За этот день ' + money(today) + '. ' : ''}Учтена еда с ценой.</p>
     </section>
   )
 }

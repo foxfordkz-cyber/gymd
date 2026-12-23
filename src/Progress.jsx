@@ -9,6 +9,7 @@ function Daily({ items, date, types }) {
     types.includes(['sleep', 'weight'].includes(k) ? k : 'meals'),
   )
   if (types.includes('workouts')) metrics.push(['minutes', 'Тренировки, мин'])
+  if (types.includes('steps')) metrics.push(['count', 'Шаги'])
   if (items.some((e) => e.type === 'water')) metrics.push(['ml', 'Вода, мл'])
   if (items.some((e) => e.price > 0)) metrics.push(['price', 'Траты на еду, ₸'])
   const [key, set] = useState(metrics[0]?.[0])
@@ -135,7 +136,7 @@ function Strength({ items, name, choose }) {
           ' Максимум на один повтор посчитан по лучшему подходу дня, повторы сверх 12 его не увеличивают. Это оценка, а не цель на следующую тренировку.'}
         {unloaded > 0 && ' Дней только со своим весом, без графика: ' + unloaded + '.'}
         {older > 0 &&
-          ` Раньше здесь записывались повторы. Эти дни остались в дневнике, но в график не вошли: ${older}.`}
+          ` Здесь записано и время, и повторы, их не сравнить. В график не вошли дни с ${seconds ? 'повторами' : 'временем'}: ${older}.`}
       </p>
     </section>
   )

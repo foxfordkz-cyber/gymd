@@ -30,6 +30,7 @@ export const labels = {
   workouts: 'Тренировки',
   sleep: 'Сон',
   weight: 'Вес и замеры',
+  steps: 'Шаги',
   tasks: 'План',
 }
 export const macros = { protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' }

@@ -1,5 +1,5 @@
-import { byId, findExercise, groups } from './catalog.js'
-import { days, local, monday, shift } from './day.js'
+import { byId, findExercise, groups, plannedInSeconds } from './catalog.js'
+import { days, lasting, local, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
 
 export const dayNames = [
@@ -31,6 +31,11 @@ const since = [
   'с воскресенья',
 ]
 
+export const MAX_LIFTS = 30
+// How much a plan asks for: its own words, or "3 × 8", "3 × 40 сек", "1 × 20 мин".
+export const amount = (lift) =>
+  lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
+
 // Monday is 0.
 export const weekday = (date) => (local(date).getDay() + 6) % 7
 export const onDay = (date, today) => (date === shift(today, 1) ? 'завтра' : on[weekday(date)])
@@ -38,7 +43,7 @@ export const sinceDay = (date) => since[weekday(date)]
 export const dayList = (list) =>
   list.length === 7 ? 'каждый день' : list.map((d) => shortDays[d].toLowerCase()).join(', ')
 
-// Programs for a whole week. A lift is [exercise, sets, repetitions].
+// Programs for a whole week. A lift is [exercise, sets, repetitions or seconds].
 export const routines = [
   {
     id: 'full',
@@ -189,7 +194,12 @@ export const routines = [
   ...routine,
   days: routine.days.map(({ name, list }) => ({
     name,
-    lifts: list.map(([id, sets, reps]) => ({ name: byId(id).name, sets, reps })),
+    lifts: list.map(([id, sets, reps]) => ({
+      name: byId(id).name,
+      sets,
+      reps,
+      ...(byId(id).timed && { sec: true }),
+    })),
   })),
 }))
 

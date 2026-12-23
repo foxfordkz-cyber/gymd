@@ -1,4 +1,4 @@
-import { findExercise, groupOf, groups, inSeconds } from './catalog.js'
+import { findExercise, groupOf, groups, inSeconds, isTimed } from './catalog.js'
 import { days, lasting, monday, shift } from './day.js'
 import {
   completedSets,
@@ -156,14 +156,16 @@ export const plural = (n, one, few, many) => {
 
 // Tells whether set `index` beats everything before it. The very first training of an exercise
 // has nothing to beat. Returns the previous best set or null.
-export function newRecord(items, date, name, sets, index, inReps = false) {
+export function newRecord(items, date, name, sets, index, inReps = !isTimed(name)) {
   const before = items.filter((row) => row.date < date)
-  const old = strengthProgress(before, name)
+  const old = strengthProgress(before, name, inReps)
   if (!old.sessions.length) return null
   const session = (setsData) =>
-    strengthProgress([...before, { type: 'workouts', date, name, setsData, inReps }], name).sessions.at(
-      -1,
-    )
+    strengthProgress(
+      [...before, { type: 'workouts', date, name, setsData, sec: !inReps }],
+      name,
+      inReps,
+    ).sessions.at(-1)
   const others = session(sets.filter((_, i) => i !== index))
   const now = session(sets)
   if (now?.date !== date || !now.record) return null
@@ -206,6 +208,7 @@ export const daySummary = remembered((items, date) => {
     const { sessions, seconds } = strengthProgress(
       items.filter((x) => x.date <= date),
       row.name,
+      !inSeconds(row),
     )
     const last = sessions.at(-1)
     if (last?.date === date && last.record && !beaten.some((x) => sameExercise(x.name, row.name)))

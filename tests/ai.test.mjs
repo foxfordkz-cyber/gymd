@@ -100,7 +100,15 @@ test('No key means local plans and summaries, no outbound calls or invented meal
 })
 
 test('Coach receives 14 days of own totals, workout details and checklist, no notes or other profile', async (t) => {
-  const { run, add, log } = setup(t)
+  const { run, add, log, db } = setup(t)
+  const steps = db.prepare(
+    "INSERT INTO steps(owner,date,count,source,updated) VALUES (?,?,?,'device',0)",
+  )
+  steps.run('alice', '2026-12-10', 0)
+  steps.run('alice', '2026-12-23', 9876)
+  steps.run('alice', '2026-12-09', 55)
+  steps.run('alice', '2026-12-24', 66)
+  steps.run('bob', '2026-12-23', 77)
   add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15, price: 450 })
   add(
     'workouts',
@@ -120,6 +128,10 @@ test('Coach receives 14 days of own totals, workout details and checklist, no no
   const data = log[0].messages[0].content[0].text
   assert.doesNotMatch(data, /private-|expired|future|secret|bob/)
   const { diary } = JSON.parse(data)
+  assert.deepEqual(diary.steps, [
+    { date: '2026-12-10', count: 0 },
+    { date: '2026-12-23', count: 9876 },
+  ])
   assert.equal(diary.workouts[0].sets, 3)
   assert.equal(diary.workouts[0].kg, 45)
   assert.equal(diary.workouts[0].reps, 8)
@@ -420,6 +432,18 @@ test('Week mode returns checked trainings for any days and sends no age, height 
     days: [
       { weekdays: [5, 1, 1], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 40, reps: 0 }] },
       { weekdays: [3], name: 'Футбол', lifts: [] },
+      {
+        weekdays: [6],
+        name: 'Баланс',
+        lifts: Array.from({ length: 21 }, (_, i) => ({
+          name: 'Поза ' + i,
+          sets: 3,
+          reps: 10,
+          seconds: i === 0,
+          volume: i ? '' : '3 × 10–30 сек',
+          note: i ? ' ' : 'Д'.repeat(300),
+        })),
+      },
     ],
     things: [
       { name: 'Растяжка 10 минут', weekdays: [1] },
@@ -433,11 +457,21 @@ test('Week mode returns checked trainings for any days and sends no age, height 
   assert.deepEqual(body.days, [
     { days: [1, 5], name: 'Грудь', lifts: [{ name: 'Жим лёжа', sets: 20, reps: 1 }] },
     { days: [3], name: 'Футбол', lifts: [] },
+    {
+      days: [6],
+      name: 'Баланс',
+      lifts: Array.from({ length: 21 }, (_, i) => ({
+        name: 'Поза ' + i,
+        sets: 3,
+        reps: 10,
+        ...(i === 0 && { sec: true, volume: '3 × 10–30 сек', note: 'Д'.repeat(240) }),
+      })),
+    },
   ])
   assert.deepEqual(body.things, [{ name: 'Растяжка 10 минут', days: [1] }])
   const sent = JSON.parse(log[0].messages[0].content[0].text)
   assert.deepEqual(sent.days, [1, 3, 5])
-  assert.deepEqual(sent.diary.goals.plan, ['Вторник: Ноги. Приседания 3×8'])
+  assert.deepEqual(sent.diary.goals.plan, ['Вторник: Ноги. Приседания 3 × 8'])
   assert.deepEqual(sent.diary.goals.habits, ['Растяжка: Вт, Чт'])
   assert.equal(sent.diary.goals.aim, 'gain')
   assert.deepEqual(sent.diary.water, [{ date: '2026-12-23', ml: 750 }])
@@ -459,6 +493,51 @@ test('Week mode without a key asks to paste a ready plan', async (t) => {
   assert.equal(log.length, 0)
 })
 
+test('Claude is told what is counted in seconds and may plan any exercise in them', async (t) => {
+  const { db, run, log, mock, add } = setup(t)
+  const setsData = [{ kg: 0, reps: 20, done: true }]
+  const old = Date.parse('2026-12-01')
+  add('workouts', { name: 'Поза ворона', setsData, sec: true })
+  add('workouts', { name: 'Скалолаз', setsData })
+  add('workouts', { name: 'Планка', setsData })
+  db.prepare('UPDATE entries SET created = ?').run(old)
+  const lifts = [
+    { name: 'Поза ворона', sets: 3, reps: 10, sec: true },
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Скалолаз', sets: 3, reps: 20 },
+  ]
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({ week: [{ name: 'Баланс', lifts }, ...Array(6).fill(null)] }),
+    'alice',
+  )
+  const lift = (name, reps, seconds) => ({ name, sets: 1, reps, seconds, volume: '', note: '' })
+  mock.output = {
+    days: [
+      {
+        weekdays: [1],
+        name: 'Кардио',
+        lifts: [lift('Беговая дорожка', 1200, true), lift('Приседания', 1200, false)],
+      },
+    ],
+    things: [],
+    note: '',
+  }
+  const { body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })
+  assert.deepEqual(body.days[0].lifts, [
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Приседания', sets: 1, reps: 1000 },
+  ])
+  const { diary } = JSON.parse(log[0].messages[0].content[0].text)
+  assert.deepEqual(diary.goals.plan, [
+    'Понедельник: Баланс. Поза ворона 3 × 10 сек, Беговая дорожка 1 × 20 мин, Скалолаз 3 × 20',
+  ])
+  assert.deepEqual(Object.fromEntries(diary.workouts.map((w) => [w.name, !!w.inSeconds])), {
+    'Поза ворона': true,
+    Скалолаз: false,
+    Планка: true,
+  })
+})
+
 test('A full week in the goals still leaves room for a question', async (t) => {
   const { db, run, log } = setup(t)
   const lifts = Array.from({ length: 15 }, (_, i) => ({ name: 'ы'.repeat(118) + i, sets: 3, reps: 8 }))
@@ -468,4 +547,63 @@ test('A full week in the goals still leaves room for a question', async (t) => {
   const { goals } = JSON.parse(log[0].messages[0].content[0].text).diary
   assert.equal(goals.kcal, 2100)
   assert.equal('plan' in goals, false)
+})
+
+function normProfile(db, add, born = 2000) {
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({
+      kcal: 2400,
+      protein: 140,
+      fat: 70,
+      carbs: 300,
+      about: { sex: 'm', born, height: 180, aim: 'keep' },
+      foods: [{ name: 'Творог', protein: 17, fat: 5, carbs: 2 }],
+      goal: 'secret',
+    }),
+    'alice',
+  )
+  add('weight', { kg: 78 })
+  add('weight', { kg: 145 }, 'bob')
+}
+
+test('norm uses only code sentences from this account with or without Claude', async (t) => {
+  const { db, run, add, log, mock } = setup(t)
+  normProfile(db, add)
+  const keys = ['product', 'energy', 'spend', 'balance', 'basis', 'protein', 'fat', 'carbs']
+  const lines = keys.map((key) => ({ key, index: 0 }))
+  mock.output = { lines }
+  const { body } = await run({ mode: 'norm', text: '1800 ккал', owner: 'bob' })
+  assert.equal(body.mode, 'claude')
+  assert.match(body.answer, /^Творог · 150 г дают 25,5 г/)
+  assert.match(body.answer, /2.400 ккал/)
+  assert.doesNotMatch(log[0].messages[0].content[0].text, /secret|height|born|1800|bob/)
+  for (const bad of [
+    { lines, answer: 'Две тысячи ккал' },
+    { lines: [...lines, { key: '1200', index: 0 }] },
+    { lines: lines.slice(1) },
+  ]) {
+    mock.output = bad
+    assert.equal((await run({ mode: 'norm' })).status, 422)
+  }
+})
+
+test('norm without a key explains the same daily target and a measured portion locally', async (t) => {
+  const { db, run, add, log } = setup(t, false)
+  normProfile(db, add)
+  const { body } = await run({ mode: 'norm' })
+  assert.equal(body.mode, 'local')
+  assert.match(body.answer, /2.400 ккал/)
+  assert.match(body.answer, /Творог · 150 г дают 25,5 г/)
+  assert.equal(log.length, 0)
+})
+
+test('old targets saved before an age correction do not reach the norm coach', async (t) => {
+  const { db, run, add, log } = setup(t)
+  normProfile(db, add, 2012)
+  for (const mode of ['norm', 'coach']) {
+    const { body } = await run({ mode })
+    assert.equal(body.mode, 'local')
+    assert.doesNotMatch(body.answer, /ккал|2400|140 г/)
+  }
+  assert.equal(log.length, 0)
 })

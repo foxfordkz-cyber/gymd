@@ -1,24 +1,33 @@
-import { iso, shift } from './day'
-import { routines, weekday } from './schedule'
-export async function request(path, body, method = body ? 'POST' : 'GET') {
+import { iso, shift } from './day.js'
+import { routines, weekday } from './schedule.js'
+import { changeGoals } from './goalChanges.js'
+export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
+export async function request(path, body, method = body ? 'POST' : 'GET', account, signal) {
   let response
   try {
+    if (!navigator.onLine) throw Error()
     response = await fetch('/api/' + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      signal,
+      headers: {
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(account && { 'X-Gymd-Account': account }),
+      },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     })
   } catch {
-    const error = new Error('Нет связи с сервером. Проверь интернет и попробуй снова.')
+    const error = new Error('Нет связи. ' + needConnection)
     error.offline = true
     error.unsure = true
     throw error
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
-    if (response.status === 401 && path !== 'login') window.dispatchEvent(new Event('expired'))
+    if (response.status === 401 && account)
+      window.dispatchEvent(new CustomEvent('expired', { detail: account }))
     const error = new Error(data?.error || 'Сервер не ответил. Попробуйте ещё раз.')
+    error.status = response.status
     // The write may have reached the database even though its answer is missing.
     error.unsure = !data || response.status >= 500
     throw error
@@ -61,6 +70,8 @@ export function sandbox() {
       carbs: 265,
       sleep: 8,
       weight: 70,
+      pace: 0.5,
+      weightSince: shift(date, -56),
       perWeek: 3,
       budget: 8000,
       foods: [
@@ -94,14 +105,23 @@ export function sandbox() {
     items.push(item)
     return item
   }
-  for (let i = 13; i >= 0; i--) {
+  for (let i = 56; i >= 0; i--) {
     const day = shift(date, -i)
     add({
       type: 'weight',
       date: day,
-      kg: 71.5 + i / 10 + Math.sin(i) * 0.35,
+      kg: Math.round((71.5 + i * 0.007 + Math.sin(i) * 0.35) * 10) / 10,
       ...(i === 13 ? { waist: 84, chest: 98, arm: 33.5 } : i === 1 ? { waist: 82.5, arm: 34 } : {}),
     })
+    if (i > 13) continue
+    if (i < 7)
+      add({
+        id: 'steps-' + day,
+        type: 'steps',
+        date: day,
+        count: 5300 + ((i * 1543) % 6000),
+        source: 'manual',
+      })
     if (i) add({ id: 'water-' + day, type: 'water', date: day, ml: 1250 + ((i * 7) % 5) * 250 })
     add({ type: 'sleep', date: day, hours: 7.5 + Math.sin(i) * 0.8 })
   }
@@ -140,8 +160,7 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
   add({ id: 'water-' + date, type: 'water', ml: 1000 })
-  for (let week = 9; week > 1; week--)
-    add({ type: 'weight', date: shift(date, -week * 7), kg: 72.4 + week * 0.25 })
+  add({ type: 'weight', date: shift(date, -63), kg: 72.4 })
   add({ type: 'workouts', date: shift(date, -4), name: 'Велотренажёр', minutes: 20 })
   const dishes = [
     ['Завтрак', 'Овсянка с бананом', 320, 410, 13, 9, 70],
@@ -149,9 +168,10 @@ export function sandbox() {
     ['Обед', 'Плов', 350, 720, 30, 30, 82],
     ['Ужин', 'Рыба с картофелем', 400, 540, 38, 18, 55],
     ['Ужин', 'Омлет с сыром', 220, 430, 28, 33, 5],
+    ['Перекус', 'Йогурт с орехами', 300, 480, 18, 28, 39],
   ]
-  for (let ago = 13; ago > 0; ago--)
-    for (const n of [0, 1 + (ago % 2), 3 + (ago % 3 ? 0 : 1)]) {
+  for (let ago = 56; ago > 0; ago--)
+    for (const n of [0, 1 + (ago % 2), 3 + (ago % 3 ? 0 : 1), 5]) {
       const [meal, name, grams, kcal, protein, fat, carbs] = dishes[n]
       add({ type: 'meals', date: shift(date, -ago), meal, name, grams, kcal, protein, fat, carbs })
     }
@@ -191,24 +211,36 @@ export function sandbox() {
     lift(ago, 'Тяга верхнего блока', [50, 12], [55, 10], [55, 9])
     lift(ago, 'Разгибания на блоке', [25, 12], [27.5, 10])
   }
+  const types = ['meals', 'workouts', 'weight', 'sleep', 'steps']
   const api = async (path, body, method) => {
     if (body?.type) {
       const { previous, clientId, ...entry } = body
       body = entry
     }
-    if (path === 'people')
-      return { people: [{ ...user, types: ['meals', 'workouts', 'weight', 'sleep'] }], shares: [] }
-    if (path.startsWith('history?'))
-      return { entries: [...items], types: ['meals', 'workouts', 'weight', 'sleep'] }
+    if (path === 'people') return { people: [{ ...user, types }], shares: [] }
+    if (path.startsWith('history?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      return {
+        entries: items
+          .filter((e) => e.date >= query.get('from') && e.date <= query.get('to'))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+        types,
+      }
+    }
     if (path === 'plan') {
       body.tasks.forEach((t) => add({ ...t, type: 'tasks', done: false }))
       return { ok: true }
     }
-    if (path === 'goals') return { goals: Object.assign(me.goals, body) && { ...me.goals } }
-    if (path === 'water') {
-      const id = 'water-' + body.date
+    if (path === 'goals') {
+      const { decision, foodDay, ...patch } = body
+      me.goals = changeGoals(me.goals, { ...me.goals, ...patch }, body, items, date)
+      return { goals: me.goals }
+    }
+    if (path === 'water' || path === 'steps') {
+      const id = path + '-' + body.date
       items = items.filter((e) => e.id !== id)
-      return { entry: add({ id, type: 'water', ...body }) }
+      const source = path === 'steps' ? { source: 'manual' } : {}
+      return { entry: add({ id, type: path, ...source, ...body }) }
     }
     if (path === 'entries') {
       if (!['sleep', 'weight'].includes(body.type)) return { entry: add(body) }

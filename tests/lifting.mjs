@@ -6,8 +6,10 @@ import {
   strengthNames,
   strengthProgress,
   lastWorkout,
+  nextInSeconds,
 } from '../src/lifting.js'
-import { inSeconds, isTimed, wasInReps } from '../src/catalog.js'
+import { newRecord } from '../src/gym.js'
+import { inSeconds, isTimed, plannedInSeconds, wasInReps } from '../src/catalog.js'
 import { clock, lasting, seconds, stretch } from '../src/day.js'
 
 const today = '2026-12-23'
@@ -186,6 +188,52 @@ test('one flag says what is counted in seconds, by any name of the exercise', ()
   assert.equal(wasInReps('Приседания', before), false)
   assert.equal(inSeconds({ name: 'Скалолаз' }), true)
   assert.equal(inSeconds({ name: 'Скалолаз', inReps: true }), false)
+})
+
+test('what a plan or a record says itself wins over the catalogue', () => {
+  assert.equal(inSeconds({ name: 'Поза ворона', sec: true }), true)
+  assert.equal(inSeconds({ name: 'Поза ворона' }), false)
+  assert.equal(inSeconds({ name: 'Скалолаз', sec: false }), false)
+  assert.equal(plannedInSeconds({ name: 'Поза ворона', sec: true }), true)
+  assert.equal(plannedInSeconds({ name: 'Скалолаз', sec: true }), true)
+  // A plan that was saved without the mark meant repetitions. Planks were always seconds.
+  assert.equal(plannedInSeconds({ name: 'Скалолаз' }), false)
+  assert.equal(plannedInSeconds({ name: 'Планка' }), true)
+
+  const on = (date, name, more) => ({ date, type: 'workouts', name, setsData: [set(0, 20)], ...more })
+  const next = (items, name, lift) => nextInSeconds(items, today, name, lift)
+  const pose = [on('2026-12-20', 'Поза ворона', { sec: true })]
+  assert.equal(next([], 'Поза ворона', { name: 'Поза ворона', sec: true }), true)
+  assert.equal(next([], 'Поза ворона'), false)
+  // Without a plan it goes on as the last time.
+  assert.equal(next(pose, 'Поза ворона'), true)
+  assert.equal(next([...pose, on('2026-12-21', 'Поза ворона')], 'Поза ворона'), false)
+  assert.equal(next([on('2026-12-20', 'Скалолаз', { sec: false })], 'Скалолаз'), false)
+  // Repetitions from before the countdown decide nothing.
+  assert.equal(next([on('2026-12-20', 'Скалолаз', { inReps: true })], 'Скалолаз'), true)
+})
+
+test('an exercise that only the plan counts in seconds has targets and records of its own', () => {
+  const on = (date, reps, more) => ({
+    date,
+    type: 'workouts',
+    name: 'Поза ворона',
+    setsData: [set(0, reps)],
+    ...more,
+  })
+  const items = [
+    on('2026-12-01', 50),
+    on('2026-12-10', 10, { sec: true }),
+    on('2026-12-15', 10, { sec: true }),
+  ]
+  const first = (inReps) => targets(items, today, 'Поза ворона', 1, inReps)[0].suggestion
+  assert.deepEqual(first(false), { kg: 0, reps: 15 })
+  assert.deepEqual(first(true), { kg: 0, reps: 50 })
+  const { seconds: timed, older, sessions } = strengthProgress(items, 'Поза ворона')
+  assert.deepEqual([timed, older, sessions.map((s) => s.value)], [true, 1, [10, 10]])
+  // Fifteen seconds beat ten seconds, whatever was done in repetitions.
+  assert.equal(newRecord(items, today, 'Поза ворона', [set(0, 15)], 0, false).was.reps, 10)
+  assert.equal(newRecord(items, today, 'Поза ворона', [set(0, 15)], 0, true), null)
 })
 
 test('a time is written and read as seconds or minutes', () => {

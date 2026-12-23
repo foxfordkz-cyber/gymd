@@ -1,8 +1,9 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
+import { MAX_LIFTS } from '../src/schedule.js'
 
-export const TYPES = ['meals', 'workouts', 'sleep', 'weight']
+export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
 
 export class UserError extends Error {
@@ -89,14 +90,24 @@ function week(rows) {
   return rows.map((day) => {
     if (day == null) return null
     const { lifts } = day
-    requireValue(Array.isArray(lifts) && lifts.length <= 15, 'В тренировке может быть до 15 упражнений.')
+    requireValue(
+      Array.isArray(lifts) && lifts.length <= MAX_LIFTS,
+      `В тренировке может быть до ${MAX_LIFTS} упражнений.`,
+    )
     return {
       name: text(day.name, 40),
       lifts: lifts.map((lift) => ({
         name: text(lift?.name, 120),
         sets: number(lift.sets, 20, { positive: true, integer: true }),
-        // Twenty minutes on a treadmill are 1200 seconds.
-        reps: number(lift.reps, isTimed(lift.name) ? LONGEST : 1000, { positive: true, integer: true }),
+        // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
+        reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
+          positive: true,
+          integer: true,
+        }),
+        ...(lift.sec === true && { sec: true }),
+        // The words of the plan and its advice.
+        ...(lift.volume && { volume: text(lift.volume, 60) }),
+        ...(lift.note && { note: text(lift.note, 240) }),
       })),
     }
   })
@@ -155,6 +166,7 @@ export function goals(v) {
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
     water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
+    steps: number(v.steps, 200000, { optional: true, positive: true, integer: true }),
     week: week(v.week),
     // Days before this one were not planned yet, so they never count as missed.
     weekSince: v.weekSince == null ? null : dateKey(v.weekSince),
@@ -239,6 +251,8 @@ export function entryData(v) {
             }
           : strengthSets(v.setsData)),
         note: text(v.note, 500, false),
+        // Whether `reps` are seconds. Older records do not say it and stay equal to their stored copy.
+        ...(typeof v.sec === 'boolean' ? { sec: v.sec } : {}),
       }
     case 'sleep':
       return { hours: number(v.hours, 24, { positive: true }) }

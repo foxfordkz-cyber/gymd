@@ -1,21 +1,14 @@
 import React, { useRef, useState } from 'react'
-import {
-  CalendarCheck,
-  Check,
-  ChevronLeft,
-  ClipboardPaste,
-  Copy,
-  Dumbbell,
-  Sparkles,
-  X,
-} from 'lucide-react'
-import Figure from './Figure'
+import { CalendarCheck, Check, ChevronLeft, ClipboardPaste, Copy, Sparkles, X } from 'lucide-react'
+import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
-import { findExercise, isTimed } from './catalog'
-import { lasting, num } from './day'
+import { findExercise } from './catalog'
+import { num } from './day'
+import { visibleGoals } from './norms'
+import { latestWeight } from './weight'
 import { plural } from './gym'
-import { dayList, plannedDays } from './schedule'
+import { amount, dayList, plannedDays } from './schedule'
 import { askWeek, readWeek, spread, weekFrom } from './weekText'
 
 const Tick = ({ on, change, children }) => (
@@ -26,14 +19,18 @@ const Tick = ({ on, change, children }) => (
 )
 
 // What was understood. Every training can go to any weekday before it is saved.
-function Preview({ goals, found, today, save, back, again }) {
+function Preview({ goals, found, today, kg, save, back, again }) {
   const [rows, setRows] = useState(() => spread(found.days, goals)),
     [things, pickThings] = useState(found.things),
     [withNorm, takeNorm] = useState(true),
     [keep, setKeep] = useState(false),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
-  const { norm, skipped = [], note } = found
+  const { skipped = [], note } = found
+  const norm =
+    found.norm && goals.about?.born && visibleGoals({ ...goals, ...found.norm }, kg, today).kcal
+      ? found.norm
+      : null
   const change = (i, values) => setRows(rows.map((r, j) => (i === j ? { ...r, ...values } : r)))
   // One weekday holds one training, so a chosen day leaves the training that had it.
   const move = (i, chosen) =>
@@ -88,18 +85,14 @@ function Preview({ goals, found, today, save, back, again }) {
               const item = findExercise(lift.name)
               return (
                 <li key={lift.name}>
-                  <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
+                  <Thumb item={item} name={lift.name} />
                   <span>
                     {lift.name}
+                    <b>{amount(lift)}</b>
                     {lift.said && (
-                      <small>
-                        В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь {isTimed(lift.name) ? 'время' : 'повторы'}
-                      </small>
+                      <small>В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь время</small>
                     )}
                   </span>
-                  <b>
-                    {lift.sets} × {isTimed(lift.name) ? lasting(lift.reps) : lift.reps}
-                  </b>
                   <button
                     type="button"
                     className="icon"
@@ -151,7 +144,7 @@ function Preview({ goals, found, today, save, back, again }) {
       )}
       {skipped.length > 0 && (
         <details className="card fold">
-          <summary>Не разобрал строк: {skipped.length}</summary>
+          <summary>Не вошло в план строк: {skipped.length}</summary>
           <ul className="skipped">
             {skipped.map((line, i) => (
               <li key={i}>{line}</li>
@@ -253,6 +246,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
         key={found.claude ? 'claude' : 'text'}
         goals={goals}
         found={found}
+        kg={latestWeight(items, today)?.kg}
         today={today}
         save={save}
         back={() => {

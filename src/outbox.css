@@ -1,0 +1,40 @@
+.lucide.pending {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  color: var(--mute);
+  margin-inline-start: 4px;
+  vertical-align: -2px;
+}
+.outbox summary {
+  cursor: pointer;
+  list-style: none;
+  gap: 4px;
+}
+.outbox summary::-webkit-details-marker {
+  display: none;
+}
+.outbox ul {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 0 16px;
+}
+.outbox li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.outbox li + li {
+  border-top: 1px solid var(--line);
+}
+.outbox li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.outbox .text-btn {
+  font-size: 14px;
+  max-width: 100%;
+}
+.outbox [role='alert'] {
+  color: var(--red);
+}

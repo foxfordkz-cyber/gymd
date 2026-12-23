@@ -23,6 +23,7 @@ import {
 import { fmt, iso, labels, fields, days, shift, monday, month, local, num } from './day'
 import { trainingDays } from './gym'
 import { number } from './nutrition'
+import { young } from './norms'
 import { plannedOn } from './schedule'
 import { readWeek } from './weekText'
 
@@ -136,6 +137,7 @@ export function Calendar({ date, items, goals, pick }) {
   )
 }
 export function Goals({ goals, kg, norm, save }) {
+  const adult = goals.about?.born && !young(goals.about)
   const [error, err] = useState(''),
     [busy, set] = useState(false)
   async function submit(e) {
@@ -144,8 +146,10 @@ export function Goals({ goals, kg, norm, save }) {
     err('')
     const data = Object.fromEntries(new FormData(e.target))
     try {
-      for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
+      for (const k in fields)
+        if (k in data) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
       data.water = number(data.water, 'Вода', 100, 20000, { optional: true, integer: true })
+      data.steps = number(data.steps, 'Шаги', 1, 200000, { optional: true, integer: true })
       if (data.perWeek) data.perWeek = Number(data.perWeek)
       data.budget = number(data.budget, 'Бюджет', 1, 10_000_000, { optional: true })
       await save(data)
@@ -179,23 +183,29 @@ export function Goals({ goals, kg, norm, save }) {
       )}
       <button type="button" className="secondary" onClick={norm}>
         <Target />
-        Посчитать калории и БЖУ за меня
+        {young(goals.about) ? 'Данные обо мне' : 'Посчитать калории и БЖУ за меня'}
       </button>
-      <p>Поля можно заполнить самому или оставить пустыми.</p>
-      <div className="two">
-        {Object.entries(fields).map(([k, name]) => (
-          <label key={k}>
-            {name}
-            {/* Chromium reads "68,5" in a number field as 685. */}
-            <input
-              name={k}
-              inputMode="decimal"
-              maxLength={14}
-              autoComplete="off"
-              defaultValue={String(goals[k] ?? '').replace('.', ',')}
-            />
-          </label>
-        ))}
+      <p>
+        {goals.about?.born
+          ? 'Поля можно заполнить самому или оставить пустыми.'
+          : 'Калории и БЖУ появятся здесь, когда укажешь возраст.'}
+      </p>
+      <div className="two manual-goals">
+        {Object.entries(fields)
+          .filter(([k]) => adult || k === 'sleep')
+          .map(([k, name]) => (
+            <label key={k}>
+              {name}
+              {/* Chromium reads "68,5" in a number field as 685. */}
+              <input
+                name={k}
+                inputMode="decimal"
+                maxLength={14}
+                autoComplete="off"
+                defaultValue={String(goals[k] ?? '').replace('.', ',')}
+              />
+            </label>
+          ))}
         <label>
           Вода, мл
           <input
@@ -207,11 +217,23 @@ export function Goals({ goals, kg, norm, save }) {
             defaultValue={goals.water ?? ''}
           />
         </label>
+        <label>
+          Шаги
+          <input
+            name="steps"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="8000"
+            defaultValue={goals.steps ?? ''}
+          />
+        </label>
       </div>
-      <p>
-        При силовых тренировках обычно хватает 1,4–2 г белка на кг веса
-        {kg > 0 && `, при ${num(kg)} кг это ${Math.round(kg * 1.4)}–${Math.round(kg * 2)} г`}.
-      </p>
+      {adult && (
+        <p>
+          При силовых тренировках обычно хватает 1,4–2 г белка на кг веса
+          {kg > 0 && `, при ${num(kg)} кг это ${Math.round(kg * 1.4)}–${Math.round(kg * 2)} г`}.
+        </p>
+      )}
       <label>
         Бюджет на еду в неделю, ₸
         <input
@@ -406,7 +428,7 @@ export function Privacy({ api, me, directory, reload }) {
                 </select>
               </label>
               <div className="two">
-                {['meals', 'sleep', 'weight', 'workouts'].map((k) => (
+                {['meals', 'sleep', 'weight', 'workouts', 'steps'].map((k) => (
                   <label key={k} className="check">
                     <input
                       type="checkbox"
@@ -582,7 +604,7 @@ export function Assistant({ date, api, configured, connect, plan, onAdded, toWee
           {configured
             ? planning
               ? 'Текст плана и выбранная дата отправятся в Claude. Изменения появятся после подтверждения.'
-              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая личные задачи. Чужие дневники не используются.'
+              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая шаги и личные задачи. Чужие дневники не используются.'
             : planning
               ? 'Локальный режим. Напиши по одному пункту на строку, до 14 строк. Даты можно поменять.'
               : 'Claude не подключён. Доступна сводка по дневнику без отправки в ИИ.'}

@@ -6,6 +6,7 @@ import { findExercise } from './catalog'
 import { fmt, num } from './day'
 import { daySummary, groupNames, inWords, plural } from './gym'
 import { drawDay, sharePicture } from './share'
+import { needConnection } from './api'
 
 export const dayTone = (rows) => {
   const main = new Set(),
@@ -32,6 +33,7 @@ export default function Finish({ items, date, close }) {
     minutes && [num(minutes), 'минут'],
   ].filter(Boolean)
   async function share() {
+    if (!navigator.onLine) return err(needConnection)
     set(true)
     err('')
     tell('')

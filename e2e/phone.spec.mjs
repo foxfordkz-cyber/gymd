@@ -32,6 +32,11 @@ async function openBench(page) {
   await expect(dialog(page).getByRole('heading', { name: 'Жим лёжа' })).toBeVisible()
 }
 
+test('leaving the demo shows the first page again', async ({ page }) => {
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await expect(page.getByRole('button', { name: 'Попробовать демо без входа' })).toBeVisible()
+})
+
 test('repeat the last workout, log a set with one tap, move to the next exercise', async ({ page }) => {
   await tab(page, 'Зал')
   await expect(page.getByText('Как в прошлый раз')).toBeVisible()
@@ -103,6 +108,57 @@ test('without a plan the day offers to repeat the last training', async ({ page 
   await page.getByRole('button', { name: 'Повторить тренировку' }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()
   await expect(dialog(page).getByText(/^Упражнение 1 из 3$/)).toBeVisible()
+})
+
+test('a timetable with one long list becomes a training with its seconds and advice', async ({
+  page,
+}) => {
+  const names = ['Поза ворона', 'Стойка у стены', 'Казачьи приседания', 'Подтягивания']
+  const list = Array.from({ length: 20 }, (_, i) =>
+    i < 4
+      ? `${i + 2}) ${names[i]} — 3 × 6–10${i < 2 ? ' сек' : ' на сторону'} | Отдых: 60–90 сек\nДержи корпус ровно, дыши спокойно.\n`
+      : `${i + 2}) Упражнение для кисти номер ${'абвгдежзиклмнопр'[i - 4]} — 2 × 10–15 повт.\n`,
+  )
+  const plan = `ГРАФИК
+- Вт, Чт, Сб: полная тренировка (все 21 упражнение)
+- Ср, Пт: лёгкий день (5–10 минут — мобильность)
+- Вс: полный отдых
+
+1. РАЗМИНКА
+1) Суставная разминка — 5–7 мин
+
+2. ОСНОВНОЕ
+${list.join('\n')}`
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await page.evaluate(
+    (text) => Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => text } }),
+    plan,
+  )
+  await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
+  await expect(dialog(page).locator('.import-day')).toHaveCount(1)
+  await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  // No picture, so the first letter stands there and not a dumbbell.
+  await expect(dialog(page).locator('.import-day li').first().locator('.thumb')).toHaveText('П')
+  await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
+  await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
+  await expect(page.locator('.plan-day.busy')).toHaveCount(3)
+
+  // The exercise shows what the plan says about it, counts seconds and needs no typed zero.
+  await page.locator('.plan-day').nth(3).click()
+  await dialog(page).getByRole('button', { name: 'Тренироваться по нему сегодня' }).click()
+  await page
+    .getByRole('button', { name: /^Поза ворона/ })
+    .first()
+    .click()
+  await expect(dialog(page).locator('.lift-plan')).toContainText(
+    '3 × 6–10 секОтдых: 60–90 сек. Держи корпус ровно',
+  )
+  await expect(dialog(page).locator('.lift-legend')).toContainText('Сек')
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 1' })).toBeVisible()
 })
 
 test('a plan from another AI is pasted, moved to other weekdays and lands in the week', async ({
@@ -209,6 +265,32 @@ test('water, measurements and a weekly habit are kept', async ({ page }) => {
   await tab(page, 'День')
   await page.getByRole('checkbox', { name: 'Выпить витамины' }).click()
   await expect(page.getByRole('checkbox', { name: 'Выпить витамины' })).toBeChecked()
+})
+
+test('steps are written by hand and compared with the goal', async ({ page }) => {
+  const line = page.locator('.steps-line')
+  await expect(line).toContainText('из 8 000')
+  await line.getByRole('button', { name: 'Записать шаги' }).click()
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('200001')
+  await dialog(page).getByRole('button', { name: 'Сохранить шаги' }).click()
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('6500')
+  await dialog(page).getByRole('button', { name: 'Сохранить шаги' }).click()
+  await expect(line).toContainText('6 500')
+
+  await line.getByRole('button', { name: /^Шаги/ }).click()
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Шаги' }) })
+  await expect(card).toContainText('До цели ещё 1 500')
+  await card.getByRole('button', { name: /^Цель/ }).click()
+  await dialog(page).getByLabel('Шаги', { exact: true }).fill('6000')
+  await dialog(page)
+    .getByRole('button', { name: /^Сохранить/ })
+    .click()
+  await expect(card).toContainText('Цель выполнена')
 })
 
 test('the technique opens over the set and asks YouTube only after a tap', async ({ page }) => {
@@ -524,9 +606,11 @@ test('every sheet fits the width of the phone', async ({ page }) => {
   await fits()
   await close(page)
   await tab(page, 'Тело')
-  await page.getByRole('button', { name: 'Посчитать заново' }).click()
-  await fits()
-  await close(page)
+  for (const name of ['Посчитать заново', 'Подключить телефон']) {
+    await page.getByRole('button', { name }).click()
+    await fits()
+    await close(page)
+  }
   await tab(page, 'День')
   await page.getByRole('button', { name: 'Вставить список дел' }).click()
   await dialog(page)
@@ -592,4 +676,58 @@ test('text fields never trigger the iOS zoom', async ({ page }) => {
     .evaluateAll((fields) => fields.map((f) => parseFloat(getComputedStyle(f).fontSize)))
   expect(sizes.length).toBeGreaterThan(3)
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+})
+
+test('food sets a moderate weight goal and shows a time range', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Изменить цель' }).click()
+  await dialog(page).getByLabel('Вес, кг', { exact: true }).fill('72')
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  const wanted = dialog(page).getByLabel('Желаемый вес, кг')
+  await wanted.fill('52')
+  await expect(dialog(page)).toContainText('ниже ИМТ')
+  await wanted.fill('76')
+  await dialog(page).getByRole('button', { name: '0,25%', exact: true }).click()
+  await expect(dialog(page)).toContainText('+180 г/нед.')
+  expect(await extra(page)).toBe(0)
+  await dialog(page).getByRole('button', { name: 'Готово' }).click()
+  const card = page.locator('.weight-goal')
+  await expect(card).toContainText('76 кг')
+  await expect(card).toContainText('По плану +180 г/нед.')
+  await expect(card).toContainText(/Примерно .* – /)
+  await expect(card).toContainText('Сверим новую цель')
+  await page.locator('.weight-plots > summary').click()
+  await expect(page.locator('.mini-plot svg[role=img]')).toHaveCount(3)
+  expect(await extra(page)).toBe(0)
+})
+
+for (const accept of [true, false])
+  test('weekly norm is ' + (accept ? 'accepted' : 'refused'), async ({ page }) => {
+    await tab(page, 'Еда')
+    const change = page.getByRole('button', { name: /Поменять на 2.050 ккал/ })
+    await expect(change).toBeVisible()
+    await (accept ? change : page.getByRole('button', { name: 'Оставить норму' })).click()
+    await expect(page.locator('.weight-goal')).toContainText(
+      accept ? 'Новая норма' : 'Норма без изменений',
+    )
+    await tab(page, 'День')
+    await tab(page, 'Еда')
+    await expect(change).toHaveCount(0)
+    await expect(page.locator('.summary')).toContainText(accept ? /из 2.050/ : /из 2.200/)
+  })
+
+test('incomplete meals leave too little evidence for a proposal', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Предыдущая неделя' }).click()
+  for (let i = 0; i < 5; i++) {
+    await page.locator('.week button[aria-pressed]').nth(i).click()
+    const part = page.getByRole('button', { name: 'Часть', exact: true })
+    await part.click()
+    await expect(part).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.locator('button.date').click()
+  await dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click()
+  await expect(page.locator('.weight-goal')).toContainText('Пока мало данных')
+  await expect(page.locator('.proposal')).toHaveCount(0)
 })

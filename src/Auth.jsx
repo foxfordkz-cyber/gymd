@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
 import { request, sandbox } from './api'
+import { finishSignOut } from './offlineSession'
 
 export const Logo = () => (
   <div className="logo">
@@ -34,6 +35,7 @@ export default function Auth({ enter, warning }) {
     err('')
     tell('')
     try {
+      await finishSignOut()
       const me = await request(mode, Object.fromEntries(new FormData(e.target)))
       if (reset) {
         change('login')
