@@ -34,7 +34,8 @@ const LAY = {
 
 // The plate of the day from above. What was eaten lies on it, the rim fills with the calories in the
 // colours of protein, fat and carbohydrates.
-export function DayPlate({ meals, goal }) {
+// `bare` leaves out the fork, the knife and the shadow, for the small plate on the page of the day.
+export function DayPlate({ meals, goal, bare }) {
   const eaten = [...new Set(meals.flatMap((m) => picturesOf(m.name)))].slice(-8)
   const [size, places] = LAY[eaten.length] ?? [0, []]
   const parts = Object.keys(PAINT).map((key) => [key, total(meals, key) * KCAL[key]])
@@ -44,8 +45,8 @@ export function DayPlate({ meals, goal }) {
     ROUND = 2 * Math.PI * R
   let from = 0
   return (
-    <svg className="day-plate" viewBox="0 0 340 268" aria-hidden="true">
-      <circle cx="170" cy="140" r="122" fill="#d99a22" opacity=".55" />
+    <svg className="day-plate" viewBox={bare ? '48 12 244 244' : '0 0 340 268'} aria-hidden="true">
+      {!bare && <circle cx="170" cy="140" r="122" fill="#d99a22" opacity=".55" />}
       <g fill="#8a93a1">
         <path d="M17 52c0-2 3-2 3 0v32h4V52c0-2 3-2 3 0v32h4V52c0-2 3-2 3 0v38c0 6-3 9-6 11l1 110c0 6-7 6-7 0l1-110c-3-2-6-5-6-11z" />
         <path d="M309 50c9 6 13 24 13 44 0 12-3 20-7 24l1 93c0 6-7 6-7 0z" />

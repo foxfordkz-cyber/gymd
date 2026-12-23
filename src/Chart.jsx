@@ -11,8 +11,17 @@ const W = 340,
   bottom = 26
 
 // A line over time. `points` hold { date, value } and `record` for a yellow mark. A tap or the
-// mouse selects the nearest point. `goal` draws a dashed level.
-export default function Chart({ points, selected, select, unit, goal, label = 'График прогресса' }) {
+// mouse selects the nearest point. `goal` draws a dashed level, `trend` is a calm line of the same
+// length over the points.
+export default function Chart({
+  points,
+  selected,
+  select,
+  unit,
+  goal,
+  trend,
+  label = 'График прогресса',
+}) {
   const time = (date) => Date.parse(date)
   const first = time(points[0].date),
     span = time(points.at(-1).date) - first
@@ -26,8 +35,15 @@ export default function Chart({ points, selected, select, unit, goal, label = '�
   const ticks = high === low ? [high] : [low, (low + high) / 2, high]
   const places = points.map((p) => [x(p), y(p.value)])
   const crowded = points.length > 40
+  const calm = trend?.map((v, i) => [places[i][0], y(v)].map((n) => n.toFixed(1)).join())
   return (
     <svg className="strength-chart" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={label}>
+      {calm && (
+        <polygon
+          className="under"
+          points={`${left},${H - bottom} ${calm.join(' ')} ${W - right},${H - bottom}`}
+        />
+      )}
       {ticks.map((v) => (
         <g key={v}>
           <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} />
@@ -43,7 +59,11 @@ export default function Chart({ points, selected, select, unit, goal, label = '�
       <text x={W - right} y={H - 6} textAnchor="end">
         {short(points.at(-1).date)}
       </text>
-      <polyline points={places.map((p) => p.map((n) => n.toFixed(1)).join()).join(' ')} />
+      <polyline
+        className={calm ? 'raw' : undefined}
+        points={places.map((p) => p.map((n) => n.toFixed(1)).join()).join(' ')}
+      />
+      {calm && <polyline className="trend" points={calm.join(' ')} />}
       {points.map((p, i) => {
         const [cx, cy] = places[i]
         const from = i ? (places[i - 1][0] + cx) / 2 : 0

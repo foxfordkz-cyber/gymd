@@ -1,0 +1,322 @@
+/* The drawn cards. Each has its own colour: food is the table cloth, water is blue, the road is sand,
+   sleep is night. */
+
+/* The page of the day */
+.food-line,
+.water-line,
+.steps-line {
+  position: relative;
+  min-height: 132px;
+  overflow: hidden;
+}
+.food-line .eaten-open > span,
+.water-line .eaten-open > span,
+.steps-line .eaten-open > span {
+  color: var(--ink);
+}
+.food-line .eaten-open small,
+.water-line .eaten-open small,
+.steps-line .eaten-open small {
+  color: #33363c;
+}
+.food-line {
+  background: #f5bd48;
+}
+.food-line .day-plate {
+  position: absolute;
+  top: 8px;
+  right: 72px;
+  width: 116px;
+  height: 116px;
+}
+.food-line .icon {
+  align-self: center;
+  margin: 0 -4px 0 0;
+  background: var(--card);
+}
+.food-line strong small,
+.steps-line strong small {
+  display: block;
+  margin: 4px 0 0;
+}
+.water-line {
+  background: #dce8f6;
+}
+.water-line > :not(.waves) {
+  position: relative;
+}
+.water-line .glass {
+  background: var(--card);
+}
+.waves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.waves svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  translate: 0 calc(96% - var(--level) * 88%);
+}
+.waves .back {
+  fill: #a9cbf1;
+  margin-bottom: 6px;
+  left: -20%;
+}
+.waves .fore {
+  fill: #86b6ee;
+}
+.steps-line {
+  min-height: 168px;
+  background: #fae3c6;
+}
+.steps-line .eaten-open {
+  position: static;
+}
+.steps-line .eaten-open > :not(.road),
+.steps-line > .icon {
+  position: relative;
+  z-index: 1;
+}
+.road {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.measure {
+  position: relative;
+  overflow: hidden;
+}
+.measure > :not(.moon, .dial) {
+  position: relative;
+}
+.dial {
+  position: absolute;
+  right: -6px;
+  bottom: -16px;
+  width: 84px;
+  height: 84px;
+}
+.measure.sleep {
+  color: #fff;
+  background: #1b2a5a;
+}
+.measure.sleep > span,
+.measure.sleep small,
+.measure.sleep strong.none {
+  color: #ccd8f5;
+}
+.moon {
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  width: 88px;
+  height: 88px;
+}
+
+/* The page of progress */
+.glasses {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px 6px;
+  margin: 20px 0;
+}
+.water {
+  background: #dce8f6;
+}
+.water small {
+  color: #33363c;
+}
+.water .secondary {
+  background: var(--card);
+}
+.poured {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(var(--level));
+}
+.night {
+  color: #fff;
+  background: #1b2a5a;
+  overflow: hidden;
+}
+.night .text-btn {
+  color: #fff;
+}
+.night small,
+.night .empty,
+.night .nights-dates {
+  color: #ccd8f5;
+}
+.night .nights-dates {
+  border: 0;
+}
+.city {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.steps-card {
+  background: #fae3c6;
+}
+.steps-card small,
+.steps-card li span {
+  color: #4a4238;
+}
+.peaks {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: 3px solid #c67f43;
+}
+.steps-card {
+  overflow: hidden;
+}
+.steps-card .peaks {
+  width: calc(100% + 40px);
+  margin: 12px -20px 0;
+}
+.steps-card ul {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 8px -20px 12px;
+  text-align: center;
+}
+.steps-card li span {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}
+.steps-card li strong {
+  font: 700 18px/20px var(--plate);
+}
+.steps-card [aria-current] strong {
+  color: var(--blue);
+}
+.taped {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.taped li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 8px 0;
+}
+.taped li > small {
+  grid-row: 2;
+}
+.taped li strong {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+.tape-body {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.norm-plate {
+  display: block;
+  width: 200px;
+  height: auto;
+  margin: 12px auto;
+}
+.key::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--key);
+}
+.key.red {
+  --key: #d9303c;
+}
+.key.yellow {
+  --key: #f0ae1e;
+}
+.key.blue {
+  --key: #2f62b5;
+}
+@media (max-width: 419px) {
+  /* The moon and the scales stand under the text. */
+  .measure {
+    padding-bottom: 72px;
+  }
+}
+@media (max-width: 359px) {
+  .food-line .day-plate {
+    right: 64px;
+    width: 96px;
+    height: 96px;
+    top: 18px;
+  }
+  .taped {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .glasses {
+    gap: 8px 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waves svg {
+    transition: translate 0.9s var(--ease);
+    animation: drift 9s linear infinite;
+  }
+  .waves .back {
+    animation-duration: 14s;
+    animation-direction: reverse;
+  }
+  @keyframes drift {
+    to {
+      transform: translateX(-25%);
+    }
+  }
+  .poured {
+    transition: transform 0.6s var(--ease);
+  }
+  .walked {
+    transition: stroke-dasharray 0.9s var(--ease);
+  }
+  .walker {
+    transition: transform 0.9s var(--ease);
+  }
+  .peak,
+  .house {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: grow 0.6s var(--ease) backwards;
+    animation-delay: calc(var(--order) * 40ms);
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}
+
+/* The line of the weight */
+.strength-chart .raw {
+  stroke: #b4bac3;
+  stroke-width: 1.5;
+}
+.strength-chart .trend {
+  stroke: var(--blue);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.strength-chart .under {
+  fill: #dce8f6;
+}
+.goal-legend .trend {
+  border-top: 4px solid var(--blue);
+}

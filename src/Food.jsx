@@ -1,31 +1,9 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
-import { macros, money, num, total } from './day'
+import { money, num, total } from './day'
 import { young } from './norms'
 import { Pending } from './OutboxView'
 import { DayPlate, FoodPic, MacroRings } from './Plate'
-
-const share = (n, target) => (target ? Math.min(1, n / target) : 0)
-
-// Protein, fat and carbohydrates of a day against the goal. `sum` tells the grams of each.
-export const Macros = ({ sum, goals }) => (
-  <div className="macro-line">
-    {Object.entries(macros).map(([k, name]) => (
-      <div key={k}>
-        <small>{name}</small>
-        <strong>
-          {num(sum(k))}
-          <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
-        </strong>
-        {goals[k] > 0 && (
-          <div className="meter">
-            <i style={{ transform: `scaleX(${share(sum(k), goals[k])})` }} />
-          </div>
-        )}
-      </div>
-    ))}
-  </div>
-)
 
 export function Summary({ meals, goals, edit, children }) {
   const kcal = total(meals, 'kcal')

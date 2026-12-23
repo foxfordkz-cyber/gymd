@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { Macros } from './Food'
+import { MacroRings } from './Plate'
 import { litres } from './Shape'
 import { days, fmt, month, num, shift } from './day'
 import {
@@ -143,7 +143,7 @@ function DaySummary({ day, goals, types, today }) {
                 <i style={{ transform: `scaleX(${reached(day, goals, 'kcal')})` }} />
               </div>
             )}
-            <Macros sum={(key) => day.food[key]} goals={goals} />
+            <MacroRings sum={(key) => day.food[key]} goals={goals} />
           </div>
         ) : (
           day.date <= today && <p>Еда не записана</p>

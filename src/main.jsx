@@ -36,6 +36,8 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
+import { DayPlate } from './Plate'
+import { Dial, Moon as NightMoon } from './Scenes'
 import Vitamins from './Vitamins'
 import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
@@ -144,6 +146,11 @@ function Measures({ list, visible, own, goals, edit }) {
         disabled={!own}
         onClick={() => edit(type, e)}
       >
+        {type === 'sleep' ? (
+          <NightMoon part={known ? e.hours / (goals.sleep || 8) : 0} />
+        ) : (
+          <Dial kg={e?.kg} goal={own ? goals.weight : null} />
+        )}
         <span>
           <Icon />
           {type === 'sleep' ? 'Сон' : 'Вес'}
@@ -887,7 +894,7 @@ function Dashboard({ session, exit }) {
             <div className="col">
               <div className="glance">
                 {visible('meals') && (
-                  <section className="card eaten">
+                  <section className="card eaten food-line">
                     <button className="eaten-open" onClick={() => go('food')}>
                       <span>
                         <Utensils />
@@ -897,11 +904,7 @@ function Dashboard({ session, exit }) {
                         {num(Math.round(kcal))}
                         <small>{own && goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
                       </strong>
-                      {own && goals.kcal > 0 && (
-                        <span className="meter">
-                          <i style={{ transform: `scaleX(${Math.min(1, kcal / goals.kcal)})` }} />
-                        </span>
-                      )}
+                      <DayPlate meals={list('meals')} goal={own ? goals.kcal : 0} bare />
                     </button>
                     {own && (
                       <button
