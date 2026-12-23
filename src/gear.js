@@ -14,8 +14,9 @@ export const unloaded = (name) =>
 // Does this person train with weights? The plan answers first, without one the last four weeks do.
 // A stray dumbbell in a plan of push-ups does not turn it into a barbell plan.
 export function withWeights(goals, items, date) {
-  const planned = (goals?.week ?? []).flatMap((day) =>
-    exercises(day?.lifts ?? []).map(({ name }) => {
+  const week = (goals?.week ?? []).filter(Boolean)
+  const planned = week.flatMap((day) =>
+    exercises(day.lifts ?? []).map(({ name }) => {
       const load = findExercise(name)?.load
       return !homeLift(day, name) && !unloaded(name) && !!load && load !== 'body'
     }),
@@ -28,8 +29,10 @@ export function withWeights(goals, items, date) {
     : done
         .filter((e) => !e.setsData || e.setsData.some((set) => set.done))
         .map((e) => (e.setsData ? e.setsData.some((set) => set.done && set.kg > 0) : e.kg > 0))
-  // Nothing is known about a new diary, the barbell is the mark of the site.
-  return !heavy.length || heavy.filter(Boolean).length * 3 >= heavy.length
+  // A plan of warm-up and cardio needs no barbell. Nothing is known about a new diary, there the
+  // barbell is the mark of the site.
+  if (!heavy.length) return !week.some((day) => day.lifts?.length)
+  return heavy.filter(Boolean).length * 3 >= heavy.length
 }
 
 // The exercise to show: the first one of today that has a drawing.

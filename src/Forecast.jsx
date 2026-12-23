@@ -9,14 +9,25 @@ export const grams = (rate) => {
   return (g > 0 ? '+' : g < 0 ? '−' : '') + num(Math.abs(g)) + ' г/нед.'
 }
 
-export default function Forecast({ kg, weight, aim, pace, today }) {
+const shortDate = (date) => fmt(date, { day: '2-digit', month: '2-digit', year: '2-digit' })
+
+export default function Forecast({ kg, weight, aim, pace, today, review }) {
   if (!kg || !(weight > 0) || !pace || !Number.isFinite(weight)) return null
   const rate = weekly(kg, aim, pace)
   if ((weight - kg) * rate <= 0) return <small>Вес у цели. Проверь темп.</small>
+  if (review?.checkFood || review?.limited) {
+    if (!review.eta) return <small>Без устойчивого снижения срок пока неясен.</small>
+    return (
+      <div className="forecast">
+        <b>При этой норме около {grams(review.feasible)}</b>
+        <small>Если темп сохранится, цель примерно к {shortDate(review.eta)}.</small>
+      </div>
+    )
+  }
   const [low, , high] = paces[aim]
   const dateAt = (speed) => {
     const weeks = Math.log(weight / kg) / Math.log(1 + weekly(1, aim, speed))
-    return fmt(shift(today, Math.ceil(weeks * 7)), { day: '2-digit', month: '2-digit', year: '2-digit' })
+    return shortDate(shift(today, Math.ceil(weeks * 7)))
   }
   return (
     <div className="forecast">
