@@ -7,16 +7,8 @@ import {
   ArrowLeftRight,
   CalendarPlus,
   CalendarRange,
-  Droplet,
-  Dumbbell,
   KeyRound,
-  ListPlus,
-  Moon,
-  Ruler,
-  Scale,
-  ShoppingBasket,
   Target,
-  Utensils,
 } from 'lucide-react'
 import { fmt, labels, fields, shift, num } from './day'
 import { number } from './nutrition'
@@ -60,27 +52,6 @@ export function Modal({ title, above, full, close, children }) {
     </dialog>
   )
 }
-// Everything that can be written down, in one place.
-export const AddMenu = ({ pick }) => (
-  <div className="add-menu">
-    {[
-      ['workout', 'Тренировка', Dumbbell],
-      ['meal', 'Еда', Utensils],
-      ['water', 'Стакан воды', Droplet],
-      ['weight', 'Вес', Scale],
-      ['tape', 'Замеры', Ruler],
-      ['sleep', 'Сон', Moon],
-      ['task', 'Дело', ListPlus],
-      ['product', 'Продукт с ценой', ShoppingBasket],
-    ].map(([id, name, Icon]) => (
-      <button key={id} onClick={pick[id]}>
-        <Icon />
-        {name}
-      </button>
-    ))}
-  </div>
-)
-
 export function Goals({ goals, kg, norm, save }) {
   const adult = goals.about?.born && !young(goals.about)
   const [error, err] = useState(''),

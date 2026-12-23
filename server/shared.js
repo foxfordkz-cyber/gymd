@@ -62,6 +62,22 @@ function macros(v, optional) {
   }
 }
 
+// What a meal is made of: a food of src/foodTable.js by its number or a dish of src/micro.js by its key.
+function mealParts(rows) {
+  requireValue(
+    Array.isArray(rows) && rows.length > 0 && rows.length <= 12,
+    'В одном блюде может быть до 12 продуктов.',
+  )
+  return rows.map((row) => {
+    const id = row?.id
+    requireValue(
+      typeof id === 'string' ? /^[a-z]{2,20}$/.test(id) : Number.isInteger(id) && id >= 0 && id < 1e8,
+      'Проверьте состав блюда.',
+    )
+    return { id, grams: number(row.grams, 10000, { positive: true }) }
+  })
+}
+
 // Products a member buys: the price and weight of a pack, nutrition for 100 g.
 function foods(rows) {
   if (rows == null) return []
@@ -243,6 +259,7 @@ export function entryData(v) {
         ...macros(v, false),
         // Only when given: an older meal without it must stay equal to its stored copy.
         ...(v.price == null ? {} : { price: number(v.price, 10_000_000) }),
+        ...(v.parts == null ? {} : { parts: mealParts(v.parts) }),
       }
     case 'workouts':
       return {

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
+  CookingPot,
   ImagePlus,
   KeyRound,
   LockKeyhole,
@@ -14,6 +15,7 @@ import {
   MessageCircle,
   Moon,
   Pencil,
+  PencilLine,
   Play,
   Plus,
   Scale,
@@ -56,7 +58,8 @@ import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
-import { AddMenu, Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import AddMenu from './AddMenu'
+import { Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
@@ -272,6 +275,7 @@ function Dashboard({ session, exit }) {
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
+  const build = () => show({ kind: 'edit', type: 'meals', plate: true })
   const editWorkout = (e) =>
     e.setsData
       ? begin(e.name, e)
@@ -1054,8 +1058,12 @@ function Dashboard({ session, exit }) {
                         Галерея
                       </button>
                     )}
+                    <button className="secondary" onClick={build}>
+                      <CookingPot />
+                      Собрать
+                    </button>
                     <button className="secondary" onClick={() => edit('meals')}>
-                      <Plus />
+                      <PencilLine />
                       Вручную
                     </button>
                   </div>
@@ -1181,7 +1189,7 @@ function Dashboard({ session, exit }) {
             <AddMenu
               pick={{
                 workout: start,
-                meal: () => edit('meals'),
+                meal: build,
                 water: () => {
                   drink(250)
                   close()
@@ -1394,6 +1402,17 @@ function Dashboard({ session, exit }) {
                 api={api}
                 configured={claude}
                 connect={connect}
+                day={
+                  modal.type === 'meals'
+                    ? {
+                        goals,
+                        kcal: total(
+                          list('meals').filter((e) => e.id !== modal.initial?.id),
+                          'kcal',
+                        ),
+                      }
+                    : null
+                }
                 recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
