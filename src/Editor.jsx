@@ -4,6 +4,7 @@ import {
   estimateDraft,
   frequentMeals,
   makeEntry,
+  mealDraft,
   mealPrice,
   mealRequest,
   mealTotals,
@@ -395,7 +396,8 @@ export default function Editor({
       const mins = Math.round((initial?.hours || 0) * 60)
       return mins ? { h: Math.floor(mins / 60), m: mins % 60 } : {}
     }
-    if (isMeal) return { meal: localMeal(), ...initial, originalGrams: initial?.grams }
+    if (isMeal)
+      return { meal: localMeal(), ...(initial && mealDraft(initial)), originalGrams: initial?.grams }
     return initial || {}
   })
   const [basis, setBasis] = useState(isMeal ? initial?.grams || 0 : 0)
@@ -502,7 +504,7 @@ export default function Editor({
               (choices.length ? (
                 <div className="ge-choices">
                   {choices.map((item) => (
-                    <button key={item.id} type="button" onClick={() => pick(item)}>
+                    <button key={item.id} type="button" onClick={() => pick(mealDraft(item))}>
                       <span>
                         {item.name}
                         {item.grams ? <small>{fmt(item.grams)} г</small> : null}

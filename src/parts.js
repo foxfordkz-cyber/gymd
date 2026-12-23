@@ -277,12 +277,20 @@ export function readPart(source, lift) {
   return { part, sure, timed: !!time, heading }
 }
 
+const AMOUNT = /^[~≈]?\s*\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
+
 // "Ноги + кардио 20 минут" is a training called "Ноги" that has cardio.
 export function partsIn(title) {
   const pieces = title
     .split(
       /\s*[;,+](?!\d)\s*(?![^(]*\))|\s+(?:и|and)\s+(?=кардио|разминк|заминк|растяжк|cardio|stretch)/iu,
     )
+    // "Лёгкий бег 5 км, 30 минут" is one thing.
+    .reduce((all, piece) => {
+      if (AMOUNT.test(piece) && all.length && kindOf(all.at(-1))) all.push(all.pop() + ', ' + piece)
+      else all.push(piece)
+      return all
+    }, [])
     .map((piece) => ({ piece, found: readPart(piece) }))
   const parts = pieces.filter(({ found }) => found?.timed).map(({ found }) => found.part)
   const name = pieces.filter(({ found }) => !found?.timed).map(({ piece }) => piece)

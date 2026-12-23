@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mealTotals } from '../src/nutrition.js'
+import { mealDraft, mealTotals } from '../src/nutrition.js'
 import { total, num } from '../src/day.js'
 import cases from './portions.json' with { type: 'json' }
 // Synthetic per-serving and per-100g examples with independent Python Decimal gold values.
@@ -27,3 +27,12 @@ for (const [name, servings, expected] of cases) {
     assert.deepEqual(actual, expected)
   })
 }
+
+test('calories follow a corrected macro unless they came from a label', () => {
+  const omelette = { protein: 12.5, fat: 10, carbs: 2.5 }
+  const corrected = (kcal) => mealTotals({ ...mealDraft({ ...omelette, kcal }), protein: 20 }).kcal
+  assert.equal(corrected(150), 180)
+  assert.equal(corrected(163), 163)
+  // Without a correction nothing changes.
+  assert.equal(mealTotals(mealDraft({ ...omelette, kcal: 150 })).kcal, 150)
+})

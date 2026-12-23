@@ -40,6 +40,13 @@ export const amount = (lift, item) =>
     ? partAmount(lift)
     : lift.volume || `${lift.sets} × ${lift.reps}${inSeconds(lift, item) ? ' сек' : ''}`
 
+// "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
+export function repsBySet({ sets, volume = '' }) {
+  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(volume)
+  const counts = words ? words[1].match(/\d+/g).map(Number) : []
+  return counts.length === sets ? counts : []
+}
+
 // Monday is 0.
 export const weekday = (date) => (local(date).getDay() + 6) % 7
 export const onDay = (date, today) => (date === shift(today, 1) ? 'завтра' : on[weekday(date)])
