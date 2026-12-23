@@ -4,6 +4,8 @@ import { calendar } from '../src/kkDates.js'
 import { translator } from '../src/translate.js'
 import { goals, signIn } from './diary.mjs'
 
+// WebKit sends the requests of a page through its service worker, past the answers of page.route.
+test.use({ serviceWorkers: 'block' })
 const kk = translator({ ...calendar, ...words })
 const dialog = (page) => page.getByRole('dialog')
 const button = (page, name, options) => page.getByRole('button', { name: kk(name), ...options })
