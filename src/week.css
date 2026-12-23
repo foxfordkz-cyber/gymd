@@ -228,6 +228,14 @@ dialog.full .tabs {
   display: block;
   font-weight: 400;
 }
+/* Rest and advice of the plan, over the whole width of its exercise. */
+.lift-advice {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
 .lift-plan {
   margin: 8px 0 12px;
 }

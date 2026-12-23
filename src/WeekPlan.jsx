@@ -450,6 +450,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
                     <X />
                   </button>
                 </span>
+                {lift.note && <p className="lift-advice">{lift.note}</p>}
                 <span className="steppers">
                   <Stepper
                     value={lift.sets}

@@ -101,6 +101,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
                   >
                     <X />
                   </button>
+                  {lift.note && <p className="lift-advice">{lift.note}</p>}
                 </li>
               )
             })}

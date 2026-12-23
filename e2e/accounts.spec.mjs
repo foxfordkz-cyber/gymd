@@ -448,6 +448,32 @@ test('a training survives an offline reload and two tabs reconnect without dupli
   expect(paths.filter((path) => path.startsWith('/api/'))).toEqual([])
 })
 
+test('seconds stay seconds in the offline queue and on the server', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await newPhone(page, browser, 'seconds_offline')
+  await tab(page, 'Зал')
+  await page.getByPlaceholder('Найти или ввести своё').fill('Скалолаз')
+  await context.setOffline(true)
+  await page
+    .getByRole('button', { name: /^Скалолаз/ })
+    .last()
+    .click()
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
+  await close(page)
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText('0 × 30 сек')
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.session-line .finished')).toHaveText(['30 сек'])
+  const { entries } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  expect(entries.map((e) => [e.name, e.sec, e.setsData[0].reps])).toEqual([['Скалолаз', true, 30]])
+})
+
 test('a conflicting task stays on the phone until the person compares and resolves it', async ({
   page,
   context,

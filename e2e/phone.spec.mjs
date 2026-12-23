@@ -477,9 +477,16 @@ test('an exercise that only the plan counts in seconds gets the countdown and st
       'Пн, Вт, Ср, Чт, Пт, Сб, Вс: Баланс\n1) Поза ворона (Crow Pose) — 3 × 10–30 сек | Отдых: 60–90 сек\nВзгляд чуть вперёд.\n2) Бёрпи — 3 × 40 сек\n3) Подъём ног в висе — 3 × 8–12',
     )
   await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  // The words and the advice of the plan are shown before it is saved, in the plan and at the exercise.
+  const advice = 'Отдых: 60–90 сек. Взгляд чуть вперёд'
   await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 10–30 сек')
+  await expect(dialog(page).locator('.import-day li').first()).toContainText(advice)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 7 дней' }).click()
   await expect(page.locator('.plan-day.busy')).toHaveCount(7)
+  await page.locator('.plan-day.busy').first().click()
+  await expect(dialog(page).locator('.plan-lifts li').first()).toContainText('3 × 10–30 сек')
+  await expect(dialog(page).locator('.plan-lifts li').first()).toContainText(advice)
+  await close(page)
   await tab(page, 'День')
   const row = (name) => page.getByRole('button', { name: new RegExp('^' + name) }).first()
   await row('Поза ворона').click()
