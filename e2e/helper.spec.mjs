@@ -159,7 +159,11 @@ test('own words go to Claude, a plan in the answer goes to the week', async ({ p
   const field = sheet(page).getByLabel('Спроси своими словами')
   await field.fill('Составь план на вт и чт')
   await sheet(page).getByRole('button', { name: 'Спросить Claude' }).click()
-  await expect(sheet(page).getByText('Составь план на вт и чт')).toBeVisible()
+  // The question stands over the answer, the field is empty again.
+  await expect(
+    sheet(page).getByRole('paragraph').filter({ hasText: 'Составь план на вт и чт' }),
+  ).toBeVisible()
+  await expect(field).toHaveValue('')
   await sheet(page).getByRole('button', { name: 'Поставить в план недели' }).click()
   await expect(sheet(page).getByRole('button', { name: /^Поставить в неделю/ })).toBeVisible()
   expect(asked).toEqual([{ mode: 'coach', date: '2026-12-23', text: 'Составь план на вт и чт' }])
