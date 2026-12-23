@@ -948,3 +948,69 @@ test('weekdays in Kazakh are read, with or without its own letters', () => {
   )
   assert.equal(readWeek('Дүйсенбі: Аяқ\nПриседания 3x8\n\nСейсенбі: Демалыс').days.length, 1)
 })
+
+test('sets are read the way people write them to a friend', () => {
+  const said = (text) =>
+    readWeek(text).days.map(({ days, lifts }) => [
+      days.join(),
+      ...lifts.map(
+        (l) =>
+          l.part ??
+          `${l.name} ${l.sets}x${l.reps}${l.sec ? 's' : ''}${l.volume ? ` (${l.volume})` : ''}`,
+      ),
+    ])
+  for (const line of ['присед 4 по 12', 'присед 4 12', 'присед 4/12', 'присед 4 подхода по 12 раз'])
+    assert.deepEqual(said('пн ноги\n' + line), [['0', 'Присед 4x12']], line)
+  // Every set has its own number of repetitions.
+  assert.deepEqual(
+    said('Вт: Грудь\nЖим лёжа 12-10-8-6\nЖим гантелей 4x12/10/8/6\nСб: Спина\nСтановая тяга 5/5/5'),
+    [
+      ['1', 'Жим лёжа 4x12 (12–10–8–6)', 'Жим гантелей 4x12 (4 × 12/10/8/6)'],
+      ['5', 'Становая тяга 3x5 (5/5/5)'],
+    ],
+  )
+  // The speed of a movement and the weight of two dumbbells are no sets.
+  const legs = said('Пт: Ноги\nПриседания 4x10, темп 3-1-2-0\nВыпады 3x12, гантели 2 по 12 кг')
+  assert.deepEqual(
+    legs[0].slice(1).map((l) => l.split(' ')[1]),
+    ['4x10', '3x12'],
+  )
+  assert.deepEqual(said('Чт: интервалы 8x400 м'), [['3', 'Интервалы 8x400 (8 × 400 м)']])
+})
+
+test('a circuit gives its rounds to every exercise', () => {
+  const said = (text) =>
+    readWeek(text).days.map(({ days, lifts }) => [
+      days.join(),
+      ...lifts.map((l) => l.part ?? `${l.name} ${l.sets}x${l.reps}${l.sec ? 's' : ''}`),
+    ])
+  const list = 'Отжимания 15 раз\nПриседания 20 раз\nПланка 40 секунд'
+  const three = ['Отжимания 3x15', 'Приседания 3x20', 'Планка 3x40s']
+  assert.deepEqual(said('Пн, ср, пт: Дома\n3 круга:\n' + list), [['0,2,4', ...three]])
+  assert.deepEqual(said('Вт: Дома\n' + list + '\nПовторить 3 раза'), [['1', ...three]])
+  assert.deepEqual(said('Вт: 3 круга: ' + list.replaceAll('\n', ', ')), [['1', ...three]])
+  assert.deepEqual(said('Ср: Дома\nРазминка 5 минут\n3 круга:\n- ' + list.replaceAll('\n', '\n- ')), [
+    ['2', 'warm', ...three],
+  ])
+  // Without rounds it is one set, not three sets of ten.
+  assert.deepEqual(said('Ср: Утро\nОтжимания 20 раз'), [['2', 'Отжимания 1x20']])
+  // The next training does not inherit the rounds.
+  assert.deepEqual(said('Вт: Дома\n3 круга:\n' + list + '\nЧт: Утро\nОтжимания 20 раз')[1], [
+    '3',
+    'Отжимания 1x20',
+  ])
+})
+
+test('an easy run is a training and keeps its distance and time', () => {
+  const { days, things } = readWeek(
+    'Вторник: лёгкий бег 5 км, 30 минут\nСреда: лёгкая прогулка 40 минут',
+  )
+  assert.deepEqual(
+    days.map(({ days, lifts }) => [days, lifts.map((l) => [l.part, l.name, l.minutes])]),
+    [[[1], [['cardio', 'Лёгкий бег 5 км', 30]]]],
+  )
+  assert.deepEqual(
+    things.map((t) => t.days),
+    [[2]],
+  )
+})
