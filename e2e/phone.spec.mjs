@@ -57,7 +57,9 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
   await weight.tap()
   await page.keyboard.type('52,5')
   await expect(weight).toHaveValue('52,5')
-  // A second tap puts the caret into the number, so one digit can be corrected.
+  // A later tap puts the caret into the number, so one digit can be corrected.
+  // Two quick taps would be a double tap, which selects the whole number.
+  await page.waitForTimeout(700)
   await weight.tap()
   await page.keyboard.type('1')
   await expect(weight).toHaveValue(/^[\d,]{5}$/)
@@ -82,6 +84,13 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await dialog(page).getByLabel('Вес, кг').pressSequentially('68,5')
   await dialog(page).getByRole('button', { name: 'Сохранить цели' }).click()
   await expect(page.locator('.measure.weight')).toContainText('Цель · 68,5 кг')
+
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Мои цели' }).click()
+  await expect(dialog(page).getByLabel('Вес, кг')).toHaveValue('68,5')
+  await dialog(page).getByLabel('Вес, кг').fill('около 70')
+  await dialog(page).getByRole('button', { name: 'Сохранить цели' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Укажите число в поле «Вес, кг»')
 })
 
 test('every sheet fits the width of the phone', async ({ page }) => {
