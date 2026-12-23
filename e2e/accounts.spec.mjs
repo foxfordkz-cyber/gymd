@@ -29,10 +29,14 @@ async function openAccess(page) {
 
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
   browser,
+  browserName,
 }) => {
   test.setTimeout(120000)
   const owner = await (await browser.newContext()).newPage()
-  const guest = await (await browser.newContext()).newPage()
+  // WebKit sends the requests of a page through its service worker, where page.route below cannot
+  // stop them. Only this person, only in WebKit, runs without one. offline.spec.mjs covers it.
+  const guestOptions = browserName === 'webkit' ? { serviceWorkers: 'block' } : {}
+  const guest = await (await browser.newContext(guestOptions)).newPage()
 
   // The owner signs up with the bootstrap code and invites a second person.
   await register(owner, { name: 'Аня', username: 'anya', code: ownerCode })
