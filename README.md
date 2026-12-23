@@ -12,8 +12,8 @@ Choose **Попробовать демо без входа** for an in-memory pr
   <img src="docs/screens/technique.png" width="260" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
 </p>
 <p>
-  <img src="docs/screens/rest.png" width="260" alt="Full-screen rest timer with the next set" />
   <img src="docs/screens/muscles.png" width="260" alt="Muscle map that shows which muscles are still resting" />
+  <img src="docs/screens/food.png" width="260" alt="Three products compared by the price of 100 g of protein, with the portion that closes the gap of the day" />
   <img src="docs/screens/progress.png" width="260" alt="Weeks in a row, the strength chart of one exercise and personal records" />
 </p>
 
@@ -24,6 +24,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 24 exercises have this, your own names work without it.
 - The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
+- Close the protein gap for less. **Чем добрать белок** compares the products you buy by the price of 100 g of protein, says how much to eat for the rest of the day and logs the portion with its cost. Prices and a weekly food budget are optional and stay private.
 - Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
 - The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
 - Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.

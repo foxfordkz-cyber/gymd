@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { Camera, Check, Clock3, ImagePlus, LoaderCircle, PencilLine, Sparkles, X } from 'lucide-react'
-import { estimateDraft, frequentMeals, makeEntry, mealRequest, mealTotals } from './nutrition.js'
+import {
+  estimateDraft,
+  frequentMeals,
+  makeEntry,
+  mealPrice,
+  mealRequest,
+  mealTotals,
+} from './nutrition.js'
 import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
@@ -201,9 +208,10 @@ function MealEstimate({
 }
 
 function Portion({ values, basis, setBasis, field, autoCalories, estimate, fieldWeight }) {
-  let totals
+  let totals, cost
   try {
     totals = mealTotals(values, basis)
+    cost = mealPrice(values, basis)
   } catch {
     /* Show validation at submit. */
   }
@@ -226,8 +234,24 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
     <div className="ge-total" aria-live="polite" aria-atomic="true">
       <div className="ge-energy">
         <span>{totals?.grams ? 'За ' + fmt(totals.grams) + ' г' : 'За порцию'}</span>
-        <strong>{totals ? fmt(totals.kcal) + ' ккал' : '—'}</strong>
+        <strong>
+          {totals ? (
+            <>
+              {fmt(totals.kcal)} <small>ккал</small>
+            </>
+          ) : (
+            '—'
+          )}
+        </strong>
       </div>
+      {cost > 0 && (
+        <div className="ge-energy">
+          <span>Стоит</span>
+          <strong>
+            {fmt(cost)} <small>₸</small>
+          </strong>
+        </div>
+      )}
       {totals ? (
         <div className="ge-macros">
           <div>
@@ -251,6 +275,11 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
   const gramsField = field('grams', 'Вес порции, г', {
     placeholder: basis ? 'Обязательно' : 'По желанию',
   })
+  const priceField = field(
+    'price',
+    basis && basis === previous ? 'Цена за ' + fmt(basis) + ' г, ₸' : 'Цена порции, ₸',
+    { placeholder: 'Если хочешь считать деньги' },
+  )
   const energyHelp = (
     <div className="ge-help">
       {hasLabel ? (
@@ -293,6 +322,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
           <p className="ge-help">
             Оценка для {fmt(previous)} г. Меняйте вес — БЖУ и калории пересчитаются пропорционально.
           </p>
+          {priceField}
           {summary}
           <details className="ge-details">
             <summary>Уточнить БЖУ на {fmt(previous)} г</summary>
@@ -325,6 +355,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
           </div>
           {macros}
           {energyHelp}
+          {priceField}
           {summary}
         </>
       )}
@@ -381,7 +412,7 @@ export default function Editor({
   function pick(item, note) {
     const originalGrams = item.originalGrams ?? item.grams
     setBasis(originalGrams || 0)
-    setValues({ ...item, meal: values.meal, originalGrams })
+    setValues({ ...item, price: item.price ?? values.price, meal: values.meal, originalGrams })
     setEstimate(note || '')
     switchMode('manual')
   }
@@ -398,7 +429,9 @@ export default function Editor({
           maxLength={text ? (type === 'tasks' ? 240 : 120) : 14}
           autoComplete="off"
           name={key}
-          value={values[key] ?? ''}
+          value={
+            typeof values[key] === 'number' ? String(values[key]).replace('.', ',') : (values[key] ?? '')
+          }
           onChange={(e) => update(key, e.target.value)}
           {...options}
         />

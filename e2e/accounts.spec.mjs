@@ -90,6 +90,21 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await close(owner)
   await register(guest, { name: 'Борис', username: 'boris', code: invite })
 
+  // The owner keeps a product with its price and logs a portion of it.
+  await tab(owner, 'Еда')
+  await owner.locator('.protein').getByRole('button', { name: 'Продукт' }).click()
+  await dialog(owner).getByLabel('Взять из списка').selectOption({ label: 'Творог 5%' })
+  await dialog(owner).getByLabel('Цена, ₸').fill('1000')
+  await dialog(owner).getByLabel('Вес упаковки, г').fill('400')
+  await dialog(owner).getByRole('button', { name: 'Сохранить продукт' }).click()
+  await owner.getByRole('button', { name: /^Записать Творог/ }).click()
+  await add(owner).click()
+  await expect(owner.locator('.money')).toContainText('450')
+  await owner.reload()
+  await tab(owner, 'Еда')
+  await expect(owner.locator('.protein .record').first()).toContainText('100 г белка за 1')
+  await expect(owner.locator('.meals')).toContainText('450 ₸')
+
   // The guest fills the day: a strength set, weight and a private task.
   await tab(guest, 'Зал')
   await guest.getByPlaceholder('Найти или ввести своё').fill('Присед')
@@ -164,6 +179,11 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await guest.reload()
   await guest.getByLabel('Чей дневник').selectOption({ label: 'Аня' })
   await expect(guest.getByText('Только просмотр · Питание')).toBeVisible()
+  // The meal is there, what it cost is not.
+  await tab(guest, 'Еда')
+  await expect(guest.locator('.meals')).toContainText('Творог 5%')
+  await expect(guest.locator('main')).not.toContainText('₸')
+  await tab(guest, 'День')
 
   // Taking the access back closes the diary on the next read.
   await owner.getByLabel('Чей дневник').selectOption({ label: 'Мой дневник' })

@@ -372,7 +372,10 @@ async function history(db, user, path, query) {
   ])
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
-  return json({ types, entries: records.results.map(entry) })
+  const entries = records.results.map(entry)
+  // What a meal cost stays private, like the goals and the budget.
+  if (owner !== user.id) for (const item of entries) delete item.price
+  return json({ types, entries })
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.

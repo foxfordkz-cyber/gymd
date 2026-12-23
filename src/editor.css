@@ -197,6 +197,9 @@
 .ge-energy strong {
   font: 800 32px/32px var(--plate);
 }
+.ge-energy strong small {
+  font: 500 16px/20px 'Onest Variable';
+}
 .ge-macros {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

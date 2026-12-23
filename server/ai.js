@@ -117,6 +117,7 @@ async function diary(db, owner, date) {
       ROUND(SUM(CASE WHEN type='meals' THEN json_extract(data,'$.protein') END),1) protein,
       ROUND(SUM(CASE WHEN type='meals' THEN json_extract(data,'$.fat') END),1) fat,
       ROUND(SUM(CASE WHEN type='meals' THEN json_extract(data,'$.carbs') END),1) carbs,
+      SUM(CASE WHEN type='meals' THEN json_extract(data,'$.price') END) spent,
       MAX(CASE WHEN type='sleep' THEN json_extract(data,'$.hours') END) sleep,
       MAX(CASE WHEN type='weight' THEN json_extract(data,'$.kg') END) weight,
       COUNT(CASE WHEN type='workouts' AND (
@@ -235,6 +236,9 @@ const prompts = {
     'Отвечай по-русски на вопрос о привычках, опираясь только на записи пользователя за 14 дней и его цели. ' +
     'Если вопрос пустой, дай короткую сводку на выбранный день. Еда указана как дневная сумма. ' +
     'Пустые даты и null — нет записи, а не ноль. Привязка дат к выбранному дню, последняя дата может быть неполной. ' +
+    'В goals.foods продукты, которые человек покупает: price и grams — цена в тенге и вес упаковки, ' +
+    'protein, fat, carbs — на 100 г. spent — траты на еду за день, goals.budget — бюджет на неделю. ' +
+    'На вопрос, чем добрать белок, предложи порцию из этих продуктов и её цену. Цен, которых нет, не называй. ' +
     'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
     'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. Не умножай ' +
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +

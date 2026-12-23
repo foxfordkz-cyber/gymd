@@ -1,6 +1,6 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
-import { labels, macros, num, total } from './day'
+import { labels, macros, money, num, total } from './day'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
@@ -79,7 +79,9 @@ export function Meals({ entries, own, edit }) {
               {[
                 e.meal,
                 e.grams && num(e.grams) + ' г',
-                'Б ' + num(e.protein) + ' · Ж ' + num(e.fat) + ' · У ' + num(e.carbs),
+                // No line break between a letter and its number.
+                `Б\u00a0${num(e.protein)} · Ж\u00a0${num(e.fat)} · У\u00a0${num(e.carbs)}`,
+                e.price > 0 && money(e.price),
               ]
                 .filter(Boolean)
                 .join(' · ')}

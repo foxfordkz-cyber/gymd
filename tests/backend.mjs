@@ -401,6 +401,46 @@ test('daily measurements upsert, task rescheduling, history, goals and deleting'
   assert.deepEqual((await a.call('me')).goals, goals)
 })
 
+test('prices, the budget and products are optional and private', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  const food = { name: 'Творог', kcal: 125, protein: 17, fat: 5, carbs: 3 }
+  const plain = await b.record('meals', food)
+  assert.equal('price' in plain, false)
+  // A meal saved before prices existed can still be edited, now with a price.
+  const { entry } = await b.call('entries/' + plain.id, 'PUT', { ...plain, price: 500, previous: plain })
+  assert.equal(entry.price, 500)
+  for (const price of [-1, '500', 1e9])
+    await b.call('entries', 'POST', { type: 'meals', date: day, ...food, price }, 400)
+  // The administrator who may read the meals does not learn what they cost.
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  const [seen] = (await a.call('day?date=' + day + '&owner=' + b.id)).entries
+  assert.equal(seen.kcal, 125)
+  assert.equal('price' in seen, false)
+  assert.equal((await b.call('day?date=' + day)).entries[0].price, 500)
+
+  const curd = { name: 'Творог 5%', price: 1000, grams: 400, piece: null, protein: 17, fat: 5, carbs: 3 }
+  const { goals } = await b.call('goals', 'PUT', { protein: 120, budget: 8000, foods: [curd] })
+  assert.equal(goals.budget, 8000)
+  assert.deepEqual(goals.foods, [curd])
+  assert.deepEqual((await b.call('me')).goals, goals)
+  assert.deepEqual((await b.call('goals', 'PUT', {})).goals.foods, [])
+  for (const foods of [
+    'curd',
+    [null],
+    [{ ...curd, name: '' }],
+    [{ ...curd, protein: 0 }],
+    [{ ...curd, carbs: 90 }],
+    [{ ...curd, price: '1000' }],
+    Array(31).fill(curd),
+  ])
+    await b.call('goals', 'PUT', { foods }, 400)
+  for (const budget of [0, -1, '8000']) await b.call('goals', 'PUT', { budget }, 400)
+})
+
 test('validation rejects invalid dates, malformed goals and out of range entries', async (t) => {
   const { client } = fixture(t)
   const a = client()

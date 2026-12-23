@@ -30,7 +30,21 @@ export function sandbox() {
     user = { id: 'demo', name: 'Саша', username: 'demo', admin: false }
   const me = {
     user,
-    goals: { kcal: 2200, protein: 120, fat: 70, carbs: 265, sleep: 8, weight: 70, perWeek: 3 },
+    goals: {
+      kcal: 2200,
+      protein: 120,
+      fat: 70,
+      carbs: 265,
+      sleep: 8,
+      weight: 70,
+      perWeek: 3,
+      budget: 8000,
+      foods: [
+        { name: 'Творог 5%', price: 1000, grams: 400, protein: 17, fat: 5, carbs: 3 },
+        { name: 'Яйца', price: 650, grams: 500, piece: 50, protein: 12.6, fat: 9.5, carbs: 0.7 },
+        { name: 'Куриное филе, сырое', price: 2700, grams: 1000, protein: 23, fat: 2, carbs: 0 },
+      ],
+    },
     aiConfigured: false,
     demo: true,
   }
@@ -74,6 +88,7 @@ export function sandbox() {
     protein: 14,
     fat: 4,
     carbs: 10,
+    price: 450,
   })
   add({ type: 'tasks', name: 'Утренняя разминка', done: true })
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
@@ -91,6 +106,20 @@ export function sandbox() {
       const [meal, name, grams, kcal, protein, fat, carbs] = dishes[n]
       add({ type: 'meals', date: shift(date, -ago), meal, name, grams, kcal, protein, fat, carbs })
     }
+  // Home meals cost nothing extra, only the protein bought on top of them.
+  for (const ago of [1, 2, 4, 6, 8, 11])
+    add({
+      type: 'meals',
+      date: shift(date, -ago),
+      meal: 'Перекус',
+      name: 'Творог 5%',
+      grams: 200,
+      kcal: 250,
+      protein: 34,
+      fat: 10,
+      carbs: 6,
+      price: 500,
+    })
   const lift = (ago, name, ...sets) =>
     add({
       date: shift(date, -ago),

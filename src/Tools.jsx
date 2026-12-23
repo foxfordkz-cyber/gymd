@@ -10,7 +10,7 @@ import {
   ChevronRight,
   KeyRound,
 } from 'lucide-react'
-import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
+import { fmt, iso, labels, fields, days, shift, monday, month, local, num } from './day'
 import { trainingDays } from './gym'
 import { number } from './nutrition'
 
@@ -95,7 +95,7 @@ export function Calendar({ date, items, pick }) {
     </>
   )
 }
-export function Goals({ goals, save }) {
+export function Goals({ goals, kg, save }) {
   const [error, err] = useState(''),
     [busy, set] = useState(false)
   async function submit(e) {
@@ -106,6 +106,7 @@ export function Goals({ goals, save }) {
     try {
       for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
       data.perWeek = Number(data.perWeek)
+      data.budget = number(data.budget, 'Бюджет', 1, 10_000_000, { optional: true })
       await save(data)
     } catch (ex) {
       err(ex.message)
@@ -147,6 +148,21 @@ export function Goals({ goals, save }) {
           </label>
         ))}
       </div>
+      <p>
+        При силовых тренировках обычно хватает 1,4–2 г белка на кг веса
+        {kg > 0 && `, при ${num(kg)} кг это ${Math.round(kg * 1.4)}–${Math.round(kg * 2)} г`}.
+      </p>
+      <label>
+        Бюджет на еду в неделю, ₸
+        <input
+          name="budget"
+          inputMode="decimal"
+          maxLength={14}
+          autoComplete="off"
+          placeholder="Если хочешь считать деньги"
+          defaultValue={goals.budget ?? ''}
+        />
+      </label>
       <ErrorMsg value={error} />
       <button disabled={busy} className="primary">
         Сохранить цели

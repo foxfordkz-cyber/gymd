@@ -66,6 +66,8 @@ test('picking today’s exercise again continues the same record', async ({ page
 })
 
 test('the day offers a training and leads through it', async ({ page }) => {
+  // The button on the sign-in page sits below the fold, the day still opens from its top.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await page.getByRole('button', { name: 'Повторить тренировку' }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()
   await expect(dialog(page).getByText(/^Упражнение 1 из 3$/)).toBeVisible()
@@ -196,6 +198,42 @@ const extra = (page) =>
     boxes.push(...document.querySelectorAll('.lesson-screen, .rest-screen, .record-screen'))
     return Math.max(...boxes.map((box) => box.scrollWidth - box.clientWidth))
   })
+
+test('protein is closed with the cheapest product and its price lands in the week', async ({ page }) => {
+  await tab(page, 'Еда')
+  const card = page.locator('.protein')
+  await expect(card.getByText('28 г до нормы')).toBeVisible()
+  // Eggs give the cheapest protein in the demo: five of them cover the gap.
+  const first = card.locator('.record').first()
+  await expect(first).toContainText('Яйца')
+  await expect(first).toContainText('5 шт')
+  const week = page.locator('.money .energy b')
+  const before = Number((await week.textContent()).replace(/\D/g, ''))
+  await first.getByRole('button', { name: /^Записать Яйца/ }).click()
+  await expect(dialog(page).getByLabel('Цена за 250 г, ₸')).toHaveValue('325')
+  await expect(dialog(page).getByRole('button', { name: 'Удалить запись' })).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Добавить' }).click()
+  await expect(card.getByText('Норма набрана')).toBeVisible()
+  await expect(page.locator('.meals')).toContainText('Яйца')
+  await expect.poll(async () => Number((await week.textContent()).replace(/\D/g, ''))).toBe(before + 325)
+})
+
+test('a new product shows what its protein costs, can be changed and removed', async ({ page }) => {
+  await tab(page, 'Еда')
+  const card = page.locator('.protein')
+  await card.getByRole('button', { name: 'Продукт' }).click()
+  await dialog(page).getByLabel('Взять из списка').selectOption({ label: 'Кефир 2,5%' })
+  await dialog(page).getByLabel('Цена, ₸').pressSequentially('500')
+  await dialog(page).getByLabel('Вес упаковки, г').pressSequentially('1000')
+  await expect(dialog(page).locator('.worth')).toContainText('В упаковке 30 г белка')
+  await dialog(page).getByRole('button', { name: 'Сохранить продукт' }).click()
+  const row = card.locator('.record').filter({ hasText: 'Кефир' })
+  await expect(row).toContainText('500 г')
+  await row.getByRole('button', { name: /^Кефир/ }).click()
+  await dialog(page).getByRole('button', { name: 'Убрать из списка' }).click()
+  await expect(row).toHaveCount(0)
+  await expect(card.locator('.record')).toHaveCount(3)
+})
 
 test('every sheet fits the width of the phone', async ({ page }) => {
   const fits = async () => {

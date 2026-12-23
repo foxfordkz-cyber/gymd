@@ -39,7 +39,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
 | PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
-| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,perWeek,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
+| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,perWeek,budget,foods,goal}`. Fields are optional, missing values clear the corresponding target. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
 | GET export | `{app,exportedAt,profile,goals,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
 | POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
 
@@ -47,7 +47,7 @@ Reads accept an optional `owner` query parameter. Writes always target the signe
 
 | Type | Fields |
 | --- | --- |
-| meals | `name, kcal, protein, fat, carbs, grams?, meal?`. Nutrition values are totals for the actual serving, macros in grams |
+| meals | `name, kcal, protein, fat, carbs, grams?, meal?, price?`. Nutrition values are totals for the actual serving, macros in grams. `price` is what the serving cost in tenge. Other members never receive it, even with access to meals |
 | workouts | `name, minutes?, note?` and either `setsData` or the original `sets?, reps?, kg?` |
 | sleep | `hours` greater than 0 and at most 24 |
 | weight | `kg` greater than 0 and at most 1000 |

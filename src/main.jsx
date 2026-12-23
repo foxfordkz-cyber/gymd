@@ -40,6 +40,7 @@ import Install from './Install'
 import { Lift } from './Lift'
 import Progress from './Progress'
 import { RestBar, useRest } from './Rest'
+import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import { Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
@@ -173,6 +174,8 @@ function Dashboard({ session, exit }) {
   const camera = useRef(null),
     guard = useRef(null)
   const rest = useRest()
+  // The sign-in page may have been scrolled down to its form.
+  useEffect(() => window.scrollTo(0, 0), [])
   // Exercises chosen for a day but not started yet. They stay on this device.
   const [plan, setPlan] = useState(() => (me.demo ? null : recall('plan-' + user.id, null)))
   const queue = plan?.date === date && owner === user.id ? plan.names : []
@@ -368,6 +371,17 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
+  // Targets, the weekly budget and the products are saved together.
+  async function saveGoals(patch) {
+    setGoals((await api('goals', { ...goals, ...patch }, 'PUT')).goals)
+    close()
+  }
+  // Without a number the product is new, without a product the numbered one goes away.
+  const saveFood = (index, food) => {
+    const foods = (goals.foods ?? []).filter((_, i) => i !== index)
+    if (food) foods.splice(index ?? foods.length, 0, food)
+    return saveGoals({ foods })
+  }
   async function logout() {
     try {
       await api('logout', {})
@@ -392,6 +406,7 @@ function Dashboard({ session, exit }) {
     account: user.name,
     password: 'Сменить пароль',
     claude: 'Ключ Claude',
+    product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
   }
   const dayTitle =
@@ -654,9 +669,19 @@ function Dashboard({ session, exit }) {
                     </button>
                   </div>
                 )}
+                {own && date === iso() && (
+                  <Protein
+                    meals={list('meals')}
+                    goals={goals}
+                    aim={() => open('goals')}
+                    edit={(food) => show({ kind: 'product', food })}
+                    eat={(meal) => edit('meals', meal)}
+                  />
+                )}
               </div>
               <div className="col">
                 <Meals entries={list('meals')} own={own} edit={edit} />
+                {own && <Money items={items} date={date} budget={goals.budget} />}
               </div>
             </div>
           </>
@@ -804,10 +829,16 @@ function Dashboard({ session, exit }) {
           {modal.kind === 'goals' && (
             <Goals
               goals={goals}
-              save={async (g) => {
-                setGoals((await api('goals', g, 'PUT')).goals)
-                close()
-              }}
+              kg={history.findLast((e) => e.type === 'weight')?.kg}
+              save={saveGoals}
+            />
+          )}
+          {modal.kind === 'product' && own && (
+            <Product
+              food={modal.food}
+              goal={goals.protein}
+              save={(food) => saveFood(modal.food?.index, food)}
+              remove={modal.food?.index == null ? null : () => saveFood(modal.food.index)}
             />
           )}
           {['coach', 'plan'].includes(modal.kind) && own && (
@@ -835,7 +866,7 @@ function Dashboard({ session, exit }) {
                 onCancel={close}
                 onSave={(v) => write(v, modal.initial)}
               />
-              {modal.initial && (
+              {modal.initial?.id && (
                 <button className="danger" disabled={busy} onClick={remove}>
                   <Trash2 />
                   {confirm ? 'Подтвердить удаление' : 'Удалить запись'}

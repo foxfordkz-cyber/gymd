@@ -11,6 +11,7 @@ function Daily({ items, date, types }) {
     types.includes(['sleep', 'weight'].includes(k) ? k : 'meals'),
   )
   if (types.includes('workouts')) metrics.push(['minutes', 'Тренировки, мин'])
+  if (items.some((e) => e.price > 0)) metrics.push(['price', 'Траты на еду, ₸'])
   const [key, set] = useState(metrics[0]?.[0])
   const data = days(shift(date, -13), 14).map((day) => {
     const entries = items.filter((e) => e.date === day)

@@ -24,6 +24,7 @@ export function month(s, delta = 0) {
 export const total = (items, key) =>
   items.reduce((v, item) => v + Math.round((item[key] ?? 0) * 1e9), 0) / 1e9
 export const num = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+export const money = (n) => Math.round(n).toLocaleString('ru-RU') + '\u00a0₸'
 export const labels = {
   meals: 'Питание',
   workouts: 'Тренировки',

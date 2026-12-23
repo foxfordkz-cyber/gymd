@@ -101,7 +101,7 @@ test('No key means local plans and summaries, no outbound calls or invented meal
 
 test('Coach receives 14 days of own totals, workout details and checklist, no notes or other profile', async (t) => {
   const { run, add, log } = setup(t)
-  add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15 })
+  add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15, price: 450 })
   add(
     'workouts',
     { name: 'Squats', note: 'private-note', sets: 3, reps: 8, kg: 45 },
@@ -127,6 +127,10 @@ test('Coach receives 14 days of own totals, workout details and checklist, no no
   assert.equal(diary.days.length, 2)
   assert.equal(diary.days[0].kcal, null)
   assert.equal(diary.days[1].kcal, 150)
+  assert.deepEqual(
+    diary.days.map((d) => d.spent),
+    [null, 450],
+  )
   assert.deepEqual(diary.tasks.map((x) => x.done).sort(), [false, true])
   assert.equal(diary.goals.goal, 'goal-alice')
 })
