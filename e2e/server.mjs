@@ -4,15 +4,18 @@ import { createHash } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { ownerCode, port } from './settings.mjs'
 
-const state = '.wrangler/e2e'
+// WebKit needs HTTPS. Each browser run gets its own empty database.
+const secure = !!process.env.E2E_HTTPS
+const state = secure ? '.wrangler/e2e-https' : '.wrangler/e2e'
 const wrangler = ['node_modules/wrangler/bin/wrangler.js']
-const shared = ['--config', 'wrangler.example.jsonc', '--persist-to', state]
+const database = ['--config', 'wrangler.example.jsonc', '--persist-to', state]
+const shared = [...database, '--local-protocol', secure ? 'https' : 'http']
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', CI: '1' }
 
 rmSync(state, { recursive: true, force: true })
 const schema = spawnSync(
   process.execPath,
-  [...wrangler, 'd1', 'execute', 'gymd-diary', '--local', '--file=schema.sql', ...shared],
+  [...wrangler, 'd1', 'execute', 'gymd-diary', '--local', '--file=schema.sql', ...database],
   { env, stdio: ['ignore', 'ignore', 'inherit'] },
 )
 if (schema.status) process.exit(schema.status)

@@ -47,9 +47,13 @@ npm test
 npm run build
 npx playwright install --only-shell chromium
 npm run test:phone
+npx playwright install webkit
+npm run test:webkit
 ```
 
-`test:phone` starts a local Worker with an empty database and runs Chromium at iPhone and Pixel sizes. One test takes two people through registration, sharing, revocation and a forgotten password. Set `CHROMIUM_PATH` to use a browser you already have. These tests do not cover Safari itself.
+`test:phone` starts a local Worker with an empty database and runs Chromium at iPhone and Pixel sizes. One test takes two people through registration, sharing, revocation and a forgotten password. Set `CHROMIUM_PATH` to use a browser you already have.
+
+`test:webkit` runs the same tests at iPhone size in the WebKit build that ships with Playwright. It uses a second local Worker over HTTPS, because WebKit drops the Secure session cookie on plain `http://localhost`. **Playwright WebKit is not Safari on an iPhone.** It shares Safari's engine, but it runs on Linux in CI. It does not check the iOS keyboard, zoom, camera, Home Screen app or file downloads. Those still need a check on a real iPhone.
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
 

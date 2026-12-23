@@ -247,7 +247,8 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
   const [note, annotate] = useState(initial?.note || '')
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
-    ticked = useRef(0)
+    ticked = useRef(0),
+    tapped = useRef(false)
   const guide = targets(items, date, name, rows.length)
   const info = strengthSummary(
     rows.map((r) => {
@@ -429,7 +430,14 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
                   inputMode={k === 'kg' ? 'decimal' : 'numeric'}
                   maxLength={9}
                   placeholder={suggestion ? display(suggestion[k]) : '–'}
-                  onFocus={(e) => e.target.select()}
+                  // WebKit drops a selection made on focus once the finger lifts, and typing then
+                  // mixes the old number with the new one. A tap selects on click instead.
+                  onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
+                  onFocus={(e) => tapped.current || e.target.select()}
+                  onClick={(e) => {
+                    if (tapped.current) e.target.select()
+                    tapped.current = false
+                  }}
                   onChange={(e) => patch(i, { [k]: e.target.value })}
                 />
               ))}
