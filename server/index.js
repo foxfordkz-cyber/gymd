@@ -13,6 +13,8 @@ import {
   entryData,
   readBody,
 } from './shared.js'
+import { digest, random, throttle, toHex } from './limits.js'
+import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { exportData } from './export.js'
 
 const encoder = new TextEncoder()
@@ -20,10 +22,6 @@ const SESSION_MS = 14 * DAY
 const invalidInvite = 'Приглашение недействительно или истекло.'
 const notFound = 'Запись не найдена.'
 const denied = 'Нет доступа.'
-const toHex = (bytes) =>
-  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
-const random = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
-const digest = async (input) => toHex(await crypto.subtle.digest('SHA-256', encoder.encode(input)))
 const profile = (row) => ({
   id: row.id,
   username: row.username,
@@ -85,32 +83,6 @@ async function extendSession(db, session, headers) {
     .bind(now + SESSION_MS, session.hash)
     .run()
   headers.set('Set-Cookie', sessionCookie(session.token))
-}
-
-// Fixed windows, short retention. Only digests of account names and client IPs enter the limiter.
-async function throttle(db, identities, intervalMS) {
-  const now = Date.now()
-  const end = (Math.floor(now / intervalMS) + 1) * intervalMS
-  const increments = await Promise.all(
-    identities.map(async ([identity]) => {
-      const key = await digest(`${end}:${identity}`)
-      return db
-        .prepare(
-          `INSERT INTO request_limits (bucket,count,expires) VALUES (?,1,?)
-      ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count`,
-        )
-        .bind(key, end)
-    }),
-  )
-  const counts = await db.batch([
-    ...increments,
-    db.prepare('DELETE FROM request_limits WHERE expires<=?').bind(now),
-  ])
-  requireValue(
-    identities.every(([, max], i) => counts[i].results[0].count <= max),
-    'Слишком много запросов. Попробуйте позже.',
-    429,
-  )
 }
 
 async function accountResponse(env, user, accountGoals, headers) {
@@ -358,7 +330,7 @@ async function history(db, user, path, query) {
   )
 
   // Fetch permissions and data in one snapshot. Even admins only read shared categories.
-  const [permissions, records, drinks] = await db.batch([
+  const [permissions, records, drinks, steps] = await db.batch([
     db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
     db
       .prepare(
@@ -380,13 +352,17 @@ async function history(db, user, path, query) {
       ORDER BY date`,
       )
       .bind(owner, from, to, user.id, owner, user.id),
+    stepHistory(db, owner, user.id, from, to),
   ])
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
   // What a meal cost stays private, like the goals and the budget.
   if (owner !== user.id) for (const item of entries) delete item.price
-  return json({ types, entries: [...entries, ...drinks.results.map(waterEntry)] })
+  return json({
+    types,
+    entries: [...entries, ...drinks.results.map(waterEntry), ...steps.results.map(stepEntry)],
+  })
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
@@ -570,12 +546,21 @@ async function route(request, env, url, headers) {
   const routeKey = `${method} ${path}`
   const db = env.DB
 
+  const device = routeKey === 'POST steps/device'
+  // A bearer request must never fall back to a browser session, even with a valid cookie.
+  requireValue(device || !request.headers.has('Authorization'), 'Нет доступа.', 401)
   if (method !== 'GET') {
-    requireValue(request.headers.get('Origin') === url.origin, 'Недопустимый источник запроса.', 403)
+    const origin = request.headers.get('Origin')
+    requireValue(
+      origin === url.origin || (device && origin === null),
+      'Недопустимый источник запроса.',
+      403,
+    )
     const mime = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
     requireValue(mime === 'application/json', 'Ожидается JSON.', 415)
   }
 
+  if (device) return deviceSteps(db, request)
   if (routeKey === 'POST login' || routeKey === 'POST register') {
     return auth(request, env, path === 'register')
   }
@@ -619,6 +604,12 @@ async function route(request, env, url, headers) {
       return exportData(db, user)
     case 'PUT goals':
       return saveGoals(db, user, await readBody(request, 65536))
+    case 'PUT steps':
+      return saveSteps(db, user.id, await readBody(request))
+    case 'GET steps/keys':
+    case 'POST steps/keys':
+    case 'DELETE steps/keys':
+      return stepKeys(db, user.id, request)
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
     case 'POST entries':

@@ -127,7 +127,7 @@ async function diary(db, owner, date) {
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
-  const [users, daily, exercises, plans, water] = await db.batch([
+  const [users, daily, exercises, plans, water, steps] = await db.batch([
     db.prepare('SELECT goals FROM users WHERE id = ?').bind(owner),
     db
       .prepare(
@@ -152,6 +152,9 @@ async function diary(db, owner, date) {
     db
       .prepare('SELECT date, ml FROM water WHERE owner = ? AND date BETWEEN ? AND ? ORDER BY date')
       .bind(owner, start, date),
+    db
+      .prepare('SELECT date,count FROM steps WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
+      .bind(owner, start, date),
   ])
   requireValue(users.results[0], 'Войдите снова.', 401)
   const workouts = exercises.results.slice(0, WORKOUT_HISTORY).map(workoutHistory)
@@ -165,13 +168,14 @@ async function diary(db, owner, date) {
     goals: shortGoals(JSON.parse(users.results[0].goals)),
     days: daily.results,
     water: water.results,
+    steps: steps.results,
     workouts,
     tasks,
     workoutHistoryTruncated: exercises.results.length > WORKOUT_HISTORY,
   }
 }
 
-function localCoach({ date, days, goals, tasks, workouts }) {
+function localCoach({ date, days, goals, tasks, workouts, steps }) {
   const day = days.find((d) => d.date === date)
   const pending = tasks.filter((t) => !t.done && t.date === date)
   const sleep = days.filter((d) => d.sleep != null)
@@ -183,6 +187,8 @@ function localCoach({ date, days, goals, tasks, workouts }) {
     )
   } else lines.push('Добавьте питание за этот день, чтобы сравнить его с целью.')
   if (day?.weight != null) lines.push(`Вес — ${day.weight} кг.`)
+  const count = steps.find((s) => s.date === date)?.count
+  if (count != null) lines.push(`Шаги — ${count}${goals.steps ? ' из ' + goals.steps : ''}.`)
   if (day?.sleep != null)
     lines.push(
       `Сон — ${Math.floor(Math.round(day.sleep * 60) / 60)} ч ${Math.round(day.sleep * 60) % 60} мин.`,
@@ -295,6 +301,7 @@ const prompts = {
     'Учитывай выполненное, при пропуске предложи ' +
     'реалистичный следующий шаг на завтра без наказания и компенсаций. Не утверждай, что что-то изменил. До 900 знаков. ' +
     'goals.plan — его план тренировок по дням недели, goals.habits — дела по дням недели, water — выпитая вода в мл. ' +
+    'В steps поле count — число шагов за день, goals.steps — цель на день. ' +
     'Если просят составить, изменить или перенести план недели, ответь только планом на всю неделю, до 2000 знаков: ' +
     'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8», между днями пустая строка. ' +
     'Под ответом у человека есть кнопка, которая поставит такой план в неделю. ' +

@@ -37,7 +37,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
 - A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
 - Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
-- **Тело** keeps body weight, six measurements, water and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
+- **Тело** keeps body weight, six measurements, water, [steps from a phone](docs/steps.md) and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
 - Things to do can repeat on chosen weekdays, for example stretching on Tuesday and Thursday.
 - The 14-day view distinguishes missing data from zero.
 - Paste a list of things to do, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
@@ -79,6 +79,8 @@ npm run test:webkit
 `test:webkit` runs the same tests at iPhone size in the WebKit build that ships with Playwright. It uses a second local Worker over HTTPS, because WebKit drops the Secure session cookie on plain `http://localhost`. **Playwright WebKit is not Safari on an iPhone.** It shares Safari's engine, but it runs on Linux in CI. It does not check the iOS keyboard, zoom, camera, Home Screen app or file downloads. Those still need a check on a real iPhone.
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
+
+When upgrading an existing installation for steps, apply the additive `schema.sql` before rolling out the Worker. Existing shares do not include steps.
 
 ## Deploy a separate installation
 

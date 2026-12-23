@@ -1,5 +1,5 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
-export const TYPES = ['meals', 'workouts', 'sleep', 'weight']
+export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
 
 export class UserError extends Error {
@@ -151,6 +151,7 @@ export function goals(v) {
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
     water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
+    steps: number(v.steps, 200000, { optional: true, positive: true, integer: true }),
     week: week(v.week),
     // Days before this one were not planned yet, so they never count as missed.
     weekSince: v.weekSince == null ? null : dateKey(v.weekSince),

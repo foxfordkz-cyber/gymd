@@ -44,6 +44,7 @@ import Install from './Install'
 import { Lift } from './Lift'
 import Progress from './Progress'
 import Setup from './Setup'
+import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
@@ -560,6 +561,8 @@ function Dashboard({ session, exit }) {
     coach: 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
+    stepEdit: 'Шаги',
+    phone: 'Подключить телефон',
     access: 'Участники и доступ',
     account: user.name,
     password: 'Сменить пароль',
@@ -575,7 +578,12 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
-  const needs = { plan: [], gym: ['workouts'], food: ['meals'], body: ['weight', 'sleep', 'meals'] }
+  const needs = {
+    plan: [],
+    gym: ['workouts'],
+    food: ['meals'],
+    body: ['weight', 'sleep', 'meals', 'steps'],
+  }
   const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
   const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
   const workouts = list('workouts')
@@ -823,6 +831,9 @@ function Dashboard({ session, exit }) {
                     open={() => go('body')}
                   />
                 )}
+                {visible('steps') && (
+                  <StepsLine count={list('steps')[0]?.count} open={() => go('body')} />
+                )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
               {own && (
@@ -986,6 +997,18 @@ function Dashboard({ session, exit }) {
               : ''
           }
         >
+          {modal.kind === 'phone' && own && <Phone api={api} demo={me.demo} />}
+          {modal.kind === 'stepEdit' && own && (
+            <StepForm
+              date={date}
+              entry={list('steps')[0]}
+              api={api}
+              save={(entry) => {
+                store(entry)
+                close()
+              }}
+            />
+          )}
           {modal.kind === 'add' && own && (
             <AddMenu
               pick={{
