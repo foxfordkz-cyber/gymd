@@ -1,7 +1,7 @@
 // What to eat next: a plate in grams for what is left of the calories and the protein of the day.
 // Counted from the table of foods, without Claude, and different for every goal.
 import { count, nutrients, onPlate, reference } from './micro.js'
-import { mealOf, nameOf, ownFoods } from './plateFoods.js'
+import { mealOf, nameOf, ownFoods, pieceOf } from './plateFoods.js'
 
 // How the calories of a day are usually shared, and the largest sensible plate.
 const SHARE = { Завтрак: 0.25, Обед: 0.35, Ужин: 0.3, Перекус: 0.1 }
@@ -85,10 +85,13 @@ export function nextMeal(meal, meals) {
   return { kind, share: SHARE[kind] / all }
 }
 
-const range = ([, from, to, step]) => {
-  const list = []
-  for (let grams = from; grams <= to + 1e-9; grams += step || 1) list.push(Math.round(grams * 10) / 10)
-  return list
+// The portions to try. A banana is one or two, not 100 or 150 g.
+const range = ([, from, to, step], id) => {
+  const piece = pieceOf(id)?.[0]
+  const list = from ? [] : [0]
+  if (piece) for (let n = 1; n * piece <= to * 1.25; n++) list.push(Math.round(n * piece * 10) / 10)
+  else for (let grams = from || step; grams <= to; grams += step) list.push(grams)
+  return list.filter((grams) => !grams || grams >= from * 0.6)
 }
 
 export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
@@ -140,7 +143,7 @@ export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
       let best = null
       const walk = (at, grams, kcal, fed, odd) => {
         if (at < places.length) {
-          for (const g of range(places[at])) {
+          for (const g of range(places[at], ids[at])) {
             if (g && fatty && ids[at] === OIL[0]) continue
             const usual = places[at][4]
             walk(

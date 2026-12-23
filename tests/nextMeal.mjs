@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { count, nutrients, onPlate, reference } from '../src/micro.js'
 import { FULL, nextMeal, suggest } from '../src/nextMeal.js'
-import { mealOf } from '../src/plateFoods.js'
+import { mealOf, pieceOf, piecesOf } from '../src/plateFoods.js'
 
 const year = 2026
 // He builds muscle, she loses weight.
@@ -98,6 +98,19 @@ test('one plate does not cross an upper level by itself', () => {
           if (most) assert.ok(sum[n.of ?? n.key] <= most, `${idea.name}: ${n.name}`)
         }
       }
+})
+
+test('what is counted in pieces is offered in whole pieces', () => {
+  let pieces = 0
+  for (const goals of [he, she])
+    for (const [meal, meals] of days)
+      for (const idea of suggest({ meals, goals, meal, year }).ideas)
+        for (const item of idea.parts)
+          if (pieceOf(item.id)) {
+            pieces++
+            assert.ok(piecesOf(item), `${idea.name}: ${item.id} ${item.grams}`)
+          }
+  assert.ok(pieces > 20)
 })
 
 test('a full day or a day without a goal gets no plate', () => {
