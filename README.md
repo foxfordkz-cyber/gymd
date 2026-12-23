@@ -7,18 +7,28 @@ A Russian-language training and food diary for a small, invite-only group. Share
 Choose **Попробовать демо без входа** for an in-memory profile. Demo changes disappear on reload.
 
 <p>
-  <img src="docs/screens/day.png" width="260" alt="Day view on a phone with calories, macros and quick actions" />
-  <img src="docs/screens/sets.png" width="260" alt="Bench press log with a target, previous result and tick for every set" />
-  <img src="docs/screens/progress.png" width="260" alt="Strength progress for one exercise with a chart, best sets and records" />
+  <img src="docs/screens/day.png" width="260" alt="Day view on a phone: the muscles that rested longest, a barbell with one plate per training of the week and a training to repeat" />
+  <img src="docs/screens/sets.png" width="260" alt="Bench press with the plates for 62.5 kg on the bar, big weight and repetition buttons and the previous result of every set" />
+  <img src="docs/screens/technique.png" width="260" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
+</p>
+<p>
+  <img src="docs/screens/rest.png" width="260" alt="Full-screen rest timer with the next set" />
+  <img src="docs/screens/muscles.png" width="260" alt="Muscle map that shows which muscles are still resting" />
+  <img src="docs/screens/progress.png" width="260" alt="Weeks in a row, the strength chart of one exercise and personal records" />
 </p>
 
 ## A day in Gymd
 
+- The day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
+- The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
+- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 24 exercises have this, your own names work without it.
+- The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
 - Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
 - The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
-- Repeat the last workout from the exercise sheet. It lists the same exercises in the same order and marks the ones already done today. Nothing is saved until you tick a set.
-- Follow one exercise over the past year. **Динамика → Силовые** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, and marks records.
+- Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
+- A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
+- Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
 - Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
 - Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
 - Download all your own records as one JSON file from the profile menu.
@@ -74,4 +84,4 @@ See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers
 
 ## License
 
-Original code uses the MIT license. See [Manrope license](public/Manrope-OFL.txt) and [dependency notices](public/notices.txt).
+Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt) and [Sofia Sans](public/SofiaSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.

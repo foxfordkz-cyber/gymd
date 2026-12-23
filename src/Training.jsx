@@ -1,0 +1,370 @@
+import React, { useState } from 'react'
+import { Activity, ArrowRight, Check, ChevronRight, Dumbbell, Flag, Plus, X } from 'lucide-react'
+import Body from './Body'
+import Figure from './Figure'
+import { display, label } from './Lift'
+import { byId, catalog, findExercise, groupOf, groups, programs } from './catalog'
+import { fmt, num } from './day'
+import { joinNames, plural, recovery, trainedGroups } from './gym'
+import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
+
+const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
+const Thumb = ({ item }) => (
+  <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
+)
+
+// Exercises of one day: what is written down and what is still planned.
+export function Session({ entries, own, edit, queue = [], start, add, finish, drop, offer, repeat }) {
+  const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
+  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
+  const next = open?.name ?? left[0]
+  const started = entries.some((e) => strengthSummary(e.setsData).completed || !e.setsData)
+  if (own && offer && !entries.length && !left.length)
+    return (
+      <section className="card offer">
+        <small>Тренировка от {fmt(offer.date)}</small>
+        <h2>{offer.names.join(', ')}</h2>
+        <span className="strip">
+          {offer.names
+            .map(findExercise)
+            .filter(Boolean)
+            .slice(0, 5)
+            .map((item) => (
+              <Figure key={item.id} item={item} still />
+            ))}
+        </span>
+        <div className="session-keys">
+          <button className="primary" onClick={() => repeat(offer.names)}>
+            Повторить тренировку
+            <ArrowRight />
+          </button>
+          <button className="secondary" onClick={add}>
+            Выбрать другое
+          </button>
+        </div>
+      </section>
+    )
+  return (
+    <section className="card session">
+      {!entries.length && !left.length && (
+        <p className="empty">
+          {own ? 'Выбери упражнение и отмечай каждый подход.' : 'Записей за этот день нет.'}
+        </p>
+      )}
+      {entries.map((e) => {
+        const summary = strengthSummary(e.setsData)
+        const text = e.setsData
+          ? []
+          : [
+              e.sets && e.sets + ' подх.',
+              e.reps && e.reps + ' повт.',
+              e.kg != null && display(e.kg) + ' кг',
+            ]
+        const all = e.setsData && summary.completed === e.setsData.length
+        const Wrapper = own ? 'button' : 'div'
+        return (
+          <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
+            <Thumb item={findExercise(e.name)} />
+            <span>
+              <b>{e.name}</b>
+              <small>
+                {[...text, e.minutes && num(e.minutes) + ' мин', e.note].filter(Boolean).join(' · ')}
+              </small>
+              {e.setsData && (
+                <span className="set-tags">
+                  {e.setsData.map((s, i) => (
+                    <span className={s.done ? 'finished' : ''} key={i}>
+                      {s.done ? label(s) : 'подход ' + (i + 1)}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </span>
+            {all ? <Check className="all-done" /> : own && <ChevronRight />}
+          </Wrapper>
+        )
+      })}
+      {own &&
+        left.map((name) => (
+          <div key={name} className="session-line planned">
+            <button className="go" onClick={() => start(name)}>
+              <Thumb item={findExercise(name)} />
+              <span>
+                <b>{name}</b>
+              </span>
+            </button>
+            <button
+              className="icon"
+              aria-label={'Убрать из тренировки · ' + name}
+              onClick={() => drop(name)}
+            >
+              <X />
+            </button>
+          </div>
+        ))}
+      {own && (
+        <div className="session-keys">
+          {next && (
+            <button className="primary" onClick={() => (open ? edit(open) : start(next))}>
+              {started ? 'Продолжить' : 'Начать'}
+              <small>{next}</small>
+              <ArrowRight />
+            </button>
+          )}
+          <button className={next ? 'secondary' : 'primary'} onClick={add}>
+            <Plus />
+            {entries.length || left.length ? 'Упражнение' : 'Начать тренировку'}
+          </button>
+          {started && (
+            <button className="secondary" onClick={finish}>
+              <Flag />
+              Итог
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+const state = (ago, level) =>
+  level === 2
+    ? 'работали недавно'
+    : level === 1
+      ? 'ещё восстанавливаются'
+      : ago == null
+        ? ''
+        : 'отдохнули'
+
+export function Muscles({ items, date, chosen, choose }) {
+  const map = recovery(items, date)
+  const about = (id) => {
+    const parts = groups[id][1].map((m) => map[m]).filter(Boolean)
+    const known = parts.filter((p) => p.ago !== null)
+    return {
+      ago: known.length ? Math.min(...known.map((p) => p.ago)) : null,
+      level: Math.max(0, ...parts.map((p) => p.level)),
+    }
+  }
+  const picked = chosen && about(chosen)
+  return (
+    <section className="card muscles">
+      <Body
+        label="Карта мышц: красным показано, что ещё отдыхает"
+        chosen={chosen}
+        pick={(id) => choose(id === chosen ? null : id)}
+        tone={(m) => ['', 'help', 'main'][map[m]?.level ?? 0]}
+      />
+      <div className="legend">
+        <span>
+          <i className="main" />
+          сегодня или вчера
+        </span>
+        <span>
+          <i className="help" />
+          2–3 дня назад
+        </span>
+        <span>
+          <i />
+          отдохнули
+        </span>
+      </div>
+      <p className="muscle-note" aria-live="polite">
+        {picked ? (
+          <>
+            <b>{groups[chosen][0]}</b>
+            {picked.ago === null
+              ? 'Прямых упражнений ещё не было'
+              : (picked.ago === 0
+                  ? 'Тренировка сегодня'
+                  : picked.ago === 1
+                    ? 'Тренировка вчера'
+                    : days(picked.ago) + ' назад') +
+                ', ' +
+                state(picked.ago, picked.level)}
+          </>
+        ) : (
+          'Нажми на мышцу, чтобы увидеть упражнения для неё.'
+        )}
+      </p>
+    </section>
+  )
+}
+
+export function Again({ items, date, repeat, start }) {
+  const last = lastWorkout(items, date)
+  if (!last) return null
+  return (
+    <section className="card again">
+      <div className="card-head">
+        <h2>Как в прошлый раз</h2>
+        <small>{fmt(last.date)}</small>
+      </div>
+      {last.names.map((name) => {
+        const done = strengthSummary(
+          items.find((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, name))
+            ?.setsData,
+        ).completed
+        const { prior } = targets(items, date, name, 1)[0]
+        return (
+          <button key={name} className="line" onClick={() => start(name)}>
+            <Thumb item={findExercise(name)} />
+            <span>
+              <b>{name}</b>
+              <small>
+                {done ? `Сегодня · ${done} подх.` : prior && 'Первый подход ' + label(prior)}
+              </small>
+            </span>
+            {done ? <Check className="all-done" /> : <ChevronRight />}
+          </button>
+        )
+      })}
+      {repeat && (
+        <button className="secondary full" onClick={() => repeat(last.names)}>
+          Повторить всю тренировку
+        </button>
+      )}
+    </section>
+  )
+}
+
+export function Programs({ choose }) {
+  return (
+    <section className="programs">
+      <h2>Готовые наборы</h2>
+      <div>
+        {programs.map((p) => (
+          <button key={p.name} className="card program" onClick={() => choose(p.names)}>
+            <b>{p.name}</b>
+            <small>{p.note}</small>
+            <span className="strip">
+              {p.list.map((id) => (
+                <Figure key={id} item={byId(id)} still />
+              ))}
+            </span>
+            <small>
+              {p.list.length} {plural(p.list.length, 'упражнение', 'упражнения', 'упражнений')}
+            </small>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е')
+
+// Every exercise with its technique. Own names from the diary come first.
+export function Library({ items, date, start, teach, group, choose, skip = [] }) {
+  const [text, change] = useState('')
+  const known = strengthNames(items.filter((e) => e.date <= date))
+  const names = [
+    ...known,
+    ...catalog.map((x) => x.name).filter((n) => !known.some((k) => sameExercise(k, n))),
+  ].filter((n) => text || !skip.some((x) => sameExercise(x, n)))
+  const shown = names.filter((n) => {
+    if (text) return plain(n).includes(plain(text))
+    return !group || findExercise(n)?.main.some((m) => groupOf(m) === group)
+  })
+  return (
+    <section className="library">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (text.trim()) start(text.trim())
+        }}
+      >
+        <label>
+          Упражнения
+          <input
+            maxLength={120}
+            placeholder="Найти или ввести своё"
+            enterKeyHint="go"
+            autoComplete="off"
+            value={text}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        {text.trim() && !names.some((n) => sameExercise(n, text)) && (
+          <button className="primary full">
+            <Plus />
+            Добавить «{text.trim()}»
+          </button>
+        )}
+      </form>
+      {!text && (
+        <div className="chips" role="group" aria-label="Группа мышц">
+          {Object.entries(groups).map(([id, [name]]) => (
+            <button
+              key={id}
+              aria-pressed={group === id}
+              onClick={() => choose(group === id ? null : id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="card exercise-list">
+        {!shown.length && <p className="empty">Такого упражнения нет в списке. Можно добавить своё.</p>}
+        {shown.map((name) => {
+          const item = findExercise(name)
+          const prior = targets(items, date, name, 1)[0].prior
+          return (
+            <div key={name} className="line">
+              {item ? (
+                <button
+                  className="thumb-key"
+                  aria-label={'Техника · ' + name}
+                  onClick={() => teach(item, name)}
+                >
+                  <Thumb item={item} />
+                </button>
+              ) : (
+                <Thumb />
+              )}
+              <button className="go" onClick={() => start(name)}>
+                <span>
+                  <b>{name}</b>
+                  <small>
+                    {prior
+                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior)
+                      : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+export function LiftPicker({ items, date, start, other, teach }) {
+  const [group, choose] = useState(null)
+  return (
+    <div className="lift-picker">
+      <Again items={items} date={date} start={start} />
+      <button className="card line other" onClick={other}>
+        <span className="thumb">
+          <Activity />
+        </span>
+        <span>
+          <b>Кардио или запись по времени</b>
+        </span>
+        <ChevronRight />
+      </button>
+      <Library
+        items={items}
+        date={date}
+        start={start}
+        teach={teach}
+        group={group}
+        choose={choose}
+        skip={lastWorkout(items, date)?.names}
+      />
+    </div>
+  )
+}

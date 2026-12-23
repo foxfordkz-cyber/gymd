@@ -64,6 +64,8 @@ export function goals(v) {
     ...macros(v, true),
     sleep: number(v.sleep, 24, { optional: true, positive: true }),
     weight: number(v.weight, 1000, { optional: true, positive: true }),
+    // Trainings a week.
+    perWeek: number(v.perWeek, 7, { optional: true, positive: true, integer: true }),
     goal: text(v.goal, 500, false),
   }
 }

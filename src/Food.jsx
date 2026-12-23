@@ -1,0 +1,98 @@
+import React from 'react'
+import { ArrowRight, Pencil, Target } from 'lucide-react'
+import { labels, macros, num, total } from './day'
+
+const share = (n, target) => (target ? Math.min(1, n / target) : 0)
+
+export function Summary({ meals, goals, edit }) {
+  const kcal = total(meals, 'kcal')
+  const left = Math.round(goals.kcal - kcal)
+  return (
+    <section className="card summary">
+      <div className="card-head">
+        <h2>Питание за день</h2>
+        {edit && (
+          <button className="text-btn" onClick={edit}>
+            <Target />
+            Цели
+          </button>
+        )}
+      </div>
+      <div className="energy">
+        <b>{num(Math.round(kcal))}</b>
+        <span>
+          {goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал
+          {goals.kcal > 0 && (
+            <small>{left < 0 ? 'Сверх цели ' + num(-left) : 'Осталось ' + num(left)}</small>
+          )}
+        </span>
+      </div>
+      {goals.kcal > 0 && (
+        <div className="meter wide">
+          <i style={{ transform: `scaleX(${share(kcal, goals.kcal)})` }} />
+        </div>
+      )}
+      <div className="macro-line">
+        {Object.entries(macros).map(([k, name]) => {
+          const v = total(meals, k)
+          return (
+            <div key={k}>
+              <small>{name}</small>
+              <strong>
+                {num(v)}
+                <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
+              </strong>
+              {goals[k] > 0 && (
+                <div className="meter">
+                  <i style={{ transform: `scaleX(${share(v, goals[k])})` }} />
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {edit && !goals.kcal && (
+        <button onClick={edit} className="text-btn">
+          Задать дневную цель <ArrowRight />
+        </button>
+      )}
+    </section>
+  )
+}
+
+export function Meals({ entries, own, edit }) {
+  return (
+    <section className="card meals">
+      <div className="card-head">
+        <h2>{labels.meals}</h2>
+      </div>
+      {!entries.length && (
+        <p className="empty">
+          {own ? 'Добавь блюдо и укажи размер порции.' : 'Нет записей за этот день.'}
+        </p>
+      )}
+      {entries.map((e) => (
+        <div key={e.id} className="record">
+          <div>
+            <b>{e.name}</b>
+            <small>
+              {[
+                e.meal,
+                e.grams && num(e.grams) + ' г',
+                'Б ' + num(e.protein) + ' · Ж ' + num(e.fat) + ' · У ' + num(e.carbs),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          </div>
+          <span>{num(Math.round(e.kcal))} ккал</span>
+          {own && (
+            <button className="icon" aria-label={'Изменить ' + e.name} onClick={() => edit('meals', e)}>
+              <Pencil />
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}

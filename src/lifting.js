@@ -1,7 +1,26 @@
-export const exercise = (name) =>
-  typeof name === 'string'
-    ? name.normalize('NFC').toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ')
-    : ''
+// Screens ask the same questions about the same list of entries many times while they draw. The
+// answer is kept as long as the list itself. Lists are replaced on a change, never edited.
+export function remembered(ask) {
+  const known = new WeakMap()
+  return (items, ...rest) => {
+    if (!known.has(items)) known.set(items, new Map())
+    const answers = known.get(items)
+    const key = JSON.stringify(rest)
+    if (!answers.has(key)) answers.set(key, ask(items, ...rest))
+    return answers.get(key)
+  }
+}
+
+const plainNames = new Map()
+export function exercise(name) {
+  if (typeof name !== 'string') return ''
+  if (!plainNames.has(name)) {
+    if (plainNames.size > 2000) plainNames.clear()
+    const plain = name.normalize('NFC').toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ')
+    plainNames.set(name, plain)
+  }
+  return plainNames.get(name)
+}
 
 function completed(set) {
   return (
@@ -46,7 +65,7 @@ function sameCompleteSessions(a, b) {
   return true
 }
 
-export function targets(items, date, name, count = 3) {
+export const targets = remembered((items, date, name, count = 3) => {
   const key = exercise(name)
   const history = items
     .filter((row) => row.type === 'workouts' && row.date < date && key && exercise(row.name) === key)
@@ -66,7 +85,7 @@ export function targets(items, date, name, count = 3) {
       reason: addRep ? 'Если было легко' : 'Повторить прошлый подход',
     }
   })
-}
+})
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
 
@@ -88,20 +107,20 @@ function uniqueNames(rows) {
 const newestFirst = (a, b) => b.date.localeCompare(a.date)
 
 // Exercises with at least one completed set, most recent first.
-export function strengthNames(items) {
+export const strengthNames = remembered((items) => {
   return uniqueNames(
     items.filter((row) => row.type === 'workouts' && completedSets(row).length).sort(newestFirst),
   )
-}
+})
 
 // The last earlier day with strength work, exercises in the order they were logged.
-export function lastWorkout(items, date) {
+export const lastWorkout = remembered((items, date) => {
   const rows = items.filter(
     (row) => row.type === 'workouts' && row.date < date && completedSets(row).length,
   )
   const day = rows.reduce((latest, row) => (row.date > latest ? row.date : latest), '')
   return day ? { date: day, names: uniqueNames(rows.filter((row) => row.date === day)) } : null
-}
+})
 
 // Epley estimate. A single repetition is its own maximum. The formula overrates long sets,
 // so repetitions above 12 add nothing.
@@ -109,7 +128,7 @@ export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min
 
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.
-export function strengthProgress(items, name) {
+export const strengthProgress = remembered((items, name) => {
   const byDate = new Map()
   for (const row of items) {
     if (row.type !== 'workouts' || !sameExercise(row.name, name)) continue
@@ -135,4 +154,4 @@ export function strengthProgress(items, name) {
       return { date, best: { kg, reps }, value, volume, sets: sets.length, record: improved }
     })
   return { loaded, sessions, unloaded: all.length - scored.length }
-}
+})

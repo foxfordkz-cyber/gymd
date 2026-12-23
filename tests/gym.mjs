@@ -4,6 +4,7 @@ import { catalog, findExercise, groupOf, programs } from '../src/catalog.js'
 import {
   daySummary,
   joinNames,
+  nextWorkout,
   mostRested,
   newRecord,
   plates,
@@ -196,6 +197,25 @@ test('a record needs something to beat and is announced once', () => {
     ),
   )
   assert.equal(newRecord([], '2026-12-23', 'Жим лёжа', [{ kg: 100, reps: 1, done: true }], 0), null)
+})
+
+test('the day offers the training of the muscles that rested longest', () => {
+  const items = [
+    lift('2026-12-14', 'Приседания', [80, 8]),
+    lift('2026-12-19', 'Приседания', [82.5, 8]),
+    lift('2026-12-19', 'Скручивания', [0, 20]),
+    lift('2026-12-21', 'Жим лёжа', [80, 8]),
+  ]
+  assert.deepEqual(nextWorkout(items, '2026-12-23'), {
+    date: '2026-12-19',
+    names: ['Приседания', 'Скручивания'],
+  })
+  // Nothing has rested for two days yet, or the exercise is unknown: the latest training it is.
+  assert.equal(nextWorkout(items.slice(3), '2026-12-22').date, '2026-12-21')
+  assert.deepEqual(nextWorkout([lift('2026-12-01', 'Моё упражнение', [10, 8])], '2026-12-23').names, [
+    'Моё упражнение',
+  ])
+  assert.equal(nextWorkout([], '2026-12-23'), null)
 })
 
 test('the wall of records keeps the best day of each exercise', () => {

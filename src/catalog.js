@@ -323,11 +323,7 @@ export const catalog = [
     help: [],
     load: 'machine',
     tempo: 'Вверх 1 секунда, вниз 2',
-    cues: [
-      'Колено стоит напротив оси тренажёра',
-      'Вверху задержись на секунду',
-      'Опускай вес медленно',
-    ],
+    cues: ['Колено стоит напротив оси тренажёра', 'Вверху задержись на секунду', 'Опускай вес медленно'],
   },
   {
     id: 'calf',
@@ -337,11 +333,7 @@ export const catalog = [
     help: [],
     load: 'machine',
     tempo: 'Вверх 1 секунда, вниз 2',
-    cues: [
-      'Поднимайся как можно выше',
-      'Внизу опускай пятку ниже ступеньки',
-      'Колени почти прямые',
-    ],
+    cues: ['Поднимайся как можно выше', 'Внизу опускай пятку ниже ступеньки', 'Колени почти прямые'],
   },
   {
     id: 'crunch',
@@ -374,20 +366,35 @@ export const catalog = [
 ].map((item) => ({ ...item, video: videos[item.id] ?? null }))
 
 // Finds the technique and muscles for a name the person typed. Unknown names simply have none.
+const found = new Map()
 export function findExercise(name) {
   const key = exercise(name)
   if (!key) return null
-  return (
-    catalog.find((item) => exercise(item.name) === key) ??
-    catalog.find((item) => item.match.test(key)) ??
-    null
-  )
+  if (!found.has(key)) {
+    if (found.size > 2000) found.clear()
+    const item =
+      catalog.find((item) => exercise(item.name) === key) ?? catalog.find((item) => item.match.test(key))
+    found.set(key, item ?? null)
+  }
+  return found.get(key)
 }
 
 export const byId = (id) => catalog.find((item) => item.id === id)
 
 export const programs = [
-  { name: 'Всё тело', note: 'Если ходишь 2–3 раза в неделю', list: ['squat', 'bench', 'cablerow', 'dbpress', 'plank'] },
-  { name: 'Верх', note: 'Грудь, спина, плечи, руки', list: ['bench', 'pulldown', 'dbpress', 'row', 'curl', 'pushdown'] },
-  { name: 'Низ', note: 'Ноги, ягодицы, пресс', list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'] },
+  {
+    name: 'Всё тело',
+    note: 'Если ходишь 2–3 раза в неделю',
+    list: ['squat', 'bench', 'cablerow', 'dbpress', 'plank'],
+  },
+  {
+    name: 'Верх',
+    note: 'Грудь, спина, плечи, руки',
+    list: ['bench', 'pulldown', 'dbpress', 'row', 'curl', 'pushdown'],
+  },
+  {
+    name: 'Низ',
+    note: 'Ноги, ягодицы, пресс',
+    list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'],
+  },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))

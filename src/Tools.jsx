@@ -1,9 +1,21 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus, KeyRound } from 'lucide-react'
+import {
+  X,
+  Copy,
+  UserPlus,
+  ArrowRight,
+  ArrowLeftRight,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  KeyRound,
+} from 'lucide-react'
 import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
+import { trainingDays } from './gym'
 import { number } from './nutrition'
 
-export function Modal({ title, close, children }) {
+// `full` takes the whole phone screen, the rest rise from the bottom edge.
+export function Modal({ title, above, full, close, children }) {
   const ref = useRef(null)
   // Closing before React removes the dialog lets the browser return focus to the opening button.
   useLayoutEffect(() => {
@@ -14,6 +26,7 @@ export function Modal({ title, close, children }) {
   return (
     <dialog
       ref={ref}
+      className={full ? 'full' : ''}
       aria-labelledby="heading"
       onCancel={(e) => {
         e.preventDefault()
@@ -24,8 +37,11 @@ export function Modal({ title, close, children }) {
       }}
     >
       <div className="inner">
-        <div className="row modal-heading">
-          <h2 id="heading">{title}</h2>
+        <div className="modal-heading">
+          <div>
+            {above && <small>{above}</small>}
+            <h2 id="heading">{title}</h2>
+          </div>
           <button className="icon" aria-label="Закрыть" onClick={close}>
             <X />
           </button>
@@ -37,23 +53,20 @@ export function Modal({ title, close, children }) {
 }
 export function Calendar({ date, items, pick }) {
   const [start, setStart] = useState(month(date))
+  const trained = trainingDays(items)
   return (
     <>
-      <div className="row">
+      <div className="month-head">
         <button
           aria-label="Предыдущий месяц"
-          className="secondary"
+          className="icon"
           onClick={() => setStart(month(start, -1))}
         >
-          ←
+          <ChevronLeft />
         </button>
         <b>{fmt(start, { month: 'long', year: 'numeric' })}</b>
-        <button
-          aria-label="Следующий месяц"
-          className="secondary"
-          onClick={() => setStart(month(start, 1))}
-        >
-          →
+        <button aria-label="Следующий месяц" className="icon" onClick={() => setStart(month(start, 1))}>
+          <ChevronRight />
         </button>
       </div>
       <div className="month">
@@ -66,11 +79,13 @@ export function Calendar({ date, items, pick }) {
             aria-pressed={date === d}
             key={d}
             className={
-              (month(d) === start ? '' : 'off ') + (items.some((e) => e.date === d) ? 'dot' : '')
+              (month(d) === start ? '' : 'off ') +
+              (trained.has(d) ? 'trained' : items.some((e) => e.date === d) ? 'dot' : '')
             }
             onClick={() => pick(d)}
           >
             {local(d).getDate()}
+            <i />
           </button>
         ))}
       </div>
@@ -90,6 +105,7 @@ export function Goals({ goals, save }) {
     const data = Object.fromEntries(new FormData(e.target))
     try {
       for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
+      data.perWeek = Number(data.perWeek)
       await save(data)
     } catch (ex) {
       err(ex.message)
@@ -107,7 +123,15 @@ export function Goals({ goals, save }) {
           placeholder="Например, ходить в зал трижды в неделю"
         />
       </label>
-      <p>Укажи свои ориентиры. Необязательные поля можно оставить пустыми.</p>
+      <label>
+        Тренировок в неделю
+        <select name="perWeek" defaultValue={goals.perWeek ?? 3}>
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <p>Остальные поля можно оставить пустыми.</p>
       <div className="two">
         {Object.entries(fields).map(([k, name]) => (
           <label key={k}>

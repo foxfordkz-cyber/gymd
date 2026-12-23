@@ -1,0 +1,151 @@
+import React, { useState } from 'react'
+import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
+import { Barbell, Mark } from './Barbell'
+import { ErrorMsg } from './Tools'
+import { request, sandbox } from './api'
+
+export const Logo = () => (
+  <div className="logo">
+    <Mark />
+    gymd
+  </div>
+)
+
+// A link like /#invite=code opens registration with the code filled in.
+// Browsers do not send the part after # to any server.
+const invited = /^#invite=([\w-]{16,256})$/.exec(location.hash)?.[1]
+if (invited) history.replaceState(null, '', location.pathname + location.search)
+
+export default function Auth({ enter, warning }) {
+  const [mode, setMode] = useState(invited ? 'register' : 'login'),
+    [error, err] = useState(warning),
+    [notice, tell] = useState(''),
+    [busy, set] = useState(false)
+  const register = mode === 'register',
+    reset = mode === 'reset'
+  function change(next) {
+    setMode(next)
+    err('')
+    tell('')
+  }
+  async function submit(e) {
+    e.preventDefault()
+    set(true)
+    err('')
+    tell('')
+    try {
+      const me = await request(mode, Object.fromEntries(new FormData(e.target)))
+      if (reset) {
+        change('login')
+        tell('Пароль обновлён. Войди с новым паролем.')
+        set(false)
+        return
+      }
+      enter({ me, api: request })
+    } catch (e) {
+      err(e.message)
+      set(false)
+    }
+  }
+  return (
+    <main className="auth">
+      <section className="poster">
+        <Logo />
+        <h1>
+          Дневник <br />
+          тренировок
+        </h1>
+        <Barbell kg={142.5} bar={20} />
+      </section>
+      <section className="auth-side">
+        <div className="sign">
+          <h2>{register ? 'Новый дневник' : reset ? 'Новый пароль' : 'С возвращением'}</h2>
+          <p>
+            {register
+              ? 'Введи личный код, чтобы создать профиль.'
+              : reset
+                ? 'Код для сброса создаёт администратор. Он действует одни сутки.'
+                : 'Записывай подходы, питание, сон и вес.'}
+          </p>
+          <div className="tabs">
+            {[
+              ['login', 'Войти'],
+              ['register', 'По приглашению'],
+            ].map(([m, name]) => (
+              <button key={m} aria-pressed={mode === m} disabled={busy} onClick={() => change(m)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          <form className="stack" onSubmit={submit} key={mode}>
+            {(register || reset) && (
+              <label>
+                {reset ? 'Код для сброса' : 'Код приглашения'}
+                <input
+                  name={reset ? 'code' : 'invite'}
+                  defaultValue={register ? invited : undefined}
+                  required
+                  autoComplete="off"
+                  maxLength="256"
+                  placeholder="Вставь одноразовый код"
+                />
+              </label>
+            )}
+            {register && (
+              <label>
+                Имя
+                <input name="name" maxLength="48" placeholder="Как тебя называть?" />
+              </label>
+            )}
+            <label>
+              Логин
+              <input
+                name="username"
+                required
+                autoComplete="username"
+                placeholder={register ? 'Латинские буквы, цифры, . _ -' : 'Твой логин'}
+                autoCapitalize="none"
+                minLength="3"
+                maxLength="32"
+              />
+            </label>
+            <label>
+              {reset ? 'Новый пароль' : 'Пароль'}
+              <input
+                type="password"
+                name="password"
+                required
+                minLength="10"
+                maxLength="128"
+                placeholder={register || reset ? 'Не меньше 10 символов' : 'Введи пароль'}
+                autoComplete={register || reset ? 'new-password' : 'current-password'}
+              />
+            </label>
+            {register && (
+              <p className="small">
+                Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
+                цели остаются личными. Если забудешь пароль, администратор создаст код для сброса.
+              </p>
+            )}
+            <ErrorMsg value={error} />
+            {notice && <p role="status">{notice}</p>}
+            <button className="primary" disabled={busy}>
+              {busy ? 'Подождите…' : register ? 'Создать дневник' : reset ? 'Сохранить пароль' : 'Войти'}
+              <ArrowRight />
+            </button>
+          </form>
+          {mode === 'login' && (
+            <button className="text-btn" disabled={busy} onClick={() => change('reset')}>
+              <KeyRound />
+              Есть код для сброса пароля
+            </button>
+          )}
+          <button className="secondary" disabled={busy} onClick={() => enter(sandbox())}>
+            <BookOpen />
+            Попробовать демо без входа
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}

@@ -39,7 +39,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
 | PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
-| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
+| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,perWeek,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
 | GET export | `{app,exportedAt,profile,goals,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
 | POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
 

@@ -1,0 +1,1220 @@
+/* Barbell */
+.barbell {
+  width: 100%;
+  height: auto;
+}
+.barbell text,
+.week-bar text {
+  font-family: var(--plate);
+  font-weight: 800;
+}
+.ghost {
+  fill: none;
+  stroke: #858b94;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.collar {
+  transition: transform 0.45s var(--ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plate {
+    animation: load 0.5s var(--ease) backwards;
+    animation-delay: calc(var(--order) * 70ms);
+  }
+  @keyframes load {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from));
+    }
+  }
+}
+
+/* Moving figure */
+.figure {
+  width: 100%;
+  height: 100%;
+}
+.figure-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 100%;
+}
+.f-body {
+  fill: #2a2c31;
+  stroke: var(--stage, #fff);
+  stroke-width: 0.012;
+}
+.f-far {
+  fill: #6b7078;
+}
+.f-main {
+  fill: var(--red);
+}
+.f-help {
+  fill: var(--pale);
+}
+.f-plate {
+  fill: #163c80;
+}
+.f-rim {
+  fill: var(--blue);
+}
+.f-steel {
+  fill: #d5d8dc;
+}
+.f-frame {
+  fill: #a9afb8;
+}
+.f-pad {
+  fill: #8a909a;
+}
+.f-cable {
+  fill: #6b7078;
+}
+
+/* Muscle map */
+.body-map {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.body-map svg {
+  width: auto;
+  height: 100%;
+  min-width: 0;
+}
+.body-map g {
+  fill: var(--muscle);
+  transition:
+    fill 0.5s var(--ease),
+    opacity 0.2s;
+}
+.body-map .hair {
+  fill: #3b3e44;
+}
+.body-map .help {
+  fill: var(--pale);
+}
+.body-map .main {
+  fill: var(--red);
+}
+.body-map .can {
+  cursor: pointer;
+}
+.body-map .chosen {
+  stroke: var(--ink);
+  stroke-width: 7;
+}
+.muscles .body-map {
+  height: min(420px, 100vw);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--muscle);
+}
+.legend .main {
+  background: var(--red);
+}
+.legend .help {
+  background: var(--pale);
+}
+.muscle-note {
+  min-height: 48px;
+  margin-top: 12px;
+  text-align: center;
+  color: var(--mute);
+}
+.muscle-note b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Lists of exercises */
+.thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--soft);
+  --stage: var(--soft);
+}
+.line,
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.card.line {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 16px;
+}
+:is(.session, .exercise-list) > :first-child,
+.card-head + .line {
+  border-top: 0;
+}
+:is(.line, .session-line) > span:not(.thumb),
+.go > span:not(.thumb) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.line, .session-line) small {
+  display: block;
+}
+:is(.line, .session-line, .go) > .lucide {
+  color: var(--mute);
+}
+:is(.line, .session-line) > .all-done {
+  color: var(--red);
+  stroke-width: 2.5;
+}
+.go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.thumb-key {
+  min-height: 56px;
+  flex: none;
+}
+.session,
+.again,
+.exercise-list {
+  padding-block: 8px 16px;
+}
+.again .card-head {
+  padding-top: 8px;
+}
+.exercise-list {
+  padding-bottom: 8px;
+}
+.set-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #767b84;
+}
+.set-tags .finished {
+  color: var(--ink);
+}
+.planned .thumb {
+  opacity: 0.6;
+}
+.planned .icon {
+  margin-right: -12px;
+  color: var(--mute);
+}
+.session-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.session-keys button {
+  flex: 1;
+}
+.session-keys .primary {
+  flex: 1 1 100%;
+}
+.session-keys .primary small {
+  flex: 1;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.offer small {
+  display: block;
+}
+.offer h2 {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.offer .strip {
+  height: 72px;
+}
+.programs h2 {
+  margin: 24px 0 12px;
+}
+.programs > div {
+  display: grid;
+  gap: 12px;
+}
+.program b {
+  display: block;
+  font: 800 32px/32px var(--plate);
+}
+.program small {
+  display: block;
+}
+.strip {
+  display: flex;
+  gap: 4px;
+  height: 56px;
+  margin: 12px 0 8px;
+}
+.strip .figure {
+  flex: 1;
+  min-width: 0;
+}
+.library {
+  margin-top: 24px;
+}
+.library form {
+  display: grid;
+  gap: 12px;
+}
+.library label {
+  font-size: 18px;
+  font-weight: 600;
+}
+.library input {
+  border-color: transparent;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  margin: 12px -20px;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chips button {
+  flex: none;
+  padding: 0 16px;
+  background: var(--card);
+}
+.chips [aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.lift-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.lift-picker .library {
+  margin-top: 8px;
+}
+
+/* One exercise */
+.lift {
+  --stage: var(--floor);
+}
+.lift > .barbell {
+  width: calc(100% + 40px);
+  margin: -20px -20px -12px;
+  pointer-events: none;
+}
+.lift-figure {
+  height: min(236px, 30dvh);
+}
+.lesson {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px auto;
+  padding: 0 16px;
+  background: var(--card);
+  font-weight: 500;
+  --stage: var(--card);
+}
+.lesson .figure {
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+}
+.dial {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+}
+.dial > button:not(.dial-kg) {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.dial-kg {
+  text-align: center;
+}
+.dial-kg strong {
+  display: block;
+  font: 800 116px/92px var(--plate);
+}
+.dial.reps {
+  margin: 12px 0 16px;
+}
+.dial.reps > button {
+  height: 48px;
+}
+.dial.reps span {
+  text-align: center;
+}
+.dial.reps strong {
+  margin-right: 2px;
+  font: 800 40px/40px var(--plate);
+  vertical-align: -3px;
+}
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-weight: 500;
+}
+.side span {
+  flex: 1;
+}
+.side select {
+  width: 136px;
+  min-height: 44px;
+  padding: 8px 32px 8px 12px;
+  border-color: transparent;
+  background-position: right 8px center;
+}
+.sets {
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.lift-grid {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 76px 60px 44px;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  border-top: 1px solid var(--line);
+}
+.lift-grid.lift-legend {
+  min-height: 32px;
+  border: 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.lift-legend span {
+  white-space: nowrap;
+}
+.lift-legend span:nth-child(n + 3) {
+  text-align: center;
+}
+.lift-grid > b {
+  font-weight: 600;
+}
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  color: var(--mute);
+}
+.hint .lucide {
+  width: 16px;
+  color: var(--ink);
+}
+.hint em,
+.strength-list em {
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--yellow);
+  font-size: 13px;
+  line-height: 20px;
+  font-style: normal;
+  font-weight: 500;
+}
+.lift-grid input {
+  min-height: 44px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: var(--soft);
+  font: 700 24px/28px var(--plate);
+  text-align: center;
+}
+.lift-grid input::placeholder {
+  color: #7a7f88;
+}
+.next-set input {
+  border-color: var(--ink);
+}
+.logged input {
+  background: none;
+}
+.tick {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  background: var(--soft);
+  color: #9aa0a9;
+}
+.tick .lucide {
+  stroke-width: 2.5;
+}
+.tick[aria-pressed='true'] {
+  color: #fff;
+  background: var(--red);
+}
+.lift-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.lift-tools button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lift-tools button:disabled {
+  color: #8b9098;
+}
+.lift-tools .lucide {
+  width: 16px;
+}
+.lift-tools small {
+  margin-left: auto;
+}
+.lift-note {
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.fold {
+  margin-bottom: 8px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+.fold summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 4px 0 auto;
+  border: solid var(--mute);
+  border-width: 0 1.75px 1.75px 0;
+  rotate: 45deg;
+}
+.fold[open] summary::after {
+  margin-top: 4px;
+  rotate: 225deg;
+}
+.fold .danger {
+  width: 100%;
+  margin: 8px 0 16px;
+}
+.fold textarea {
+  margin-bottom: 16px;
+}
+.warmup {
+  padding-bottom: 8px;
+}
+.warmup li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.warmup b {
+  font: 700 24px/24px var(--plate);
+}
+.lift-save {
+  position: sticky;
+  bottom: calc(-1 * max(20px, env(safe-area-inset-bottom)));
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 8px -20px 0;
+  padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--floor);
+}
+.lift-save .done {
+  min-height: 60px;
+  font-size: 18px;
+}
+.lift .secondary {
+  background: var(--card);
+}
+.onward {
+  width: 100%;
+}
+.onward small {
+  display: block;
+}
+
+/* Screens over a set: rest, record, technique */
+.rest-screen,
+.record-screen,
+.lesson-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: max(8px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+.rest-screen {
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  background: var(--deep);
+  overflow: hidden auto;
+}
+.rest-screen .level {
+  position: absolute;
+  inset: 0;
+  background: var(--blue);
+  transform-origin: bottom;
+  transition: transform 0.25s linear;
+}
+.rest-screen > :not(.level) {
+  position: relative;
+}
+.rest-screen :focus-visible,
+.rest-bar :focus-visible {
+  outline-color: #fff;
+}
+.rest-fold {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  font-weight: 500;
+}
+.rest-clock {
+  margin: auto 0;
+  text-align: center;
+  font-size: 18px;
+}
+.rest-clock strong {
+  display: block;
+  font: 800 min(232px, 56vw, 36dvh) / 0.84 var(--plate);
+}
+.rest-keys {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: auto;
+}
+.rest-keys button {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 64px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.16);
+  font-weight: 600;
+}
+.rest-keys button:disabled {
+  opacity: 0.4;
+}
+.rest-next {
+  padding: 16px 20px;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--card);
+}
+.rest-next b {
+  display: block;
+  margin: 4px 0;
+  font: 800 44px/40px var(--plate);
+}
+.rest-next small {
+  display: block;
+}
+.rest-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 6px;
+  border-radius: 14px;
+  color: #fff;
+  background: var(--deep);
+  overflow: hidden;
+}
+.rest-bar .level {
+  position: absolute;
+  inset: 0;
+  background: var(--blue);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+.rest-bar button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  font-weight: 600;
+}
+.rest-bar .rest-open {
+  flex: 1;
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 10px;
+}
+.rest-open strong {
+  font: 800 32px/32px var(--plate);
+}
+.rest-dock {
+  position: fixed;
+  z-index: 4;
+  inset: auto 12px calc(76px + env(safe-area-inset-bottom));
+  max-width: 480px;
+  margin: auto;
+}
+.record-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: var(--yellow);
+  overflow: hidden auto;
+}
+.record-screen h3 {
+  font-size: 80px;
+  line-height: 68px;
+}
+.record-screen .barbell {
+  width: calc(100% + 40px);
+  margin: 0 -20px;
+}
+.record-gap {
+  height: 48px;
+}
+.record-screen strong {
+  font: 800 64px/64px var(--plate);
+}
+.record-screen .primary {
+  margin-top: 40px;
+}
+.lesson-screen {
+  background: var(--floor);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.lesson-screen h3 {
+  margin: 8px 0 16px;
+  font-size: 40px;
+  line-height: 38px;
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+/* Technique */
+.technique {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.stage {
+  height: min(360px, 44dvh);
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.tempo {
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.cues {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 8px;
+  counter-reset: cue;
+}
+.cues li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+.cues li::before {
+  counter-increment: cue;
+  content: counter(cue);
+  font: 800 28px/24px var(--plate);
+}
+.worked {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.worked .body-map {
+  height: 184px;
+  flex: none;
+}
+.worked dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.worked dt::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--red);
+}
+.worked .helping::before {
+  background: var(--pale);
+}
+.worked dd {
+  margin: 4px 0 16px;
+}
+.worked dd:last-child {
+  margin-bottom: 0;
+}
+.video-open {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.video-open b {
+  font-weight: 600;
+}
+.video-open small {
+  display: block;
+}
+.video-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  color: #fff;
+  background: var(--ink);
+}
+.video iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ink);
+}
+.video a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.video a .lucide {
+  width: 16px;
+}
+.primary.sticky {
+  position: sticky;
+  bottom: 0;
+}
+
+/* Summary of a training */
+.finish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.finish h3 {
+  font-size: 60px;
+  line-height: 52px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 12px;
+}
+.facts div {
+  display: grid;
+}
+.facts dd {
+  font: 800 52px/48px var(--plate);
+}
+.facts dt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.new-records {
+  display: grid;
+  gap: 8px;
+}
+.new-records li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--yellow);
+  font-weight: 500;
+}
+.new-records small {
+  display: block;
+  color: inherit;
+}
+.new-records strong {
+  font: 800 36px/36px var(--plate);
+  white-space: nowrap;
+}
+.finish .body-map {
+  height: min(360px, 40dvh);
+}
+.finish-keys {
+  display: grid;
+  gap: 8px;
+}
+.finish-keys .secondary {
+  background: var(--card);
+}
+
+/* Progress */
+.weeks-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.weeks-head strong {
+  font: 800 104px/80px var(--plate);
+}
+.weeks-head span {
+  font-weight: 600;
+}
+.weeks-head small {
+  display: block;
+}
+.stacks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 24px;
+}
+.stack-plates {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  height: calc(var(--tallest) * 13px);
+  border-bottom: 1px solid #a9afb8;
+}
+.stack-plates i {
+  flex: none;
+  height: 11px;
+  border-radius: 3px;
+  background: #8b9098;
+}
+.now .stack-plates i {
+  background: var(--red);
+}
+.stacks small {
+  display: flex;
+  justify-content: flex-end;
+  height: 20px;
+  margin-top: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.strength-now {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+.strength-now small {
+  display: block;
+}
+.strength-now strong {
+  font: 800 52px/48px var(--plate);
+}
+.strength-now div:last-child {
+  text-align: right;
+}
+.strength-now b {
+  font-weight: 500;
+}
+.strength-chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.strength-chart line {
+  stroke: var(--line);
+}
+.strength-chart text {
+  fill: var(--mute);
+  font-size: 11px;
+}
+.strength-chart polyline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.strength-chart rect {
+  fill: transparent;
+}
+.strength-chart circle {
+  fill: var(--ink);
+  stroke: var(--card);
+  stroke-width: 2;
+  transition: r 0.16s var(--ease);
+}
+.strength-chart circle.best {
+  fill: var(--yellow);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.strength-chart g[role] {
+  cursor: pointer;
+  outline: none;
+}
+.strength-chart g[role]:focus-visible circle {
+  stroke: var(--blue);
+  stroke-width: 3;
+}
+.strength-list {
+  margin-top: 12px;
+}
+.strength-list li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.strength-list li > span {
+  color: var(--mute);
+}
+.strength-list b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-weight: 400;
+}
+.strength-list .current b {
+  font-weight: 600;
+}
+.strength .small,
+.daily p {
+  margin-top: 12px;
+  color: var(--mute);
+}
+.records li {
+  border-top: 1px solid var(--line);
+}
+.records li:first-child {
+  border-top: 0;
+}
+.records li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  border-radius: 0;
+}
+.records li i {
+  width: 8px;
+  height: 36px;
+  flex: none;
+  border-radius: 3px;
+  background: #d3d7dc;
+}
+.records li .beaten {
+  background: var(--yellow);
+}
+.records li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.records li small {
+  display: block;
+}
+.records li strong {
+  font: 700 32px/32px var(--plate);
+  white-space: nowrap;
+}
+.daily .bar {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.daily p + .bar {
+  margin-top: 8px;
+}
+.bar > span {
+  color: var(--mute);
+}
+.bar i {
+  display: block;
+  height: 10px;
+}
+.bar i b {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #6b7078;
+  transform-origin: left;
+  transition: transform 0.5s var(--ease);
+}
+.bar > b {
+  text-align: right;
+  font-weight: 500;
+}
+.daily p b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 359px) {
+  .dial {
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+  }
+  .dial-kg strong {
+    font-size: 88px;
+    line-height: 72px;
+  }
+  .side {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .lift-legend {
+    font-size: 13px;
+  }
+  .lift-grid {
+    grid-template-columns: 14px minmax(0, 1fr) 60px 48px 44px;
+    gap: 6px;
+  }
+  .sets {
+    padding-inline: 8px;
+  }
+  .worked {
+    gap: 12px;
+  }
+  .worked .body-map {
+    height: 144px;
+  }
+  .lift-save,
+  .lift > .barbell {
+    margin-inline: -12px;
+  }
+  .lift-save {
+    padding-inline: 12px;
+  }
+  .lift > .barbell {
+    width: calc(100% + 24px);
+  }
+  .chips {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 760px) {
+  .rest-dock {
+    bottom: 24px;
+  }
+  .library {
+    margin-top: 40px;
+  }
+  .library form {
+    max-width: 480px;
+  }
+  .chips {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0;
+  }
+  .page-gym .exercise-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  .page-gym .exercise-list > :nth-child(2) {
+    border-top: 0;
+  }
+  .programs > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .muscles .body-map {
+    height: 520px;
+  }
+  .rest-clock strong {
+    font-size: 200px;
+  }
+  .lift-save {
+    bottom: -24px;
+    margin-inline: -24px;
+    padding: 8px 24px 24px;
+  }
+}

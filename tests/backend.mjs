@@ -396,7 +396,8 @@ test('daily measurements upsert, task rescheduling, history, goals and deleting'
   await a.call('entries/' + task.id, 'DELETE')
   assert.equal((await a.call(later)).entries.length, 1)
   assert.equal((await a.call('history?from=' + day + '&to=' + tomorrow)).entries.length, 5)
-  const { goals } = await a.call('goals', 'PUT', { kcal: 2200, goal: 'example' })
+  const { goals } = await a.call('goals', 'PUT', { kcal: 2200, perWeek: 4, goal: 'example' })
+  assert.equal(goals.perWeek, 4)
   assert.deepEqual((await a.call('me')).goals, goals)
 })
 
@@ -408,6 +409,7 @@ test('validation rejects invalid dates, malformed goals and out of range entries
   await a.call('history?from=2025-02-01&to=2026-12-01', 'GET', undefined, 400)
   await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
   await a.call('goals', 'PUT', { weight: -1 }, 400)
+  for (const perWeek of [0, 8, 2.5, '3']) await a.call('goals', 'PUT', { perWeek }, 400)
   await a.call('goals', 'PUT', { goal: 'a'.repeat(16500) }, 413)
   await a.call('goals', 'PUT', [1], 400)
   for (const data of [

@@ -30,7 +30,7 @@ export function sandbox() {
     user = { id: 'demo', name: 'Саша', username: 'demo', admin: false }
   const me = {
     user,
-    goals: { kcal: 2200, protein: 120, fat: 70, carbs: 265, sleep: 8, weight: 70 },
+    goals: { kcal: 2200, protein: 120, fat: 70, carbs: 265, sleep: 8, weight: 70, perWeek: 3 },
     aiConfigured: false,
     demo: true,
   }
@@ -78,7 +78,19 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Утренняя разминка', done: true })
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
-  add({ type: 'workouts', name: 'Велотренажёр', minutes: 20 })
+  add({ type: 'workouts', date: shift(date, -4), name: 'Велотренажёр', minutes: 20 })
+  const dishes = [
+    ['Завтрак', 'Овсянка с бананом', 320, 410, 13, 9, 70],
+    ['Обед', 'Гречка с курицей', 380, 560, 45, 14, 62],
+    ['Обед', 'Плов', 350, 720, 30, 30, 82],
+    ['Ужин', 'Рыба с картофелем', 400, 540, 38, 18, 55],
+    ['Ужин', 'Омлет с сыром', 220, 430, 28, 33, 5],
+  ]
+  for (let ago = 13; ago > 0; ago--)
+    for (const n of [0, 1 + (ago % 2), 3 + (ago % 3 ? 0 : 1)]) {
+      const [meal, name, grams, kcal, protein, fat, carbs] = dishes[n]
+      add({ type: 'meals', date: shift(date, -ago), meal, name, grams, kcal, protein, fat, carbs })
+    }
   const lift = (ago, name, ...sets) =>
     add({
       date: shift(date, -ago),
@@ -86,12 +98,20 @@ export function sandbox() {
       name,
       setsData: sets.map(([kg, reps]) => ({ kg, reps, done: true })),
     })
-  lift(25, 'Жим лёжа', [35, 10], [40, 8], [40, 6])
-  lift(18, 'Жим лёжа', [37.5, 10], [42.5, 7], [42.5, 6])
-  lift(11, 'Жим лёжа', [40, 9], [42.5, 9], [42.5, 7])
-  for (const ago of [8, 4]) {
-    lift(ago, 'Жим лёжа', [40, 10], [45, 8], [45, 7])
-    lift(ago, 'Тяга верхнего блока', [35, 12], [40, 10], [40, 9])
+  // Ten weeks of upper and lower days. The last two upper days are equal, so a target can grow.
+  for (let week = 9; week >= 1; week--) {
+    const grow = (9 - week) * 2.5
+    lift(week * 7 + 2, 'Жим лёжа', [40 + grow, 10], [45 + grow, 8], [45 + grow, 7 - (week % 2)])
+    if (week % 4) {
+      lift(week * 7 - 3, 'Приседания', [50 + grow, 10], [60 + grow, 8], [60 + grow, 8])
+      lift(week * 7 - 3, 'Румынская тяга', [40 + grow, 10], [50 + grow, 10])
+      lift(week * 7 - 3, 'Скручивания', [0, 20], [0, 18])
+    }
+  }
+  for (const ago of [6, 2]) {
+    lift(ago, 'Жим лёжа', [62.5, 10], [67.5, 8], [67.5, 7])
+    lift(ago, 'Тяга верхнего блока', [50, 12], [55, 10], [55, 9])
+    lift(ago, 'Разгибания на блоке', [25, 12], [27.5, 10])
   }
   const api = async (path, body, method) => {
     if (body?.type) {

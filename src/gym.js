@@ -1,6 +1,13 @@
 import { findExercise, groupOf, groups } from './catalog.js'
 import { days, monday, shift } from './day.js'
-import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
+import {
+  completedSets,
+  lastWorkout,
+  remembered,
+  sameExercise,
+  strengthNames,
+  strengthProgress,
+} from './lifting.js'
 
 // Pairs that a normal gym has. Red 25, blue 20, yellow 15 as in competitions.
 const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25]
@@ -37,7 +44,7 @@ export function warmup(kg, bar = 20) {
 const trained = (row) =>
   row.type === 'workouts' && (!Array.isArray(row.setsData) || completedSets(row).length > 0)
 
-export const trainingDays = (items) => new Set(items.filter(trained).map((row) => row.date))
+export const trainingDays = remembered((items) => new Set(items.filter(trained).map((row) => row.date)))
 
 export function weekTraining(items, date) {
   const all = trainingDays(items)
@@ -46,7 +53,7 @@ export function weekTraining(items, date) {
 
 // Weeks in a row with at least one training. The current week counts only once it has one,
 // and does not break the row before that.
-export function streak(items, today) {
+export const streak = remembered((items, today) => {
   const weeks = new Set([...trainingDays(items)].filter((day) => day <= today).map(monday))
   let week = monday(today)
   if (!weeks.has(week)) week = shift(week, -7)
@@ -56,14 +63,14 @@ export function streak(items, today) {
     week = shift(week, -7)
   }
   return count
-}
+})
 
 const DAY = 86400000
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY)
 
 // For every muscle: how many days ago it worked and how tired it looks on the map.
 // 2 is today or yesterday, 1 is two or three days ago. A helping muscle rests one step faster.
-export function recovery(items, date) {
+export const recovery = remembered((items, date) => {
   const map = {}
   for (const row of items) {
     if (!trained(row) || row.date > date) continue
@@ -82,10 +89,10 @@ export function recovery(items, date) {
       }
   }
   return map
-}
+})
 
 // The group that has rested longest among those the person really trains.
-export function mostRested(items, date) {
+export const mostRested = remembered((items, date) => {
   const map = recovery(
     items.filter((row) => row.date >= shift(date, -45)),
     date,
@@ -96,7 +103,20 @@ export function mostRested(items, date) {
     if (Number.isFinite(ago) && ago >= 2 && (!best || ago > best.ago)) best = { id, name, ago }
   }
   return best
-}
+})
+
+// What to repeat today: the latest training that worked the muscles with the longest rest.
+export const nextWorkout = remembered((items, date) => {
+  const group = mostRested(items, date)?.id
+  const latest = lastWorkout(items, date)
+  for (
+    let day = latest;
+    group && day && day.date >= shift(date, -45);
+    day = lastWorkout(items, day.date)
+  )
+    if (trainedGroups(day.names.map((name) => ({ name }))).includes(group)) return day
+  return latest
+})
 
 // Muscle groups of the given exercises, in the order they were trained.
 export function trainedGroups(rows) {
@@ -138,7 +158,7 @@ export function newRecord(items, date, name, sets, index) {
 }
 
 // The best result of every exercise, the freshest record first.
-export function records(items) {
+export const records = remembered((items) => {
   return strengthNames(items)
     .map((name) => {
       const { loaded, sessions } = strengthProgress(items, name)
@@ -148,10 +168,10 @@ export function records(items) {
     })
     .filter(Boolean)
     .sort((a, b) => b.date.localeCompare(a.date))
-}
+})
 
 // Totals of one day for the summary screen.
-export function daySummary(items, date) {
+export const daySummary = remembered((items, date) => {
   const rows = items.filter((row) => row.date === date && trained(row))
   let volume = 0,
     sets = 0
@@ -168,4 +188,4 @@ export function daySummary(items, date) {
       beaten.push({ name: row.name, ...last.best })
   }
   return { rows, sets, volume, records: beaten, groups: trainedGroups(rows) }
-}
+})

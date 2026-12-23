@@ -1,199 +1,63 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight,
   CalendarDays,
   Camera,
+  ChartNoAxesColumn,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Plus,
   Dumbbell,
-  Utensils,
-  Users,
-  Target,
-  Sparkles,
-  LogOut,
-  Moon,
-  Scale,
-  Check,
-  Trash2,
-  ClipboardList,
-  ArrowRightCircle,
-  ChartNoAxesCombined,
-  Pencil,
-  LockKeyhole,
-  ChevronDown,
-  BookOpen,
   KeyRound,
+  LockKeyhole,
+  LogOut,
+  MessageCircle,
+  Moon,
+  Pencil,
+  Play,
+  Plus,
+  Scale,
+  Sparkles,
+  Target,
+  Trash2,
+  Users,
+  Utensils,
 } from 'lucide-react'
-import '@fontsource-variable/manrope/index.css'
-
+import '@fontsource-variable/onest/index.css'
+import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
 import './style.css'
-import Editor from './Editor'
-import { Goals, Modal, Calendar, Assistant, Password, Privacy, ErrorMsg } from './Tools'
-import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month } from './day'
-import { request, sandbox } from './api'
-import Artwork from './Artwork'
-import ExportData from './Export'
-import { Lift, LiftPicker, WorkoutList } from './Lift'
-import Trends from './Trends'
-import { sameExercise } from './lifting'
-import Install from './Install'
+import './gym.css'
+
+import Auth, { Logo } from './Auth'
+import { Metal, WeekBar } from './Barbell'
 import ClaudeKey from './ClaudeKey'
-import './mobile.css'
+import Editor from './Editor'
+import ExportData from './Export'
+import Finish from './Finish'
+import { Meals, Summary } from './Food'
+import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
+import Install from './Install'
+import { Lift } from './Lift'
+import Progress from './Progress'
+import { RestBar, useRest } from './Rest'
+import Tasks from './Tasks'
+import Technique from './Technique'
+import { Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { request } from './api'
+import { groups } from './catalog'
+import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
+import {
+  joinNames,
+  mostRested,
+  nextWorkout,
+  plural,
+  streak,
+  trainedGroups,
+  trainingDays,
+  weekTraining,
+} from './gym'
+import { sameExercise, strengthSummary } from './lifting'
 
-function Logo() {
-  return (
-    <div className="logo">
-      <img src="/icon.svg" width="36" height="36" alt="" />
-      gymd
-    </div>
-  )
-}
-// A link like /#invite=code opens registration with the code filled in.
-// Browsers do not send the part after # to any server.
-const invited = /^#invite=([\w-]{16,256})$/.exec(location.hash)?.[1]
-if (invited) history.replaceState(null, '', location.pathname + location.search)
-
-function Auth({ enter, warning }) {
-  const [mode, setMode] = useState(invited ? 'register' : 'login'),
-    [error, err] = useState(warning),
-    [notice, tell] = useState(''),
-    [busy, set] = useState(false)
-  const register = mode === 'register',
-    reset = mode === 'reset'
-  function change(next) {
-    setMode(next)
-    err('')
-    tell('')
-  }
-  async function submit(e) {
-    e.preventDefault()
-    set(true)
-    err('')
-    tell('')
-    try {
-      const me = await request(mode, Object.fromEntries(new FormData(e.target)))
-      if (reset) {
-        change('login')
-        tell('Пароль обновлён. Войди с новым паролем.')
-        set(false)
-        return
-      }
-      enter({ me, api: request })
-    } catch (e) {
-      err(e.message)
-      set(false)
-    }
-  }
-  return (
-    <main className="auth">
-      <section className="poster">
-        <Artwork />
-        <div className="headline">
-          <Logo />
-          <h1>
-            Дневник
-            <br />
-            тренировок
-          </h1>
-        </div>
-      </section>
-      <section className="auth-side">
-        <div className="sign">
-          <Logo />
-          <h2>{register ? 'Новый дневник' : reset ? 'Новый пароль' : 'С возвращением'}</h2>
-          <p>
-            {register
-              ? 'Введи личный код, чтобы создать профиль.'
-              : reset
-                ? 'Код для сброса создаёт администратор. Он действует одни сутки.'
-                : 'Записывай подходы, питание, сон и вес.'}
-          </p>
-          <div className="tabs">
-            {[
-              ['login', 'Войти'],
-              ['register', 'По приглашению'],
-            ].map(([m, name]) => (
-              <button key={m} aria-pressed={mode === m} disabled={busy} onClick={() => change(m)}>
-                {name}
-              </button>
-            ))}
-          </div>
-          <form className="stack" onSubmit={submit} key={mode}>
-            {(register || reset) && (
-              <label>
-                {reset ? 'Код для сброса' : 'Код приглашения'}
-                <input
-                  name={reset ? 'code' : 'invite'}
-                  defaultValue={register ? invited : undefined}
-                  required
-                  autoComplete="off"
-                  maxLength="256"
-                  placeholder="Вставь одноразовый код"
-                />
-              </label>
-            )}
-            {register && (
-              <label>
-                Имя
-                <input name="name" maxLength="48" placeholder="Как тебя называть?" />
-              </label>
-            )}
-            <label>
-              Логин
-              <input
-                name="username"
-                required
-                autoComplete="username"
-                placeholder={register ? 'Латинские буквы, цифры, . _ -' : 'Твой логин'}
-                autoCapitalize="none"
-                minLength="3"
-                maxLength="32"
-              />
-            </label>
-            <label>
-              {reset ? 'Новый пароль' : 'Пароль'}
-              <input
-                type="password"
-                name="password"
-                required
-                minLength="10"
-                maxLength="128"
-                placeholder={register || reset ? 'Не меньше 10 символов' : 'Введи пароль'}
-                autoComplete={register || reset ? 'new-password' : 'current-password'}
-              />
-            </label>
-            {register && (
-              <p className="small">
-                Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
-                цели остаются личными. Если забудешь пароль, администратор создаст код для сброса.
-              </p>
-            )}
-            <ErrorMsg value={error} />
-            {notice && <p role="status">{notice}</p>}
-            <button className="primary" disabled={busy}>
-              {busy ? 'Подождите…' : register ? 'Создать дневник' : reset ? 'Сохранить пароль' : 'Войти'}
-              <ArrowRight />
-            </button>
-          </form>
-          {mode === 'login' && (
-            <button className="demo" disabled={busy} onClick={() => change('reset')}>
-              <KeyRound />
-              Есть код для сброса пароля
-            </button>
-          )}
-          <button className="demo" disabled={busy} onClick={() => enter(sandbox())}>
-            <BookOpen />
-            Попробовать демо без входа
-          </button>
-        </div>
-      </section>
-    </main>
-  )
-}
-
-const icons = { workouts: Dumbbell, meals: Utensils, weight: Scale, sleep: Moon, tasks: ClipboardList }
 const names = {
   workouts: 'Тренировка',
   meals: 'Приём пищи',
@@ -201,225 +65,122 @@ const names = {
   sleep: 'Сон',
   tasks: 'Пункт плана',
 }
-const goalPct = (n, target) => (target ? Math.min(100, (100 * n) / target) : 0)
-function Summary({ meals, goals, edit }) {
-  const kcal = total(meals, 'kcal')
-  return (
-    <section className="summary">
-      <div className="row">
-        <h2>Питание за день</h2>
-        {edit && (
-          <button onClick={edit}>
-            <Target />
-            Цели
-          </button>
-        )}
-      </div>
-      <div className="energy">
-        <b>{num(Math.round(kcal))}</b>
-        <span>{goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</span>
-      </div>
-      {goals.kcal > 0 && (
-        <>
-          <div className="stripes">
-            <i style={{ width: goalPct(kcal, goals.kcal) + '%' }} />
-          </div>
-          <small>
-            {Math.round(goals.kcal - kcal) < 0
-              ? 'Сверх цели ' + num(Math.round(kcal - goals.kcal))
-              : 'Осталось ' + num(Math.round(goals.kcal - kcal))}{' '}
-            ккал
-          </small>
-        </>
-      )}
-      <div className="macro-line">
-        {Object.entries(macros).map(([k, name]) => {
-          const v = total(meals, k)
-          return (
-            <div key={k}>
-              <span>{name}</span>
-              <strong>
-                {num(v)}
-                <small>{goals[k] ? ' / ' + num(goals[k]) : ''} г</small>
-              </strong>
-              {goals[k] > 0 && (
-                <div className="meter">
-                  <i style={{ width: goalPct(v, goals[k]) + '%' }} />
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      {edit && !goals.kcal && (
-        <button onClick={edit} className="target-note">
-          Задать дневную цель <ArrowRight />
-        </button>
-      )}
-    </section>
-  )
-}
+const tabs = [
+  ['day', 'День', CalendarDays],
+  ['gym', 'Зал', Dumbbell],
+  ['food', 'Еда', Utensils],
+  ['progress', 'Прогресс', ChartNoAxesColumn],
+]
+const isLift = (kind) => kind === 'lift'
 
-function EntryList({ type, entries, own, edit, photo }) {
-  const Icon = icons[type]
+function Week({ date, items, pick }) {
+  const trained = trainingDays(items)
   return (
-    <section className="paper">
-      <div className="row">
-        <h2>
-          <Icon />
-          {labels[type]}
-        </h2>
-        {own && (
-          <div className="actions">
-            {photo && (
-              <button
-                title="Камера и галерея"
-                aria-label="Камера и галерея"
-                onClick={photo}
-                className="icon"
-              >
-                <Camera />
-              </button>
-            )}
-            <button
-              aria-label={'Добавить · ' + labels[type]}
-              className="round"
-              onClick={() => edit(type)}
-            >
-              <Plus />
-            </button>
-          </div>
-        )}
-      </div>
-      {!entries.length && (
-        <p className="empty">
-          {own
-            ? type === 'meals'
-              ? 'Добавь блюдо и укажи размер порции.'
-              : 'Запиши упражнение, подходы или время.'
-            : 'Нет записей за этот день.'}
-        </p>
-      )}
-      {entries.map((e) => (
-        <div key={e.id} className="record">
-          <div>
-            <b>{e.name}</b>
-            <small>
-              {type === 'meals'
-                ? [
-                    e.meal,
-                    e.grams && num(e.grams) + ' г',
-                    'Б ' + num(e.protein) + ' · Ж ' + num(e.fat) + ' · У ' + num(e.carbs),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : [
-                    e.sets && e.sets + ' подх.',
-                    e.reps && e.reps + ' повт.',
-                    e.kg && num(e.kg) + ' кг',
-                    e.note,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </small>
-          </div>
-          <span>
-            {type === 'meals' ? num(Math.round(e.kcal)) + ' ккал' : e.minutes ? e.minutes + ' мин' : ''}
-          </span>
-          {own && (
-            <button className="icon" aria-label={'Изменить ' + e.name} onClick={() => edit(type, e)}>
-              <Pencil />
-            </button>
-          )}
-        </div>
-      ))}
-    </section>
-  )
-}
-function Tasks({ tasks, overdue, date, edit, save, open, busy }) {
-  const done = tasks.filter((t) => t.done).length
-  return (
-    <section className="paper tasks">
-      <div className="row">
-        <h2>
-          <ClipboardList />
-          План на день{' '}
-          <small>
-            {done}/{tasks.length}
-          </small>
-        </h2>
-        <button className="round" aria-label="Новый пункт" onClick={() => edit('tasks')}>
-          <Plus />
+    <section className="week">
+      <button aria-label="Предыдущая неделя" onClick={() => pick(shift(date, -7))}>
+        <ChevronLeft />
+      </button>
+      {days(monday(date), 7).map((d) => (
+        <button
+          key={d}
+          aria-pressed={d === date}
+          aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+          className={[
+            trained.has(d) ? 'trained' : items.some((e) => e.date === d) ? 'dot' : '',
+            d === iso() ? 'today' : '',
+          ].join(' ')}
+          onClick={() => pick(d)}
+        >
+          <small>{fmt(d, { weekday: 'short' })}</small>
+          <b>{local(d).getDate()}</b>
+          <i />
         </button>
-      </div>
-      {!tasks.length && (
-        <p className="empty">Добавь пункт или вставь готовый план. Выполненное можно отмечать здесь.</p>
-      )}
-      {tasks.map((t) => (
-        <div className="record" key={t.id}>
-          <button
-            className={'task ' + (t.done ? 'done' : '')}
-            role="checkbox"
-            aria-checked={t.done}
-            disabled={busy}
-            onClick={() => save(t, { done: !t.done })}
-          >
-            <span>{t.done && <Check />}</span>
-            {t.name}
-          </button>
-          {!t.done && (
-            <button
-              disabled={busy}
-              className="icon"
-              title="На следующий день"
-              aria-label={'На следующий день · ' + t.name}
-              onClick={() => save(t, { date: shift(date, 1) })}
-            >
-              <ArrowRightCircle />
-            </button>
-          )}
-          <button className="icon" aria-label={'Изменить ' + t.name} onClick={() => edit('tasks', t)}>
-            <Pencil />
-          </button>
-        </div>
       ))}
-      {overdue.length > 0 && (
-        <details className="missed">
-          <summary>Осталось со вчера · {overdue.length}</summary>
-          <p>Перенеси на сегодня то, что ещё актуально.</p>
-          {overdue.map((t) => (
-            <div key={t.id} className="record">
-              <div>{t.name}</div>
-              <button className="text-btn" disabled={busy} onClick={() => save(t, { date })}>
-                Перенести <ArrowRight />
-              </button>
-            </div>
-          ))}
-        </details>
-      )}
-      <button className="plan" onClick={() => open('plan')}>
-        <Sparkles />
-        Разобрать готовый план
+      <button aria-label="Следующая неделя" onClick={() => pick(shift(date, 7))}>
+        <ChevronRight />
       </button>
     </section>
   )
 }
+
+function Measures({ list, visible, own, goals, edit }) {
+  return ['sleep', 'weight'].filter(visible).map((type) => {
+    const Icon = type === 'sleep' ? Moon : Scale
+    const e = list(type)[0]
+    const minutes = Math.round((e?.hours ?? 0) * 60)
+    const value = !e
+      ? 'Нет записи'
+      : type === 'sleep'
+        ? Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин'
+        : num(e.kg) + ' кг'
+    return (
+      <button
+        key={type}
+        className={'card measure ' + type}
+        disabled={!own}
+        onClick={() => edit(type, e)}
+      >
+        <span>
+          <Icon />
+          {labels[type]}
+          {own && (e ? <Pencil /> : <Plus />)}
+        </span>
+        <strong className={e ? '' : 'none'}>{value}</strong>
+        {own && goals[type] > 0 && (
+          <small>
+            Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
+          </small>
+        )}
+      </button>
+    )
+  })
+}
+
+// The line at the top of the day: what was trained, what is planned or what has rested longest.
+function headline({ workouts, queue, history, date, own }) {
+  const say = (rows) => joinNames(trainedGroups(rows).map((id) => groups[id][0]))
+  if (workouts.length) return [say(workouts) || workouts[0].name]
+  if (queue.length) return [say(queue.map((name) => ({ name }))) || queue[0], 'Тренировка на сегодня']
+  if (!own || date !== iso()) return ['Без тренировки']
+  const rested = mostRested(history, date)
+  if (rested)
+    return [
+      rested.name,
+      `Без нагрузки ${rested.ago} ${plural(rested.ago, 'день', 'дня', 'дней')}, дольше остальных`,
+    ]
+  return history.some((e) => e.type === 'workouts')
+    ? ['День отдыха', 'Мышцы работали совсем недавно']
+    : ['Первая тренировка', 'Выбери упражнение и отметь первый подход']
+}
+
 function Dashboard({ session, exit }) {
   const { me, api } = session,
     { user } = me
   const [date, pick] = useState(iso()),
+    [tab, turn] = useState('day'),
     [owner, view] = useState(user.id),
     [goals, setGoals] = useState(me.goals || {}),
     [claude, setClaude] = useState(me.aiConfigured)
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
+    [year, setYear] = useState(null),
     [modal, show] = useState(null)
   const [error, err] = useState(''),
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
-    [rev, refresh] = useState(0)
+    [rev, refresh] = useState(0),
+    [group, choose] = useState(null)
   const camera = useRef(null),
     guard = useRef(null)
+  const rest = useRest()
+  // Exercises chosen for a day but not started yet. They stay on this device.
+  const [plan, setPlan] = useState(() => (me.demo ? null : recall('plan-' + user.id, null)))
+  const queue = plan?.date === date && owner === user.id ? plan.names : []
+  const enqueue = (list) => {
+    const next = list.length ? { date, names: list } : null
+    setPlan(next)
+    if (!me.demo) remember('plan-' + user.id, next)
+  }
   // Reopen today's record of the same exercise instead of starting a second one.
   const begin = (name, record) => {
     const initial = record ?? list('workouts').find((e) => e.setsData && sameExercise(e.name, name))
@@ -427,9 +188,20 @@ function Dashboard({ session, exit }) {
     show({ kind: 'lift', name, initial })
   }
   const start = () => open('pickExercise')
+  const finished = (name) => {
+    const row = list('workouts').find((e) => sameExercise(e.name, name))
+    return row && (!row.setsData || strengthSummary(row.setsData).completed > 0)
+  }
+  // The next planned exercise after `name`, or the first one that is still untouched.
+  const following = (name) => {
+    const at = queue.findIndex((n) => sameExercise(n, name))
+    return [...queue.slice(at + 1), ...queue.slice(0, at + 1)].find(
+      (n) => !sameExercise(n, name) && !finished(n),
+    )
+  }
   const own = owner === user.id,
     close = () => {
-      if (modal?.kind === 'lift' && guard.current) {
+      if (isLift(modal?.kind) && guard.current) {
         if (
           guard.current === 'saving' ||
           !window.confirm('Есть несохранённые изменения. Закрыть без сохранения?')
@@ -441,17 +213,19 @@ function Dashboard({ session, exit }) {
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
+  const editWorkout = (e) => (e.setsData ? begin(e.name, e) : edit('workouts', e))
+  const teach = (item, name) => show({ kind: 'technique', item, name: name ?? item.name })
   const connect = user.admin && !claude ? () => open('claude') : null
   const reload = () => refresh((x) => x + 1)
   // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
   const store = (entry, gone) => {
-    setData(
-      (d) =>
-        d && {
-          ...d,
-          entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
-        },
-    )
+    const change = (d) =>
+      d && {
+        ...d,
+        entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
+      }
+    setData(change)
+    setYear(change)
     reload()
   }
   const mark = month(date) + '/' + owner
@@ -466,14 +240,13 @@ function Dashboard({ session, exit }) {
     let active = true
     err('')
     const start = month(date)
-    Promise.all([
-      api('people'),
-      api('history?from=' + shift(start, -45) + '&to=' + shift(month(start, 1), 13) + '&owner=' + owner),
-    ])
+    const from = shift(start, -45),
+      to = shift(month(start, 1), 13)
+    Promise.all([api('people'), api('history?from=' + from + '&to=' + to + '&owner=' + owner)])
       .then(([users, h]) => {
         if (active) {
           people(users)
-          setData({ ...h, mark: fetchKey })
+          setData({ ...h, from, to, mark: fetchKey })
         }
       })
       .catch((e) => {
@@ -503,6 +276,19 @@ function Dashboard({ session, exit }) {
     document.addEventListener('visibilitychange', fn)
     return () => document.removeEventListener('visibilitychange', fn)
   }, [])
+  // A year of records for streaks, personal bests and the muscle map. The recent part above is
+  // read again after every change, this one only once a day.
+  const yearKey = iso() + '/' + owner
+  useEffect(() => {
+    let active = true
+    api('history?from=' + shift(iso(), -364) + '&to=' + iso() + '&owner=' + owner)
+      .then((h) => active && setYear({ ...h, mark: yearKey }))
+      // The recent records are enough to work with, so this failure stays quiet.
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [yearKey])
   useEffect(() => {
     if (toast) {
       const id = setTimeout(() => say(''), 3200)
@@ -525,6 +311,14 @@ function Dashboard({ session, exit }) {
   const ready = data?.mark === fetchKey,
     items = ready ? data.entries : [],
     types = ready ? data.types : []
+  const history = useMemo(() => {
+    if (!ready) return []
+    if (year?.mark !== yearKey) return data.entries
+    const older = year.entries.filter(
+      (e) => (e.date < data.from || e.date > data.to) && types.includes(e.type),
+    )
+    return [...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date))
+  }, [ready, data, year, yearKey])
   const visible = (t) => types.includes(t),
     list = (t) => items.filter((e) => e.date === date && e.type === t)
   async function write(entry, prior) {
@@ -577,6 +371,7 @@ function Dashboard({ session, exit }) {
   async function logout() {
     try {
       await api('logout', {})
+      remember('plan-' + user.id, null)
       exit()
     } catch (e) {
       err(e.message)
@@ -584,16 +379,16 @@ function Dashboard({ session, exit }) {
     }
   }
   const filtered = directory.people.filter((p) => p.id === user.id || p.types?.length)
-  const ongoing = own && list('workouts').find((e) => e.setsData?.some((s) => !s.done))
   const titles = {
     pickExercise: 'Выбери упражнение',
     lift: modal?.name,
+    technique: modal?.name,
+    finish: 'Итог тренировки',
     plan: 'План на неделю',
     coach: 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
     access: 'Участники и доступ',
-    stats: 'Динамика',
     account: user.name,
     password: 'Сменить пароль',
     claude: 'Ключ Claude',
@@ -607,45 +402,59 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
+  const shownTabs = tabs.filter(
+    ([id]) =>
+      !ready || own || ((id !== 'gym' || visible('workouts')) && (id !== 'food' || visible('meals'))),
+  )
+  const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
+  const go = (id) => {
+    turn(id)
+    window.scrollTo(0, 0)
+  }
+  const workouts = list('workouts')
+  const goal = (own && goals.perWeek) || 3
+  const doneWeek = weekTraining(history, date).length
+  const inRow = streak(history, iso())
+  const [title, under] = ready ? headline({ workouts, queue, history, date, own }) : []
+  const kcal = total(list('meals'), 'kcal')
+  const queued = queue.findIndex((n) => sameExercise(n, modal?.name))
+  const sessionProps = {
+    entries: workouts,
+    own,
+    queue,
+    start: begin,
+    add: start,
+    edit: editWorkout,
+    finish: () => open('finish'),
+    drop: (name) => enqueue(queue.filter((n) => n !== name)),
+  }
+  const chooseSet = (list) => {
+    enqueue(list)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const addMeal = () => (claude ? camera.current?.click() : edit('meals', null, true))
   return (
     <>
-      <header>
-        <div className="wrap row">
+      <header className="top">
+        <div className="wrap">
           <Logo />
-          <nav>
-            <button
-              className="navActive"
-              onClick={() => {
-                pick(iso())
-                view(user.id)
-              }}
-            >
-              <BookOpen />
-              Дневник
-            </button>
-            <button onClick={() => open('calendar')}>
-              <CalendarDays />
-              Календарь
-            </button>
-            {own && ready && (
-              <button
-                className="phoneLift"
-                onClick={ongoing ? () => begin(ongoing.name, ongoing) : start}
-              >
-                <Dumbbell />
-                Зал
+          <nav aria-label="Разделы">
+            {shownTabs.map(([id, name, Icon]) => (
+              <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
+                <Icon />
+                {name}
               </button>
-            )}
-            <button disabled={!ready} onClick={() => open('stats')}>
-              <ChartNoAxesCombined />
-              Динамика
-            </button>
+            ))}
           </nav>
+          <button className="date" onClick={() => open('calendar')}>
+            <strong>{dayTitle}</strong>
+            <span>{fmt(date)}</span>
+            <ChevronDown />
+          </button>
           <div className="actions">
             {own && (
-              <button className="ai" onClick={() => open('coach')}>
-                <Sparkles />
-                Помощник
+              <button className="icon" aria-label="Помощник" onClick={() => open('coach')}>
+                <MessageCircle />
               </button>
             )}
             <button className="avatar" aria-label="Профиль и доступ" onClick={() => open('account')}>
@@ -654,64 +463,29 @@ function Dashboard({ session, exit }) {
           </div>
         </div>
       </header>
-      <main className="wrap desk">
+      <main className={'wrap page-' + page}>
         {me.demo && (
-          <div className="demoNote row">
-            Демо · изменения временные
-            <button onClick={logout}>
+          <div className="note-line">
+            Демо, изменения временные
+            <button className="text-btn" onClick={logout}>
               Выйти <LogOut />
             </button>
           </div>
         )}
-        <div className="row datebar">
-          <button className="date" onClick={() => open('calendar')}>
-            <strong>{dayTitle}</strong>
-            <span>
-              {fmt(date, { day: 'numeric', month: 'long', year: 'numeric' })}
-              <ChevronDown />
-            </span>
-          </button>
-          {filtered.length > 1 || !own ? (
-            <label className="switch">
-              <Users />
-              <select aria-label="Чей дневник" value={owner} onChange={(e) => view(e.target.value)}>
-                {filtered.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id === user.id ? 'Мой дневник' : p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            !me.demo && (
-              <button className="secondary" onClick={() => open('access')}>
-                <Users />
-                Доступ
-              </button>
-            )
-          )}
-        </div>
-        <section className="week">
-          <button aria-label="Предыдущая неделя" onClick={() => pick(shift(date, -7))}>
-            <ChevronLeft />
-          </button>
-          {days(monday(date), 7).map((d) => (
-            <button
-              key={d}
-              aria-pressed={d === date}
-              className={(items.some((e) => e.date === d) ? 'dot ' : '') + (d === iso() ? 'today' : '')}
-              onClick={() => pick(d)}
-            >
-              <small>{fmt(d, { weekday: 'short' })}</small>
-              <b>{local(d).getDate()}</b>
-            </button>
-          ))}
-          <button aria-label="Следующая неделя" onClick={() => pick(shift(date, 7))}>
-            <ChevronRight />
-          </button>
-        </section>
+        {(filtered.length > 1 || !own) && (
+          <label className="switch">
+            <Users />
+            <select aria-label="Чей дневник" value={owner} onChange={(e) => view(e.target.value)}>
+              {filtered.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id === user.id ? 'Мой дневник' : p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {!online && !me.demo && (
-          <div role="status" className="tip">
+          <div role="status" className="note-line">
             Нет интернета. Новые записи сохранятся только после подключения.
           </div>
         )}
@@ -727,132 +501,212 @@ function Dashboard({ session, exit }) {
           </button>
         )}
         {!own && ready && (
-          <div className="tip readonly">
-            <LockKeyhole /> Только просмотр · {types.map((t) => labels[t]).join(', ')}
+          <div className="note-line">
+            <span>
+              <LockKeyhole /> Только просмотр · {types.map((t) => labels[t]).join(', ')}
+            </span>
           </div>
         )}
-        {!ready && !error && <p>Загружаю дневник…</p>}
-        {ready && (
-          <>
-            {own && (
-              <div className="shortcuts">
-                <input
-                  type="file"
-                  ref={camera}
-                  hidden
-                  accept="image/*"
-                  capture="environment"
-                  onChange={(e) => {
-                    const photoFile = e.target.files?.[0]
-                    e.target.value = ''
-                    if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
-                  }}
-                />
-                <button
-                  className="shot"
-                  onClick={() => (claude ? camera.current?.click() : edit('meals', null, true))}
-                >
-                  <Camera />
-                  Фото еды
-                </button>
-                <button className="train" onClick={ongoing ? () => begin(ongoing.name, ongoing) : start}>
-                  <Dumbbell /> {ongoing ? 'Продолжить' : 'Тренировка'}
-                </button>
-              </div>
-            )}
-            <div className="layout">
-              <div className="col">
+        {(page === 'day' || page === 'food') && <Week date={date} items={items} pick={pick} />}
+        {!ready && !error && <p className="wait">Загружаю дневник…</p>}
+        <input
+          type="file"
+          ref={camera}
+          hidden
+          accept="image/*"
+          capture="environment"
+          onChange={(e) => {
+            const photoFile = e.target.files?.[0]
+            e.target.value = ''
+            if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
+          }}
+        />
+        {ready && page === 'day' && (
+          <div className="columns">
+            <div className="col">
+              {visible('workouts') && (
+                <>
+                  <section className="hero">
+                    <h1>{title}</h1>
+                    {under && <p>{under}</p>}
+                    <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    <p className="week-count">
+                      <b>
+                        {doneWeek} {own ? 'из ' + goal + ' ' : ''}
+                        {own
+                          ? plural(goal, 'тренировки', 'тренировок', 'тренировок')
+                          : plural(doneWeek, 'тренировка', 'тренировки', 'тренировок')}{' '}
+                        за неделю
+                      </b>
+                      {inRow > 0 && (
+                        <span>
+                          {inRow} {plural(inRow, 'неделя', 'недели', 'недель')} подряд
+                        </span>
+                      )}
+                    </p>
+                  </section>
+                  <Session
+                    {...sessionProps}
+                    offer={date === iso() ? nextWorkout(history, date) : null}
+                    repeat={(list) => {
+                      enqueue(list)
+                      begin(list[0])
+                    }}
+                  />
+                </>
+              )}
+            </div>
+            <div className="col">
+              <div className="glance">
                 {visible('meals') && (
-                  <Summary
-                    meals={list('meals')}
-                    goals={own ? goals : {}}
-                    edit={own ? () => open('goals') : null}
-                  />
-                )}
-                {visible('meals') && (
-                  <EntryList
-                    type="meals"
-                    entries={list('meals')}
-                    own={own}
-                    edit={edit}
-                    photo={() => edit('meals', null, true)}
-                  />
-                )}
-              </div>
-              <div className="col">
-                {visible('workouts') && (
-                  <WorkoutList
-                    entries={list('workouts')}
-                    own={own}
-                    start={start}
-                    edit={(e) => (e.setsData ? begin(e.name, e) : edit('workouts', e))}
-                  />
-                )}
-                {own && (
-                  <Tasks
-                    overdue={items.filter(
-                      (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
+                  <section className="card eaten">
+                    <button className="eaten-open" onClick={() => go('food')}>
+                      <span>
+                        <Utensils />
+                        Еда
+                      </span>
+                      <strong>
+                        {num(Math.round(kcal))}
+                        <small>{own && goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
+                      </strong>
+                      {own && goals.kcal > 0 && (
+                        <span className="meter">
+                          <i style={{ transform: `scaleX(${Math.min(1, kcal / goals.kcal)})` }} />
+                        </span>
+                      )}
+                    </button>
+                    {own && (
+                      <button className="icon" aria-label="Фото еды" onClick={addMeal}>
+                        <Camera />
+                      </button>
                     )}
-                    tasks={list('tasks')}
+                  </section>
+                )}
+                <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
+              </div>
+              {own && (
+                <Tasks
+                  overdue={items.filter(
+                    (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
+                  )}
+                  tasks={list('tasks')}
+                  date={date}
+                  edit={edit}
+                  open={open}
+                  save={change}
+                  busy={busy}
+                />
+              )}
+            </div>
+          </div>
+        )}
+        {ready && page === 'gym' && (
+          <>
+            <h1>{date === iso() ? 'Зал' : 'Зал, ' + fmt(date)}</h1>
+            <div className="columns">
+              <div className="col">
+                <Session {...sessionProps} />
+                {own && (
+                  <Again
+                    items={history}
                     date={date}
-                    edit={edit}
-                    open={open}
-                    save={change}
-                    busy={busy}
+                    start={begin}
+                    repeat={queue.length ? null : chooseSet}
                   />
                 )}
-                {(visible('weight') || visible('sleep')) && (
-                  <div className="two measures">
-                    {['sleep', 'weight'].filter(visible).map((type) => {
-                      const Icon = icons[type],
-                        e = list(type)[0],
-                        value = e
-                          ? type === 'sleep'
-                            ? Math.floor(Math.round(e.hours * 60) / 60) +
-                              ' ч ' +
-                              (Math.round(e.hours * 60) % 60) +
-                              ' мин'
-                            : num(e.kg) + ' кг'
-                          : 'Нет записи'
-                      return (
-                        <button
-                          key={type}
-                          className={'measure ' + type}
-                          disabled={!own}
-                          onClick={() => edit(type, e)}
-                        >
-                          <span className="row">
-                            <span>
-                              <Icon />
-                              {labels[type]}
-                            </span>
-                            {own && (e ? <Pencil /> : <Plus />)}
-                          </span>
-                          <strong>{value}</strong>
-                          {own && goals[type] > 0 && (
-                            <small>
-                              Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
-                            </small>
-                          )}
-                        </button>
-                      )
-                    })}
+              </div>
+              <div className="col">
+                <Muscles items={history} date={date} chosen={group} choose={choose} />
+              </div>
+            </div>
+            {own && <Programs choose={chooseSet} />}
+            {own && (
+              <Library
+                items={history}
+                date={date}
+                start={begin}
+                teach={teach}
+                group={group}
+                choose={choose}
+              />
+            )}
+          </>
+        )}
+        {ready && page === 'food' && (
+          <>
+            <h1>Еда</h1>
+            <div className="columns">
+              <div className="col">
+                <Summary
+                  meals={list('meals')}
+                  goals={own ? goals : {}}
+                  edit={own ? () => open('goals') : null}
+                />
+                {own && (
+                  <div className="food-keys">
+                    <button className="primary" onClick={addMeal}>
+                      <Camera />
+                      Фото еды
+                    </button>
+                    <button className="secondary" onClick={() => edit('meals')}>
+                      <Plus />
+                      Вручную
+                    </button>
                   </div>
                 )}
+              </div>
+              <div className="col">
+                <Meals entries={list('meals')} own={own} edit={edit} />
               </div>
             </div>
           </>
         )}
+        {ready && page === 'progress' && (
+          <>
+            <h1>Прогресс</h1>
+            <Progress key={owner} items={history} date={date} today={iso()} types={types} />
+          </>
+        )}
       </main>
+      {rest.active && !modal && (
+        <div className="rest-dock">
+          <RestBar
+            rest={rest}
+            open={() => {
+              const row = workouts.find((e) => e.setsData?.some((s) => !s.done)) ?? workouts.at(-1)
+              if (row) {
+                rest.resize(true)
+                editWorkout(row)
+              } else rest.stop()
+            }}
+          />
+        </div>
+      )}
       <div role="status">{toast && <div className="toast">{toast}</div>}</div>
       {modal && (
-        <Modal key={modal.kind} title={titles[modal.kind]} close={close}>
+        <Modal
+          key={modal.kind + (modal.name ?? '')}
+          title={titles[modal.kind]}
+          close={close}
+          full={['lift', 'technique', 'finish', 'pickExercise'].includes(modal.kind)}
+          above={
+            isLift(modal.kind) && queued >= 0 && queue.length > 1
+              ? `Упражнение ${queued + 1} из ${queue.length}`
+              : ''
+          }
+        >
           {modal.kind === 'pickExercise' && own && (
-            <LiftPicker items={items} date={date} start={begin} other={() => edit('workouts')} />
+            <LiftPicker
+              items={history}
+              date={date}
+              start={begin}
+              teach={teach}
+              other={() => edit('workouts')}
+            />
           )}
-          {modal.kind === 'lift' && own && (
+          {isLift(modal.kind) && own && (
             <Lift
-              items={items}
+              items={history}
               date={date}
               name={modal.name}
               initial={modal.initial}
@@ -861,9 +715,26 @@ function Dashboard({ session, exit }) {
               reload={reload}
               guard={guard}
               close={close}
-              next={start}
+              rest={rest}
+              following={following(modal.name)}
+              next={(name) => {
+                const planned = following(name)
+                if (planned) begin(planned)
+                else start()
+              }}
             />
           )}
+          {modal.kind === 'technique' && (
+            <Technique item={modal.item}>
+              {own && (
+                <button className="primary sticky" onClick={() => begin(modal.name)}>
+                  <Play />
+                  Начать упражнение
+                </button>
+              )}
+            </Technique>
+          )}
+          {modal.kind === 'finish' && <Finish items={history} date={date} close={close} />}
           {modal.kind === 'account' && (
             <div className="stack">
               <p>
@@ -889,9 +760,9 @@ function Dashboard({ session, exit }) {
                     <KeyRound />
                     Сменить пароль
                   </button>
+                  <ExportData api={api} />
                 </>
               )}
-              {!me.demo && <ExportData api={api} />}
               <button className="secondary" onClick={logout}>
                 <LogOut />
                 Выйти
@@ -923,7 +794,7 @@ function Dashboard({ session, exit }) {
           {modal.kind === 'calendar' && (
             <Calendar
               date={date}
-              items={items}
+              items={history}
               pick={(d) => {
                 pick(d)
                 close()
@@ -938,9 +809,6 @@ function Dashboard({ session, exit }) {
                 close()
               }}
             />
-          )}
-          {modal.kind === 'stats' && ready && (
-            <Trends items={items} date={date} types={types} api={api} owner={owner} />
           )}
           {['coach', 'plan'].includes(modal.kind) && own && (
             <Assistant
@@ -1017,16 +885,21 @@ function App() {
         )}
       </div>
     )
-  return session ? (
-    <Dashboard
-      session={session}
-      exit={() => {
-        set(null)
-        warn('')
-      }}
-    />
-  ) : (
-    <Auth warning={warning} enter={set} />
+  return (
+    <>
+      <Metal />
+      {session ? (
+        <Dashboard
+          session={session}
+          exit={() => {
+            set(null)
+            warn('')
+          }}
+        />
+      ) : (
+        <Auth warning={warning} enter={set} />
+      )}
+    </>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)

@@ -3,6 +3,7 @@ import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
+const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click()
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 async function register(page, { name, username, code }) {
@@ -90,12 +91,13 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await register(guest, { name: 'Борис', username: 'boris', code: invite })
 
   // The guest fills the day: a strength set, weight and a private task.
-  await guest.getByRole('button', { name: 'Зал' }).click()
-  await dialog(guest).getByPlaceholder('Найти или ввести своё').fill('Присед')
-  await dialog(guest).getByRole('button', { name: 'Добавить «Присед»' }).click()
+  await tab(guest, 'Зал')
+  await guest.getByPlaceholder('Найти или ввести своё').fill('Присед')
+  await guest.getByRole('button', { name: 'Добавить «Присед»' }).click()
   await dialog(guest).getByLabel('Вес, кг · подход 1').fill('60')
   await dialog(guest).getByLabel('Повторы · подход 1').fill('8')
   await dialog(guest).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(guest).getByRole('button', { name: 'К подходам' }).click()
   await expect(dialog(guest).getByText('Сохранено')).toBeVisible()
   await expect(dialog(guest).getByRole('button', { name: 'Следующее упражнение' })).toBeVisible()
 
@@ -116,16 +118,18 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(dialog(guest).getByRole('alert')).toHaveCount(0)
   await close(guest)
   // Reopening at once shows both sets and does not start a second record.
-  await guest.getByRole('button', { name: 'Зал' }).click()
+  await guest.locator('.session-line').click()
   await expect(dialog(guest).getByLabel('Повторы · подход 2')).toHaveValue('7')
   await close(guest)
+  await expect(guest.locator('.session-line')).toHaveCount(1)
+  await tab(guest, 'День')
   await expect(guest.locator('.session-line')).toHaveCount(1)
   await guest.locator('.measure.weight').click()
   await dialog(guest).locator('[name=kg]').fill('82,5')
   await add(guest).click()
   await expect(guest.locator('.measure.weight')).toContainText('82,5 кг')
   await guest.reload()
-  await expect(guest.getByText('Присед')).toBeVisible()
+  await expect(guest.locator('.session-line')).toContainText('Присед')
 
   // The guest takes their own records out as one file.
   await guest.getByRole('button', { name: 'Профиль и доступ' }).click()
@@ -155,7 +159,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await close(owner)
   await owner.getByLabel('Чей дневник').selectOption({ label: 'Борис' })
   await expect(owner.getByText('Только просмотр · Тренировки')).toBeVisible()
-  await expect(owner.getByText('Присед')).toBeVisible()
+  await expect(owner.locator('.session-line')).toContainText('Присед')
   await expect(owner.getByText('82,5 кг')).toHaveCount(0)
   await guest.reload()
   await guest.getByLabel('Чей дневник').selectOption({ label: 'Аня' })
@@ -186,7 +190,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await login(phone, 'boris', password)
   await expect(phone.getByRole('alert')).toContainText('Неверный логин или пароль')
   await login(phone, 'boris', 'a-new-local-password')
-  await expect(phone.getByText('Присед')).toBeVisible()
+  await expect(phone.locator('.session-line')).toContainText('Присед')
   await guest.reload()
   await expect(guest.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
 

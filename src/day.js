@@ -40,3 +40,19 @@ export const fields = {
   sleep: 'Сон, ч',
   weight: 'Вес, кг',
 }
+// Small settings of this device. Private mode may refuse the storage, then the default is used.
+export function recall(key, otherwise) {
+  try {
+    return JSON.parse(localStorage.getItem('gymd-' + key)) ?? otherwise
+  } catch {
+    return otherwise
+  }
+}
+export function remember(key, value) {
+  try {
+    if (value == null) localStorage.removeItem('gymd-' + key)
+    else localStorage.setItem('gymd-' + key, JSON.stringify(value))
+  } catch {
+    /* Nothing to do: the choice lasts until the page is closed. */
+  }
+}

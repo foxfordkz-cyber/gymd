@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react'
-import { days, fields, fmt, num, shift, total } from './day'
+import React, { useState } from 'react'
+import { days, fields, fmt, monday, num, shift, total } from './day'
+import { plural, records, streak, trainingDays } from './gym'
 import { strengthNames, strengthProgress } from './lifting'
-import { ErrorMsg } from './Tools'
-import './trends.css'
 
 const short = (date) => fmt(date, { day: 'numeric', month: 'short' })
 const setLabel = ({ kg, reps }) => (kg ? num(kg) + ' кг × ' + reps : reps + ' повт.')
@@ -28,7 +27,7 @@ function Daily({ items, date, types }) {
   const nums = data.map((e) => e.value).filter((v) => v != null)
   const max = Math.max(1, ...nums)
   return (
-    <>
+    <section className="card daily">
       <label>
         Последние 14 дней
         <select value={key} onChange={(e) => set(e.target.value)}>
@@ -43,21 +42,21 @@ function Daily({ items, date, types }) {
         <p>На эти даты ещё нет записей.</p>
       ) : (
         <>
-          <div className="tip">
-            Среднее по дням с записями · <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
-          </div>
+          <p>
+            Среднее по дням с записями <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
+          </p>
           {data.reverse().map(({ day, value }) => (
             <div key={day} className="bar">
               <span>{short(day)}</span>
               <i>
-                <b style={{ width: ((value || 0) * 100) / max + '%' }} />
+                <b style={{ transform: `scaleX(${(value || 0) / max})` }} />
               </i>
               <b>{value == null ? '—' : num(value)}</b>
             </div>
           ))}
         </>
       )}
-    </>
+    </section>
   )
 }
 
@@ -117,7 +116,7 @@ function Chart({ sessions, selected, select, unit }) {
             }}
           >
             <rect x={from} y={0} width={to - from} height={H} />
-            <circle cx={cx} cy={cy} r={selected === i ? 6.5 : 4} />
+            <circle className={s.record ? 'best' : ''} cx={cx} cy={cy} r={selected === i ? 6.5 : 4} />
           </g>
         )
       })}
@@ -125,31 +124,16 @@ function Chart({ sessions, selected, select, unit }) {
   )
 }
 
-function Strength({ api, date, owner }) {
-  const [items, load] = useState(null),
-    [error, err] = useState(''),
-    [chosen, choose] = useState(null),
-    [point, select] = useState(null)
-  useEffect(() => {
-    let active = true
-    api('history?from=' + shift(date, -364) + '&to=' + date + '&owner=' + owner)
-      .then((h) => active && load(h.entries))
-      .catch((e) => active && err(e.message))
-    return () => {
-      active = false
-    }
-  }, [date, owner])
-  if (error) return <ErrorMsg value={error} />
-  if (!items) return <p>Загружаю тренировки…</p>
+function Strength({ items, name, choose }) {
+  const [point, select] = useState(null),
+    [all, show] = useState(false)
   const names = strengthNames(items)
-  if (!names.length) return <p>Отметь хотя бы один подход, и здесь появится прогресс по упражнению.</p>
-  const name = chosen ?? names[0]
   const { loaded, sessions, unloaded } = strengthProgress(items, name)
   const index = point ?? sessions.length - 1
   const current = sessions[index]
   const unit = loaded ? 'кг' : 'повт.'
   return (
-    <>
+    <section className="card strength">
       <label>
         Упражнение
         <select
@@ -193,33 +177,136 @@ function Strength({ api, date, owner }) {
               <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
             </li>
           ))
-          .reverse()}
+          .reverse()
+          .slice(0, all ? undefined : 5)}
       </ul>
+      {sessions.length > 5 && !all && (
+        <button className="text-btn" onClick={() => show(true)}>
+          Показать все {sessions.length}
+        </button>
+      )}
       <p className="small">
         Показан последний год, рекорды считаются за него же.
         {loaded &&
           ' Максимум на один повтор посчитан по лучшему подходу дня, повторы сверх 12 его не увеличивают. Это оценка, а не цель на следующую тренировку.'}
         {unloaded > 0 && ' Дней только со своим весом, без графика: ' + unloaded + '.'}
       </p>
-    </>
+    </section>
   )
 }
 
-export default function Trends(props) {
-  const lifts = props.types.includes('workouts')
-  const [strength, show] = useState(false)
+// Twelve weeks, one plate for every training.
+function Weeks({ items, today }) {
+  const all = trainingDays(items)
+  const weeks = Array.from({ length: 12 }, (_, i) => shift(monday(today), (i - 11) * 7)).map(
+    (start) => ({
+      start,
+      count: days(start, 7).filter((d) => all.has(d)).length,
+    }),
+  )
+  const row = streak(items, today)
+  const total = weeks.reduce((sum, w) => sum + w.count, 0)
   return (
-    <div className="stack">
-      {lifts && (
-        <div className="tabs">
-          {['По дням', 'Силовые'].map((name, i) => (
-            <button key={name} aria-pressed={strength === !!i} onClick={() => show(!!i)}>
-              {name}
+    <section className="card weeks">
+      <div className="weeks-head">
+        <strong>{row}</strong>
+        <span>
+          {plural(row, 'неделя', 'недели', 'недель')} подряд
+          <small>
+            {total
+              ? `${total} ${plural(total, 'тренировка', 'тренировки', 'тренировок')} за 12 недель`
+              : 'Одной тренировки в неделю хватит, чтобы ряд не прервался'}
+          </small>
+        </span>
+      </div>
+      <ul
+        className="stacks"
+        aria-label="Тренировки по неделям"
+        style={{ '--tallest': Math.max(4, ...weeks.map((w) => w.count)) }}
+      >
+        {weeks.map(({ start, count }, i) => (
+          <li key={start} className={i === 11 ? 'now' : ''}>
+            <span className="stack-plates" aria-hidden="true">
+              {Array.from({ length: count }, (_, j) => (
+                <i key={j} />
+              ))}
+            </span>
+            <small>
+              <span className="sr">
+                Неделя с {fmt(start)}: {count}
+              </span>
+              <span aria-hidden="true">{i % 3 === 2 ? short(start) : ''}</span>
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Records({ items, open }) {
+  const [all, show] = useState(false)
+  const wall = records(items)
+  if (!wall.length) return null
+  return (
+    <section className="card records">
+      <div className="card-head">
+        <h2>Личные рекорды</h2>
+      </div>
+      <ul>
+        {wall.slice(0, all ? undefined : 6).map((r) => (
+          <li key={r.name}>
+            <button onClick={() => open(r.name)}>
+              <i className={r.beaten ? 'beaten' : ''} aria-hidden="true" />
+              <span>
+                {r.name}
+                <small>{fmt(r.date)}</small>
+              </span>
+              <strong>
+                {r.best.kg ? num(r.best.kg) + ' × ' + r.best.reps : r.best.reps + ' повт.'}
+              </strong>
             </button>
-          ))}
+          </li>
+        ))}
+      </ul>
+      {wall.length > 6 && !all && (
+        <button className="text-btn" onClick={() => show(true)}>
+          Показать все {wall.length}
+        </button>
+      )}
+    </section>
+  )
+}
+
+export default function Progress({ items, date, today, types }) {
+  const [chosen, choose] = useState(null)
+  const names = types.includes('workouts') ? strengthNames(items) : []
+  const name = names.includes(chosen) ? chosen : names[0]
+  return (
+    <div className="columns">
+      {types.includes('workouts') && (
+        <div className="col">
+          <Weeks items={items} today={today} />
+          {name && (
+            <Records
+              items={items}
+              open={(next) => {
+                choose(next)
+                document.querySelector('.strength')?.scrollIntoView({ block: 'center' })
+              }}
+            />
+          )}
         </div>
       )}
-      {strength ? <Strength {...props} /> : <Daily {...props} />}
+      <div className="col">
+        {name && <Strength key={name} items={items} name={name} choose={choose} />}
+        {types.includes('workouts') && !name && (
+          <section className="card">
+            <p className="empty">Отметь хотя бы один подход, и здесь появятся рекорды и график.</p>
+          </section>
+        )}
+        <Daily items={items} date={date} types={types} />
+      </div>
     </div>
   )
 }
