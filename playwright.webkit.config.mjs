@@ -16,7 +16,7 @@ export default defineConfig({
   ],
   webServer: {
     ...chromium.webServer,
-    command: 'node e2e/server.mjs https',
+    env: { E2E_HTTPS: '1' },
     url: secureURL,
     ignoreHTTPSErrors: true,
   },
