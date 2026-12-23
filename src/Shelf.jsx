@@ -102,6 +102,55 @@ export function Protein({ meals, goals, eat, edit, aim }) {
   )
 }
 
+export const Coins = ({ gone }) => (
+  <div className="coins" aria-hidden="true">
+    {Array.from({ length: COINS }, (_, i) => (
+      <Coin key={i} gone={i >= COINS - gone} />
+    ))}
+  </div>
+)
+
+export const Receipt = ({ lines, more, sum, budget, proteinPrice }) => (
+  <div className="receipt">
+    {lines.length ? (
+      <ul>
+        {lines.map(({ name, count, price }) => (
+          <li key={name}>
+            <Food of={picturesOf(name)[0]} />
+            <span>
+              {name}
+              {count > 1 && <small> ×&nbsp;{count}</small>}
+            </span>
+            <b>{money(price)}</b>
+          </li>
+        ))}
+        {more && (
+          <li>
+            <span>Ещё {more.count}</span>
+            <b>{money(more.price)}</b>
+          </li>
+        )}
+      </ul>
+    ) : (
+      <p>На этой неделе еды с ценой нет.</p>
+    )}
+    <p className="receipt-sum">
+      <span>Итого</span>
+      <b>
+        {num(sum)}&nbsp;<small>₸</small>
+      </b>
+    </p>
+    <small>
+      {budget > 0 && `Из ${money(budget)}. `}
+      {proteinPrice != null && `100\u00a0г белка вышли в ${money(Math.round(proteinPrice))}. `}
+      Учтена еда с ценой.
+    </small>
+    <svg className="receipt-edge" viewBox="0 0 240 6" preserveAspectRatio="none" aria-hidden="true">
+      <path d={'M0 0h240' + 'l-5 6l-5-6'.repeat(24) + 'z'} fill="#fff" />
+    </svg>
+  </div>
+)
+
 // Appears only after the first price or a budget. Without them nobody is asked about money.
 export function Money({ items, date, today, budget, aim }) {
   const dates = days(monday(date), 7)
@@ -119,11 +168,7 @@ export function Money({ items, date, today, budget, aim }) {
       </div>
       {budget > 0 && (
         <>
-          <div className="coins" aria-hidden="true">
-            {Array.from({ length: COINS }, (_, i) => (
-              <Coin key={i} gone={i >= COINS - coins} />
-            ))}
-          </div>
+          <Coins gone={coins} />
           <p className="money-left">
             {left < 0 ? (
               <>
@@ -139,44 +184,7 @@ export function Money({ items, date, today, budget, aim }) {
           </p>
         </>
       )}
-      <div className="receipt">
-        {lines.length ? (
-          <ul>
-            {lines.map(({ name, count, price }) => (
-              <li key={name}>
-                <Food of={picturesOf(name)[0]} />
-                <span>
-                  {name}
-                  {count > 1 && <small> ×&nbsp;{count}</small>}
-                </span>
-                <b>{money(price)}</b>
-              </li>
-            ))}
-            {more && (
-              <li>
-                <span>Ещё {more.count}</span>
-                <b>{money(more.price)}</b>
-              </li>
-            )}
-          </ul>
-        ) : (
-          <p>На этой неделе еды с ценой нет.</p>
-        )}
-        <p className="receipt-sum">
-          <span>Итого</span>
-          <b>
-            {num(sum)}&nbsp;<small>₸</small>
-          </b>
-        </p>
-        <small>
-          {budget > 0 && `Из ${money(budget)}. `}
-          {proteinPrice != null && `100\u00a0г белка вышли в ${money(Math.round(proteinPrice))}. `}
-          Учтена еда с ценой.
-        </small>
-        <svg className="receipt-edge" viewBox="0 0 240 6" preserveAspectRatio="none" aria-hidden="true">
-          <path d={'M0 0h240' + 'l-5 6l-5-6'.repeat(24) + 'z'} fill="#fff" />
-        </svg>
-      </div>
+      <Receipt {...{ lines, more, sum, budget, proteinPrice }} />
       {!budget && (
         <button className="text-btn" onClick={aim}>
           <Target />

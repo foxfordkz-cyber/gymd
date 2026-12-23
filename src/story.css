@@ -1,0 +1,626 @@
+/* The week told page by page. Every page has the colour of its thing. */
+dialog.story {
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  color: var(--on, #fff);
+  background: var(--back, var(--red));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+dialog.story:focus {
+  outline: none;
+}
+dialog.story[open] {
+  flex-direction: column;
+}
+.story-training {
+  --on: var(--ink);
+  --back: var(--floor);
+}
+.story-records {
+  --back: var(--blue);
+}
+.story-food {
+  --on: var(--ink);
+  --back: #f5bd48;
+}
+.story-weight {
+  --on: var(--ink);
+  --back: #dbe5f3;
+}
+.story-sleep {
+  --back: #14214d;
+}
+.story-steps {
+  --on: var(--ink);
+  --back: #cfe0f5;
+}
+.story-money {
+  --back: var(--ink);
+}
+@media (min-width: 600px) {
+  dialog.story {
+    height: min(820px, 100dvh - 48px);
+    margin: auto;
+    border-radius: 24px;
+  }
+}
+
+.story-bars {
+  display: flex;
+  gap: 4px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 0;
+}
+.story-bars i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentcolor 28%, transparent);
+  overflow: hidden;
+}
+.story-bars .past {
+  background: currentcolor;
+}
+.story-bars b {
+  display: block;
+  height: 100%;
+  background: currentcolor;
+  transform-origin: 0 50%;
+}
+.story header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 0 20px;
+}
+.story header > span {
+  flex: 1;
+  min-width: 0;
+}
+.story header b,
+.story header small {
+  display: block;
+  font-size: 15px;
+  line-height: 20px;
+  color: inherit;
+}
+.story header small {
+  opacity: 0.78;
+}
+.story header .icon {
+  height: 44px;
+  color: inherit;
+  background: none;
+}
+
+.story > section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px max(24px, env(safe-area-inset-bottom));
+  /* Only a very large font needs it. */
+  overflow: hidden auto;
+}
+.story h2 {
+  font: 800 clamp(48px, 15vw, 68px) / 0.92 var(--plate);
+  text-wrap: balance;
+}
+.story p {
+  margin: 0;
+  color: inherit;
+}
+.story-big strong {
+  display: block;
+  font: 800 clamp(72px, 23vw, 112px) / 0.86 var(--plate);
+  letter-spacing: -0.01em;
+}
+.story-big span {
+  display: block;
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 24px;
+}
+.story-line,
+.story-foot p {
+  font-size: 18px;
+  line-height: 26px;
+}
+.story-foot {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+
+/* The two areas that turn the page lie over the picture and under the buttons. */
+.story-tap {
+  position: absolute;
+  z-index: 1;
+  top: 80px;
+  bottom: 0;
+  left: 33%;
+  right: 0;
+  min-height: 0;
+  border-radius: 0;
+  background: none;
+}
+.story-tap.back {
+  left: 0;
+  right: 67%;
+}
+.story-tap:disabled {
+  opacity: 0;
+}
+.story-tap:focus-visible {
+  outline-offset: -6px;
+}
+
+.story-days {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: space-evenly;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --disc: min(76px, 8.4dvh);
+}
+.story-days li {
+  display: grid;
+  grid-template-columns: 1fr var(--disc) var(--disc);
+  align-items: center;
+  gap: 16px;
+}
+.story-days small {
+  font: 800 clamp(24px, 4.4dvh, 36px) / 1 var(--plate);
+  color: inherit;
+}
+.story-days :is(i, .thumb, li > svg) {
+  display: grid;
+  width: var(--disc);
+  height: var(--disc);
+  border-radius: 50%;
+}
+.story-days i {
+  border: 2px dashed #ffffff59;
+}
+.story-days .thumb {
+  background: #fff;
+  --stage: #fff;
+  overflow: hidden;
+}
+.story-days .ahead {
+  opacity: 0.45;
+}
+
+.story .body-map {
+  flex: 1;
+  min-height: 0;
+  max-height: 440px;
+}
+.story-move {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: center;
+  margin: 0 -20px;
+}
+.story-move svg {
+  width: 100%;
+}
+.story-cars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px 6px;
+}
+.story-cars svg {
+  display: block;
+  width: 100%;
+}
+
+.story-records ul {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-records li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 20px;
+  color: var(--ink);
+  background: #fff;
+}
+.story-records li > span:not(.won) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.story-records li b {
+  font: 800 28px/1 var(--plate);
+  white-space: nowrap;
+}
+
+/* Two, three and two plates, as on a table. */
+.story-plates {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: center;
+  gap: min(12px, 1.4dvh) 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-plates li {
+  grid-column: span 2;
+  display: grid;
+  justify-items: center;
+}
+.story-plates li:is(:first-child, :nth-child(6)) {
+  grid-column: 2 / span 2;
+}
+.story-plates :is(svg, i) {
+  display: block;
+  width: min(108px, 12dvh, 100%);
+  aspect-ratio: 1;
+}
+.story-plates i {
+  border-radius: 50%;
+  border: 2px dashed #17181b4d;
+}
+.story-plates small {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  color: inherit;
+}
+.story-often {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.story-often svg {
+  width: 56px;
+  flex: none;
+}
+.story-often b {
+  display: block;
+}
+
+.story-weight .kilo-dial,
+.story-scales {
+  margin: auto 0;
+}
+.story-scales .scales {
+  position: static;
+  display: block;
+  width: min(240px, 34dvh);
+  height: auto;
+  margin: 0 auto;
+}
+
+.story-city,
+.story-peaks {
+  margin: auto -20px calc(-1 * max(24px, env(safe-area-inset-bottom)));
+}
+.story-city .city {
+  position: static;
+  display: block;
+  height: auto;
+}
+/* More sky above the houses and the mountains. */
+.story-sky {
+  flex: 0 1 170px;
+  min-height: 0;
+  width: 100%;
+  margin: auto 0;
+  opacity: 0.9;
+}
+.story-peaks .peaks {
+  background: var(--back);
+}
+.story-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 12px 0 max(32px, env(safe-area-inset-bottom));
+  text-align: center;
+  background: #c67f43;
+}
+.story-city .story-week {
+  background: #0f1a3d;
+}
+.story-week small {
+  font-size: 15px;
+  line-height: 20px;
+  color: inherit;
+}
+
+.story-money .receipt {
+  margin: auto 0;
+  color: var(--ink);
+}
+.story-money .receipt li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story-money .coins {
+  width: 100%;
+}
+
+/* The same card that can be shared. */
+.story-post {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  gap: 12px;
+  max-height: 460px;
+  margin: auto 0;
+  padding: 20px;
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--floor);
+}
+.story-post dl {
+  display: grid;
+  align-content: space-evenly;
+  gap: 4px;
+  margin: 0;
+}
+.story-post dd {
+  margin: 0;
+  font: 800 clamp(40px, 7.6dvh, 64px) / 0.9 var(--plate);
+}
+.story-post dt {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.story-post .body-map {
+  align-items: center;
+  height: 100%;
+}
+.story-post .body-map svg {
+  width: calc(50% - 2px);
+  height: auto;
+  max-height: 100%;
+}
+.story-post.outside {
+  position: relative;
+  grid-template: auto minmax(0, 1fr) / 1fr;
+  padding-bottom: 0;
+  background: #cfe0f5;
+  overflow: hidden;
+}
+.outside dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.outside .road {
+  position: static;
+  width: calc(100% + 40px);
+  height: 100%;
+  margin: 0 -20px;
+}
+.story-keys {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+}
+.story-keys .primary {
+  width: 100%;
+}
+.story-keys .secondary {
+  color: var(--ink);
+  background: #fff;
+}
+
+/* Small phones. */
+@media (max-height: 640px) {
+  .story > section {
+    gap: 12px;
+  }
+  .story-foot p,
+  .story-line {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .story-plates {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .story-plates li:is(:first-child, :nth-child(6)) {
+    grid-column: auto / span 2;
+  }
+  .story-plates li:nth-child(5) {
+    grid-column: 2 / span 2;
+  }
+  .story-plates :is(svg, i) {
+    width: min(64px, calc(100% - 4px));
+  }
+}
+@media (max-height: 640px) {
+  .story-money .receipt {
+    padding-block: 4px;
+  }
+  .story-money .receipt li {
+    min-height: 32px;
+  }
+  .story-money .receipt > small {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .story-records li {
+    gap: 10px;
+    padding: 10px 12px 10px 8px;
+  }
+  .story-records li b {
+    font-size: 24px;
+  }
+}
+
+/* The row of weeks and the card of the day. */
+.story-row {
+  margin: 0 0 16px;
+}
+.story-row ul {
+  display: flex;
+  gap: 12px;
+  margin: 0 -20px;
+  padding: 4px 20px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.story-row ul::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 359px) {
+  .story-row ul {
+    margin: 0 -12px;
+    padding: 4px 12px;
+  }
+}
+.story-row li {
+  flex: none;
+}
+.story-row button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 80px;
+  padding: 0;
+  background: none;
+}
+.story-row small {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.week-circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 80px;
+  height: 80px;
+}
+.week-circle > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.week-circle > svg circle {
+  fill: none;
+  stroke: #c3c8cf;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.week-circle > svg .done {
+  stroke: var(--red);
+}
+.week-circle > :is(.thumb, i) {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--card);
+  --stage: var(--card);
+}
+.week-circle > i svg {
+  width: 40px;
+}
+.story-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: left;
+}
+.story-card > span:not(.week-circle) {
+  flex: 1;
+  min-width: 0;
+}
+.story-card b {
+  display: block;
+  font: 800 28px/1.05 var(--plate);
+}
+.story-card small {
+  display: block;
+  min-height: 20px;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--mute);
+}
+:is(.story-row button, .story-card) .week-circle {
+  transition: opacity 0.3s var(--ease);
+}
+:is(.story-row button, .story-card):disabled .week-circle {
+  opacity: 0.4;
+}
+.story-card > .lucide {
+  flex: none;
+  color: var(--mute);
+}
+
+/* The pages turn by themselves only where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .story-bars .now b {
+    animation: story-time 8s linear both;
+  }
+  .story-bars.still b {
+    animation-play-state: paused;
+  }
+  .story > section > * {
+    animation: story-in 0.45s var(--ease) backwards;
+  }
+  .story > section > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .story > section > :nth-child(n + 3) {
+    animation-delay: 0.16s;
+  }
+  .story-records li {
+    animation: story-in 0.45s var(--ease) backwards;
+    animation-delay: calc(0.12s + var(--order) * 90ms);
+  }
+  @keyframes story-time {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes story-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-pause {
+    display: none;
+  }
+}
