@@ -1,4 +1,5 @@
 import { iso, shift } from './day.js'
+import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
@@ -49,10 +50,14 @@ function demoWeek(date) {
   week[weekday(shift(date, 2))] = {
     name: 'Верх',
     lifts: [
-      ['Жим лёжа', 3, 8],
-      ['Тяга верхнего блока', 3, 10],
-      ['Разгибания на блоке', 2, 12],
-    ].map(lift),
+      usualPart('warm'),
+      ...[
+        ['Жим лёжа', 3, 8],
+        ['Тяга верхнего блока', 3, 10],
+        ['Разгибания на блоке', 2, 12],
+      ].map(lift),
+      usualPart('cardio'),
+    ],
   }
   week[weekday(shift(date, 4))] = routines[0].days[2]
   return week

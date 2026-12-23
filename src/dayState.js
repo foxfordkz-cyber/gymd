@@ -1,6 +1,7 @@
 import { days, fmt, monday, month, num, shift, total } from './day.js'
 import { joinNames, plural, trained, trainingDays } from './gym.js'
 import { remembered, sameExercise } from './lifting.js'
+import { namesOf, partOfEntry } from './parts.js'
 import { owed, plannedOn } from './schedule.js'
 
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -56,15 +57,17 @@ export function monthDays(items, goals, start, today) {
     const entries = byDate(items).get(date) ?? []
     const of = (type) => entries.filter((e) => e.type === type)
     const planned = plannedOn(plan, date)
-    const done = []
-    for (const { name } of of('workouts').filter(trained))
-      if (!done.some((x) => sameExercise(x, name))) done.push(name)
-    // Football has no exercises, the training itself is what gets ticked off.
-    const names = !planned
-      ? []
-      : planned.lifts.length
-        ? planned.lifts.map((l) => l.name)
-        : [planned.name]
+    const done = [],
+      lifted = []
+    for (const entry of of('workouts').filter(trained)) {
+      const { name } = entry
+      if (done.some((x) => sameExercise(x, name))) continue
+      done.push(name)
+      // A warm-up and cardio are done as well, but nobody counts them as exercises.
+      const planPart = planned?.lifts.find((l) => sameExercise(l.name, name))?.part
+      if (!planPart && !partOfEntry(entry)) lifted.push(name)
+    }
+    const names = planned ? namesOf(planned) : []
     const meals = of('meals')
     const sum = (key) => total(meals, key)
     return {
@@ -81,6 +84,7 @@ export function monthDays(items, goals, start, today) {
       movedTo: moved.get(date) ?? null,
       plan: planned,
       done,
+      lifted: lifted.length,
       left: names.filter((name) => !done.some((x) => sameExercise(x, name))),
       food: meals.length
         ? { kcal: sum('kcal'), protein: sum('protein'), fat: sum('fat'), carbs: sum('carbs') }
@@ -99,9 +103,11 @@ export function monthDays(items, goals, start, today) {
 export const reached = (day, goals, key) =>
   day.food && goals[key] > 0 ? Math.min(1, day.food[key] / goals[key]) : null
 
-export function trainingText({ training, plan, movedTo, done }) {
+export function trainingText({ training, plan, movedTo, lifted }) {
   if (training === 'done')
-    return `тренировка была, ${done.length} ${plural(done.length, 'упражнение', 'упражнения', 'упражнений')}`
+    return lifted
+      ? `тренировка была, ${lifted} ${plural(lifted, 'упражнение', 'упражнения', 'упражнений')}`
+      : 'тренировка была'
   if (training === 'ahead') return `по плану «${plan.name}»`
   if (training === 'missed') return `по плану было «${plan.name}», отметки нет`
   if (training === 'moved') return `тренировка «${plan.name}» из плана сделана ${fmt(movedTo)}`

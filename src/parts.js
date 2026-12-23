@@ -1,0 +1,508 @@
+// Warm-up, cardio and cool-down: the parts of a training that are measured in minutes. A part keeps
+// `sets` and `reps` of 1, so a page from before this file can still open the plan.
+import { findExercise } from './catalog.js'
+import { sameExercise } from './lifting.js'
+
+export const PARTS = { warm: 'Разминка', cardio: 'Кардио', cool: 'Заминка' }
+export const MAX_PARTS = 10
+const USUAL = { warm: 10, cardio: 20, cool: 5 }
+
+const shown = (n) => String(Math.round(n * 10) / 10).replace('.', ',')
+const inMinutes = (n) => shown(n) + ' мин'
+export const makePart = (kind, name, { minutes, volume, note } = {}) => ({
+  name,
+  sets: 1,
+  reps: 1,
+  part: kind,
+  ...(minutes && { minutes }),
+  ...((volume || minutes) && { volume: volume || inMinutes(minutes) }),
+  ...(note && { note }),
+})
+// New minutes replace the words that the plan had for them.
+export const withMinutes = (part, minutes) => ({ ...part, minutes, volume: inMinutes(minutes) })
+export const partAmount = ({ volume, minutes }) => volume || (minutes ? inMinutes(minutes) : '')
+
+export const exercises = (lifts) => lifts.filter((l) => !l.part)
+const small = (s) => s[0].toLowerCase() + s.slice(1)
+const large = (s) =>
+  s && s[0].toUpperCase() + (s === s.toUpperCase() ? s.slice(1).toLowerCase() : s.slice(1))
+// "Разминка 10 мин, кардио 20 мин"
+export const partsLine = (lifts) =>
+  lifts
+    .filter((l) => l.part)
+    .map((l, i) => [i ? small(l.name) : l.name, partAmount(l)].filter(Boolean).join(' '))
+    .join(', ')
+
+// Records of a day are found by their names, so a name stands in a training once.
+function unique(lifts, part) {
+  let { name } = part
+  for (let i = 2; lifts.some((l) => sameExercise(l.name, name)); i++) name = part.name + ' ' + i
+  return name === part.name ? part : { ...part, name }
+}
+export const append = (lifts, part) => lifts.push(unique(lifts, part))
+const insert = (list, at, ...rows) => [...list.slice(0, at), ...rows, ...list.slice(at)]
+// A warm-up goes first, a cool-down last, cardio after the exercises.
+export function addPart(lifts, part) {
+  let at = part.part === 'warm' ? 0 : lifts.length
+  if (part.part === 'warm') while (lifts[at]?.part === 'warm') at++
+  if (part.part === 'cardio') while (lifts[at - 1]?.part === 'cool') at--
+  return insert(lifts, at, unique(lifts, part))
+}
+export const usualPart = (kind) => makePart(kind, PARTS[kind], { minutes: USUAL[kind] })
+const lastWarm = (lifts) => lifts.findLastIndex((l) => l.part === 'warm')
+// A new exercise stands before the cardio and the cool-down.
+export function addExercise(lifts, lift) {
+  const last = lifts.findLastIndex((l) => !l.part)
+  return insert(lifts, (last < 0 ? lastWarm(lifts) : last) + 1, lift)
+}
+// What a planned day asks for. Football has no exercises, its own name stands for it.
+export function namesOf({ name, lifts }) {
+  const names = lifts.map((l) => l.name)
+  if (exercises(lifts).length || (lifts.length && kindOf(name))) return names
+  return insert(names, lastWarm(lifts) + 1, name)
+}
+
+const END = '(?!\\p{L})'
+// "Суставная разминка", "лёгкое кардио"
+const HOW = '(?:\\p{L}+(?:ая|ое|ый|ий|ой|ие|ые)\\s+)?'
+const starting = (words) => new RegExp(`^${HOW}(?:${words})`, 'iu')
+const SURE = {
+  warm: starting(
+    'разминк\\p{L}*|разогрев\\p{L}*|warm[\\s-]?ups?' +
+      END +
+      '|warming up|(?:дене |бой )?қыздыр\\p{L}*|бой жаз\\p{L}*',
+  ),
+  cool: starting(
+    'заминк\\p{L}*|растяжк\\p{L}*|стретчинг\\p{L}*|cool[\\s-]?downs?' +
+      END +
+      '|stretch(?:ing|es)?' +
+      END +
+      '|созыл\\p{L}*|бой созу',
+  ),
+  cardio: starting('кардио\\p{L}*|cardio' + END),
+}
+const LIKELY = {
+  warm: starting('суставн\\p{L}* гимнастик\\p{L}*|гимнастик\\p{L}* для суставов|mobility' + END),
+  cardio: starting(
+    [
+      'бег' + END,
+      'бега' + END,
+      'пробежк\\p{L}*',
+      '(?:бегов\\p{L}* )?дорожк\\p{L}*',
+      'ходьб\\p{L}*',
+      'эллипс\\p{L}*',
+      'эллиптич\\p{L}*',
+      'орбитрек\\p{L}*',
+      'вело(?:тренаж|эргометр|прогулк|сипед)\\p{L}*',
+      'сайкл\\p{L}*',
+      'степпер\\p{L}*',
+      '(?:степ-)?аэробик\\p{L}*',
+      'гребл\\p{L}*',
+      'гребн\\p{L}* тренаж\\p{L}*',
+      '(?:прыжки (?:на|со|через) )?скакалк\\p{L}*',
+      'плавани\\p{L}*',
+      'жүгір\\p{L}*',
+      'жүру' + END,
+      ...['run(?:ning)?', 'jog(?:ging)?', '(?:incline |brisk )?walk(?:ing)?', 'treadmill'],
+      ...['elliptical', '(?:stationary |exercise |air )?bike', 'cycling', 'rowing', 'rower'],
+      ...['jump rope', 'jumping rope', 'stair ?(?:master|climber|mill)', 'swimming', 'hiit', 'liss'],
+    ]
+      .map((word) => (/^[a-z(]/.test(word) && !/\\p/.test(word) ? word + END : word))
+      .join('|'),
+  ),
+}
+const CARRIED = /^\p{L}*\s*ходьб\p{L}*\s+(?:выпад|фермер|с гир|с гантел|с вес)/iu
+
+// Which part of a training a line begins with: { kind, sure, word } or null. "Бег" is only likely.
+function sortOf(line) {
+  const lively = /^динамическ\p{L}* растяжк\p{L}*/iu.exec(line)
+  if (lively) return { kind: 'warm', sure: true, word: lively[0] }
+  for (const [list, sure] of [
+    [SURE, true],
+    [LIKELY, false],
+  ])
+    for (const kind of Object.keys(list)) {
+      const word = list[kind].exec(line)?.[0]
+      if (!word) continue
+      const known = !sure && findExercise(line)
+      return CARRIED.test(line) || (known && !known.cardio) ? null : { kind, sure, word }
+    }
+  return null
+}
+export const kindOf = (name) => sortOf(name.trim())?.kind ?? null
+// A record without sets, repetitions and weight that is named like a part.
+export const partOfEntry = (e) =>
+  e.setsData || e.sets || e.reps || e.kg != null ? null : kindOf(e.name ?? '')
+
+const NUMBER = '\\d+(?:[.,]\\d+)?'
+const SPAN =
+  `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
+  `(мин|min|час(?!т)|hour|ч${END}|h${END})\\p{L}*\\.?`
+const TIME = new RegExp(`[~≈]?\\s*${SPAN}`, 'iu')
+const ROUNDS = new RegExp(
+  '(\\d+)\\s*(?:[xх×*]|(?:подход|сет|раунд|круг)\\p{L}*|sets?|rounds?)[\\s,:–—-]*' +
+    `(?:(?:по|of|на|[xх×])\\s*)?${SPAN}`,
+  'iu',
+)
+const WAY = new RegExp(
+  `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?\\s*(?:км|km|километр\\p{L}*)(?![\\p{L}/])`,
+  'iu',
+)
+const value = (s) => Number(s.replace(',', '.'))
+const range = (from, to, scale = 1) =>
+  shown(value(from) * scale) + (to ? '–' + shown(value(to) * scale) : '')
+
+// "5–7 минут", "1x10 мин", "3 км" with the place in the line. The smaller number of a range counts.
+function readTime(line) {
+  const found = ROUNDS.exec(line)
+  const way = !found && !TIME.test(line) && WAY.exec(line)
+  if (way)
+    return { at: way.index, end: way.index + way[0].length, volume: range(way[1], way[2]) + ' км' }
+  const times = (found ? [found] : [...line.matchAll(new RegExp(TIME, 'giu'))]).map((time) => {
+    const [from, to, unit] = time.slice(found ? 2 : 1)
+    const scale = /^[чh]/i.test(unit) ? 60 : 1
+    const rounds = found ? Number(found[1]) : 0
+    const each = value(from) * scale
+    return {
+      at: time.index,
+      end: time.index + time[0].length,
+      rounds,
+      each,
+      minutes: Math.round(each * (rounds || 1) * 10) / 10,
+      volume: (rounds > 1 ? rounds + ' × ' : '') + range(from, to, scale) + ' мин',
+    }
+  })
+  // "1 мин бег, 1 мин ходьба, 20 минут": the longest is the whole time. Short turns alone tell nothing.
+  const time = times.reduce((a, b) => (a && a.minutes >= b.minutes ? a : b), null)
+  if (!time || (times.length > 1 && time.minutes < 5)) return null
+  return time.minutes > 0 && time.minutes <= 1440 ? time : null
+}
+const even = (line) =>
+  line
+    .replace(/(?:^|\s)(?:от|from)\s+(\d+)\s+(?:до|to)\s+(?=\d)/giu, ' $1–')
+    .replace(
+      /(\d+)\s*(?:час\p{L}*|ч\.?|h)\s*(\d+)\s*(?:мин|min)\p{L}*/giu,
+      (_, h, m) => `${h * 60 + +m} мин`,
+    )
+    .trim()
+
+const MAX_NOTE = 500
+const cut = (s, max) => (s.length > max ? s.slice(0, max - 1).replace(/[\s,.;]+\S*$/, '') + '…' : s)
+const tidy = (s) =>
+  s
+    .trim()
+    .replace(/(^|[\s,(])1\s*(?:подход\p{L}*|сет\p{L}*|sets?)(?!\p{L})/giu, '$1')
+    .replace(/\(\s*\)/g, '')
+    .replace(/^\(([^()]*)\)$/, '$1')
+    .replace(/^[\s\-–—:;,.|/)]+|[\s\-–—:;,.|/(]+$/g, '')
+    // A bracket whose other half stayed with the minutes.
+    .replace(/^([^()]*)\)/, '$1')
+    .replace(/\(([^()]*)$/, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+// "20 минут ходьбы в гору" leaves "ходьбы в гору" for the note.
+const CASES = { ходьбы: 'ходьба', растяжки: 'растяжка', бега: 'бег', разминки: 'разминка', йоги: 'йога' }
+const named = (line) =>
+  line.replace(/^[а-яё]+/i, (word) => (Object.hasOwn(CASES, word) ? CASES[word] : word))
+const notes = (list) =>
+  cut(
+    list
+      .map(tidy)
+      .filter(Boolean)
+      .map((line) => large(named(line)))
+      .join('. '),
+    MAX_NOTE,
+  )
+const SEPARATOR = /\s*(?:[:(,;|]|\s[-–—]+\s|[-–—]\s|\.\s)/
+const LINK = /\s+(?:до|около|примерно|минимум|по|на|в течение|for|about|~)$/iu
+const PLAIN = [
+  [/^warm(?:[\s-]?ups?|ing up)$/i, PARTS.warm],
+  [/^cool[\s-]?downs?$/i, PARTS.cool],
+  [/^stretching$/i, 'Растяжка'],
+  [/^cardio$/i, PARTS.cardio],
+]
+// "Время: 40 минут" is about the whole training, "Разминка перед каждой тренировкой" about the whole plan.
+const ABOUT =
+  /^(?:общее |общая |примерное |total )?(?:время|длительность|продолжительность|duration|time|уақыт\p{L}*)(?!\p{L})/iu
+const ALWAYS = new RegExp(
+  '(?:кажд|всех|всеми|люб)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:трениров|заняти)|раз\\p{L}*\\s+в\\s+неделю' +
+    '|(?:every|each)\\s+(?:workout|training|session)|times\\s+(?:a|per)\\s+week',
+  'iu',
+)
+export const isGeneral = (line) => ABOUT.test(line) || ALWAYS.test(line)
+const NONE = /[:–—-]\s*(?:нет|не нужн\p{L}*|без не[её]|none|no)[.\s]*$/iu
+// The line a part was read from, for the days on which it is only a thing to do.
+const said = new WeakMap()
+const STEPS = /шаг|steps?(?!\p{L})/iu
+
+// One line about a warm-up, cardio or a cool-down: { part, sure, timed, heading } or null. `lift` is
+// what the same line says as an exercise: "Скакалка 3x100" stays an exercise.
+export function readPart(source, lift) {
+  const line = even(source)
+  const time = readTime(line)
+  const leads = !!time && !/[\p{L}\d]/u.test(line.slice(0, time.at))
+  const body = leads ? tidy(line.slice(time.end)) : line
+  const sort = sortOf(body)
+  if (!sort || ALWAYS.test(line) || NONE.test(line) || (!time && STEPS.test(line))) return null
+  const { kind, sure, word } = sort
+  const before = leads ? body : line.slice(0, time?.at)
+  const after = leads || !time ? '' : line.slice(time.end)
+  // "Разминка: приседания 2x10, махи 2x15" lists the warm-up itself.
+  const listed = sure && (/^\s*[:(]/.test(body.slice(word.length)) || /^\s*\)?\s*[:(]/.test(after))
+  if (lift && !listed) {
+    const own = time?.rounds || lift.sets === 1
+    if (!time?.minutes || !own || (time.rounds > 1 && !sure)) return null
+  }
+  const gap = SEPARATOR.exec(before)
+  const head = tidy(gap ? before.slice(0, gap.index) : before).replace(LINK, '')
+  const more = gap ? before.slice(gap.index + gap[0].length) : ''
+  const bare = sure && tidy(before) === word.trim() && !tidy(after)
+  // "Разминка", "Разминка:" and "Разминка (5 минут)" have their words in the lines below.
+  const heading = /:\s*$/.test(line) || (bare && (!time || /\(\s*$/.test(before)))
+  // Without a time only a short line is a part. A sentence is advice.
+  if (!time && !listed && !heading && (head.split(' ').length > 5 || more || /[.!?]$|\d/.test(line)))
+    return null
+  const short = head.length <= 40 && head.split(' ').length <= 5
+  // "10 минут разминка на дорожке"
+  const rest = /^(?:разминк|заминк|кардио|warm|cool|cardio)/i.test(word) ? head.slice(word.length) : head
+  const [name, extra] = leads
+    ? [PARTS[kind], rest]
+    : short
+      ? [large(head), '']
+      : [large(word), head.slice(word.length)]
+  const usual = PLAIN.find(([pattern]) => pattern.test(name))?.[1] ?? name
+  const note = notes([extra, more, after])
+  const part = makePart(kind, usual, { ...time, note })
+  said.set(part, source.trim())
+  return { part, sure, timed: !!time, heading }
+}
+
+// "Ноги + кардио 20 минут" is a training called "Ноги" that has cardio.
+export function partsIn(title) {
+  const pieces = title
+    .split(
+      /\s*[;,+](?!\d)\s*(?![^(]*\))|\s+(?:и|and)\s+(?=кардио|разминк|заминк|растяжк|cardio|stretch)/iu,
+    )
+    .map((piece) => ({ piece, found: readPart(piece) }))
+  const parts = pieces.filter(({ found }) => found?.timed).map(({ found }) => found.part)
+  const name = pieces.filter(({ found }) => !found?.timed).map(({ piece }) => piece)
+  return parts.length ? { name: name.join(', ') || parts[0].name, parts } : null
+}
+
+// "Разминка | 10 мин" and "Ноги | Кардио | 1 | 20 мин" in a table: the line and what stands before it.
+export function partRow(row, read) {
+  const at = row.findIndex((c) => kindOf(c))
+  if (at < 0 || row.some((c) => !kindOf(c) && read(c)?.sets > 1)) return null
+  const [name, ...more] = row.slice(at)
+  const about = more.join(', ').replace(/^(\d+)\s*,\s*(?=\d[^,]*(?:мин|min))/i, '$1x')
+  const line = about ? name + ': ' + about : name
+  const before = row.slice(0, at).filter((c) => /\p{L}{2}/u.test(c))
+  return readPart(line, read(line)) && { line, before: before.join(', ') }
+}
+
+// "Основная часть (40 минут):" ends a warm-up. It is understood, so it is not a lost line.
+const BODY = new RegExp(
+  '^(?:(?:основн|главн|силов|рабоч)\\p{L}*(?:\\s+(?:част|блок|трениров|работ|комплекс)\\p{L}*)?' +
+    '|упражнения|(?:main|strength|working)(?:\\s+(?:part|block|workout|sets|training))?|exercises' +
+    '|негізгі(?:\\s+\\p{L}+)?|күш(?:\\s+\\p{L}+)?)' +
+    `\\s*(?:\\([^()]*\\))?\\s*[:–—-]?\\s*(?:[~≈]?\\s*${SPAN})?\\s*[:.]?$`,
+  'iu',
+)
+const LIGHTLY = /без вес|пуст|лёгк|легк|разминоч|bodyweight|empty|light/i
+
+// "Кардио:" gives one part for every line below it that names a machine or a time.
+function machines(own, lines) {
+  const list = []
+  for (const { line, time, lift } of lines) {
+    const found = readPart(line)
+    if (!time && !lift && (!found || (own.minutes && lines.length > 1))) {
+      const row = list.at(-1) ?? own
+      row.note = notes([row.note ?? '', line])
+      continue
+    }
+    const text = even(line)
+    const head = tidy((lift && !time ? lift.name : text.slice(0, time?.at)).split(SEPARATOR)[0])
+    const name = /\p{L}{3}/u.test(head) ? large(cut(head, 120)) : PARTS.cardio
+    const note = time ? notes([text.slice(time.end)]) : lift?.note
+    const volume = lift && !time ? (lift.volume ?? `${lift.sets} × ${lift.reps} сек`) : time?.volume
+    list.push(found?.part ?? makePart('cardio', name, { minutes: time?.minutes, volume, note }))
+  }
+  if (!list.length) return null
+  // "Кардио (20 минут):" with one machine below.
+  if (list.length === 1 && !list[0].volume && own.volume)
+    list[0] = { ...list[0], minutes: own.minutes, volume: own.volume }
+  if (own.note) list[0] = { ...list[0], note: notes([own.note, list[0].note ?? '']) }
+  return list
+}
+
+// What a heading and the lines below it mean together.
+function build({ part, sure, items }, withSets = true) {
+  if (!items.length) return [part]
+  let own = { ...part }
+  const lines = []
+  for (const item of items) {
+    if (item.lift && !withSets) continue
+    const time = readTime(even(item.line))
+    // "Время: 20 минут" below the heading tells how long this part takes.
+    if (ABOUT.test(item.line) && time?.minutes)
+      own = { ...own, minutes: time.minutes, volume: time.volume }
+    else lines.push({ ...item, time })
+  }
+  const list = part.part === 'cardio' && sure && machines({ ...own }, lines)
+  if (list) return list
+  const timed = own.volume ? [] : lines.filter((l) => l.time?.minutes)
+  const minutes = own.minutes ?? timed.reduce((sum, l) => sum + l.time.minutes, 0)
+  // The only line gives its words to the note and its time to the part.
+  const alone = lines.length === 1 && timed.length === 1 && timed[0]
+  const words = lines.map(({ line }) =>
+    alone ? tidy(even(line).slice(0, alone.time.at)) + ' ' + even(line).slice(alone.time.end) : line,
+  )
+  const volume = own.volume ?? (alone && alone.time.volume)
+  return [makePart(own.part, own.name, { minutes, volume, note: notes([own.note ?? '', ...words]) })]
+}
+
+// Follows the lines of a plan and keeps a warm-up together with the lines below its heading.
+//   home()  the list of the training that the plan talks about now
+//   put(s)  takes one piece of a line, read(s) only tells which exercise it is
+//   known(s) is the exercise that a line without numbers names
+//   skip(s) shows a line to the person as not understood
+export function follow({ home, put, read, skip, known }) {
+  let now = null
+  // Sets that stand inside a warm-up. If the training has no other exercises, they were not a warm-up.
+  const unsure = []
+
+  function end(broken = false) {
+    if (!now) return
+    const section = now
+    now = null
+    const { lifts } = section
+    const sets = section.part.part === 'cardio' ? [] : section.items.flatMap((item) => item.lift ?? [])
+    const built = build(section, !broken)
+    const at = lifts.indexOf(section.part)
+    lifts.splice(at, 1)
+    built.forEach((part, i) => lifts.splice(at + i, 0, unique(lifts, part)))
+    if (broken) lifts.splice(at + built.length, 0, ...fresh(lifts, sets))
+    else if (sets.length) unsure.push({ section, sets, part: lifts[at] })
+  }
+  const fresh = (lifts, sets) => sets.filter((s) => !lifts.some((l) => sameExercise(l.name, s.name)))
+
+  // Does the line belong to the part above it?
+  function inside(line, { marker, indent, lift }, found) {
+    const deeper = (marker && marker !== now.marker) || indent > now.indent
+    const { open, soft, items } = now
+    if (/ккал|kcal/i.test(line) || (STEPS.test(line) && !lift && /\d{3}/.test(line))) return false
+    if (found?.sure && !deeper && !(open && found.part.part === now.part.part)) return false
+    // "Растяжка груди 2×30 сек" below "Заминка"
+    const stretch = !!lift?.sec && !!sortOf(line)
+    if (
+      soft &&
+      ((lift && !stretch) ||
+        !(items.length ? marker && marker === now.last : marker || found || readTime(line)))
+    )
+      return false
+    if (lift) {
+      if (!open && !deeper) return false
+      const item = findExercise(lift.name)
+      if (now.part.part === 'cardio' && now.sure) return !!lift.sec && !item
+      return stretch || (lift.sets < 3 && (!item || LIGHTLY.test(line)))
+    }
+    if (deeper) return true
+    // "Разминка 10 минут" and then "Приседания" without numbers: that is the next exercise.
+    if (known(line)) return false
+    const words = !readTime(line) && (!found || found.part.part === now.part.part)
+    return open || (words && !(marker && marker === now.marker))
+  }
+
+  function take(line, place) {
+    const { marker, indent, lift, bold } = place
+    const found = readPart(line, lift)
+    const body = !lift && BODY.test(line)
+    if (now && !body && inside(line, place, found)) {
+      now.items.push({ line, lift: lift ?? (now.part.part === 'cardio' ? null : known(line)) })
+      now.last = marker
+      now.soft = false
+      return true
+    }
+    end(!!lift && !!now && !now.soft)
+    if (body) {
+      const more = /\(([^()]*)\)/.exec(line)?.[1]
+      if (more && !readTime(more)) skip(line)
+      return true
+    }
+    if (!found) {
+      // "Разминка 10 минут, приседания 4x12, кардио 20 минут" in one line.
+      const pieces = lift ? line.split(/\s*[;,](?!\d)\s*/) : []
+      if (pieces.length < 2 || !pieces.some((p) => readPart(p, read(p))?.timed)) return false
+      for (const piece of pieces) if (piece && !put(piece)) skip(piece)
+      return true
+    }
+    const { part, sure, heading } = found
+    const lifts = home()
+    lifts.push(part)
+    const colon = bold || /:\s*$/.test(line)
+    now = { part, sure, lifts, marker, indent, open: heading, colon, items: [] }
+    return true
+  }
+
+  return {
+    take,
+    end: () => end(),
+    // An empty line. Below "Разминка:" or a heading in bold it only separates the heading from its list.
+    gap() {
+      if (now && (now.items.length || !now.colon)) now.soft = true
+    },
+    // The plan has been read to its end.
+    settle(days) {
+      end()
+      for (const { section, sets, part } of unsure) {
+        const day = days.find((d) => d.lifts.includes(part))
+        if (!day || exercises(day.lifts).length) continue
+        const [own] = build(section, false)
+        day.lifts.splice(
+          day.lifts.indexOf(part),
+          1,
+          { ...own, name: part.name },
+          ...fresh(day.lifts, sets),
+        )
+      }
+    },
+  }
+}
+
+// The words of a part for a day that has no training: there it is a thing to tick off.
+export const partText = (part) =>
+  said.get(part)?.slice(0, 120) ??
+  cut([part.name, partAmount(part)].filter(Boolean).join(' ') + (part.note ? ': ' + part.note : ''), 120)
+
+// The same training named on several days keeps one of its equal parts.
+export function moveParts(from, to) {
+  const same = (a) => (b) => a.part === b.part && partText(a) === partText(b)
+  for (const part of from) if (part.part && !to.some(same(part))) to.push(unique(to, part))
+}
+
+// Claude answers with trainings and things next to them. A warm-up on a day of training belongs to it.
+export function joinThings({ days, things, ...answer }) {
+  const rows = days.map((d) => ({ ...d }))
+  const left = []
+  for (const thing of things) {
+    const found = readPart(thing.name)
+    if (!found) {
+      left.push(thing)
+      continue
+    }
+    for (const row of [...rows]) {
+      const on = row.days.filter((d) => thing.days.includes(d))
+      if (!on.length) continue
+      const lifts = addPart(row.lifts, found.part)
+      if (on.length === row.days.length) row.lifts = lifts
+      else {
+        // Only some days of this training have the part.
+        row.days = row.days.filter((d) => !on.includes(d))
+        rows.splice(rows.indexOf(row) + 1, 0, { ...row, days: on, lifts })
+      }
+    }
+    const free = thing.days.filter((d) => !rows.some((r) => r.days.includes(d)))
+    if (free.length) left.push({ ...thing, days: free })
+  }
+  return { ...answer, days: rows, things: left }
+}

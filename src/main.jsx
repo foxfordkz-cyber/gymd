@@ -73,6 +73,9 @@ import {
   weekTraining,
 } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
+import { makeEntry } from './nutrition'
+import { PartForm } from './Part'
+import { exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
 
@@ -219,9 +222,11 @@ function Dashboard({ session, exit }) {
     if (!me.demo) remember('plan-' + user.id, next)
   }
   // Reopen today's record of the same exercise instead of starting a second one.
-  const begin = (name, record) => {
+  const begin = (name, record, lifts) => {
     const initial = record ?? list('workouts').find((e) => e.setsData && sameExercise(e.name, name))
+    const part = !initial && partIn(name, lifts)
     guard.current = null
+    if (part) return show({ kind: 'part', name, part })
     show({ kind: 'lift', name, initial })
   }
   const start = () => open('pickExercise')
@@ -252,7 +257,12 @@ function Dashboard({ session, exit }) {
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
-  const editWorkout = (e) => (e.setsData ? begin(e.name, e) : edit('workouts', e))
+  const editWorkout = (e) =>
+    e.setsData
+      ? begin(e.name, e)
+      : partOf(e)
+        ? show({ kind: 'part', name: e.name, part: partIn(e.name), initial: e })
+        : edit('workouts', e)
   const teach = (item, name) => show({ kind: 'technique', item, name: name ?? item.name })
   const connect = user.admin && !claude ? () => open('claude') : null
   const reload = () => refresh((x) => x + 1)
@@ -386,18 +396,29 @@ function Dashboard({ session, exit }) {
   )
   const picked = own && plan?.date === date ? plan : null
   const planned = date >= now ? schedule?.day : null
-  const namesOf = (day) => (day.lifts.length ? day.lifts.map((l) => l.name) : [day.name])
   const queue = picked?.names ?? (planned ? namesOf(planned) : [])
   const queueName = picked ? picked.name : planned?.name
-  const aim = (name) => (own ? aimOf(goals, date, (n) => sameExercise(n, name)) : null)
+  // A training moved to another day brings its own numbers along.
+  const aim = (name) => {
+    const same = (n) => sameExercise(n, name)
+    return own ? (picked?.lifts?.find((l) => same(l.name)) ?? aimOf(goals, date, same)) : null
+  }
+  // A warm-up, cardio or a cool-down opens a short form instead of sets.
+  const partIn = (name, lifts) => {
+    const lift = lifts?.find((l) => sameExercise(l.name, name)) ?? aim(name)
+    return lift?.part ? lift : null
+  }
+  const partOf = (e) =>
+    e.setsData || e.sets || e.reps || e.kg != null ? null : (partIn(e.name)?.part ?? partOfEntry(e))
   // Football has no sets: a planned day without exercises opens the form with the duration.
-  const launch = (name) =>
-    [planned, ...(goals.week ?? [])].some((d) => d && !d.lifts.length && d.name === name)
+  const launch = (name, lifts) =>
+    !partIn(name, lifts) &&
+    [planned, ...(goals.week ?? [])].some((d) => d && !exercises(d.lifts).length && d.name === name)
       ? edit('workouts', { name })
-      : begin(name)
+      : begin(name, null, lifts)
   const train = (day) => {
     pick(now)
-    enqueue({ date: now, names: namesOf(day), name: day.name })
+    enqueue({ date: now, names: namesOf(day), name: day.name, lifts: day.lifts })
     guard.current = null
     close()
     go('day')
@@ -440,6 +461,25 @@ function Dashboard({ session, exit }) {
       throw e
     }
     close()
+  }
+  async function markPart({ name, minutes }) {
+    lock(true)
+    err('')
+    try {
+      await write(makeEntry('workouts', date, { name, minutes }), null, crypto.randomUUID())
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  const drop = (name) =>
+    enqueue({ ...picked, date, names: queue.filter((n) => n !== name), name: queueName })
+  async function savePart(entry) {
+    const { name, initial } = modal
+    await write(entry, initial)
+    // "Кардио" of the plan was done under another name.
+    if (!initial && queue.includes(name) && !sameExercise(entry.name, name)) drop(name)
   }
   async function change(t, patch) {
     lock(true)
@@ -499,8 +539,10 @@ function Dashboard({ session, exit }) {
     go('plan')
     say('План стоит в неделе, каждый день можно поменять')
   }
-  const saveDay = (index, day) =>
-    saveWeek((goals.week ?? Array(7).fill(null)).map((old, i) => (i === index ? day : old)))
+  const saveDay = (index, day, more = []) =>
+    saveWeek(
+      (goals.week ?? Array(7).fill(null)).map((old, i) => (i === index || more.includes(i) ? day : old)),
+    )
   async function finishSetup({ goals: patch, kg }) {
     if (kg)
       store((await session.api('entries', { type: 'weight', date: now, kg }, 'POST', user.id)).entry)
@@ -570,6 +612,7 @@ function Dashboard({ session, exit }) {
   const titles = {
     pickExercise: 'Выбери упражнение',
     lift: modal?.name,
+    part: modal?.name,
     technique: modal?.name,
     finish: 'Итог тренировки',
     plan: 'Список дел',
@@ -619,14 +662,24 @@ function Dashboard({ session, exit }) {
     types,
   }
   const workouts = list('workouts')
+  const moves = workouts.filter((e) => !partOf(e))
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
   const [title, under] = ready
-    ? headline({ workouts, queue, name: queueName, schedule, history, date, own })
+    ? headline({
+        workouts: moves.length || !queue.length ? [...moves, ...workouts] : [],
+        queue,
+        name: queueName,
+        schedule,
+        history,
+        date,
+        own,
+      })
     : []
   const kcal = total(list('meals'), 'kcal')
-  const queued = queue.findIndex((n) => sameExercise(n, modal?.name))
+  const steps = queue.filter((n) => !partIn(n))
+  const queued = steps.findIndex((n) => sameExercise(n, modal?.name))
   const sessionProps = {
     entries: workouts,
     own,
@@ -639,7 +692,10 @@ function Dashboard({ session, exit }) {
     replan: planned && date > now ? () => show({ kind: 'planDay', index: weekday(date) }) : null,
     edit: editWorkout,
     finish: () => open('finish'),
-    drop: (name) => enqueue({ date, names: queue.filter((n) => n !== name), name: queueName }),
+    drop,
+    partOf,
+    mark: markPart,
+    busy,
   }
   // What the empty day proposes: a missed training of the plan or, without a plan, the last one.
   function proposal() {
@@ -652,8 +708,8 @@ function Dashboard({ session, exit }) {
         names: day.lifts.map((l) => l.name),
         action: 'Сделать сегодня',
         start: () => {
-          enqueue({ date, names: namesOf(day), name: day.name })
-          launch(namesOf(day)[0])
+          enqueue({ date, names: namesOf(day), name: day.name, lifts: day.lifts })
+          launch(namesOf(day)[0], day.lifts)
         },
         skip: () => enqueue({ date, names: [] }),
       }
@@ -1064,8 +1120,8 @@ function Dashboard({ session, exit }) {
             'calendar',
           ].includes(modal.kind)}
           above={
-            isLift(modal.kind) && queued >= 0 && queue.length > 1
-              ? `Упражнение ${queued + 1} из ${queue.length}`
+            isLift(modal.kind) && queued >= 0 && steps.length > 1
+              ? `Упражнение ${queued + 1} из ${steps.length}`
               : ''
           }
         >
@@ -1117,6 +1173,7 @@ function Dashboard({ session, exit }) {
             <DayPlan
               index={modal.index}
               day={goals.week?.[modal.index]}
+              week={goals.week}
               items={history}
               date={now}
               save={saveDay}
@@ -1154,6 +1211,30 @@ function Dashboard({ session, exit }) {
                 else start()
               }}
             />
+          )}
+          {modal.kind === 'part' && own && (
+            <>
+              <PartForm
+                part={modal.part}
+                initial={modal.initial}
+                date={date}
+                save={savePart}
+                drop={
+                  modal.initial || !queue.includes(modal.name)
+                    ? null
+                    : () => {
+                        drop(modal.name)
+                        close()
+                      }
+                }
+              />
+              {modal.initial?.id && (
+                <button className="danger" disabled={busy} onClick={remove}>
+                  <Trash2 />
+                  {confirm ? 'Подтвердить удаление' : 'Удалить запись'}
+                </button>
+              )}
+            </>
           )}
           {modal.kind === 'technique' && (
             <Technique item={modal.item}>

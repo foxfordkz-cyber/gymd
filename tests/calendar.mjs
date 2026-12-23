@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { covers, monthDays, monthLine, monthRange, reached, sameDay, sentence } from '../src/dayState.js'
+import { makePart } from '../src/parts.js'
 import { openSections, pageIn, sectionOf, sections } from '../src/sections.js'
 
 // 2026-12-21 is a Monday, today is the Wednesday after it.
@@ -53,6 +54,18 @@ test('a month has all its days, trained, planned and missed', () => {
 test('a planned training of today is still to come', () => {
   assert.equal(monthDays([], goals, start, on(22))[21].training, 'ahead')
   assert.equal(monthDays([lift(22)], goals, start, on(22))[21].training, 'done')
+})
+
+test('a warm-up and cardio are done but not counted as exercises', () => {
+  const warm = { ...makePart('warm', 'Разминка', { minutes: 10 }) }
+  const own = { ...goals, week: week.map((d, i) => (i === 1 ? { ...d, lifts: [warm, ...d.lifts] } : d)) }
+  const ticked = (name) => ({ type: 'workouts', date: on(22), name, minutes: 10 })
+  const day = month([ticked('Разминка'), lift(22), ticked('Бег')], own)[21]
+  assert.deepEqual(day.done, ['Разминка', 'Приседания', 'Бег'])
+  assert.deepEqual(day.left, ['Скручивания'])
+  assert.match(sentence(day, own, today), /тренировка была, 1 упражнение/)
+  const cardio = month([ticked('Бег')], own)[21]
+  assert.match(sentence(cardio, own, today), /тренировка была$/)
 })
 
 test('a training on another day than planned is not a missed one', () => {

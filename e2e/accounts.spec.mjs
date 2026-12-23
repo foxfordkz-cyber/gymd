@@ -99,7 +99,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
     await expect(page.locator('.plan-day').nth(2)).toContainText('Ноги')
     await expect(page.locator('.plan-day').nth(5)).toContainText('Футбол')
     await expect(page.locator('.plan-day.busy')).toHaveCount(2)
-    await expect(page.locator('.habits')).toContainText('Растяжка 10 минут')
+    await expect(page.locator('.plan-day').nth(2)).toContainText('Растяжка 10 мин')
   }
 })
 

@@ -137,10 +137,12 @@ ${list.join('\n')}`
   )
   await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
   await expect(dialog(page).locator('.import-day')).toHaveCount(1)
-  await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
-  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  // The warm-up is the first row, the 20 exercises follow.
+  await expect(dialog(page).locator('.import-day li')).toHaveCount(21)
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('Разминка5–7 мин')
+  await expect(dialog(page).locator('.import-day li').nth(1)).toContainText('3 × 6–10 сек')
   // No picture, so the first letter stands there and not a dumbbell.
-  await expect(dialog(page).locator('.import-day li').first().locator('.thumb')).toHaveText('П')
+  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb')).toHaveText('П')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
@@ -206,13 +208,89 @@ test('a plan from another AI is pasted, moved to other weekdays and lands in the
   // Every day of the plan is shown, also one that has already gone by this week.
   await expect(page.locator('.plan-day').nth(0)).toContainText('Ноги')
   await expect(page.locator('.plan-day').nth(5)).toContainText('Спина')
-  await expect(page.locator('.habits')).toContainText('Кардио 15 минут')
+  await expect(page.locator('.plan-day').nth(0)).toContainText('Кардио 15 мин')
   await page.locator('.plan-day').nth(5).click()
   await expect(dialog(page).getByText('Подтягивания')).toBeVisible()
   await close(page)
   // The norm was unticked, so the old one stays.
   await tab(page, 'Тело')
   await expect(page.locator('.norm-card')).toContainText(/2.200/)
+})
+
+test('trainings with warm-up and cardio are pasted one by one and stand on several days', async ({
+  page,
+}) => {
+  const paste = async (text) => {
+    await tab(page, 'План')
+    await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+    await dialog(page).locator('textarea').last().fill(text)
+    await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  }
+  const days = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+  const today = (await page.evaluate(() => new Date().getDay() + 6)) % 7
+  const later = (today + 3) % 7
+  const keys = dialog(page).getByRole('group', { name: 'Дни для тренировки 1' })
+
+  await paste(
+    'Тренировка: ноги и ягодицы\nРазминка 10 минут\nПриседания 3x12\nЯгодичный мост 3x15\nКардио 20 минут',
+  )
+  for (const key of await keys.locator('[aria-pressed=true]').all()) await key.click()
+  await keys.getByRole('button', { name: days[today] }).click()
+  await expect(dialog(page)).toContainText('Встанет вместо старой: ')
+  await keys.getByRole('button', { name: days[later] }).click()
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 2 дня' }).click()
+
+  // The second one looks for a free day, the first one stays where it is.
+  await paste('Тренировка: спина\nТяга верхнего блока 3x10\nКардио 15 минут')
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
+  const row = (i) => page.locator('.plan-day').nth(i)
+  for (const day of [today, later]) {
+    await expect(row(day)).toContainText('Ноги и ягодицы')
+    await expect(row(day)).toContainText('2 упражнения')
+    await expect(row(day)).toContainText('Разминка 10 мин, кардио 20 мин')
+  }
+  const back = page.locator('.plan-day', { has: page.getByText('Спина', { exact: true }) })
+  await expect(back).toContainText('Кардио 15 мин')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+
+  // One tap marks the warm-up, a tap on the row opens the short form.
+  await tab(page, 'День')
+  await expect(page.locator('.session-line.planned')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Сделано · Разминка' }).click()
+  await expect(page.locator('.session-line.planned')).toHaveCount(3)
+  await expect(page.locator('.session-line', { hasText: 'Разминка' })).toContainText('10 мин')
+  await expect(page.locator('.hero')).toContainText('Ноги и ягодицы')
+  // Cardio comes after the last exercise and opens without weight and sets.
+  await page.locator('.session-line.planned', { hasText: 'Ягодичный мост' }).locator('.go').click()
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('40')
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Следующее упражнение' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Кардио' })).toBeVisible()
+  await expect(dialog(page).getByLabel('Подходы')).toHaveCount(0)
+  await dialog(page).getByLabel('Минуты').fill('25')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Сделано' }).click()
+  await expect(page.locator('.session-line.planned')).toHaveCount(1)
+  await expect(page.locator('.session-line', { hasText: 'Кардио' })).toContainText('25 мин')
+})
+
+test('a planned day gets warm-up and cardio by hand and is copied to another day', async ({ page }) => {
+  await tab(page, 'План')
+  await page.locator('.plan-day.free').first().click()
+  await dialog(page).getByLabel('Название').fill('Руки')
+  await dialog(page).getByRole('button', { name: 'Кардио', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Разминка', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Больше · минуты · Разминка' }).click()
+  const others = dialog(page).getByRole('group', { name: 'Поставить и на другие дни' })
+  await others.locator('[aria-pressed=false]').last().click()
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Сохранить на 2 дня' }).click()
+  const copies = page.locator('.plan-day', { hasText: 'Руки' })
+  await expect(copies).toHaveCount(2)
+  await expect(copies.last()).toContainText('Разминка 15 мин, кардио 20 мин')
 })
 
 test('a day of the plan is made by hand and trained at once', async ({ page }) => {

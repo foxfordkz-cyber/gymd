@@ -1,4 +1,5 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
+import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
@@ -80,6 +81,12 @@ function foods(rows) {
   })
 }
 
+function part(lift) {
+  requireValue(Object.hasOwn(PARTS, lift.part), 'Проверьте часть тренировки.')
+  const minutes = number(lift.minutes, 1440, { optional: true, positive: true })
+  return { part: lift.part, ...(minutes && { minutes }) }
+}
+
 // Seven weekdays, Monday first. A day without a training is null. A day without exercises is
 // something else at a set time, for example football.
 function week(rows) {
@@ -89,7 +96,9 @@ function week(rows) {
     if (day == null) return null
     const { lifts } = day
     requireValue(
-      Array.isArray(lifts) && lifts.length <= MAX_LIFTS,
+      Array.isArray(lifts) &&
+        lifts.length <= MAX_LIFTS + MAX_PARTS &&
+        exercises(lifts.filter(Boolean)).length <= MAX_LIFTS,
       `В тренировке может быть до ${MAX_LIFTS} упражнений.`,
     )
     return {
@@ -101,7 +110,9 @@ function week(rows) {
         // Seconds instead of repetitions, the words of the plan and its advice.
         ...(lift.sec === true && { sec: true }),
         ...(lift.volume && { volume: text(lift.volume, 60) }),
-        ...(lift.note && { note: text(lift.note, 240) }),
+        ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
+        // A warm-up, cardio or a cool-down is counted in minutes.
+        ...(lift.part != null && part(lift)),
       })),
     }
   })
