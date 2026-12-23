@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { assemble, explanation } from './normCoach.js'
 import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
-import { catalog, findExercise } from '../src/catalog.js'
+import { LONGEST, lasting } from '../src/day.js'
+import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
@@ -87,8 +88,8 @@ function jpeg(url) {
   throw new UserError(error)
 }
 
-function workoutHistory({ date, data }) {
-  const { name, minutes, kg, sets, reps, setsData } = JSON.parse(data)
+function workoutHistory({ date, data, created }) {
+  const { name, minutes, kg, sets, reps, setsData, sec } = JSON.parse(data)
   // Keep the full exercise name. Two variants may only differ at the end.
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
   // Position is significant. Never expose unperformed targets as actual loads,
@@ -101,6 +102,7 @@ function workoutHistory({ date, data }) {
     date,
     name,
     minutes,
+    ...(inSeconds({ name, sec, inReps: wasInReps(name, created) }) && { inSeconds: true }),
     sets: completed,
     incomplete: completed !== setsData.length,
     setsData: performed,
@@ -114,7 +116,7 @@ function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSi
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l, findExercise(l.name))}`.trim()).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l)}`.trim()).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
@@ -126,7 +128,7 @@ async function diary(db, owner, date) {
   const details = (type) =>
     db
       .prepare(
-        `SELECT date, data FROM entries WHERE owner = ?
+        `SELECT date, data, created FROM entries WHERE owner = ?
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
@@ -211,7 +213,9 @@ function localCoach({ date, days, goals, tasks, workouts, steps }) {
   }
   lines.push(`Дней с тренировками за две недели — ${days.filter((d) => d.workouts > 0).length}.`)
   for (const w of workouts.filter((w) => w.date === date && w.setsData).slice(0, 3)) {
-    const results = w.setsData.filter(Boolean).map((s) => `${s.kg} кг × ${s.reps}`)
+    const results = w.setsData
+      .filter(Boolean)
+      .map((s) => `${s.kg} кг × ${w.inSeconds ? lasting(s.reps) : s.reps}`)
     const detail = results.length ? ' ' + results.join(', ') + '.' : ''
     lines.push(`${w.name} — выполнено ${w.sets} из ${w.setsData.length}.${detail}`)
   }
@@ -292,6 +296,8 @@ const schema = {
   }),
 }
 
+// Minutes on a machine are cardio and not an exercise in sets.
+const timed = catalog.filter((item) => item.timed && !isMachine(item)).map((item) => item.name)
 const known =
   'Если упражнение есть в этом списке, пиши его название точно так: ' +
   catalog.map((item) => item.name).join(', ') +
@@ -316,7 +322,7 @@ const prompts = {
     'protein, fat, carbs — на 100 г. spent — траты на еду за день, goals.budget — бюджет на неделю. ' +
     'На вопрос, чем добрать белок, предложи порцию из этих продуктов и её цену. Цен, которых нет, не называй. ' +
     'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
-    'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. Не умножай ' +
+    'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. При inSeconds=true reps — секунды, а не повторы. Не умножай ' +
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
     'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
     'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
@@ -327,7 +333,7 @@ const prompts = {
     'goals.plan — его план тренировок по дням недели, goals.habits — дела по дням недели, water — выпитая вода в мл. ' +
     'В steps поле count — число шагов за день, goals.steps — цель на день. ' +
     'Если просят составить, изменить или перенести план недели, ответь только планом на всю неделю, до 2000 знаков: ' +
-    'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8», между днями пустая строка. ' +
+    'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8» или «Планка 3x40 сек», между днями пустая строка. ' +
     'Под ответом у человека есть кнопка, которая поставит такой план в неделю. ' +
     known,
   week:
@@ -338,7 +344,8 @@ const prompts = {
     'До 8 упражнений в день, у новых упражнений начинай с умеренного объёма. При упоминании боли или травмы не давай нагрузку ' +
     'на это место и напиши об этом в note. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
     'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, из диапазона бери меньшее число. ' +
-    'Если упражнение держат или делают на время, reps — секунды и seconds=true. ' +
+    `Если упражнение держат или делают на время, reps — секунды до ${LONGEST} и seconds=true. ` +
+    `На время делают ${timed.join(', ')}. Если план считает в секундах другое упражнение, тоже ставь seconds=true. ` +
     'volume — подходы и повторы словами плана до 60 знаков, если двух чисел мало, например «3 × 8–12 на ногу», иначе пустая строка. ' +
     'note — отдых и техника этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
     'Если в плане сначала расписание по дням, а ниже один список упражнений, это состав тренировки из расписания, а не последнего дня. ' +
@@ -368,7 +375,7 @@ function plannedWeek({ days, things, note }) {
         lifts: lifts.map((l) => ({
           name: text(l.name, 120),
           sets: whole(l.sets, 20),
-          reps: whole(l.reps, 1000),
+          reps: whole(l.reps, l.seconds ? LONGEST : 1000),
           ...(l.seconds && { sec: true }),
           ...(l.volume?.trim() && { volume: text(l.volume.slice(0, 60), 60) }),
           ...(l.note?.trim() && { note: text(l.note.slice(0, 240), 240) }),

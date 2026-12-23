@@ -13,9 +13,9 @@ import {
   Wind,
 } from 'lucide-react'
 import Moves, { moveOf, onTreadmill } from './Moves'
-import { clock, prepareSound, useAwake } from './Rest'
+import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
-import { iso } from './day'
+import { clock, iso } from './day'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
 import { MAX_PARTS, PARTS, addPart, kindOf, partAmount, usualPart, withMinutes } from './parts'

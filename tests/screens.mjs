@@ -133,7 +133,11 @@ test('the day and progress show a plank in seconds', () => {
     assert.doesNotMatch(seen, /40 повт|0 × 40/)
   }
 })
-test('a timed plan also uses seconds for the previous set and its accessible target', () => {
+test('a timed plan also uses seconds for the previous set and its accessible target', (t) => {
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    delete globalThis.matchMedia
+  })
   const name = 'Стульчик'
   const html = render(Lift, {
     items: [{ ...holds[0], name }],
@@ -343,7 +347,28 @@ test('rolling the phone clock back does not lock a completed set', async (t) => 
   await tap()
   assert.equal(saved.setsData[0].done, false)
 })
-test('explicitly unloaded squats start at zero kg', (t) => {
+// What the first set holds after one tap, without any typing.
+async function firstTick(t, props) {
+  let saved
+  const all = {
+    pending: { rows: [], box: { resolve: (id) => id } },
+    items: [],
+    date,
+    guard: {},
+    rest: {},
+    store: (entry) => (saved = entry),
+    api: async (_, body) => ({ entry: { ...body, id: '1' } }),
+    ...props,
+  }
+  const view = await mount(t, () => Lift(all))
+  await React.act(async () => {
+    await find(view(), (p) => p.className === 'tick').props.onClick()
+  })
+  const { kg, reps, done } = saved.setsData[0]
+  assert.equal(done, true)
+  return { kg, reps }
+}
+test('explicitly unloaded squats start at zero kg', async (t) => {
   globalThis.matchMedia = () => ({ matches: false })
   t.after(() => {
     delete globalThis.matchMedia
@@ -357,7 +382,9 @@ test('explicitly unloaded squats start at zero kg', (t) => {
     rest: {},
     pending: { rows: [] },
   })
-  assert.ok(/aria-label="Вес, кг · подход 1"[^>]+placeholder="0"/.test(html))
+  assert.doesNotMatch(html, /Вес, кг/)
+  assert.match(html, /aria-label="Ввести повторы"><strong>12</)
+  assert.deepEqual(await firstTick(t, { name, aim: { name, sets: 3, reps: 12 } }), { kg: 0, reps: 12 })
 })
 
 const { default: Builder } = await import('../src/Builder.jsx')
@@ -496,7 +523,9 @@ test('switching back to the plate after manual renaming keeps the typed name', a
 })
 
 test('the selected point stays valid when a first weighted day replaces the reps chart', async (t) => {
-  let items = [...holds, { ...holds[0], date }]
+  // A plank is judged by its time, with a weight as well. Push-ups change from repetitions to kilograms.
+  const own = { ...holds[0], name: 'Отжимания' }
+  let items = [own, { ...own, date }]
   const props = { date, today: date, types: ['workouts'], goals: {} }
   const view = await mount(t, () => {
     const strength = find(Progress({ ...props, items }), (p) => p.choose && p.name)
@@ -506,12 +535,16 @@ test('the selected point stays valid when a first weighted day replaces the reps
   await React.act(async () => {
     chart().props.select(1)
   })
-  items = [...items, { ...holds[0], date, setsData: [{ kg: 5, reps: 20, done: true }] }]
+  items = [...items, { ...own, date, setsData: [{ kg: 5, reps: 20, done: true }] }]
   await view.refresh()
   assert.match(renderToStaticMarkup(view()), /5 кг/)
 })
 
-test('all timed controls announce seconds instead of repetitions', () => {
+test('all timed controls announce seconds instead of repetitions', (t) => {
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    delete globalThis.matchMedia
+  })
   const name = 'Стульчик'
   const html = render(Lift, {
     items: [],
@@ -536,5 +569,52 @@ test('a home lunge in the built-in plan can be ticked without typing a weight', 
     delete globalThis.matchMedia
   })
   const html = render(Lift, { name: 'Выпады', items: [], date, aim, rest: {}, pending: { rows: [] } })
-  assert.ok(/aria-label="Вес, кг · подход 1"[^>]+placeholder="0"/.test(html))
+  assert.doesNotMatch(html, /Вес, кг/)
+  assert.equal(aim.home, true)
+})
+test('a home lunge is saved with zero kilograms after one tap', async (t) => {
+  const aim = { name: 'Выпады', sets: 3, reps: 12, home: true }
+  assert.deepEqual(await firstTick(t, { name: 'Выпады', aim }), { kg: 0, reps: 12 })
+})
+
+// The own weight: the big number is what grows, the kilograms stay out of the way.
+const pullups = (sets, day = '2026-12-31') => ({
+  type: 'workouts',
+  id: day,
+  date: day,
+  name: 'Подтягивания',
+  setsData: sets.map(([kg, reps]) => ({ kg, reps, done: true })),
+})
+const liftScreen = (t, props) => {
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    delete globalThis.matchMedia
+  })
+  return render(Lift, { items: [], date, rest: {}, pending: { rows: [] }, ...props })
+}
+test('without a weight the repetitions or the time take the big place', (t) => {
+  const own = liftScreen(t, { name: 'Подтягивания', items: [pullups([[0, 8]])] })
+  assert.match(own, /aria-label="Ввести повторы"><strong>8</)
+  assert.match(own, /Добавить вес/)
+  assert.doesNotMatch(own, /Кг<|Вес, кг|Ввести вес|0 × 8/)
+  const plank = liftScreen(t, { name: 'Планка' })
+  assert.match(plank, /aria-label="Ввести время"><strong>40</)
+  assert.match(plank, /Добавить вес/)
+  assert.doesNotMatch(plank, /Кг<|Вес, кг/)
+})
+test('a weight of this training or of the last one brings the kilograms back', (t) => {
+  const name = 'Подтягивания'
+  const last = liftScreen(t, { name, items: [pullups([[10, 6]])] })
+  const now = liftScreen(t, { name, initial: pullups([[5, 6]], date) })
+  for (const html of [last, now]) {
+    assert.match(html, /Кг</)
+    assert.match(html, /aria-label="Ввести вес"/)
+    assert.doesNotMatch(html, /Добавить вес/)
+  }
+  // A barbell, dumbbells and a machine never lose their weight.
+  for (const other of ['Приседания', 'Жим гантелей сидя', 'Жим ногами', 'Прогулка фермера']) {
+    const html = liftScreen(t, { name: other })
+    assert.match(html, /Кг</, other)
+    assert.doesNotMatch(html, /Добавить вес/, other)
+  }
 })

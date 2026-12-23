@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown, SkipForward, Timer } from 'lucide-react'
-import { recall, remember } from './day'
+import { clock, recall, remember } from './day'
 
 let sound = null
 // Browsers allow sound only after a tap, so the tap on a set prepares it.
@@ -58,24 +58,23 @@ export function useAwake(active) {
   }, [active])
 }
 
-// The timer belongs to the whole app: it keeps going while the next exercise is chosen.
-// It counts by the clock of the phone: performance.now() may stand still while an Android phone sleeps.
-export function useRest() {
-  const [state, set] = useState(null),
-    [now, tick] = useState(Date.now),
-    [big, grow] = useState(false)
+// The time now, as long as there is a moment to wait for. The rest, a set in seconds and a warm-up all
+// ask here. It counts by the clock of the phone: performance.now() may stand still while an Android phone
+// sleeps, and a phone stops the ticks behind a locked screen. So the clock is read again with every
+// drawing and as soon as the page is seen. After the clock was set back the wait would be longer than
+// `total`, then `restart` gets the new time.
+export function useUntil(until, total = Infinity, restart) {
+  const [, tick] = useState(0)
   const rung = useRef(0)
-  const until = state?.until
   useEffect(() => {
     if (!until) return
     const step = () => {
       const now = Date.now()
       tick(now)
-      // The clock was set back: a rest never gets longer than it was.
-      if (until - now > state.total) return set((s) => s && { ...s, until: now + s.total })
+      if (until - now > total) return restart(now)
       if (now < until || rung.current === until) return
       rung.current = until
-      // Coming back to the app long after the rest is over should stay silent.
+      // Coming back to the app long after the end should stay silent.
       if (now - until < 3000) ring()
     }
     step()
@@ -86,6 +85,15 @@ export function useRest() {
       document.removeEventListener('visibilitychange', step)
     }
   }, [until])
+  return Date.now()
+}
+
+// The timer belongs to the whole app: it keeps going while the next exercise is chosen.
+export function useRest() {
+  const [state, set] = useState(null),
+    [big, grow] = useState(false)
+  const until = state?.until
+  const now = useUntil(until, state?.total, (now) => set((s) => s && { ...s, until: now + s.total }))
   const seconds = recall('rest', 90)
   return {
     active: !!state,
@@ -116,8 +124,6 @@ export function useRest() {
     },
   }
 }
-
-export const clock = (left) => Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
 
 export function RestScreen({ rest }) {
   const over = rest.left === 0

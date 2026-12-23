@@ -1,21 +1,39 @@
-import React, { useMemo, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Trash2 } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Timer, Trash2 } from 'lucide-react'
 import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
-import { RestBar, RestScreen, clock, prepareSound, useAwake } from './Rest'
+import Hold from './Hold'
+import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
-import { findExercise } from './catalog'
+import { findExercise, inSeconds, isTimed, plannedInSeconds, weighed } from './catalog'
+import {
+  LONGEST,
+  clock,
+  fmt,
+  iso,
+  lasting,
+  num,
+  recall,
+  remember as keep,
+  seconds,
+  stretch,
+} from './day'
 import { unloaded } from './gear'
-import { fmt, iso, num, recall, remember as keep } from './day'
-import { newRecord, plates, plural, warmup } from './gym'
-import { strengthSummary, targets } from './lifting'
-import { inSeconds, repsBySet } from './schedule'
+import { inWords, newRecord, plates, plural, warmup } from './gym'
+import { nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
+import { repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
-// Without a weight there is nothing to multiply: "20 повт.", not "0 × 20".
-export const label = (s, timed = false) =>
-  (s.kg > 0 ? display(s.kg) + ' × ' : '') + s.reps + (timed ? ' сек' : s.kg > 0 ? '' : ' повт.')
+// "60 × 8", "24 × 40 сек". Without a weight there is nothing to multiply: "20 повт.", "40 сек".
+export const label = (s, timed) =>
+  (s.kg > 0 ? display(s.kg) + ' × ' : '') +
+  (timed ? lasting(s.reps) : s.reps + (s.kg > 0 ? '' : ' повт.'))
+// A time in a field: "40" or "1:30". Text that is not a time stays as it was typed.
+const tidy = (value) => {
+  const n = seconds(value)
+  return n >= 60 ? clock(n) : Number.isNaN(n) ? value : String(n)
+}
 const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
 
@@ -23,6 +41,7 @@ const fresh = () => ({ kg: '', reps: '', done: false })
 function equipment(name, item, planned) {
   const key = name.toLowerCase()
   if (/гантел|гир/.test(key)) return 'dumbbell'
+  if (item?.timed) return item.load
   if (/тренаж|блок|смит|кроссовер/.test(key)) return 'machine'
   if (/штанг/.test(key)) return 'barbell'
   if (planned?.home || unloaded(key)) return 'body'
@@ -30,38 +49,41 @@ function equipment(name, item, planned) {
   return item?.load ?? (planned && !/тяг|(^| )жим/.test(key) ? 'body' : 'machine')
 }
 
-function parseRow(row) {
+function parseRow(row, timed) {
   const kg = String(row.kg).trim().replace(',', '.'),
-    reps = String(row.reps).trim()
+    typed = String(row.reps).trim(),
+    reps = timed && typed ? String(seconds(typed)) : typed
   if (kg && (!/^\d*\.?\d+$/.test(kg) || Number(kg) > 5000))
     throw Error('Проверь вес в кг. Дробную часть можно ввести через запятую.')
-  if (reps && (!/^\d+$/.test(reps) || Number(reps) < 1 || Number(reps) > 10000))
-    throw Error('Введи целое число повторов от 1 до 10 000.')
-  if (row.done && (!kg || !reps))
-    throw Error('Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.')
+  if (reps && (!/^\d+$/.test(reps) || Number(reps) < 1 || Number(reps) > LONGEST))
+    throw Error(
+      timed ? 'Введи время в секундах или как 1:30.' : 'Введи целое число повторов от 1 до 10 000.',
+    )
+  if (row.done && kg && !reps)
+    throw Error(timed ? 'Для отметки введи время.' : 'Для отметки введи повторы.')
+  if (row.done && !kg)
+    throw Error(
+      timed
+        ? 'Для отметки заполни вес и время. Без веса укажи 0 кг.'
+        : 'Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.',
+    )
   return { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
 }
-const quietly = (row) => {
+const quietly = (timed) => (row) => {
   try {
-    return parseRow(row)
+    return parseRow(row, timed)
   } catch {
     return { kg: null, reps: null, done: false }
   }
 }
 
-function RecordScreen({ win, name, bar, rest, close, timed }) {
+function RecordScreen({ win, name, bar, rest, timed, close }) {
   return (
     <section className="record-screen" aria-label="Новый рекорд">
       <p>{name}</p>
       <h3>Новый рекорд</h3>
       {bar && win.now.kg >= bar ? <Barbell kg={win.now.kg} bar={bar} /> : <div className="record-gap" />}
-      <strong>
-        {timed
-          ? label(win.now, true)
-          : win.now.kg > 0
-            ? display(win.now.kg) + ' кг × ' + win.now.reps
-            : label(win.now)}
-      </strong>
+      <strong>{inWords(win.now, timed)}</strong>
       <p>
         Было {label(win.was, timed)}, {fmt(win.date)}
       </p>
@@ -114,11 +136,31 @@ export function Lift({
   aim,
   next: another,
 }) {
+  const item = findExercise(name)
+  // A record goes on the way it was begun. One that does not say it, of an exercise that only the plan
+  // knows, follows the plan.
+  const [timed] = useState(() =>
+    initial
+      ? inSeconds(initial) || !!(initial.sec === undefined && aim?.sec && !isTimed(name))
+      : nextInSeconds(items, date, name, aim),
+  )
+  const inReps = !timed
+  // The numbers of the plan, if it counts the same way, and what stands there without any.
+  const quota = aim && plannedInSeconds(aim) === timed ? aim : null
+  const usual = timed ? (item?.aim?.[1] ?? 30) : null
+  const shown = (reps) => (timed ? tidy(display(reps)) : display(reps))
   const [rows, setRows] = useState(() =>
     initial
-      ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: display(s.reps) }))
-      : Array.from({ length: aim?.sets ?? 3 }, fresh),
+      ? initial.setsData.map((s) => ({
+          ...s,
+          kg: display(s.kg),
+          reps: shown(s.reps),
+          goal: timed && s.reps < quota?.reps ? quota.reps : null,
+        }))
+      : Array.from({ length: aim?.sets ?? item?.aim?.[0] ?? 3 }, fresh),
   )
+  // The set that is being timed: { row, from, total } and `held` after the end.
+  const [hold, time] = useState(null)
   const [record, remember] = useState(initial),
     [error, err] = useState(''),
     [busy, lock] = useState(false),
@@ -127,35 +169,54 @@ export function Lift({
     [confirm, ask] = useState(false),
     [win, celebrate] = useState(null),
     [lesson, teach] = useState(false),
+    // Does this training have a weight? «Добавить вес» answers 'now'.
+    [weighted, weigh] = useState(() => !!initial?.setsData.some((s) => s.kg > 0)),
     [bar, setBar] = useState(() => recall('bar', 20))
   const [note, annotate] = useState(initial?.note || '')
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
     ticked = useRef(0),
     tapped = useRef(false),
-    table = useRef(null)
+    table = useRef(null),
+    dial = useRef(null)
   useAwake(date === iso())
 
-  const item = findExercise(name)
-  const kind = equipment(name, item, aim)
-  const timed = inSeconds(aim, item)
-  const guide = useMemo(() => targets(items, date, name, rows.length), [items, date, name, rows.length])
-  const info = strengthSummary(rows.map(quietly))
+  // An exercise in seconds that names no equipment is a pose, like one of a plan.
+  const kind = equipment(name, item, aim || timed)
+  const guide = useMemo(
+    () => targets(items, date, name, rows.length, inReps),
+    [items, date, name, rows.length, inReps],
+  )
+  // Sets that were counted the other way are not a target.
+  const recounted = items.some(
+    (e) =>
+      (e.inReps || e.sec !== undefined) &&
+      inSeconds(e) !== timed &&
+      e.date <= date &&
+      sameExercise(e.name, name),
+  )
+  const later = inReps && nextInSeconds(items, date, name, aim)
+  const info = strengthSummary(rows.map(quietly(timed)))
   const canStep = guide.some((s) => s.suggestion?.reps > s.prior?.reps)
   const current = rows.findIndex((s) => !s.done)
   const best = useMemo(() => {
-    const parsed = rows.map(quietly)
-    return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i))
-  }, [rows, items, date, name])
+    const parsed = rows.map(quietly(timed))
+    return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i, inReps))
+  }, [rows, items, date, name, timed, inReps])
 
   // An empty field stands for the target, for the set before it or for the plan of the week.
+  // A set that was stopped early (`goal` is what it aimed at) does not make the next one shorter.
   const planned = [],
-    ladder = aim ? repsBySet(aim) : []
+    ladder = quota ? repsBySet(quota) : []
   rows.forEach((row, i) => {
-    const hint = guide[i].suggestion ?? { ...planned[i - 1], ...(ladder[i] && { reps: ladder[i] }) }
+    const reps = ladder[i] || rows[i - 1]?.goal
+    const hint = guide[i].suggestion ?? { ...planned[i - 1], ...(reps && { reps }) }
     planned.push({
-      kg: row.kg !== '' ? row.kg : display(hint?.kg ?? (kind === 'body' ? 0 : null)),
-      reps: row.reps !== '' ? row.reps : display(hint?.reps || aim?.reps),
+      kg:
+        row.kg !== ''
+          ? row.kg
+          : display(hint?.kg ?? (kind === 'body' || (timed && !weighed(name)) ? 0 : null)),
+      reps: row.reps !== '' ? row.reps : shown(hint?.reps || quota?.reps || usual),
     })
   })
   const active = current < 0 ? rows.length - 1 : current
@@ -192,25 +253,25 @@ export function Lift({
     // The second half of a double tap must not undo the set.
     if (row.done && Math.abs(Date.now() - ticked.current) < 600) return
     prepareSound()
-    const next = row.done ? { ...row, done: false } : { ...planned[i], done: true }
+    const { kg, reps } = planned[i]
+    const next = row.done
+      ? { ...row, done: false }
+      : { ...row, kg, reps: timed ? tidy(reps) : reps, done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
     if (!(await save(all)) || !next.done) return
     ticked.current = Date.now()
-    const parsed = all.map(quietly)
-    celebrate(newRecord(items, date, name, parsed, i))
+    const parsed = all.map(quietly(timed))
+    celebrate(newRecord(items, date, name, parsed, i, inReps))
     const after = all.findIndex((r) => !r.done)
     if (date !== iso() || after < 0) return
     const target = guide[after].suggestion ?? {
       ...parsed[i],
-      ...(ladder[after] && { reps: ladder[after] }),
+      reps: ladder[after] || next.goal || parsed[i].reps,
     }
     const was = guide[after].prior
     rest.start({
       label: `Дальше подход ${after + 1} из ${all.length}`,
-      text:
-        target.kg > 0
-          ? display(target.kg) + ' кг × ' + target.reps + (timed ? ' сек' : '')
-          : target.reps + (timed ? ' сек' : ' повт.'),
+      text: inWords(target, timed),
       was: was && 'В прошлый раз ' + label(was, timed),
     })
   }
@@ -219,19 +280,43 @@ export function Lift({
   }
   function step(field, delta) {
     const now = planned[active]
+    if (field === 'reps' && timed) {
+      const n = seconds(now.reps)
+      return patch(active, { ...now, reps: tidy(stretch(n > 0 ? n : usual, delta)) })
+    }
     const value = now[field] === '' ? NaN : read(now[field])
     const start = field === 'reps' ? 8 : kind === 'barbell' ? bar : 0
     const next = Number.isFinite(value) ? Math.round((value + delta) * 1000) / 1000 : start
     patch(active, { ...now, [field]: display(Math.min(5000, Math.max(field === 'reps' ? 1 : 0, next))) })
+  }
+  // The clock works with what the fields show. The tap also allows the sound at the end.
+  function start(row = active, total = seconds(planned[row].reps)) {
+    if (!(total >= 1 && total <= LONGEST)) return err('Введи время в секундах или как 1:30.')
+    prepareSound()
+    rest.stop()
+    err('')
+    guard.current ??= 'dirty'
+    time({ row, from: Date.now(), total })
+  }
+  function stop(held) {
+    // A tap by mistake leaves the set as it was.
+    if (held < 1) {
+      guard.current = dirty ? 'dirty' : null
+      return time(null)
+    }
+    time({ ...hold, held })
+    patch(hold.row, { ...planned[hold.row], reps: tidy(held), goal: hold.total, done: false })
   }
   async function save(next, finish = false) {
     if (busy) return
     err('')
     tell('')
     try {
-      const data = next.map(parseRow)
+      const data = next.map((row) => parseRow(row, timed))
       if (!data.some((r) => r.reps != null || r.kg != null))
-        throw Error('Введи вес или повторы хотя бы для одного подхода.')
+        throw Error(
+          `Введи ${light ? '' : 'вес или '}${timed ? 'время' : 'повторы'} хотя бы для одного подхода.`,
+        )
       lock(true)
       guard.current = 'saving'
       // Repeating it unchanged is safe and tells what the diary holds now.
@@ -247,6 +332,8 @@ export function Lift({
         setsData: data,
         note,
         minutes: base?.minutes ?? null,
+        // Said where the name alone does not tell it, or tells the opposite.
+        ...((timed || isTimed(name)) && { sec: timed }),
         ...(base ? { previous: base } : { clientId: id.current }),
       }
       const saved = await send(base ? 'entries/' + base.id : 'entries', body, base ? 'PUT' : 'POST')
@@ -286,7 +373,24 @@ export function Lift({
       lock(false)
     }
   }
-  const type = () => table.current?.querySelectorAll('input')[active * 2]?.focus()
+  const type = (field) => table.current?.querySelectorAll(`input[data-field=${field}]`)[active]?.focus()
+  // With the own weight alone the repetitions or the time take the big numbers. A weight that was
+  // written down now or last time brings the kilograms back.
+  const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
+  // The button is gone after the tap, the keyboard goes on with the weight.
+  useEffect(() => {
+    if (weighted === 'now') dial.current?.focus({ preventScroll: true })
+  }, [weighted])
+  const length = timed ? seconds(planned[active].reps) : NaN
+  const unit = !timed
+    ? plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')
+    : length >= 60
+      ? 'мин'
+      : 'сек'
+  const [less, more] = timed
+    ? ['Меньше времени', 'Больше времени']
+    : ['Меньше повторов', 'Больше повторов']
+  const minutes = timed && planned.some((row) => seconds(row.reps) >= 60)
   const stride = kind === 'dumbbell' ? 1 : 2.5
   // Stands out only when every set is done.
   const onward = record && !dirty && (
@@ -326,21 +430,43 @@ export function Lift({
         </p>
       )}
       <fieldset disabled={busy}>
-        <div className="dial">
-          <button
-            aria-label={'Меньше на ' + display(stride) + ' кг'}
-            onClick={() => step('kg', -stride)}
-          >
-            <Minus />
-          </button>
-          <button className="dial-kg" aria-label="Ввести вес" onClick={type}>
-            <strong>{planned[active].kg || '—'}</strong>
-            <small>{kind === 'dumbbell' ? 'кг, одна гантель' : 'кг'}</small>
-          </button>
-          <button aria-label={'Больше на ' + display(stride) + ' кг'} onClick={() => step('kg', stride)}>
-            <Plus />
-          </button>
-        </div>
+        {light ? (
+          <div className="dial">
+            <button aria-label={less} onClick={() => step('reps', -1)}>
+              <Minus />
+            </button>
+            <button
+              className="dial-kg"
+              aria-label={timed ? 'Ввести время' : 'Ввести повторы'}
+              onClick={() => type('reps')}
+            >
+              <strong>{planned[active].reps || '—'}</strong>
+              <small>{unit}</small>
+            </button>
+            <button aria-label={more} onClick={() => step('reps', 1)}>
+              <Plus />
+            </button>
+          </div>
+        ) : (
+          <div className="dial">
+            <button
+              aria-label={'Меньше на ' + display(stride) + ' кг'}
+              onClick={() => step('kg', -stride)}
+            >
+              <Minus />
+            </button>
+            <button ref={dial} className="dial-kg" aria-label="Ввести вес" onClick={() => type('kg')}>
+              <strong>{planned[active].kg || '—'}</strong>
+              <small>{kind === 'dumbbell' ? 'кг, одна гантель' : 'кг'}</small>
+            </button>
+            <button
+              aria-label={'Больше на ' + display(stride) + ' кг'}
+              onClick={() => step('kg', stride)}
+            >
+              <Plus />
+            </button>
+          </div>
+        )}
         {kind === 'barbell' && (
           <div className="side">
             <span>
@@ -367,30 +493,37 @@ export function Lift({
             </select>
           </div>
         )}
-        <div className="dial reps">
-          <button
-            aria-label={timed ? 'Меньше секунд' : 'Меньше повторов'}
-            onClick={() => step('reps', -1)}
-          >
-            <Minus />
-          </button>
-          <span>
-            <strong>{planned[active].reps || '—'}</strong>{' '}
-            {timed ? 'сек' : plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')}
-          </span>
-          <button
-            aria-label={timed ? 'Больше секунд' : 'Больше повторов'}
-            onClick={() => step('reps', 1)}
-          >
+        {!light && (
+          <div className="dial reps">
+            <button aria-label={less} onClick={() => step('reps', -1)}>
+              <Minus />
+            </button>
+            <span>
+              <strong>{planned[active].reps || '—'}</strong> {unit}
+            </span>
+            <button aria-label={more} onClick={() => step('reps', 1)}>
+              <Plus />
+            </button>
+          </div>
+        )}
+        {light && (
+          <button className="text-btn add-weight" onClick={() => weigh('now')}>
             <Plus />
+            Добавить вес
           </button>
-        </div>
-        <div className="sets" ref={table}>
+        )}
+        {timed && current >= 0 && date === iso() && (
+          <button className="primary full time-key" onClick={() => start()}>
+            <Timer />
+            Засечь
+          </button>
+        )}
+        <div className={'sets' + (timed ? ' timed' : '') + (light ? ' light' : '')} ref={table}>
           <div className="lift-grid lift-legend">
             <span />
             <span>Прошлый раз</span>
-            <span>Кг</span>
-            <span>{timed ? 'Сек' : 'Повт.'}</span>
+            {!light && <span>Кг</span>}
+            <span>{!timed ? 'Повт.' : minutes ? 'Время' : 'Сек'}</span>
             <span />
           </div>
           {rows.map((s, i) => {
@@ -410,7 +543,7 @@ export function Lift({
                     onClick={() =>
                       patch(i, {
                         kg: display(suggestion.kg),
-                        reps: String(suggestion.reps),
+                        reps: shown(suggestion.reps),
                         done: false,
                       })
                     }
@@ -422,11 +555,12 @@ export function Lift({
                 ) : (
                   <span className="hint">{best[i] ? <em>рекорд</em> : '—'}</span>
                 )}
-                {['kg', 'reps'].map((k) => (
+                {(light ? ['reps'] : ['kg', 'reps']).map((k) => (
                   <input
                     key={k}
+                    data-field={k}
                     aria-label={
-                      (k === 'kg' ? 'Вес, кг' : timed ? 'Секунды' : 'Повторы') + ' · подход ' + (i + 1)
+                      (k === 'kg' ? 'Вес, кг' : timed ? 'Время' : 'Повторы') + ' · подход ' + (i + 1)
                     }
                     value={s[k]}
                     inputMode={k === 'kg' ? 'decimal' : 'numeric'}
@@ -441,6 +575,13 @@ export function Lift({
                       tapped.current = false
                     }}
                     onChange={(e) => patch(i, { [k]: e.target.value })}
+                    // "90" becomes "1:30" when the typing is over.
+                    onBlur={() =>
+                      timed &&
+                      k === 'reps' &&
+                      s.reps !== tidy(s.reps) &&
+                      setRows(rows.map((r, j) => (i === j ? { ...r, reps: tidy(r.reps) } : r)))
+                    }
                   />
                 ))}
                 <button
@@ -473,21 +614,31 @@ export function Lift({
                   ? 'Есть изменения'
                   : pending.rows.some((r) => r.id === pending.box.resolve(record?.id))
                     ? 'Ждёт отправки'
-                    : message || (info.volume > 0 ? 'Поднято ' + num(info.volume) + ' кг' : '')}
+                    : message ||
+                      (info.volume > 0 && !timed ? 'Поднято ' + num(info.volume) + ' кг' : '')}
             </small>
           </div>
         </div>
       </fieldset>
       <p className="lift-note">
-        {aim &&
-          !aim.volume &&
-          `По плану ${aim.sets} ${plural(aim.sets, 'подход', 'подхода', 'подходов')} по ${aim.reps}${timed ? ' сек' : ''}. `}
+        {quota &&
+          !quota.volume &&
+          `По плану ${quota.sets} ${plural(quota.sets, 'подход', 'подхода', 'подходов')} по ${timed ? lasting(quota.reps) : quota.reps}. `}
         {guide.some((g) => g.prior)
           ? 'Серые цифры записываются сами. Если результат другой, впиши свои.' +
             (canStep
-              ? ` Стрелка предлагает ещё ${timed ? 'одну секунду' : 'один повтор'}, если прошлые два раза было легко.`
+              ? ` Стрелка предлагает ${timed ? 'чуть дольше' : 'ещё один повтор'}, если прошлые два раза было легко.`
               : '')
-          : 'Начни со своих значений. Без отягощения введи 0 кг.'}
+          : timed
+            ? light
+              ? 'Поставь своё время и нажми «Засечь».'
+              : 'Поставь свой вес и время, потом нажми «Засечь».'
+            : 'Начни со своих значений.' + (kind === 'body' ? '' : ' Без отягощения введи 0 кг.')}
+        {recounted &&
+          (timed
+            ? ' Раньше здесь записывались повторы. Они остались в дневнике, но в ориентир не идут.'
+            : ' Раньше здесь записывалось время. Оно осталось в дневнике, но в ориентир не идёт.')}
+        {later && ' Эта запись сделана в повторах, время считается со следующей тренировки.'}
       </p>
       {kind === 'barbell' && <Warmup kg={kg} bar={bar} />}
       <details className="fold">
@@ -537,6 +688,19 @@ export function Lift({
           <h3>{item.name}</h3>
           <Technique item={item} />
         </section>
+      )}
+      {hold && (
+        <Hold
+          hold={hold}
+          label={`Подход ${hold.row + 1} из ${rows.length}`}
+          end={stop}
+          again={() => start(hold.row, hold.total)}
+          save={() => {
+            time(null)
+            toggle(hold.row)
+          }}
+          close={() => time(null)}
+        />
       )}
       {win ? (
         <RecordScreen

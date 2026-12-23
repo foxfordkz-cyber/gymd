@@ -320,6 +320,40 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(phone.getByText('Пароль обновлён')).toBeVisible()
 })
 
+test('repetitions from before the countdown are still shown as repetitions', async ({ browser }) => {
+  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+  // The server marks such records by their age, which a test cannot change here.
+  await page.route(/\/api\/(day|me|history)/, async (route) => {
+    const response = await route.fetch()
+    const text = (await response.text()).replaceAll(
+      '"name":"Скалолаз"',
+      '"name":"Скалолаз","inReps":true',
+    )
+    await route.fulfill({ response, body: text })
+  })
+  await page.goto('/')
+  await login(page, 'anya', password)
+  await expect(page.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
+  await page.evaluate(async () => {
+    const date = new Date().toLocaleDateString('sv')
+    const done = { kg: 0, reps: 20, done: true }
+    const setsData = [done, { ...done, reps: null, kg: null, done: false }]
+    await fetch('/api/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'workouts', date, name: 'Скалолаз', setsData }),
+    })
+  })
+  await page.reload()
+  const line = page.locator('.session-line', { hasText: 'Скалолаз' })
+  await expect(line).toContainText('20 повт.')
+  await expect(line).not.toContainText('сек')
+  await line.click()
+  await expect(dialog(page).getByLabel('Повторы · подход 1')).toHaveValue('20')
+  await expect(dialog(page).getByText('Эта запись сделана в повторах')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toHaveCount(0)
+})
+
 // Use the same local owner as the account tests. Each phone gets an empty diary.
 async function newPhone(page, browser, username) {
   const owner = await browser.newContext()
@@ -414,6 +448,34 @@ test('a training survives an offline reload and two tabs reconnect without dupli
     (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname),
   )
   expect(paths.filter((path) => path.startsWith('/api/'))).toEqual([])
+})
+
+test('seconds stay seconds in the offline queue and on the server', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await newPhone(page, browser, 'seconds_offline')
+  await tab(page, 'Зал')
+  await page.getByPlaceholder('Найти или ввести своё').fill('Скалолаз')
+  await context.setOffline(true)
+  await page
+    .getByRole('button', { name: /^Скалолаз/ })
+    .last()
+    .click()
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
+  await close(page)
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText('30 сек')
+  await expect(page.locator('.outbox')).not.toContainText('0 × 30')
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.session-line .finished')).toHaveText(['30 сек'])
+  const { entries } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  expect(entries.map((e) => [e.name, e.sec, e.setsData[0].reps])).toEqual([['Скалолаз', true, 30]])
 })
 
 test('a conflicting task stays on the phone until the person compares and resolves it', async ({

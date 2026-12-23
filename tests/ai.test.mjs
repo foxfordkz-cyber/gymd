@@ -493,6 +493,51 @@ test('Week mode without a key asks to paste a ready plan', async (t) => {
   assert.equal(log.length, 0)
 })
 
+test('Claude is told what is counted in seconds and may plan any exercise in them', async (t) => {
+  const { db, run, log, mock, add } = setup(t)
+  const setsData = [{ kg: 0, reps: 20, done: true }]
+  const old = Date.parse('2026-12-01')
+  add('workouts', { name: 'Поза ворона', setsData, sec: true })
+  add('workouts', { name: 'Скалолаз', setsData })
+  add('workouts', { name: 'Планка', setsData })
+  db.prepare('UPDATE entries SET created = ?').run(old)
+  const lifts = [
+    { name: 'Поза ворона', sets: 3, reps: 10, sec: true },
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Скалолаз', sets: 3, reps: 20 },
+  ]
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({ week: [{ name: 'Баланс', lifts }, ...Array(6).fill(null)] }),
+    'alice',
+  )
+  const lift = (name, reps, seconds) => ({ name, sets: 1, reps, seconds, volume: '', note: '' })
+  mock.output = {
+    days: [
+      {
+        weekdays: [1],
+        name: 'Кардио',
+        lifts: [lift('Беговая дорожка', 1200, true), lift('Приседания', 1200, false)],
+      },
+    ],
+    things: [],
+    note: '',
+  }
+  const { body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })
+  assert.deepEqual(body.days[0].lifts, [
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Приседания', sets: 1, reps: 1000 },
+  ])
+  const { diary } = JSON.parse(log[0].messages[0].content[0].text)
+  assert.deepEqual(diary.goals.plan, [
+    'Понедельник: Баланс. Поза ворона 3 × 10 сек, Беговая дорожка 1 × 20 мин, Скалолаз 3 × 20',
+  ])
+  assert.deepEqual(Object.fromEntries(diary.workouts.map((w) => [w.name, !!w.inSeconds])), {
+    'Поза ворона': true,
+    Скалолаз: false,
+    Планка: true,
+  })
+})
+
 test('A full week in the goals still leaves room for a question', async (t) => {
   const { db, run, log } = setup(t)
   const lifts = Array.from({ length: 15 }, (_, i) => ({ name: 'ы'.repeat(118) + i, sets: 3, reps: 8 }))

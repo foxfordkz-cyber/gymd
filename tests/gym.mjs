@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog, findExercise, groupOf, programs } from '../src/catalog.js'
 import { back, front } from '../src/outline.js'
-import { box, shapes } from '../src/motions.js'
+import { box, motions, shapes } from '../src/motions.js'
 import videos from '../src/videos.js'
 import {
   daySummary,
+  groupNames,
+  inWords,
   joinNames,
   nextWorkout,
   mostRested,
@@ -100,7 +102,7 @@ test('typed names lead to the right exercise', () => {
     'Махи гантелями в стороны': 'lateral',
   }
   for (const [name, id] of Object.entries(cases)) assert.equal(findExercise(name)?.id, id, name)
-  for (const name of ['Велотренажёр', 'Плавание', '', null]) assert.equal(findExercise(name), null)
+  for (const name of ['Велосипед', 'Плавание', '', null]) assert.equal(findExercise(name), null)
 })
 
 // How people and their assistants really write it. A new narrow pattern must not take a name of an old one.
@@ -207,7 +209,15 @@ test('real spellings of a plan lead to the right exercise', () => {
     pushdown: ['Разгибания рук на верхнем блоке с канатом', 'Трицепс на блоке', 'Triceps pushdown'],
     legcurl: ['Сгибание ног сидя', 'Lying leg curl'],
     curl: ['Подъём штанги на бицепс', 'Сгибание рук с гантелями', 'Biceps curl', 'Barbell curl'],
-    pullup: ['Подтягивания широким хватом', 'Подтягивания узким хватом', 'Pull-ups', 'Chin-ups'],
+    pullup: [
+      'Подтягивания широким хватом',
+      'Подтягивания узким хватом',
+      'Подтягивания молотковым хватом',
+      'Подтягивания обратным хватом на бицепс',
+      'Pull-ups',
+      'Chin-ups',
+      'Hammer grip pull-ups',
+    ],
     facepull: [
       'Тяга каната к лицу',
       'Тяга верхнего блока к лицу',
@@ -215,7 +225,11 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Фейспул',
       'Face pull',
     ],
-    pulldown: ['Тяга верхнего блока узким хватом', 'Lat pulldown'],
+    pulldown: [
+      'Тяга верхнего блока узким хватом',
+      'Тяга верхнего блока молотковым хватом',
+      'Lat pulldown',
+    ],
     cablerow: ['Тяга нижнего блока к поясу', 'Тяга нижнего блока одной рукой', 'Seated cable row'],
     rdl: ['Мёртвая тяга', 'Румынская тяга с гантелью на одной ноге', 'Romanian deadlift'],
     deadlift: ['Становая тяга сумо', 'Deadlift'],
@@ -270,12 +284,79 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Standing calf raise',
     ],
     twist: ['Русские скручивания с блином', 'Русский твист', 'Russian twists'],
-    climber: ['Скалолаз', 'Альпинист', 'Бег в упоре лёжа', 'Mountain climbers'],
-    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Sit-ups'],
-    plank: [
+    climber: [
+      'Скалолаз',
+      'Скалолаз с поворотом колена',
+      'Альпинист',
+      'Бег в упоре лёжа',
+      'Mountain climbers',
+    ],
+    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Bicycle crunches', 'Sit-ups'],
+    sideplank: [
       'Боковая планка',
-      'Планка с поворотом корпуса',
+      'Боковая планка с подъёмом ноги',
+      'Планка на боку',
+      'Планка боком',
       'Side plank',
+      'Side plank left',
+    ],
+    wallsit: [
+      'Стульчик у стены',
+      'Упражнение «стульчик»',
+      'Приседания у стены, статика',
+      'Wall sit',
+      'Wall sits',
+    ],
+    hang: [
+      'Вис на турнике',
+      'Вис на перекладине',
+      'Мёртвый вис',
+      'Активный вис',
+      'Dead hang',
+      'Bar hang',
+    ],
+    farmer: [
+      'Прогулка фермера',
+      'Фермерская прогулка с гирями',
+      'Проходка фермера',
+      'Farmer’s walk',
+      "Farmer's carry",
+      'Farmer walks',
+    ],
+    rope: ['Скакалка', 'Прыжки на скакалке', 'Прыжки со скакалкой', 'Jump rope', 'Rope skipping'],
+    treadmill: [
+      'Беговая дорожка',
+      'Бег на дорожке',
+      'Ходьба в горку на беговой дорожке',
+      'Treadmill',
+      'Incline treadmill walk',
+    ],
+    bike: [
+      'Велотренажёр',
+      'Вело тренажер',
+      'Сайкл',
+      'Stationary bike',
+      'Exercise bike',
+      'Assault bike',
+      'Bike',
+      'Indoor cycling',
+    ],
+    rower: ['Гребной тренажёр', 'Гребля', 'Гребля на тренажёре', 'Rowing machine', 'Rower'],
+    elliptical: [
+      'Эллиптический тренажёр',
+      'Эллипс',
+      'Эллипсоид',
+      'Орбитрек',
+      'Elliptical',
+      'Elliptical trainer',
+      'Cross trainer',
+    ],
+    plank: [
+      'Планка',
+      'Планка на локтях',
+      'Планка с поворотом корпуса',
+      'Plank',
+      'Forearm plank',
       'Планка с отведением ноги',
       'Отведение ноги в сторону в планке',
     ],
@@ -295,6 +376,14 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Подъём ног лёжа',
     'Прыжки на тумбу',
     'Stair climber',
+    'Мёртвый жук',
+    'Dead bug',
+    'Велосипед',
+    'Двойные прыжки на скакалке',
+    'Гребная тяга',
+    'Battle rope',
+    'Hang clean',
+    'Растяжка на дорожке',
   ]
   for (const name of unknown) assert.equal(findExercise(name), null, name)
 })
@@ -325,6 +414,12 @@ test('every exercise has muscles on the map, a whole figure and a video that can
     assert.match(video.id, /^[\w-]{11}$/)
     assert.ok(video.author)
   }
+})
+
+test('the climber moves one knee at a time', () => {
+  for (const { foot, far } of motions.climber.loop) assert.ok(Math.min(foot[0], far[0]) < -0.5)
+  assert.ok(motions.climber.loop.some(({ foot }) => foot[0] > 0))
+  assert.ok(motions.climber.loop.some(({ far }) => far[0] > 0))
 })
 
 test('a week counts days, not records, and ignores a plan without finished sets', () => {
@@ -443,6 +538,28 @@ test('the day offers the training of the muscles that rested longest', () => {
     'Моё упражнение',
   ])
   assert.equal(nextWorkout([], '2026-12-23'), null)
+})
+
+test('cardio is a training of its own and leaves the muscles rested', () => {
+  const run = lift('2026-12-22', 'Беговая дорожка', [0, 1200])
+  assert.equal(groupNames([run]), 'Кардио')
+  assert.equal(groupNames([run, { name: 'Жим лёжа' }]), 'Грудь')
+  assert.equal(groupNames([]), '')
+  assert.deepEqual(trainedGroups([run]), [])
+  assert.deepEqual(weekTraining([run], '2026-12-23'), ['2026-12-22'])
+  const mixed = daySummary(
+    [run, lift('2026-12-22', 'Приседания', [60, 10]), lift('2026-12-22', 'Прогулка фермера', [24, 40])],
+    '2026-12-22',
+  )
+  // Kilograms times seconds are not a lifted weight.
+  assert.equal(mixed.volume, 600)
+})
+
+test('one set reads as weight and repetitions or as a time', () => {
+  assert.equal(inWords({ kg: 62.5, reps: 8 }), '62,5 кг × 8')
+  assert.equal(inWords({ kg: 0, reps: 8 }), '8 повт.')
+  assert.equal(inWords({ kg: 0, reps: 90 }, true), '1:30 мин')
+  assert.equal(inWords({ kg: 24, reps: 40 }, true), '24 кг × 40 сек')
 })
 
 test('the wall of records keeps the best day of each exercise', () => {
