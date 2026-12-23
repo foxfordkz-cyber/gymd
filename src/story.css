@@ -484,14 +484,20 @@ dialog.story[open] {
 .story-row ul {
   display: flex;
   gap: 12px;
-  margin: 0 -16px;
-  padding: 4px 16px;
+  margin: 0 -20px;
+  padding: 4px 20px;
   list-style: none;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .story-row ul::-webkit-scrollbar {
   display: none;
+}
+@media (max-width: 359px) {
+  .story-row ul {
+    margin: 0 -12px;
+    padding: 4px 12px;
+  }
 }
 .story-row li {
   flex: none;
