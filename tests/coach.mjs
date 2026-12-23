@@ -184,7 +184,7 @@ test('he writes down almost nothing: no verdict, only what to log', () => {
 test('his plan has exercises the site does not know: nothing is said about weak muscles', () => {
   const strange = {
     name: 'Элементы',
-    lifts: ['Лодочка', 'Уголок', 'Супермен', 'Передний вис'].map((name) => lift(name, 4, 10)),
+    lifts: ['Горизонт', 'Флажок', 'Берёзка', 'Передний вис'].map((name) => lift(name, 4, 10)),
   }
   const goals = { ...he, week: [null, strange, null, strange, null, push, null] }
   const a = say(goals, diary(goals, steady))
@@ -421,7 +421,8 @@ test('light sets and helping muscles: what counts as a hard set', () => {
   // Tired sets without a weight still count, a warm-up of five push-ups does not.
   const push = row('Отжимания', [0, 5], [0, 20], [0, 14], [0, 11])
   assert.equal(hardSets([push], () => ({ loaded: false, value: 20 })).all, 3)
-  assert.equal(hardSets([row('Лодочка', [0, 20])]).unknown, 1)
+  assert.equal(hardSets([row('Флажок', [0, 20])]).unknown, 1)
+  assert.equal(hardSets([row('Лодочка', [0, 20])]).unknown, 0)
   assert.equal(hardSets([row('Пайк-отжимания', [0, 8])]).count.shoulders, 1)
 })
 

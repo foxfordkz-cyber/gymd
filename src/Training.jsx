@@ -17,6 +17,7 @@ import {
   strengthSummary,
   targets,
 } from './lifting'
+import { useOutfit } from './outfit'
 import { amount } from './schedule'
 import { t } from './lang'
 import './poses.css'
@@ -48,6 +49,7 @@ export function Session({
   const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
   const open = entries.find((e) => e.setsData?.some((s) => !s.done))
   const next = open?.name ?? left[0]
+  const look = useOutfit()
   const started = entries.some((e) => strengthSummary(e.setsData).completed || !e.setsData)
   if (own && offer && !entries.length && !left.length)
     return (
@@ -57,7 +59,7 @@ export function Session({
         {offer.names.some(findExercise) && (
           <span className="strip">
             {offer.names
-              .map(findExercise)
+              .map((name) => look(name))
               .filter(Boolean)
               .slice(0, 5)
               .map((item) => (
@@ -330,6 +332,7 @@ const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е')
 // Every exercise with its technique. Own names from the diary come first.
 export function Library({ items, date, start, teach, group, choose, skip = [] }) {
   const [text, change] = useState('')
+  const look = useOutfit()
   const known = strengthNames(items.filter((e) => e.date <= date))
   const names = [
     ...known,
@@ -362,7 +365,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
     ['Кардио', rest.filter((n) => findExercise(n)?.cardio)],
   ].filter(([, list]) => list.length)
   const tile = (name) => {
-    const item = findExercise(name)
+    const item = look(name)
     const seconds = nextInSeconds(items, date, name)
     const prior = targets(items, date, name, 1, !seconds)[0].prior
     return (

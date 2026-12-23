@@ -96,7 +96,7 @@ test('the neck, the grip and the balance are no training of the back, the biceps
 
 test('exercises for the neck and the wrists are slow, without weight, and say when to stop', () => {
   const careful = catalog.filter((item) => item.light && item.id !== 'balance')
-  assert.equal(careful.length, 7)
+  assert.equal(careful.length, 9)
   for (const { id, cues } of careful) assert.match(cues.join(' '), /при боли.* остановись/i, id)
 })
 

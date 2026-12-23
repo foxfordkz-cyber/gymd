@@ -35,7 +35,8 @@ import './week.css'
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
 import Ground, { Track } from './Ground'
-import { homeLift, shown, withWeights } from './gear.js'
+import { homeLift, outfit, shown, withWeights } from './gear.js'
+import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
@@ -438,6 +439,7 @@ function Dashboard({ session, exit }) {
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
   const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
+  const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const stories = own &&
     ready &&
@@ -782,7 +784,7 @@ function Dashboard({ session, exit }) {
   const kcal = total(list('meals'), 'kcal')
   const steps = queue.filter((n) => !partIn(n))
   // What the scene of the day shows: an exercise, or the cardio of a day without one.
-  const item = shown([...steps, ...moves.map((e) => e.name)])
+  const item = shown([...steps, ...moves.map((e) => e.name)], look)
   const cardio = cardioOf([
     ...queue.map((name) => ({ name, kind: partIn(name)?.part })),
     ...workouts.map((e) => ({ name: e.name, kind: partOf(e) })),
@@ -888,7 +890,7 @@ function Dashboard({ session, exit }) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
-  return (
+  const screen = (
     <>
       <header className="top">
         <div className="wrap">
@@ -1632,6 +1634,7 @@ function Dashboard({ session, exit }) {
       )}
     </>
   )
+  return <Outfit value={look}>{screen}</Outfit>
 }
 function App() {
   const { session, exit, enter, offline, warning, connect } = useSession()

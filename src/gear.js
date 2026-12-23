@@ -1,5 +1,7 @@
-import { findExercise } from './catalog.js'
+import { EMPTY } from './calisthenics.js'
+import { emptyHanded, findExercise } from './catalog.js'
 import { shift } from './day.js'
+import { exercise } from './names.js'
 import { exercises, kindOf } from './parts.js'
 import { suggest } from './schedule.js'
 
@@ -8,8 +10,7 @@ const home = suggest('home').days
 export const homeLift = (day, name) =>
   home.some((preset) => preset.name === day?.name && preset.lifts.some((l) => l.name === name))
 
-export const unloaded = (name) =>
-  /на одной ноге|single.?leg|без веса|без отягощения|со своим весом/i.test(name)
+export const unloaded = (name) => /на одной ноге|single.?leg/i.test(name) || EMPTY.test(exercise(name))
 
 // Does this person train with weights? The plan answers first, without one the last four weeks do.
 // A stray dumbbell in a plan of push-ups does not turn it into a barbell plan.
@@ -35,5 +36,38 @@ export function withWeights(goals, items, date) {
   return heavy.filter(Boolean).length * 3 >= heavy.length
 }
 
+// «Приседания» are the barbell in the gym and empty hands in a plan without weights. Answers for one
+// person which of the two a name means: the drawing, the technique and the weight field follow it.
+// Names, records and the muscles of the diary do not depend on it.
+export function outfit(goals, items, date) {
+  const lifts = withWeights(goals, items, date)
+  const iron = new Set(),
+    home = new Set(),
+    known = new Set()
+  for (const day of (goals?.week ?? []).filter(Boolean))
+    for (const lift of exercises(day.lifts ?? [])) {
+      const key = exercise(lift.name)
+      known.add(key)
+      if (/\d\s*(кг|kg)/i.test(`${lift.volume ?? ''} ${lift.note ?? ''}`)) iron.add(key)
+      else if (homeLift(day, lift.name)) home.add(key)
+      // The same name on a day of the gym.
+      else if (lifts) iron.add(key)
+    }
+  for (const row of items) {
+    if (row.type !== 'workouts') continue
+    known.add(exercise(row.name))
+    if (row.kg > 0 || row.setsData?.some((set) => set.done && set.kg > 0)) iron.add(exercise(row.name))
+  }
+  return (name) => {
+    const key = exercise(name)
+    if (EMPTY.test(key)) return emptyHanded(name)
+    if (iron.has(key)) return findExercise(name)
+    // Somebody who picks «Приседания» from the list for the first time may be looking for the barbell.
+    const own = known.has(key) || findExercise(name)?.load === 'body'
+    return home.has(key) || (!lifts && own) ? emptyHanded(name) : findExercise(name)
+  }
+}
+
 // The exercise to show: the first one of today that has a drawing.
-export const shown = (names) => names.map(findExercise).find(Boolean) ?? null
+export const shown = (names, look = findExercise) =>
+  names.map((name) => look(name)).find(Boolean) ?? null
