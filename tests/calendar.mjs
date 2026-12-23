@@ -101,6 +101,7 @@ test('a plan that starts in the middle of the month is not missed before', () =>
 test('a set that was only written down is not a training', () => {
   const [day] = month([lift(1, 'Приседания', false)])
   assert.equal(day.training, 'missed')
+  assert.equal(day.recorded, false)
   assert.deepEqual([day.done, day.left], [[], ['Приседания', 'Скручивания']])
 })
 

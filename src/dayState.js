@@ -89,8 +89,8 @@ export function monthDays(items, goals, start, today) {
       hours: of('sleep')[0]?.hours ?? null,
       ml: of('water')[0]?.ml ?? null,
       steps: of('steps')[0]?.count ?? null,
-      // A thing that is still to be done is a plan and not a record.
-      recorded: entries.some((e) => e.type !== 'tasks' || e.done),
+      // A thing or a set that is still to be done is a plan and not a record.
+      recorded: entries.some((e) => (e.type === 'tasks' ? e.done : e.type !== 'workouts' || trained(e))),
     }
   })
 }

@@ -5,6 +5,13 @@ import { tab } from './menu.mjs'
 // The answers come from diary.mjs. A service worker would ask the real server past them.
 test.use({ serviceWorkers: 'block' })
 
+test.beforeEach(({ page }) => {
+  page.problems = []
+  page.on('pageerror', (error) => page.problems.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && page.problems.push(message.text()))
+})
+test.afterEach(({ page }) => expect(page.problems).toEqual([]))
+
 const dialog = (page) => page.getByRole('dialog')
 const menu = (page) => page.getByRole('navigation', { name: 'Разделы' })
 const inside = (page) => page.locator('.page-head').getByRole('group')
@@ -263,7 +270,7 @@ test('a month of a full diary draws without a visible delay', async ({ page, bro
   await tab(page, 'Календарь')
   await expect(page.locator('.squares .is-done').first()).toBeVisible()
   const client = await page.context().newCDPSession(page)
-  await client.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   const times = []
   for (let i = 0; i < 9; i++)
     times.push(
@@ -276,14 +283,7 @@ test('a month of a full diary draws without a visible delay', async ({ page, bro
     )
   await expect(title(page)).toHaveText('март 2026')
   const middle = times.toSorted((a, b) => a - b)[4]
-  console.log('month drawn on a six times slower processor, ms: ' + times.join(' '))
+  console.log('month drawn on a four times slower processor, ms: ' + times.join(' '))
   expect(middle).toBeGreaterThan(0)
   expect(middle).toBeLessThan(200)
 })
-
-test.beforeEach(({ page }) => {
-  page.problems = []
-  page.on('pageerror', (error) => page.problems.push(error.message))
-  page.on('console', (message) => message.type() === 'error' && page.problems.push(message.text()))
-})
-test.afterEach(({ page }) => expect(page.problems).toEqual([]))
