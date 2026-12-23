@@ -181,3 +181,31 @@
     }
   }
 }
+.explain-plate {
+  display: grid;
+  grid-template-columns: minmax(0, 148px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 16px;
+  background: #f6b93f;
+  border-radius: 12px;
+}
+.explain-plate .norm-plate {
+  width: 100%;
+  margin: 0;
+}
+.explain-plate dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.explain-plate dt {
+  font-size: 14px;
+  line-height: 20px;
+}
+.explain-plate dd {
+  margin: 0;
+  font: 700 28px/28px var(--plate);
+  font-variant-numeric: tabular-nums;
+}

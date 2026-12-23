@@ -81,7 +81,21 @@ function Explain({ goals, a, api, today, claude }) {
         <CircleHelp />
         Откуда норма и БЖУ
       </summary>
-      <NormPlate goals={goals} />
+      <div className="explain-plate">
+        <NormPlate goals={goals} />
+        <dl>
+          {[
+            ['Белки', goals.protein],
+            ['Жиры', goals.fat],
+            ['Углеводы', goals.carbs],
+          ].map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{num(value || 0)} г</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       {(answer || readyAnswer(normFacts(goals, a))).split('\n').map((line) => (
         <p key={line}>{line}</p>
       ))}
