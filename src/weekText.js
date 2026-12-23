@@ -48,7 +48,7 @@ const WEEKDAYS = [
 // "Каждый день: Кор", "По будням". They take the days that no other training asks for.
 const MANY = [
   [
-    /^(?:каждый день|ежедневно|every ?day|daily|к[үуұ]н сайын|[әа]р к[үуұ]н[іи]?)(?=\s*(?:[:–—-]|$))/iu,
+    /^(?:каждый день|ежедневно|every ?day|daily|к[үуұ]н сайын|к[үуұ]нде|[әа]р к[үуұ]н[іи]?)(?=\s*(?:[:–—-]|$))/iu,
     [0, 1, 2, 3, 4, 5, 6],
   ],
   [
@@ -70,7 +70,7 @@ const RUN = /(?:^|\s)(?:бег|пробежк\p{L}*|ж[үу]г[іи]р\p{L}*|run
 // An easy run is a training, an easy walk is a thing to do on a day of rest.
 const isLight = (name) => LIGHT.test(name) && !RUN.test(name)
 const PAUSE =
-  /^(?:отдых|пауза|демалыс|[үу]з[іи]л[іи]с|rest)(?!\p{L}).*\d|^\D{0,40}\d+(?:\s*[-–—]\s*\d+)?\s*(?:сек|мин)\p{L}*\s+(?:демалыс|[үу]з[іи]л[іи]с|тыны[ғг]у)\p{L}*[.!]?$/iu
+  /^(?:отдых|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с|rest)(?!\p{L}).*\d|^\D{0,40}\d+(?:\s*[-–—]\s*\d+)?\s*(?:сек|мин)\p{L}*\s+(?:демалыс|[үу]з[іи]л[іи]с|тыны[ғг]у)\p{L}*[.!]?$/iu
 // "Қалған күндері демалыс" says nothing new.
 const OTHERS = /^(?:[қк]ал[ғг]ан|бас[қк]а) к[үу]ндер\p{L}*\s*[:–—-]?\s*демалыс/iu
 // "Сосын 15 минут жүгіру жолында"
@@ -681,7 +681,7 @@ export function readWeek(text) {
       continue
     }
     if (/ккал|kcal/i.test(line) || (marker && circuit(line))) continue
-    const resting = /^(?:отдых|rest|пауза|демалыс|[үу]з[іи]л[іи]с)(?!\p{L})/iu.test(line)
+    const resting = /^(?:отдых|rest|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с)(?!\p{L})/iu.test(line)
     if (!days.length || resting) {
       // "Отдых" alone says nothing new. Advice about it is shown to the person.
       if (days.length ? line.split(' ').length > 2 : early.length) skipped.push(line)

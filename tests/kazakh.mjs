@@ -219,6 +219,23 @@ test('the name of an exercise stays whole inside a sentence', () => {
   }
 })
 
+test('things for many days get the same days as in a Russian plan', () => {
+  const things = (plan, line) => read(plan + '\n\n' + line).things
+  for (const [kazakh, russian, days] of [
+    ['Күн сайын: созылу 10 минут', 'Каждый день: растяжка 10 минут', [0, 1, 2, 3, 4, 5, 6]],
+    ['Күнде: созылу 10 минут', 'Ежедневно: растяжка 10 минут', [0, 1, 2, 3, 4, 5, 6]],
+    ['Жұмыс күндері: созылу 10 минут', 'По будням: растяжка 10 минут', [0, 1, 2, 3, 4]],
+    ['Демалыс күндері: созылу 10 минут', 'Выходные: растяжка 10 минут', [5, 6]],
+  ]) {
+    assert.deepEqual(things('Сейсенбі: Аяқ\nОтырып-тұру 3x8', kazakh), [
+      { name: 'Растяжка 10 мин', days },
+    ])
+    assert.deepEqual(things('Вторник: Ноги\nПриседания 3x8', russian), [
+      { name: 'Растяжка 10 минут', days },
+    ])
+  }
+})
+
 test('a Russian plan and the own words of a person stay letter by letter', () => {
   const text = `Вторник: Верх тела
 Жим гантелей сидя 3x10 на каждую руку
@@ -254,6 +271,7 @@ test('records that already hold Kazakh names are recognised', () => {
     ['Отырып туру', 'squat'],
     ['Жатып жим', 'bench'],
     ['Планкада жүгіру', 'climber'],
+    ['Іш жаттығулары', 'crunch'],
   ])
     assert.equal(findExercise(name)?.id, id, name)
   for (const [name, kind] of [
