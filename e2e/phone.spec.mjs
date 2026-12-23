@@ -894,7 +894,9 @@ test('every sheet fits the width of the phone', async ({ page }) => {
     await page.getByRole('button', { name, exact: true }).click()
     await fits()
     // The tiles of the menu are equally wide, a class of another page once shrank one of them.
-    const tiles = await page.locator('.add-menu button').evaluateAll((all) => all.map((x) => x.offsetWidth))
+    const tiles = await page
+      .locator('.add-menu button')
+      .evaluateAll((all) => all.map((x) => x.offsetWidth))
     expect(new Set(tiles).size, name).toBeLessThanOrEqual(1)
     await close(page)
   }
