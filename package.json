@@ -8,7 +8,6 @@
     "build": "vite build",
     "test": "node --test tests/*.mjs",
     "test:phone": "playwright test",
-    "test:webkit": "playwright test --config=playwright.webkit.config.mjs",
     "start": "wrangler dev",
     "deploy": "npm run build && wrangler deploy"
   },

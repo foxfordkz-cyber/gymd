@@ -2,7 +2,7 @@ const clean = (value) => String(value ?? '').trim()
 // Keep nine decimal places through scaling. Only round to the displayed unit after summing.
 const round = (n) => Math.round((n + Number.EPSILON) * 1e9) / 1e9
 
-export function number(input, label, min, max, { optional = false, integer = false } = {}) {
+function number(input, label, min, max, { optional = false, integer = false } = {}) {
   const value = clean(input).replace(',', '.')
   if (optional && !value) return null
   if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) throw new Error(`Укажите число в поле «${label}».`)

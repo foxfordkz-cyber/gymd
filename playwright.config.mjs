@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import { baseURL } from './e2e/settings.mjs'
 
-// These phones run in Chromium. CHROMIUM_PATH points to an already installed browser.
-// playwright.webkit.config.mjs runs the same tests in WebKit.
+// Both phones run in Chromium. CHROMIUM_PATH points to an already installed browser.
 const phone = (name) => ({
   ...devices[name],
   browserName: 'chromium',
