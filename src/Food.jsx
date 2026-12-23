@@ -58,21 +58,21 @@ export function Meals({ entries, own, edit }) {
         <div key={e.id} className="record">
           <FoodPic name={e.name} />
           <div>
-            <b>{e.name}</b>
-            <Pending entry={e} />
+            <div className="meal-top">
+              <span>
+                <b>{e.name}</b>
+                <Pending entry={e} />
+              </span>
+              <span>{num(Math.round(e.kcal))} ккал</span>
+            </div>
             <small>
-              {[
-                e.meal,
-                e.grams && num(e.grams) + ' г',
-                // No line break between a letter and its number.
-                `Б\u00a0${num(e.protein)} · Ж\u00a0${num(e.fat)} · У\u00a0${num(e.carbs)}`,
-                e.price > 0 && money(e.price),
-              ]
+              {[e.meal, e.grams && num(e.grams) + ' г', e.price > 0 && money(e.price)]
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {/* No line break between a letter and its number. */}
+            <small>{`Б\u00a0${num(e.protein)} · Ж\u00a0${num(e.fat)} · У\u00a0${num(e.carbs)}`}</small>
           </div>
-          <span>{num(Math.round(e.kcal))} ккал</span>
           {own && (
             <button className="icon" aria-label={'Изменить ' + e.name} onClick={() => edit('meals', e)}>
               <Pencil />

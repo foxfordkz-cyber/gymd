@@ -395,3 +395,13 @@
     font-size: 12px;
   }
 }
+/* The numbers of a meal run under its name and its calories, so they fit on one line. */
+.meal-top {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.meal-top > :last-child {
+  white-space: nowrap;
+}

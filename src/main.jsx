@@ -47,7 +47,7 @@ import Vitamins from './Vitamins'
 import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
-import WeightGoal, { FoodMark } from './WeightGoal'
+import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
 import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
@@ -689,7 +689,7 @@ function Dashboard({ session, exit }) {
   const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
   const page = pageIn(menu, tab)
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
-  const daily = ['day', 'gym', 'food', 'body'].includes(page)
+  const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
   const calendar = {
     api,
     owner,
@@ -882,9 +882,9 @@ function Dashboard({ session, exit }) {
           menu={menu}
           page={page}
           go={go}
-          note={['gym', 'body'].includes(page) && date !== now && fmt(date)}
+          note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
         />
-        {['day', 'food', 'body'].includes(page) && (
+        {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
         {!ready && !error && <p className="wait">Загружаю дневник…</p>}
@@ -1075,113 +1075,119 @@ function Dashboard({ session, exit }) {
           </>
         )}
         {ready && page === 'food' && (
-          <>
-            <h1>Еда</h1>
-            <div className="columns">
-              <div className="col">
-                <Summary
-                  meals={list('meals')}
-                  goals={own ? goals : {}}
-                  edit={own ? () => open('goals') : null}
-                >
-                  {own && (
-                    <Vitamins
-                      key={date}
-                      items={history}
-                      date={date}
-                      today={now}
-                      goals={goals}
-                      ask={() => open('norm')}
-                      eat={({ gives, ...food }) =>
-                        edit('meals', { ...mealDraft(food), meal: mealNow() })
-                      }
-                    />
-                  )}
-                </Summary>
+          <div className="columns">
+            <div className="col">
+              <Summary
+                meals={list('meals')}
+                goals={own ? goals : {}}
+                edit={own ? () => open('goals') : null}
+              >
                 {own && (
-                  <div className="food-keys">
-                    <button className="primary" onClick={addMeal}>
-                      <Camera />
-                      {claude ? 'Снять еду' : 'Фото еды'}
-                    </button>
-                    {claude && online && (
-                      <button className="secondary" onClick={() => gallery.current?.click()}>
-                        <ImagePlus />
-                        Галерея
-                      </button>
-                    )}
-                    <button className="secondary" onClick={build}>
-                      <CookingPot />
-                      Собрать
-                    </button>
-                    <button className="secondary" onClick={() => edit('meals')}>
-                      <PencilLine />
-                      Вручную
-                    </button>
-                  </div>
-                )}
-                {own && date === iso() && (
-                  <Suggest
-                    meals={list('meals')}
-                    history={history}
-                    goals={goals}
-                    put={(meal) => edit('meals', meal)}
-                  />
-                )}
-                {own && date <= now && (
-                  <Usual
-                    items={history}
-                    date={date}
-                    today={now}
-                    add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
-                    change={(meal) => edit('meals', meal)}
-                  />
-                )}
-                {own && date === now && (
-                  <WeightGoal
-                    items={history}
-                    goals={goals}
-                    today={now}
-                    save={saveGoals}
-                    edit={() => open('norm')}
-                    api={api}
-                    claude={claude}
-                  />
-                )}
-                {own && date === iso() && (
-                  <Protein
-                    meals={list('meals')}
-                    goals={goals}
-                    aim={() => open('goals')}
-                    edit={(food) => show({ kind: 'product', food })}
-                    eat={(meal) => edit('meals', meal)}
-                  />
-                )}
-              </div>
-              <div className="col">
-                <Meals entries={list('meals')} own={own} edit={edit} />
-                {own && date <= now && (
-                  <FoodMark
+                  <Vitamins
                     key={date}
-                    date={date}
-                    goals={goals}
-                    meals={list('meals')}
-                    save={saveGoals}
-                    rest={formula(goals, lastKg, now).rest}
-                  />
-                )}
-                {own && (
-                  <Money
-                    items={items}
+                    items={history}
                     date={date}
                     today={now}
-                    budget={goals.budget}
-                    aim={() => open('goals')}
+                    goals={goals}
+                    ask={() => open('norm')}
+                    eat={({ gives, ...food }) => edit('meals', { ...mealDraft(food), meal: mealNow() })}
                   />
                 )}
-              </div>
+              </Summary>
+              {own && (
+                <div className="food-keys">
+                  <button className="primary" onClick={addMeal}>
+                    <Camera />
+                    {claude ? 'Снять еду' : 'Фото еды'}
+                  </button>
+                  {claude && online && (
+                    <button className="secondary" onClick={() => gallery.current?.click()}>
+                      <ImagePlus />
+                      Галерея
+                    </button>
+                  )}
+                  <button className="secondary" onClick={build}>
+                    <CookingPot />
+                    Собрать
+                  </button>
+                  <button className="secondary" onClick={() => edit('meals')}>
+                    <PencilLine />
+                    Вручную
+                  </button>
+                </div>
+              )}
+              {own && date === now && (
+                <GoalNote items={history} goals={goals} today={now} open={() => go('aim')} />
+              )}
             </div>
-          </>
+            <div className="col">
+              <Meals entries={list('meals')} own={own} edit={edit} />
+              {own && date === iso() && (
+                <Suggest
+                  meals={list('meals')}
+                  history={history}
+                  goals={goals}
+                  put={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date <= now && (
+                <Usual
+                  items={history}
+                  date={date}
+                  today={now}
+                  add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                  change={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date <= now && (
+                <FoodMark
+                  key={date}
+                  date={date}
+                  goals={goals}
+                  meals={list('meals')}
+                  save={saveGoals}
+                  rest={formula(goals, lastKg, now).rest}
+                />
+              )}
+            </div>
+          </div>
+        )}
+        {ready && page === 'aim' && own && (
+          <div className="col aim-page">
+            <WeightGoal
+              items={history}
+              goals={goals}
+              today={now}
+              save={saveGoals}
+              edit={() => open('norm')}
+              api={api}
+              claude={claude}
+            />
+          </div>
+        )}
+        {ready && page === 'money' && own && (
+          <div className="columns">
+            {date === iso() && (
+              <div className="col">
+                <Protein
+                  meals={list('meals')}
+                  goals={goals}
+                  aim={() => open('goals')}
+                  edit={(food) => show({ kind: 'product', food })}
+                  eat={(meal) => edit('meals', meal)}
+                />
+              </div>
+            )}
+            <div className="col">
+              <Money
+                items={items}
+                date={date}
+                today={now}
+                budget={goals.budget}
+                aim={() => open('goals')}
+              />
+            </div>
+          </div>
         )}
         {ready && page === 'progress' && (
           <Progress

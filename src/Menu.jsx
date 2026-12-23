@@ -25,7 +25,7 @@ export function Menu({ menu, page, go }) {
             key={section.id}
             aria-current={section === now ? 'page' : undefined}
             onClick={() => {
-              const last = chosen()[section.id]
+              const last = !section.fresh && chosen()[section.id]
               go(ids.includes(last) ? last : ids[0])
             }}
           >
@@ -42,7 +42,7 @@ export function Menu({ menu, page, go }) {
 // the page shows another day than today.
 export function PageHead({ menu, page, go, note }) {
   const { id, name, pages } = sectionOf(menu, page)
-  // «День» and «Еда» are single pages with a heading of their own.
+  // «День» is a single page with a heading of its own.
   if (sections.find((section) => section.id === id).pages.length < 2) return null
   return (
     <div className="page-head">

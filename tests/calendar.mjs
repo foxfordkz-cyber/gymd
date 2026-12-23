@@ -249,10 +249,11 @@ test('a shared diary opens only the pages it may show', () => {
   assert.deepEqual(pages(['workouts']), ['day', 'gym', 'progress', 'calendar'])
   assert.deepEqual(pages(['meals']), ['day', 'food', 'body', 'progress', 'calendar'])
   assert.deepEqual(pages(['steps']), ['day', 'body', 'progress', 'calendar'])
-  // The plan is private, also before the categories are known.
-  assert.ok(!pages(null).includes('plan'))
+  // The plan, the goal and the money are private, also before the categories are known.
+  for (const id of ['plan', 'aim', 'money']) assert.ok(!pages(null).includes(id))
   const shared = openSections(false, ['workouts'])
   assert.equal(pageIn(shared, 'plan'), 'gym')
   assert.equal(pageIn(shared, 'body'), 'progress')
   assert.equal(pageIn(shared, 'food'), 'day')
+  assert.equal(pageIn(openSections(false, ['meals']), 'money'), 'food')
 })

@@ -73,11 +73,11 @@ const demo = {
       .evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 24))
   },
   protein: async (page) => {
-    await nav(page, 'Еда')
+    await inside(page, 'Еда', 'Деньги')
     await to(page, '.protein')
   },
   money: async (page) => {
-    await nav(page, 'Еда')
+    await inside(page, 'Еда', 'Деньги')
     await to(page, '.money', 240)
   },
   sets: async (page) => {
@@ -140,7 +140,7 @@ const diary = {
       entries: gaining,
     },
     async (page) => {
-      await nav(page, 'Еда')
+      await inside(page, 'Еда', 'Цель')
       await to(page, '.weight-goal')
     },
   ],
