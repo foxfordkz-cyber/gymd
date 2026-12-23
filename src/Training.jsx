@@ -98,7 +98,7 @@ export function Session({
         const Wrapper = own ? 'button' : 'div'
         return (
           <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
-            {part ? <PartThumb kind={part} /> : <Thumb item={findExercise(e.name)} name={e.name} />}
+            {part ? <PartThumb kind={part} name={e.name} /> : <Thumb item={findExercise(e.name)} name={e.name} />}
             <span>
               <b>{e.name}</b>
               <Pending entry={e} />
