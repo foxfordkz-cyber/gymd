@@ -248,7 +248,7 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
     ticked = useRef(0),
-    entered = useRef(null)
+    tapped = useRef(false)
   const guide = targets(items, date, name, rows.length)
   const info = strengthSummary(
     rows.map((r) => {
@@ -430,15 +430,13 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
                   inputMode={k === 'kg' ? 'decimal' : 'numeric'}
                   maxLength={9}
                   placeholder={suggestion ? display(suggestion[k]) : '–'}
-                  onFocus={(e) => {
-                    entered.current = e.target
-                    e.target.select()
-                  }}
+                  // Safari drops a selection made on focus once the finger lifts, and typing then
+                  // mixes the old number with the new one. A tap selects on click instead.
+                  onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
+                  onFocus={(e) => tapped.current || e.target.select()}
                   onClick={(e) => {
-                    // After focus WebKit moves the caret to the tapped spot, and typing would mix
-                    // the old number with the new one. Select again, but only on the first tap.
-                    if (entered.current === e.target) e.target.select()
-                    entered.current = null
+                    if (tapped.current) e.target.select()
+                    tapped.current = false
                   }}
                   onChange={(e) => patch(i, { [k]: e.target.value })}
                 />
