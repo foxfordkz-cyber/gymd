@@ -298,3 +298,77 @@
     scroll-snap-type: none;
   }
 }
+
+/* The next plate, on the page of the food. */
+.suggest-plate {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: #dce8f6;
+}
+.suggest-plate .day-plate {
+  display: block;
+  width: 148px;
+  height: 148px;
+}
+.suggest-plate strong {
+  display: block;
+  font-family: var(--plate);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+}
+.suggest-plate strong small {
+  font-family: 'Onest Variable', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+.suggest-plate ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.suggest-plate li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 3px;
+}
+.suggest-plate em {
+  min-width: 0;
+  font-style: normal;
+  overflow-wrap: break-word;
+}
+.suggest-plate li span {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.suggest > p {
+  line-height: 1.5;
+}
+.suggest > p b {
+  font-weight: 600;
+}
+.suggest-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+@media (max-width: 359px) {
+  .suggest-plate {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .suggest-plate .day-plate {
+    width: 112px;
+    height: 112px;
+  }
+}

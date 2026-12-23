@@ -444,7 +444,8 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
 
 test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await tab(page, 'Еда')
-  const plate = page.locator('.day-plate .served')
+  // The plate of the day, not the one that is offered below it.
+  const plate = page.locator('.table-top .day-plate .served')
   const lying = await plate.count()
   await page.getByRole('button', { name: 'Вручную' }).click()
   await dialog(page).getByLabel('Блюдо').pressSequentially('Омлет')
@@ -569,6 +570,27 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
   await rows.getByRole('button', { name: 'Меньше: Яйцо' }).click()
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
   await expect(row).toContainText('338 ккал')
+})
+
+test('the site offers a plate for what is left of the day, one tap opens it', async ({ page }) => {
+  await tab(page, 'Еда')
+  const card = page.locator('.suggest')
+  const foods = card.getByRole('listitem')
+  const first = await foods.allTextContents()
+  expect(first.length).toBeGreaterThan(1)
+  await card.getByRole('button', { name: 'Другое' }).click()
+  await expect.poll(() => foods.allTextContents()).not.toEqual(first)
+  const kcal = (await card.locator('strong').textContent()).replace(/\D/g, '')
+  const count = await foods.count()
+  await card.getByRole('button', { name: 'Беру' }).click()
+  // The same foods lie on the plate and can still be changed before they are saved.
+  await expect(dialog(page).getByRole('list', { name: 'На тарелке' }).getByRole('listitem')).toHaveCount(
+    count,
+  )
+  await expect(dialog(page).locator('.builder-top strong')).toHaveText(new RegExp('^' + kcal))
+  const rows = await page.locator('.meals .record').count()
+  await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(page.locator('.meals .record')).toHaveCount(rows + 1)
 })
 
 test('every sheet fits the width of the phone', async ({ page }) => {
