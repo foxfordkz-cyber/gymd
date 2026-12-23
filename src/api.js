@@ -1,6 +1,8 @@
 import { iso, shift } from './day.js'
+import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
+import { validCode, putPack } from './barcode.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
 export async function request(path, body, method = body ? 'POST' : 'GET', account, signal) {
   let response
@@ -23,6 +25,7 @@ export async function request(path, body, method = body ? 'POST' : 'GET', accoun
     throw error
   }
   const data = await response.json().catch(() => null)
+  if (path.startsWith('barcode?') && response.status === 404 && data?.status === 0) return data
   if (!response.ok || !data) {
     if (response.status === 401 && account)
       window.dispatchEvent(new CustomEvent('expired', { detail: account }))
@@ -49,10 +52,14 @@ function demoWeek(date) {
   week[weekday(shift(date, 2))] = {
     name: 'Верх',
     lifts: [
-      ['Жим лёжа', 3, 8],
-      ['Тяга верхнего блока', 3, 10],
-      ['Разгибания на блоке', 2, 12],
-    ].map(lift),
+      usualPart('warm'),
+      ...[
+        ['Жим лёжа', 3, 8],
+        ['Тяга верхнего блока', 3, 10],
+        ['Разгибания на блоке', 2, 12],
+      ].map(lift),
+      usualPart('cardio'),
+    ],
   }
   week[weekday(shift(date, 4))] = routines[0].days[2]
   return week
@@ -80,6 +87,7 @@ export function sandbox() {
         { name: 'Куриное филе, сырое', price: 2700, grams: 1000, protein: 23, fat: 2, carbs: 0 },
       ],
       week: demoWeek(date),
+      weekSince: shift(date, -20),
       habits: [
         {
           id: crypto.randomUUID(),
@@ -213,8 +221,26 @@ export function sandbox() {
   }
   const types = ['meals', 'workouts', 'weight', 'sleep', 'steps']
   const api = async (path, body, method) => {
+    if (path.startsWith('barcode?')) {
+      const codes = new URLSearchParams(path.split('?')[1]).getAll('code')
+      if (codes.length !== 1 || !validCode(codes[0])) throw Error('Проверь цифры штрихкода.')
+      return {
+        status: 1,
+        demo: true,
+        product: {
+          code: codes[0],
+          name: 'Йогурт с грушей',
+          kcal: 94,
+          protein: 5,
+          fat: 2,
+          carbs: 14,
+          grams: 150,
+        },
+      }
+    }
     if (body?.type) {
-      const { previous, clientId, ...entry } = body
+      const { previous, clientId, pack, ...entry } = body
+      if (pack) me.goals = { ...me.goals, packs: putPack(me.goals.packs, pack) }
       body = entry
     }
     if (path === 'people') return { people: [{ ...user, types }], shares: [] }

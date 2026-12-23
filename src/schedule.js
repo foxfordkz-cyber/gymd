@@ -1,6 +1,7 @@
 import { byId, findExercise, groups, plannedInSeconds } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
+import { exercises, partAmount } from './parts.js'
 
 export const dayNames = [
   'Понедельник',
@@ -32,9 +33,19 @@ const since = [
 ]
 
 export const MAX_LIFTS = 30
-// How much a plan asks for: its own words, or "3 × 8", "3 × 40 сек", "1 × 20 мин".
+// How much a plan asks for: its own words, or "3 × 8", "3 × 40 сек". Cardio has minutes, "20 мин".
 export const amount = (lift) =>
-  lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
+  lift.part
+    ? partAmount(lift)
+    : lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
+
+// "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
+export function repsBySet({ sets, volume = '', sec }) {
+  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(volume)
+  const scale = sec && /\d\s*(?:мин|min)/i.test(volume) ? 60 : 1
+  const counts = words ? words[1].match(/\d+/g).map((n) => n * scale) : []
+  return counts.length === sets ? counts : []
+}
 
 // Monday is 0.
 export const weekday = (date) => (local(date).getDay() + 6) % 7
@@ -217,6 +228,19 @@ export function assign(routine, chosen) {
 
 const taken = (week) => (week ?? []).flatMap((day, i) => (day ? [i] : []))
 export const plannedDays = (goals) => taken(goals.week)
+// "вт «Ноги», чт «Верх»": the trainings that stand on these days.
+export const trainingsOn = (week, days) =>
+  days
+    .filter((d) => week?.[d])
+    .map((d) => `${shortDays[d].toLowerCase()} «${week[d].name}»`)
+    .join(', ')
+
+// The free weekday with the longest rest before and after it. The week goes round.
+export function farFrom(busy) {
+  const rest = (day) => Math.min(...busy.map((d) => Math.min((d - day + 7) % 7, (day - d + 7) % 7)))
+  const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => !busy.includes(d))
+  return free.reduce((best, d) => (best === undefined || rest(d) > rest(best) ? d : best), undefined)
+}
 
 // The part of the goals that a new week changes. Moving trainings to other weekdays starts the
 // count again, otherwise a day added today would look like one missed on Monday.
@@ -230,24 +254,30 @@ export function weekPatch(goals, week, today) {
 export const plannedOn = (goals, date) =>
   goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
 
+// Which of the given days still owe their planned training. A training on a free day covers the
+// earliest missed one before it, `moved` tells on what date that one was made up.
+export function owed(goals, trained, dates) {
+  const due = dates.filter((d) => plannedOn(goals, d))
+  const left = due.filter((d) => !trained.has(d))
+  const moved = new Map()
+  for (const extra of dates.filter((d) => trained.has(d) && !due.includes(d))) {
+    const at = left.findIndex((d) => d < extra)
+    if (at >= 0) moved.set(left.splice(at, 1)[0], extra)
+  }
+  return { left, moved }
+}
+
 // What a day holds, which training of this week is still owed and when the next one comes.
 export function agenda(goals, items, date, today) {
   if (!plannedDays(goals).length) return null
-  const trained = trainingDays(items)
   const before = days(monday(date), 7).filter((d) => d < date && d >= (goals.weekSince ?? ''))
-  const due = before.filter((d) => plannedOn(goals, d))
-  const left = due.filter((d) => !trained.has(d))
-  // A training on a free day covers the earliest missed one before it.
-  for (const extra of before.filter((d) => trained.has(d) && !due.includes(d))) {
-    const at = left.findIndex((d) => d < extra)
-    if (at >= 0) left.splice(at, 1)
-  }
+  const { left } = owed(goals, trainingDays(items), before)
   const day = plannedOn(goals, date)
-  const owed = date === today && !day && left[0]
+  const late = date === today && !day && left[0]
   const ahead = days(shift(date, 1), 7).find((d) => plannedOn(goals, d))
   return {
     day,
-    missed: owed ? { date: owed, day: plannedOn(goals, owed) } : null,
+    missed: late ? { date: late, day: plannedOn(goals, late) } : null,
     next: ahead ? { date: ahead, day: plannedOn(goals, ahead) } : null,
   }
 }
@@ -262,7 +292,7 @@ export function aimOf(goals, date, same) {
 export function balance(week) {
   const muscles = {}
   const rows = Object.entries(groups).map(([id, [name]]) => ({ id, name, sets: 0, help: false }))
-  for (const lift of taken(week).flatMap((i) => week[i].lifts)) {
+  for (const lift of exercises(taken(week).flatMap((i) => week[i].lifts))) {
     const item = findExercise(lift.name)
     if (!item) continue
     for (const m of item.cardio ? [] : item.main) muscles[m] = 'main'

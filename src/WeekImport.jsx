@@ -8,7 +8,9 @@ import { num } from './day'
 import { visibleGoals } from './norms'
 import { latestWeight } from './weight'
 import { plural } from './gym'
-import { amount, dayList, plannedDays } from './schedule'
+import { PartThumb } from './Part'
+import { exercises, joinThings } from './parts'
+import { amount, dayList, plannedDays, trainingsOn } from './schedule'
 import { askWeek, readWeek, spread, weekFrom } from './weekText'
 
 const Tick = ({ on, change, children }) => (
@@ -23,7 +25,9 @@ function Preview({ goals, found, today, kg, save, back, again }) {
   const [rows, setRows] = useState(() => spread(found.days, goals)),
     [things, pickThings] = useState(found.things),
     [withNorm, takeNorm] = useState(true),
-    [keep, setKeep] = useState(false),
+    // One pasted training joins the others. A text that names several days is a whole program and
+    // takes their place.
+    [keep, setKeep] = useState(found.days.length === 1 && found.days[0].days.length < 2),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const { skipped = [], note } = found
@@ -74,39 +78,51 @@ function Preview({ goals, found, today, kg, save, back, again }) {
             value={row.name}
             onChange={(e) => change(i, { name: e.target.value })}
           />
+          <p>Отметь все дни, когда её делать.</p>
           <DayKeys
             label={'Дни для тренировки ' + (i + 1)}
             chosen={row.days}
             change={(chosen) => move(i, chosen)}
           />
-          {!row.days.length && <p>Без дня тренировка в план не попадёт.</p>}
+          {!row.days.length && (
+            <p>
+              {others.length === 7
+                ? 'Все дни заняты. Выбери, какую тренировку заменить.'
+                : 'Без дня тренировка в план не попадёт.'}
+            </p>
+          )}
+          {trainingsOn(goals.week, row.days) && (
+            <p className="replaced">Встанет вместо старой: {trainingsOn(goals.week, row.days)}.</p>
+          )}
           <ul>
-            {row.lifts.map((lift) => {
-              const item = findExercise(lift.name)
-              return (
-                <li key={lift.name}>
-                  <Thumb item={item} name={lift.name} />
-                  <span>
-                    {lift.name}
-                    <b>{amount(lift)}</b>
-                    {lift.said && (
-                      <small>В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь время</small>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={'Убрать · ' + lift.name}
-                    onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
-                  >
-                    <X />
-                  </button>
-                  {lift.note && <p className="lift-advice">{lift.note}</p>}
-                </li>
-              )
-            })}
+            {row.lifts.map((lift) => (
+              <li key={lift.name}>
+                {lift.part ? (
+                  <PartThumb kind={lift.part} name={lift.name} />
+                ) : (
+                  <Thumb item={findExercise(lift.name)} name={lift.name} />
+                )}
+                <span>
+                  {lift.name}
+                  <b>{amount(lift)}</b>
+                  {lift.said && (
+                    <small>В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь время</small>
+                  )}
+                  {lift.part && lift.note && <small className="part-about">{lift.note}</small>}
+                </span>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={'Убрать · ' + lift.name}
+                  onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
+                >
+                  <X />
+                </button>
+                {!lift.part && lift.note && <p className="lift-advice">{lift.note}</p>}
+              </li>
+            ))}
           </ul>
-          {!row.lifts.length && <p>Занятие без упражнений.</p>}
+          {!exercises(row.lifts).length && <p>Занятие без упражнений.</p>}
         </section>
       ))}
       {(found.things.length > 0 || norm || others.length > 0) && (
@@ -138,7 +154,10 @@ function Preview({ goals, found, today, kg, save, back, again }) {
           {others.length > 0 && (
             <Tick on={keep} change={setKeep}>
               Оставить старые тренировки
-              <small>{others.map((d) => `${dayList([d])} ${goals.week[d].name}`).join(', ')}</small>
+              <small>
+                {keep ? 'Останутся: ' : 'Уйдут из плана: '}
+                {trainingsOn(goals.week, others)}
+              </small>
             </Tick>
           )}
         </section>
@@ -234,7 +253,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
       })
       if (!answer.days.length)
         throw Error(answer.note || 'План не получился. Опиши подробнее, чего хочешь.')
-      show({ ...answer, norm: readWeek(source).norm, claude: true })
+      show(joinThings({ ...answer, norm: readWeek(source).norm, claude: true }))
     } catch (e) {
       err(e.message)
     } finally {
@@ -303,6 +322,13 @@ export default function WeekImport({ goals, items, today, api, configured, initi
               want(e.target.value)
               mark(false)
             }}
+            onPaste={(e) => {
+              // Who already has a plan may paste it into the first field.
+              const value = e.clipboardData.getData('text/plain')
+              if (!/\n/.test(value) || !read(value)?.days.some((day) => day.lifts.length)) return
+              e.preventDefault()
+              take(value)
+            }}
           />
         </label>
         {configured && (
@@ -325,7 +351,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
         </div>
         <details className="fold request">
           <summary>Что в запросе</summary>
-          <p>Твои данные из дневника. Они уйдут, только если ты сам вставишь этот текст.</p>
+          <p>Твои данные из дневника. Они уйдут, только если вставить этот текст в чат.</p>
           <pre tabIndex={0}>{request}</pre>
         </details>
       </section>

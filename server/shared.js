@@ -1,7 +1,9 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
+import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
+import { maxPacks, validPack } from '../src/barcode.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -63,6 +65,22 @@ function macros(v, optional) {
   }
 }
 
+// What a meal is made of: a food of src/foodTable.js by its number or a dish of src/micro.js by its key.
+function mealParts(rows) {
+  requireValue(
+    Array.isArray(rows) && rows.length > 0 && rows.length <= 12,
+    'В одном блюде может быть до 12 продуктов.',
+  )
+  return rows.map((row) => {
+    const id = row?.id
+    requireValue(
+      typeof id === 'string' ? /^[a-z]{2,20}$/.test(id) : Number.isInteger(id) && id >= 0 && id < 1e8,
+      'Проверьте состав блюда.',
+    )
+    return { id, grams: number(row.grams, 10000, { positive: true }) }
+  })
+}
+
 // Products a member buys: the price and weight of a pack, nutrition for 100 g.
 function foods(rows) {
   if (rows == null) return []
@@ -82,6 +100,26 @@ function foods(rows) {
   })
 }
 
+export function checkedPack(row) {
+  requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
+  const { code, name, kcal, protein, fat, carbs, grams } = row
+  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+}
+
+function packs(rows) {
+  if (rows == null) return []
+  requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
+  const list = rows.map(checkedPack)
+  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  return list
+}
+
+function part(lift) {
+  requireValue(Object.hasOwn(PARTS, lift.part), 'Проверьте часть тренировки.')
+  const minutes = number(lift.minutes, 1440, { optional: true, positive: true })
+  return { part: lift.part, ...(minutes && { minutes }) }
+}
+
 // Seven weekdays, Monday first. A day without a training is null. A day without exercises is
 // something else at a set time, for example football.
 function week(rows) {
@@ -91,7 +129,9 @@ function week(rows) {
     if (day == null) return null
     const { lifts } = day
     requireValue(
-      Array.isArray(lifts) && lifts.length <= MAX_LIFTS,
+      Array.isArray(lifts) &&
+        lifts.length <= MAX_LIFTS + MAX_PARTS &&
+        exercises(lifts.filter(Boolean)).length <= MAX_LIFTS,
       `В тренировке может быть до ${MAX_LIFTS} упражнений.`,
     )
     return {
@@ -107,7 +147,9 @@ function week(rows) {
         ...(lift.sec === true && { sec: true }),
         // The words of the plan and its advice.
         ...(lift.volume && { volume: text(lift.volume, 60) }),
-        ...(lift.note && { note: text(lift.note, 240) }),
+        ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
+        // A warm-up, cardio or a cool-down is counted in minutes.
+        ...(lift.part != null && part(lift)),
       })),
     }
   })
@@ -165,6 +207,7 @@ export function goals(v) {
     // Money for food a week, in tenge.
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
+    packs: packs(v.packs),
     water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
     steps: number(v.steps, 200000, { optional: true, positive: true, integer: true }),
     week: week(v.week),
@@ -238,6 +281,7 @@ export function entryData(v) {
         ...macros(v, false),
         // Only when given: an older meal without it must stay equal to its stored copy.
         ...(v.price == null ? {} : { price: number(v.price, 10_000_000) }),
+        ...(v.parts == null ? {} : { parts: mealParts(v.parts) }),
       }
     case 'workouts':
       return {

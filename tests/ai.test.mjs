@@ -566,6 +566,28 @@ function normProfile(db, add, born = 2000) {
   add('weight', { kg: 145 }, 'bob')
 }
 
+test('barcode numbers and personal labels stay out of coach and norm requests', async (t) => {
+  const { db, run, add, log } = setup(t)
+  normProfile(db, add)
+  db.exec(
+    `UPDATE users SET goals=json_set(goals,'$.packs',json('[{"code":"96385074","name":"Личная упаковка","grams":100,"kcal":50,"protein":5,"fat":2,"carbs":3}]')) WHERE id='alice'`,
+  )
+  for (const mode of ['coach', 'norm']) await run({ mode })
+  assert.equal(log.length, 2)
+  for (const request of log)
+    assert.doesNotMatch(JSON.stringify(request.messages), /packs|96385074|Личная упаковка/i)
+})
+
+test('the private weight smoothing setting stays out of coach and norm requests', async (t) => {
+  const { db, run, add, log } = setup(t)
+  normProfile(db, add)
+  db.exec(`UPDATE users SET goals=json_set(goals,'$.about.cycle',json('true')) WHERE id='alice'`)
+  await run({ mode: 'coach' })
+  await run({ mode: 'norm' })
+  assert.equal(log.length, 2)
+  for (const request of log) assert.doesNotMatch(JSON.stringify(request.messages), /cycle|цикл/i)
+})
+
 test('norm uses only code sentences from this account with or without Claude', async (t) => {
   const { db, run, add, log, mock } = setup(t)
   normProfile(db, add)

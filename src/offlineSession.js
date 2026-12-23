@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
 import { request } from './api.js'
 import { storageError } from './outbox.js'
+import { maxPacks, validPack } from './barcode.js'
 
 // Safari 15 has Web Locks but no AbortSignal.timeout. There a request simply has no limit.
 export const limit = () => AbortSignal.timeout?.(12000)
 
-// This hint only unlocks the local outbox. Never store a profile, session
-// cookie, history or goals. A server request still needs the matching cookie.
+// The active account unlocks its outbox and saved labels only. A server
+// request still needs the matching cookie.
 const accountKey = 'gymd-active'
+const packKey = 'gymd-packs-'
 const signOutKey = 'gymd-signout'
 export function activeAccount() {
   try {
@@ -18,19 +20,37 @@ export function activeAccount() {
 }
 
 function activate(id) {
-  if (activeAccount() === id) return
+  const previous = activeAccount()
+  if (previous === id) return
   try {
     localStorage.removeItem(accountKey)
+    if (previous) localStorage.removeItem(packKey + previous)
     if (id) localStorage.setItem(accountKey, id)
   } catch {
     // Online access can still work with storage disabled.
   }
 }
 
-function offlineProfile() {
+export function cachePacks(id, packs) {
+  if (activeAccount() !== id) return
+  try {
+    if (packs?.length) localStorage.setItem(packKey + id, JSON.stringify(packs))
+    else localStorage.removeItem(packKey + id)
+  } catch {
+    // Storage can be unavailable. The open diary still has the labels in memory.
+  }
+}
+
+export function offlineProfile() {
   const id = activeAccount()
-  if (id)
-    return { me: { user: { id, name: 'Профиль', username: 'без сети' }, local: true }, api: request }
+  if (!id) return
+  let packs = []
+  try {
+    const cached = JSON.parse(localStorage.getItem(packKey + id))
+    if (Array.isArray(cached)) packs = cached.slice(0, maxPacks).filter(validPack)
+  } catch {}
+  const user = { id, name: 'Профиль', username: 'без сети' }
+  return { me: { user, local: true, goals: { packs } }, api: request }
 }
 
 // Offline sign-out locks this device immediately. Clear the HttpOnly cookie

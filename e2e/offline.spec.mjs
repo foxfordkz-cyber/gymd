@@ -36,3 +36,36 @@ test('the manifest and icons are complete', async ({ request }) => {
     expect(response.headers()['content-type']).toContain('image/')
   }
 })
+
+test.describe('right after a deploy', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  // The script is missing on the first `most` loads of the page. WebKit asks for it twice on each load.
+  async function without(page, most) {
+    const seen = { loads: 0 }
+    page.on('request', (request) => request.isNavigationRequest() && seen.loads++)
+    await page.route(/\/assets\/index-.*\.js$/, (route) =>
+      seen.loads <= most ? route.fulfill({ status: 404, body: '' }) : route.continue(),
+    )
+    return seen
+  }
+
+  test('the page comes back by itself when its script was not there yet', async ({ page }) => {
+    const seen = await without(page, 1)
+    await page.goto('/')
+    await expect(page.getByText('Обновляю сайт…')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    expect(seen.loads).toBe(2)
+    // The next start counts its attempts from the beginning.
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+  })
+
+  test('a script that never comes does not reload the page for ever', async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem('gymd-start', '5'))
+    const seen = await without(page, Infinity)
+    await page.goto('/')
+    await expect(page.getByText('Сайт не загрузился. Обнови страницу.')).toBeVisible()
+    await page.waitForTimeout(3000)
+    expect(seen.loads).toBe(1)
+  })
+})

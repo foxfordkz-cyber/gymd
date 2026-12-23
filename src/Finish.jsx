@@ -5,6 +5,7 @@ import { ErrorMsg } from './Tools'
 import { findExercise } from './catalog'
 import { fmt, num } from './day'
 import { daySummary, groupNames, inWords, plural } from './gym'
+import { partOfEntry } from './parts'
 import { drawDay, sharePicture } from './share'
 import { needConnection } from './api'
 
@@ -18,7 +19,12 @@ export const dayTone = (rows) => {
   }
   return (m) => (main.has(m) ? 'main' : help.has(m) ? 'help' : null)
 }
-export const dayName = (summary) => groupNames(summary.rows, 3) || summary.rows[0]?.name || 'Тренировка'
+// A warm-up and cardio name the day only when nothing else was done.
+export const dayName = ({ rows }) => {
+  const lifts = rows.filter((row) => !partOfEntry(row))
+  const all = lifts.length ? lifts : rows
+  return groupNames(all, 3) || all[0]?.name || 'Тренировка'
+}
 
 export default function Finish({ items, date, close }) {
   const day = useMemo(() => daySummary(items, date), [items, date])
@@ -26,8 +32,9 @@ export default function Finish({ items, date, close }) {
     [error, err] = useState(''),
     [message, tell] = useState('')
   const minutes = day.rows.reduce((sum, row) => sum + (row.minutes ?? 0), 0)
+  const lifts = day.rows.filter((row) => !partOfEntry(row)).length
   const facts = [
-    [day.rows.length, plural(day.rows.length, 'упражнение', 'упражнения', 'упражнений')],
+    lifts && [lifts, plural(lifts, 'упражнение', 'упражнения', 'упражнений')],
     day.sets && [day.sets, plural(day.sets, 'подход', 'подхода', 'подходов')],
     day.volume && [num(Math.round(day.volume)), 'кг поднято'],
     minutes && [num(minutes), 'минут'],
@@ -71,9 +78,7 @@ export default function Finish({ items, date, close }) {
                 <small>Новый рекорд</small>
                 {r.name}
               </span>
-              <strong>
-                {r.kg > 0 && !r.seconds ? num(r.kg) + ' × ' + r.reps : inWords(r, r.seconds)}
-              </strong>
+              <strong>{inWords(r, r.seconds)}</strong>
             </li>
           ))}
         </ul>

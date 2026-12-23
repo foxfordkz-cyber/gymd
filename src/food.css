@@ -1,0 +1,407 @@
+.food-pic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.food-pic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The table cloth under the plate of the day. */
+.table-top {
+  position: relative;
+  margin: 16px 0 20px;
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 20px,
+      #f9d17a 20px 28px,
+      transparent 28px 34px,
+      #f9d17a 34px 38px,
+      transparent 38px
+    ),
+    linear-gradient(
+      270deg,
+      transparent 20px,
+      #f9d17a 20px 28px,
+      transparent 28px 34px,
+      #f9d17a 34px 38px,
+      transparent 38px
+    ),
+    #f5bd48;
+}
+.day-plate {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  margin: 0 auto;
+}
+.table-top > p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 500;
+  color: var(--mute);
+}
+.basket {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+}
+.macro-rings > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.macro-rings span {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+}
+.macro-rings span > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.macro-rings span > svg + svg {
+  inset: 16px;
+  width: 40px;
+  height: 40px;
+}
+.filling {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 60px;
+}
+.micro-grid .filling {
+  margin: 0;
+}
+.filling > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+.filling > .color {
+  opacity: 1;
+  filter: none;
+  /* The drawings leave about 8 % empty above and below. */
+  clip-path: inset(calc(92% - var(--part) * 92%) 0 0 0);
+}
+.filling > i {
+  position: absolute;
+  right: -4px;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.filling > .high {
+  background: var(--red);
+}
+.filling .lucide {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.micro {
+  margin: 16px 0 -8px;
+  border-top: 1px solid var(--line);
+}
+.micro summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+.micro summary::-webkit-details-marker {
+  display: none;
+}
+.micro > summary > .lucide:last-child {
+  flex: none;
+
+  margin-left: auto;
+  color: var(--mute);
+  transition: rotate 0.2s var(--ease);
+}
+.micro[open] > summary > .lucide:last-child {
+  rotate: 180deg;
+}
+.micro > .tabs {
+  margin-bottom: 12px;
+}
+.micro h3 {
+  margin: 24px 0 12px;
+  font:
+    600 16px/24px 'Onest Variable',
+    sans-serif;
+}
+.micro-note {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.micro-stage {
+  padding: 16px 12px;
+  border-radius: 16px;
+  text-align: center;
+  background: #dce8f6;
+}
+.micro-stage p {
+  margin: 8px 0 0;
+  font-weight: 500;
+}
+.micro-stage small {
+  display: block;
+  text-wrap: balance;
+}
+.micro-stage b {
+  font: 800 40px/40px var(--plate);
+}
+.micro-high {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #fff;
+  background: var(--red);
+}
+.micro-high .lucide {
+  flex: none;
+}
+.micro-high b {
+  font-weight: 600;
+}
+.micro-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.micro-add button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 4px;
+  border-radius: 16px;
+  text-align: center;
+  background: var(--soft);
+}
+.micro-add .food-pic {
+  width: 56px;
+  height: 56px;
+}
+.micro-add b {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.micro-add small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.micro-add button > .lucide {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+}
+.micro-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 4px;
+}
+.micro-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0 8px;
+  border-radius: 12px;
+  text-align: center;
+}
+.micro-grid button[aria-expanded='true'] {
+  background: var(--soft);
+}
+.micro-grid span {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 16px;
+}
+.micro-grid b {
+  font: 700 22px/24px var(--plate);
+}
+.micro-grid .filling + span {
+  margin-top: 4px;
+}
+.micro-grid .high b {
+  color: var(--red);
+}
+.micro-detail {
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.micro-detail h4,
+.micro-detail h5 {
+  margin: 0;
+  font:
+    600 16px/24px 'Onest Variable',
+    sans-serif;
+}
+.micro-detail h5 {
+  margin: 12px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.micro-detail p,
+.micro-how p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.micro-detail .micro-amount {
+  font-size: 16px;
+  line-height: 40px;
+}
+.micro-amount b {
+  font: 800 40px/40px var(--plate);
+}
+.micro-foods {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.micro-foods li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.micro-foods small {
+  display: block;
+}
+.micro-how {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.micro-how b {
+  font-weight: 600;
+}
+.micro .micro-how summary {
+  font-size: 14px;
+}
+.micro .micro-how summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--mute);
+}
+.micro .micro-how[open] summary::after {
+  content: '−';
+}
+.usual .card-head small {
+  text-align: right;
+}
+.usual .record .icon {
+  margin: 0;
+}
+.usual .record .usual-add {
+  border-radius: 12px;
+  background: var(--ink);
+}
+.usual .record .usual-add .lucide {
+  color: var(--card);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .served {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: serve 0.45s var(--ease) backwards;
+    animation-delay: calc(0.1s + var(--order) * 70ms);
+  }
+  @keyframes serve {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+  .ring,
+  .rim circle {
+    transition:
+      stroke-dasharray 0.6s var(--ease),
+      stroke-dashoffset 0.6s var(--ease);
+  }
+  .ring {
+    animation: fill-ring 0.7s var(--ease) backwards;
+    animation-delay: calc(var(--order, 0) * 60ms);
+  }
+  @keyframes fill-ring {
+    from {
+      stroke-dasharray: 0 208;
+    }
+  }
+  .filling > .color {
+    transition: clip-path 0.6s var(--ease);
+    animation: colour-up 0.7s var(--ease) backwards;
+    animation-delay: calc(var(--order) * 60ms);
+  }
+  @keyframes colour-up {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+  }
+}
+@media (max-width: 359px) {
+  .filling {
+    width: 52px;
+    height: 52px;
+  }
+  .micro-grid span {
+    font-size: 12px;
+  }
+}
+/* The numbers of a meal run under its name and its calories, so they fit on one line. */
+.meal-top {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.meal-top > :last-child {
+  white-space: nowrap;
+}

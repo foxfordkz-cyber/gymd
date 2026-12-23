@@ -1,15 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  CalendarDays,
   CalendarRange,
   Camera,
-  ChartNoAxesColumn,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
-  Dumbbell,
+  CookingPot,
   ImagePlus,
   KeyRound,
   LockKeyhole,
@@ -17,7 +15,7 @@ import {
   MessageCircle,
   Moon,
   Pencil,
-  PersonStanding,
+  PencilLine,
   Play,
   Plus,
   Scale,
@@ -35,17 +33,28 @@ import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
+import Ground, { Track } from './Ground'
+import { homeLift, shown, withWeights } from './gear.js'
+import { cardioOf } from './Moves'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
-import WeightGoal, { FoodMark } from './WeightGoal'
+import { DayPlate } from './Plate'
+import { Dial, Moon as NightMoon, RestDay } from './Scenes'
+import Vitamins from './Vitamins'
+import Suggest from './Suggest'
+import Together from './Together'
+import Usual from './Usual'
+import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
 import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
+import { Menu, PageHead } from './Menu'
+import Month from './Month'
 import Progress from './Progress'
 import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
@@ -54,17 +63,25 @@ import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
-import { AddMenu, Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import AddMenu from './AddMenu'
+import { Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
-import { useSession } from './offlineSession'
+import { findExercise, underPlan } from './catalog'
+import { useSession, cachePacks } from './offlineSession'
+import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
 import { OutboxLine, Pending } from './OutboxView'
 import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
+import { makeEntry, mealDraft, mealNow } from './nutrition'
+import { putFood } from './products'
+import { PartForm } from './Part'
+import { asLift, exercises, namesOf, partOfEntry } from './parts'
+import { openSections, pageIn } from './sections'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
 
 const names = {
@@ -74,14 +91,6 @@ const names = {
   sleep: 'Сон',
   tasks: 'Дело',
 }
-const tabs = [
-  ['day', 'День', CalendarDays],
-  ['plan', 'План', CalendarRange],
-  ['gym', 'Зал', Dumbbell],
-  ['food', 'Еда', Utensils],
-  ['body', 'Тело', PersonStanding],
-  ['progress', 'Прогресс', ChartNoAxesColumn],
-]
 const isLift = (kind) => kind === 'lift'
 
 function Week({ date, items, goals, pick }) {
@@ -137,6 +146,11 @@ function Measures({ list, visible, own, goals, edit }) {
         disabled={!own}
         onClick={() => edit(type, e)}
       >
+        {type === 'sleep' ? (
+          <NightMoon part={known ? e.hours / (goals.sleep || 8) : 0} />
+        ) : (
+          <Dial kg={e?.kg} goal={own ? goals.weight : null} />
+        )}
         <span>
           <Icon />
           {type === 'sleep' ? 'Сон' : 'Вес'}
@@ -155,6 +169,7 @@ function Measures({ list, visible, own, goals, edit }) {
 }
 
 // The line at the top of the day: what was trained, what is planned or what has rested longest.
+// A day of rest is marked, it has its own picture.
 function headline({ workouts, queue, name, schedule, history, date, own }) {
   if (workouts.length) return [groupNames(workouts) || workouts[0].name]
   if (queue.length)
@@ -171,7 +186,11 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
       `В плане ${onDay(schedule.missed.date, iso())}, отметки нет. Можно сделать сегодня`,
     ]
   if (schedule?.next)
-    return ['День отдыха', `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`]
+    return [
+      'День отдыха',
+      `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`,
+      true,
+    ]
   if (date !== iso()) return ['Без тренировки']
   const rested = mostRested(history, date)
   if (rested)
@@ -180,7 +199,7 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
       `Без нагрузки ${rested.ago} ${plural(rested.ago, 'день', 'дня', 'дней')}, дольше остальных`,
     ]
   return history.some((e) => e.type === 'workouts')
-    ? ['День отдыха', 'Мышцы работали совсем недавно']
+    ? ['День отдыха', 'Мышцы работали совсем недавно', true]
     : ['Первая тренировка', 'Выбери упражнение и отметь первый подход']
 }
 
@@ -216,10 +235,16 @@ function Dashboard({ session, exit }) {
     setPlan(next)
     if (!me.demo) remember('plan-' + user.id, next)
   }
-  // Reopen today's record of the same exercise instead of starting a second one.
+  // Reopen today's record of the same exercise instead of starting a second one. Cardio from the list
+  // of exercises opens the countdown, also when the plan has it as minutes.
   const begin = (name, record) => {
-    const initial = record ?? list('workouts').find((e) => e.setsData && sameExercise(e.name, name))
+    const today = list('workouts').filter((e) => sameExercise(e.name, name))
+    const initial = record ?? today.find((e) => e.setsData)
+    const ticked = !initial && today.find(partOf)
+    const part = !initial && partIn(name)
     guard.current = null
+    if (ticked) return editWorkout(ticked)
+    if (part && part.part !== 'cardio') return show({ kind: 'part', name, part })
     show({ kind: 'lift', name, initial })
   }
   const start = () => open('pickExercise')
@@ -250,7 +275,13 @@ function Dashboard({ session, exit }) {
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
-  const editWorkout = (e) => (e.setsData ? begin(e.name, e) : edit('workouts', e))
+  const build = () => show({ kind: 'edit', type: 'meals', plate: true })
+  const editWorkout = (e) =>
+    e.setsData
+      ? begin(e.name, e)
+      : partOf(e)
+        ? show({ kind: 'part', name: e.name, part: partIn(e.name), initial: e })
+        : edit('workouts', e)
   const teach = (item, name) => show({ kind: 'technique', item, name: name ?? item.name })
   const connect = user.admin && !claude ? () => open('claude') : null
   const reload = () => refresh((x) => x + 1)
@@ -271,9 +302,13 @@ function Dashboard({ session, exit }) {
     place(entry, gone)
     reload()
   }
+  useEffect(() => {
+    if (!me.demo) cachePacks(user.id, savedGoals.packs)
+  }, [me.demo, user.id, savedGoals.packs])
   const pending = useOutbox(session, {
     place,
     reload,
+    rememberPack: (pack) => setGoals((old) => ({ ...old, packs: putPack(old.packs, pack) })),
     restore: (next) => {
       profile(next)
       setGoals(next.goals)
@@ -281,6 +316,14 @@ function Dashboard({ session, exit }) {
     },
   })
   const { api, online, rows } = pending
+  const packs = useMemo(
+    () =>
+      rows.reduce(
+        (list, row) => (!row.deleted && row.body.pack ? putPack(list, row.body.pack) : list),
+        savedGoals.packs ?? [],
+      ),
+    [rows, savedGoals.packs],
+  )
   const [unreachable, failed] = useState(false)
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
@@ -330,7 +373,13 @@ function Dashboard({ session, exit }) {
       reload()
     }
     document.addEventListener('visibilitychange', fn)
-    return () => document.removeEventListener('visibilitychange', fn)
+    const timer = setInterval(() => {
+      if (!windowOpen.current && today.current !== iso()) fn()
+    }, 60000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', fn)
+    }
   }, [])
   // A year of records for streaks, personal bests and the muscle map. The recent part above is
   // read again after every change, this one only once a day.
@@ -353,10 +402,9 @@ function Dashboard({ session, exit }) {
   }, [toast])
   const loaded = data?.mark === fetchKey
   const ready = loaded || (own && (!online || unreachable || me.local))
-  const items = useMemo(
-    () => overlay(loaded ? data.entries : [], own ? rows : []),
-    [loaded, data, own, rows],
-  )
+  const { week } = savedGoals
+  const read = (entries) => (own ? underPlan(overlay(entries, rows), week) : entries)
+  const items = useMemo(() => read(loaded ? data.entries : []), [loaded, data, own, rows, week])
   const types = loaded ? data.types : own ? ['workouts', 'weight', 'sleep', 'meals'] : []
   const history = useMemo(() => {
     if (!ready) return []
@@ -366,10 +414,7 @@ function Dashboard({ session, exit }) {
         (e.date < data.from || e.date > data.to) &&
         types.includes(e.type === 'water' ? 'meals' : e.type),
     )
-    return overlay(
-      [...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date)),
-      own ? rows : [],
-    )
+    return read([...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date)))
   }, [ready, loaded, data, year, yearKey, items])
   const visible = (t) => types.includes(t),
     list = (t) => items.filter((e) => e.date === date && e.type === t)
@@ -384,22 +429,40 @@ function Dashboard({ session, exit }) {
   )
   const picked = own && plan?.date === date ? plan : null
   const planned = date >= now ? schedule?.day : null
-  const namesOf = (day) => (day.lifts.length ? day.lifts.map((l) => l.name) : [day.name])
   const queue = picked?.names ?? (planned ? namesOf(planned) : [])
   const queueName = picked ? picked.name : planned?.name
-  const aim = (name) => (own ? aimOf(goals, date, (n) => sameExercise(n, name)) : null)
+  // A training moved to another day brings its own numbers along.
+  const aim = (name) => {
+    const same = (n) => sameExercise(n, name)
+    if (!own) return null
+    const lift = picked?.lifts?.find((l) => same(l.name)) ?? aimOf(goals, date, same)
+    if (!lift) return null
+    const source = picked?.lifts?.includes(lift)
+      ? picked
+      : goals.week?.find((day) => day?.lifts.includes(lift))
+    return homeLift(source, lift.name) ? { ...lift, home: true } : lift
+  }
+  // A warm-up, cardio or a cool-down opens a short form instead of sets.
+  const partIn = (name, lifts) => {
+    const lift = lifts?.find((l) => sameExercise(l.name, name)) ?? aim(name)
+    return lift?.part ? lift : null
+  }
+  const partOf = (e) => partOfEntry(e, partIn(e.name))
   // Football has no sets: a planned day without exercises opens the form with the duration.
-  const launch = (name) =>
-    [planned, ...(goals.week ?? [])].some((d) => d && !d.lifts.length && d.name === name)
-      ? edit('workouts', { name })
-      : begin(name)
+  const launch = (name, lifts) => {
+    const part = partIn(name, lifts)
+    if (part && !list('workouts').some((e) => sameExercise(e.name, name)))
+      return show({ kind: 'part', name, part })
+    const football = (d) => d && !exercises(d.lifts).length && d.name === name
+    if (!part && [planned, ...(goals.week ?? [])].some(football)) return edit('workouts', { name })
+    begin(name)
+  }
   const train = (day) => {
     pick(now)
-    enqueue({ date: now, names: namesOf(day), name: day.name })
+    enqueue({ date: now, names: namesOf(day), name: day.name, lifts: day.lifts })
     guard.current = null
     close()
-    turn('day')
-    window.scrollTo(0, 0)
+    go('day')
   }
   // Water is one number per day. Quick taps add up before the first answer comes back.
   const cup = useRef({}),
@@ -439,6 +502,35 @@ function Dashboard({ session, exit }) {
       throw e
     }
     close()
+  }
+  async function markPart({ name, minutes }) {
+    lock(true)
+    err('')
+    try {
+      await write(makeEntry('workouts', date, { name, minutes }), null, crypto.randomUUID())
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  const drop = (name) =>
+    enqueue({ ...picked, date, names: queue.filter((n) => n !== name), name: queueName })
+  async function savePart(entry) {
+    const { name, initial } = modal
+    await write(entry, initial)
+    // "Кардио" of the plan was done under another name.
+    if (!initial && queue.includes(name) && !sameExercise(entry.name, name)) drop(name)
+  }
+  // The planned "Эллипс" is done as well when "Эллипсоид" was started from the list of exercises.
+  function storeLift(entry, gone) {
+    store(entry, gone)
+    const item = findExercise(entry.name)
+    if (gone || !item?.cardio || !strengthSummary(entry.setsData).completed) return
+    const twin = queue.find(
+      (n) => partIn(n)?.part === 'cardio' && findExercise(n) === item && !sameExercise(n, entry.name),
+    )
+    if (twin && !finished(twin)) drop(twin)
   }
   async function change(t, patch) {
     lock(true)
@@ -498,8 +590,10 @@ function Dashboard({ session, exit }) {
     go('plan')
     say('План стоит в неделе, каждый день можно поменять')
   }
-  const saveDay = (index, day) =>
-    saveWeek((goals.week ?? Array(7).fill(null)).map((old, i) => (i === index ? day : old)))
+  const saveDay = (index, day, more = []) =>
+    saveWeek(
+      (goals.week ?? Array(7).fill(null)).map((old, i) => (i === index || more.includes(i) ? day : old)),
+    )
   async function finishSetup({ goals: patch, kg }) {
     if (kg)
       store((await session.api('entries', { type: 'weight', date: now, kg }, 'POST', user.id)).entry)
@@ -545,12 +639,7 @@ function Dashboard({ session, exit }) {
     }
   }
   const record = (type, more) => show({ kind: 'edit', type, initial: list(type)[0], ...more })
-  // Without a number the product is new, without a product the numbered one goes away.
-  const saveFood = (index, food) => {
-    const foods = (goals.foods ?? []).filter((_, i) => i !== index)
-    if (food) foods.splice(index ?? foods.length, 0, food)
-    return saveGoals({ foods })
-  }
+  const saveFood = (index, food) => saveGoals({ foods: putFood(goals.foods, index, food) })
   function go(id) {
     turn(id)
     window.scrollTo(0, 0)
@@ -569,6 +658,7 @@ function Dashboard({ session, exit }) {
   const titles = {
     pickExercise: 'Выбери упражнение',
     lift: modal?.name,
+    part: modal?.name,
     technique: modal?.name,
     finish: 'Итог тренировки',
     plan: 'Список дел',
@@ -598,23 +688,50 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
-  const needs = {
-    plan: [],
-    gym: ['workouts'],
-    food: ['meals'],
-    body: ['weight', 'sleep', 'meals', 'steps'],
+  const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
+  const page = pageIn(menu, tab)
+  // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
+  const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
+  const calendar = {
+    api,
+    owner,
+    own,
+    date,
+    today: now,
+    items: history,
+    // Until the diary is loaded `history` holds only what waits on this phone.
+    known: !loaded
+      ? []
+      : [[data.from, data.to], ...(year?.mark === yearKey ? [[shift(now, -364), now]] : [])],
+    rows: own ? rows : [],
+    goals,
+    types,
   }
-  const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
-  const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
   const workouts = list('workouts')
+  const moves = workouts.filter((e) => !partOf(e))
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
-  const [title, under] = ready
-    ? headline({ workouts, queue, name: queueName, schedule, history, date, own })
+  const [title, under, restful] = ready
+    ? headline({
+        workouts: moves.length ? moves : queue.length ? [] : workouts,
+        queue,
+        name: queueName,
+        schedule,
+        history,
+        date,
+        own,
+      })
     : []
   const kcal = total(list('meals'), 'kcal')
-  const queued = queue.findIndex((n) => sameExercise(n, modal?.name))
+  const steps = queue.filter((n) => !partIn(n))
+  // What the scene of the day shows: an exercise, or the cardio of a day without one.
+  const item = shown([...steps, ...moves.map((e) => e.name)])
+  const cardio = cardioOf([
+    ...queue.map((name) => ({ name, kind: partIn(name)?.part })),
+    ...workouts.map((e) => ({ name: e.name, kind: partOf(e) })),
+  ])
+  const queued = steps.findIndex((n) => sameExercise(n, modal?.name))
   const sessionProps = {
     entries: workouts,
     own,
@@ -627,7 +744,10 @@ function Dashboard({ session, exit }) {
     replan: planned && date > now ? () => show({ kind: 'planDay', index: weekday(date) }) : null,
     edit: editWorkout,
     finish: () => open('finish'),
-    drop: (name) => enqueue({ date, names: queue.filter((n) => n !== name), name: queueName }),
+    drop,
+    partOf,
+    mark: markPart,
+    busy,
   }
   // What the empty day proposes: a missed training of the plan or, without a plan, the last one.
   function proposal() {
@@ -640,8 +760,8 @@ function Dashboard({ session, exit }) {
         names: day.lifts.map((l) => l.name),
         action: 'Сделать сегодня',
         start: () => {
-          enqueue({ date, names: namesOf(day), name: day.name })
-          launch(namesOf(day)[0])
+          enqueue({ date, names: namesOf(day), name: day.name, lifts: day.lifts })
+          launch(namesOf(day)[0], day.lifts)
         },
         skip: () => enqueue({ date, names: [] }),
       }
@@ -695,14 +815,7 @@ function Dashboard({ session, exit }) {
       <header className="top">
         <div className="wrap">
           <Logo />
-          <nav aria-label="Разделы">
-            {shownTabs.map(([id, name, Icon]) => (
-              <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
-                <Icon />
-                {name}
-              </button>
-            ))}
-          </nav>
+          <Menu menu={menu} page={page} go={go} />
           <button className="date" onClick={() => open('calendar')}>
             <strong>{dayTitle}</strong>
             <span>{fmt(date)}</span>
@@ -767,7 +880,13 @@ function Dashboard({ session, exit }) {
             </span>
           </div>
         )}
-        {['day', 'food', 'body'].includes(page) && (
+        <PageHead
+          menu={menu}
+          page={page}
+          go={go}
+          note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
+        />
+        {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
         {!ready && !error && <p className="wait">Загружаю дневник…</p>}
@@ -797,7 +916,15 @@ function Dashboard({ session, exit }) {
                   <section className="hero">
                     <h1>{title}</h1>
                     {under && <p>{under}</p>}
-                    <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    {restful ? (
+                      <RestDay />
+                    ) : withWeights(own ? goals : null, history, date) ? (
+                      <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    ) : !item && cardio ? (
+                      <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
+                    ) : (
+                      <Ground key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
+                    )}
                     <p className="week-count">
                       <b>
                         {doneWeek} {own ? 'из ' + goal + ' ' : ''}
@@ -822,7 +949,7 @@ function Dashboard({ session, exit }) {
             <div className="col">
               <div className="glance">
                 {visible('meals') && (
-                  <section className="card eaten">
+                  <section className="card eaten food-line">
                     <button className="eaten-open" onClick={() => go('food')}>
                       <span>
                         <Utensils />
@@ -832,11 +959,7 @@ function Dashboard({ session, exit }) {
                         {num(Math.round(kcal))}
                         <small>{own && goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
                       </strong>
-                      {own && goals.kcal > 0 && (
-                        <span className="meter">
-                          <i style={{ transform: `scaleX(${Math.min(1, kcal / goals.kcal)})` }} />
-                        </span>
-                      )}
+                      <DayPlate meals={list('meals')} goal={own ? goals.kcal : 0} bare />
                     </button>
                     {own && (
                       <button
@@ -869,6 +992,18 @@ function Dashboard({ session, exit }) {
                 )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
+              {own && date === now && (
+                <Together
+                  me={user}
+                  people={directory.people}
+                  items={history}
+                  goal={goal}
+                  planned={queue.length > 0}
+                  today={now}
+                  api={api}
+                  open={view}
+                />
+              )}
               {own && (
                 <Tasks
                   overdue={items.filter(
@@ -887,38 +1022,31 @@ function Dashboard({ session, exit }) {
           </div>
         )}
         {ready && page === 'plan' && own && (
-          <>
-            <h1>План недели</h1>
-            <WeekPage
-              goals={goals}
-              items={history}
-              today={now}
-              openDay={(index) => show({ kind: 'planDay', index })}
-              make={() => open('maker')}
-              bring={() => open('import')}
-              editHabit={editHabit}
-            />
-          </>
+          <WeekPage
+            goals={goals}
+            items={history}
+            today={now}
+            openDay={(index) => show({ kind: 'planDay', index })}
+            make={() => open('maker')}
+            bring={() => open('import')}
+            editHabit={editHabit}
+          />
         )}
         {ready && page === 'body' && (
-          <>
-            <h1>{date === now ? 'Тело' : 'Тело, ' + fmt(date)}</h1>
-            <Shape
-              key={owner}
-              items={history}
-              date={date}
-              own={own}
-              goals={goals}
-              types={types}
-              record={record}
-              drink={drink}
-              open={open}
-            />
-          </>
+          <Shape
+            key={owner}
+            items={history}
+            date={date}
+            own={own}
+            goals={goals}
+            types={types}
+            record={record}
+            drink={drink}
+            open={open}
+          />
         )}
         {ready && page === 'gym' && (
           <>
-            <h1>{date === iso() ? 'Зал' : 'Зал, ' + fmt(date)}</h1>
             <div className="columns">
               <div className="col">
                 <Session {...sessionProps} />
@@ -949,76 +1077,139 @@ function Dashboard({ session, exit }) {
           </>
         )}
         {ready && page === 'food' && (
-          <>
-            <h1>Еда</h1>
-            <div className="columns">
-              <div className="col">
-                <Summary
-                  meals={list('meals')}
-                  goals={own ? goals : {}}
-                  edit={own ? () => open('goals') : null}
-                />
+          <div className="columns">
+            <div className="col">
+              <Summary
+                meals={list('meals')}
+                goals={own ? goals : {}}
+                edit={own ? () => open('goals') : null}
+              >
                 {own && (
-                  <div className="food-keys">
-                    <button className="primary" onClick={addMeal}>
-                      <Camera />
-                      {claude ? 'Снять еду' : 'Фото еды'}
-                    </button>
-                    {claude && online && (
-                      <button className="secondary" onClick={() => gallery.current?.click()}>
-                        <ImagePlus />
-                        Галерея
-                      </button>
-                    )}
-                    <button className="secondary" onClick={() => edit('meals')}>
-                      <Plus />
-                      Вручную
-                    </button>
-                  </div>
-                )}
-                {own && date === now && (
-                  <WeightGoal
-                    items={history}
-                    goals={goals}
-                    today={now}
-                    save={saveGoals}
-                    edit={() => open('norm')}
-                    api={api}
-                    claude={claude}
-                  />
-                )}
-                {own && date === iso() && (
-                  <Protein
-                    meals={list('meals')}
-                    goals={goals}
-                    aim={() => open('goals')}
-                    edit={(food) => show({ kind: 'product', food })}
-                    eat={(meal) => edit('meals', meal)}
-                  />
-                )}
-              </div>
-              <div className="col">
-                <Meals entries={list('meals')} own={own} edit={edit} />
-                {own && date <= now && (
-                  <FoodMark
+                  <Vitamins
                     key={date}
+                    items={history}
                     date={date}
+                    today={now}
                     goals={goals}
-                    meals={list('meals')}
-                    save={saveGoals}
-                    rest={formula(goals, lastKg, now).rest}
+                    ask={() => open('norm')}
+                    eat={({ gives, ...food }) => edit('meals', { ...mealDraft(food), meal: mealNow() })}
                   />
                 )}
-                {own && <Money items={items} date={date} budget={goals.budget} />}
-              </div>
+              </Summary>
+              {own && (
+                <div className="food-keys">
+                  <button className="primary" onClick={addMeal}>
+                    <Camera />
+                    {claude ? 'Снять еду' : 'Фото еды'}
+                  </button>
+                  {claude && online && (
+                    <button className="secondary" onClick={() => gallery.current?.click()}>
+                      <ImagePlus />
+                      Галерея
+                    </button>
+                  )}
+                  <button className="secondary" onClick={build}>
+                    <CookingPot />
+                    Собрать
+                  </button>
+                  <button className="secondary" onClick={() => edit('meals')}>
+                    <PencilLine />
+                    Вручную
+                  </button>
+                </div>
+              )}
+              {own && date === now && (
+                <GoalNote items={history} goals={goals} today={now} open={() => go('aim')} />
+              )}
             </div>
-          </>
+            <div className="col">
+              <Meals entries={list('meals')} own={own} edit={edit} />
+              {own && date === iso() && (
+                <Suggest
+                  meals={list('meals')}
+                  history={history}
+                  goals={goals}
+                  put={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date <= now && (
+                <Usual
+                  items={history}
+                  date={date}
+                  today={now}
+                  add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                  change={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date <= now && (
+                <FoodMark
+                  key={date}
+                  date={date}
+                  goals={goals}
+                  meals={list('meals')}
+                  save={saveGoals}
+                  rest={formula(goals, lastKg, now).rest}
+                />
+              )}
+            </div>
+          </div>
+        )}
+        {ready && page === 'aim' && own && (
+          <div className="col aim-page">
+            <WeightGoal
+              items={history}
+              goals={goals}
+              today={now}
+              save={saveGoals}
+              edit={() => open('norm')}
+              api={api}
+              claude={claude}
+            />
+          </div>
+        )}
+        {ready && page === 'money' && own && (
+          <div className="columns">
+            {date === iso() && (
+              <div className="col">
+                <Protein
+                  meals={list('meals')}
+                  goals={goals}
+                  aim={() => open('goals')}
+                  edit={(food) => show({ kind: 'product', food })}
+                  eat={(meal) => edit('meals', meal)}
+                />
+              </div>
+            )}
+            <div className="col">
+              <Money
+                items={items}
+                date={date}
+                today={now}
+                budget={goals.budget}
+                aim={() => open('goals')}
+              />
+            </div>
+          </div>
         )}
         {ready && page === 'progress' && (
-          <>
-            <h1>Прогресс</h1>
-            <Progress key={owner} items={history} date={date} today={iso()} types={types} />
-          </>
+          <Progress
+            key={owner}
+            items={history}
+            date={date}
+            today={iso()}
+            types={types}
+            goals={own ? goals : {}}
+          />
+        )}
+        {ready && page === 'calendar' && (
+          <Month
+            key={owner}
+            {...calendar}
+            open={(d) => {
+              pick(d)
+              go('day')
+            }}
+          />
         )}
       </main>
       {rest.active && !modal && (
@@ -1050,10 +1241,11 @@ function Dashboard({ session, exit }) {
             'setup',
             'maker',
             'import',
+            'calendar',
           ].includes(modal.kind)}
           above={
-            isLift(modal.kind) && queued >= 0 && queue.length > 1
-              ? `Упражнение ${queued + 1} из ${queue.length}`
+            isLift(modal.kind) && queued >= 0 && steps.length > 1
+              ? `Упражнение ${queued + 1} из ${steps.length}`
               : ''
           }
         >
@@ -1062,6 +1254,7 @@ function Dashboard({ session, exit }) {
             <StepForm
               date={date}
               entry={list('steps')[0]}
+              goal={goals.steps || undefined}
               api={api}
               save={(entry) => {
                 store(entry)
@@ -1073,7 +1266,7 @@ function Dashboard({ session, exit }) {
             <AddMenu
               pick={{
                 workout: start,
-                meal: () => edit('meals'),
+                meal: build,
                 water: () => {
                   drink(250)
                   close()
@@ -1105,6 +1298,7 @@ function Dashboard({ session, exit }) {
             <DayPlan
               index={modal.index}
               day={goals.week?.[modal.index]}
+              week={goals.week}
               items={history}
               date={now}
               save={saveDay}
@@ -1129,19 +1323,43 @@ function Dashboard({ session, exit }) {
               name={modal.name}
               initial={modal.initial}
               api={api}
-              store={store}
+              store={storeLift}
               reload={reload}
               guard={guard}
               close={close}
               rest={rest}
               following={following(modal.name)}
-              aim={aim(modal.name)}
+              aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)
-                if (planned) begin(planned)
+                if (planned) launch(planned)
                 else start()
               }}
             />
+          )}
+          {modal.kind === 'part' && own && (
+            <>
+              <PartForm
+                part={modal.part}
+                initial={modal.initial}
+                date={date}
+                save={savePart}
+                drop={
+                  modal.initial || !queue.includes(modal.name)
+                    ? null
+                    : () => {
+                        drop(modal.name)
+                        close()
+                      }
+                }
+              />
+              {modal.initial?.id && (
+                <button className="danger" disabled={busy} onClick={remove}>
+                  <Trash2 />
+                  {confirm ? 'Подтвердить удаление' : 'Удалить запись'}
+                </button>
+              )}
+            </>
           )}
           {modal.kind === 'technique' && (
             <Technique item={modal.item}>
@@ -1219,13 +1437,13 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'calendar' && (
-            <Calendar
-              date={date}
-              items={history}
-              goals={own ? goals : {}}
-              pick={(d) => {
+            <Month
+              {...calendar}
+              jump
+              open={(d) => {
                 pick(d)
                 close()
+                if (!daily) go('day')
               }}
             />
           )}
@@ -1245,6 +1463,7 @@ function Dashboard({ session, exit }) {
               api={api}
               date={date}
               configured={claude}
+              aim={goals.about?.aim}
               connect={connect}
               plan={modal.kind === 'plan'}
               onAdded={reload}
@@ -1261,7 +1480,20 @@ function Dashboard({ session, exit }) {
                 api={api}
                 configured={claude}
                 connect={connect}
-                recent={items
+                day={
+                  modal.type === 'meals'
+                    ? {
+                        goals,
+                        packs,
+                        kcal: total(
+                          list('meals').filter((e) => e.id !== modal.initial?.id),
+                          'kcal',
+                        ),
+                      }
+                    : null
+                }
+                aim={goals[modal.type]}
+                recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
                 onCancel={close}

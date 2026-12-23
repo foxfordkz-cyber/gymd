@@ -1,48 +1,66 @@
 # Gymd
 
-A Russian-language training and food diary for a small, invite-only group. Share meals with one person and workouts with another. Goals and checklists stay on your own account.
+A training and food diary for the phone, for a small group of people who invite each other. It works for a person who gains muscle with barbells or on a pull-up bar and for a person who loses weight, and counts for each of them separately.
 
-[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
+[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
-Choose **Попробовать демо без входа** for an in-memory profile. Demo changes disappear on reload.
+The interface is in Russian. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
 <p>
-  <img src="docs/screens/day.png" width="260" alt="Day view on a phone: the training of the plan with its exercises, sets and repetitions already in place" />
-  <img src="docs/screens/plan.png" width="260" alt="The week: seven days with a training or rest and things that repeat on chosen weekdays" />
-  <img src="docs/screens/import.png" width="260" alt="A plan written by another AI, read into trainings with a weekday picker for each of them" />
+  <img src="docs/screens/day.png" width="200" alt="The day of a person who lifts: a barbell with a plate for every training of the week and the exercises of the plan" />
+  <img src="docs/screens/bodyweight.png" width="200" alt="The day of a person who trains without weights: a pull-up bar with a band for every training of the week" />
+  <img src="docs/screens/cards.png" width="200" alt="The day as pictures: a plate with what was eaten, water, a road of steps, the night and the scales" />
+  <img src="docs/screens/together.png" width="200" alt="The week of two people who walk the same road" />
 </p>
 <p>
-  <img src="docs/screens/sets.png" width="260" alt="Bench press with the plates for 62.5 kg on the bar, big weight and repetition buttons and the previous result of every set" />
-  <img src="docs/screens/technique.png" width="260" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
-  <img src="docs/screens/muscles.png" width="260" alt="Muscle map that shows which muscles are still resting" />
+  <img src="docs/screens/food.png" width="200" alt="The plate of the day with rings for protein, fat and carbohydrates" />
+  <img src="docs/screens/suggest.png" width="200" alt="A dinner put together from what is left of the day" />
+  <img src="docs/screens/builder.png" width="200" alt="A meal put together by tapping foods, with portions in grams" />
+  <img src="docs/screens/vitamins.png" width="200" alt="Vitamins and minerals of the day as a basket, and the foods that close the gaps" />
 </p>
 <p>
-  <img src="docs/screens/food.png" width="260" alt="Three products compared by the price of 100 g of protein, with the portion that closes the gap of the day" />
-  <img src="docs/screens/body.png" width="260" alt="Body weight with its chart, measurements, water and sleep" />
-  <img src="docs/screens/progress.png" width="260" alt="Weeks in a row, the strength chart of one exercise and personal records" />
+  <img src="docs/screens/sets.png" width="200" alt="Bench press with the plates for 62.5 kg on the bar and the previous result of every set" />
+  <img src="docs/screens/technique.png" width="200" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
+  <img src="docs/screens/goal.png" width="200" alt="The way to the weight goal on scales, with the weight the plan expects today" />
+  <img src="docs/screens/money.png" width="200" alt="Money for food as ten coins and a receipt" />
+</p>
+<p>
+  <img src="docs/screens/plan.png" width="200" alt="The week: seven days with a training or rest" />
+  <img src="docs/screens/muscles.png" width="200" alt="A muscle map that shows which muscles are still resting" />
+  <img src="docs/screens/calendar.png" width="200" alt="A month as squares: trained, planned and missed days" />
+  <img src="docs/screens/progress.png" width="200" alt="Weeks in a row and personal records" />
 </p>
 
-## A day in Gymd
+## What it does
 
-- One week that repeats. Choose any weekdays, take a ready program or build each day yourself, and the day opens with its exercises, sets and repetitions already in place. A missed training is offered on the next free day.
-- Bring a plan from your own AI. **Вставить план от ИИ** copies a request with your days, aim, norm and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names. You choose the weekday of every training before anything is saved. Reading happens on your device and needs no key.
-- Without a plan the day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
-- The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
-- Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 53 exercises have this, your own names work without it. 11 of them are done for time, and a plan may count any other exercise in seconds: **Засечь** counts the set down and keeps the seconds that were held.
-- The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
-- Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
-- Close the protein gap for less. **Чем добрать белок** compares the products you buy by the price of 100 g of protein, says how much to eat for the rest of the day and logs the portion with its cost. Prices and a weekly food budget are optional and stay private.
-- Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
-- The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
-- Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
-- A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
-- Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
-- **Тело** keeps body weight, six measurements, water, [steps from a phone](docs/steps.md) and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
-- Things to do can repeat on chosen weekdays, for example stretching on Tuesday and Thursday.
-- The 14-day view distinguishes missing data from zero.
-- Paste a list of things to do, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
-- Download all your own records as one JSON file from the profile menu.
-- Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary. If the answer is a plan of the week, one button takes it to the same preview.
+**Training**
+
+- One week that repeats, on any weekdays. The day opens with its exercises, sets and repetitions in place. A missed training is offered on the next free day.
+- **Вставить план от ИИ** copies a request with your days, aim and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names, warm-up and cardio with their minutes. The reading happens on the device and needs no key.
+- Sets are logged one by one with the previous result beside them. The target repeats the last completed set, adds one repetition after two identical sessions and never raises the weight by itself.
+- **Как делать** shows a moving figure, the tempo, three cues and the working muscles for 53 exercises.
+- Planks, hangs and whatever a plan counts in seconds are done for a time: **Засечь** counts the set down and keeps the seconds that were held. Warm-up and cardio have their own timer in minutes.
+- Records, an estimated one-rep maximum (Epley formula) and weeks in a row for one exercise or all of them.
+
+**Food**
+
+- A meal is put together by tapping foods, typed by hand, read from a photo or repeated with one tap from the meals eaten often.
+- The barcode of a package fills in its calories, protein, fat and carbohydrates from Open Food Facts. A label typed once is found by its code from then on, offline too.
+- **Что съесть** offers a plate for what is left of the day in calories, protein and vitamins.
+- 18 vitamins and minerals for a day or a week against the reference intake for sex and age, what is over the upper level and which foods close the gaps. Food values come from USDA FoodData Central, reference intakes from Health Canada. The foods in a meal are guessed from its name, and the app shows that guess.
+- **Чем добрать белок** compares products by the price of 100 g of protein. A weekly food budget is optional and stays private.
+
+**The norm learns from the diary**
+
+- The start is the Mifflin–St Jeor formula. After two weeks of records the app compares what was eaten with what the scales did and proposes a step of 50 to 150 kcal, which the person accepts or not.
+- It holds back when the weight only swings with water, after an illness, near the lowest safe intake and when strength falls. [The method, its sources and its limits](docs/weight.md) are written down, together with simulated diaries that test it.
+
+**Every day**
+
+- Water, [steps from a phone](docs/steps.md), sleep, weight and six measurements, set with a slider or typed exactly.
+- Things to do that repeat on chosen weekdays, and a pasted list that becomes a checklist after a preview.
+- **Вместе** shows the week of two people on one road, if both have opened their trainings to each other.
+- An optional assistant answers questions about the diary. All own records can be downloaded as one JSON file.
 
 ## Privacy and limits
 
@@ -50,7 +68,7 @@ The first account needs a private bootstrap code and becomes administrator. Each
 
 The request for another AI is shown in full before it is copied. It can hold age, height and weight, and it leaves the diary only if you paste it somewhere.
 
-The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
+The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Looking up a barcode sends only its digits to Open Food Facts, from the server. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
 
 Calories calculated with the approximate 4/9/4 factors can differ from food labels. A photo cannot reliably reveal exact weight, cooking oil or every ingredient. Check estimates before saving. This tracker does not provide medical advice.
 

@@ -1,0 +1,241 @@
+/* Forms with one number: a drawing, the number, a slider. */
+.drag {
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: 16px;
+  background: #dce8f6;
+}
+.drag > strong {
+  display: block;
+  position: relative;
+  font-family: var(--plate);
+  font-size: 40px;
+  line-height: 1.05;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.drag > p {
+  position: relative;
+  min-height: 40px;
+  margin: 4px 0 0;
+  max-width: 200px;
+  font-size: 14px;
+  line-height: 20px;
+  color: inherit;
+}
+.drag-sleep {
+  color: #fff;
+  background: #1b2a5a;
+}
+.drag-sleep .moon {
+  right: 0;
+  top: 0;
+  width: 132px;
+  height: 132px;
+}
+.drag-weight .scales {
+  right: 8px;
+  top: 0;
+  bottom: auto;
+  width: 124px;
+  height: 124px;
+}
+.drag-steps {
+  background: #fae3c6;
+}
+/* The road runs between the number and the slider. */
+.drag-steps .road {
+  position: relative;
+  inset: auto;
+  float: none;
+  display: block;
+  order: 3;
+  width: calc(100% + 32px);
+  height: 150px;
+  margin: 0 -16px;
+}
+.drag-steps {
+  display: flex;
+  flex-direction: column;
+}
+.drag-steps > p {
+  min-height: 20px;
+}
+.drag-steps .drag-slide {
+  order: 4;
+  margin-top: 16px;
+}
+.drag-slide {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+}
+.drag .drag-slide button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: #17181b;
+  background: #fff;
+}
+.drag .drag-slide input {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+/* A track with a filled part, drawn the same way in both engines. */
+.drag-slide input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(currentColor 0 0) no-repeat 0 / calc(14px + var(--at) * (100% - 28px)) 100%
+    #fff;
+}
+.drag-slide input::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(currentColor 0 0) no-repeat 0 / calc(14px + var(--at) * (100% - 28px)) 100%
+    #fff;
+}
+.drag-sleep .drag-slide input::-webkit-slider-runnable-track {
+  color: #ffe29a;
+  background-color: #34487f;
+}
+.drag-slide input::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #17181b;
+}
+.drag-slide input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #17181b;
+}
+.drag-sleep .drag-slide :focus-visible {
+  outline-color: #ffe29a;
+}
+.drag .drag-usual {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #17181b;
+  background: #ffe29a;
+}
+@media (max-width: 359px) {
+  .drag > strong {
+    font-size: 34px;
+  }
+  .drag > p {
+    max-width: 160px;
+  }
+  .drag-sleep .moon,
+  .drag-weight .scales {
+    width: 108px;
+    height: 108px;
+  }
+}
+
+/* The goals, each with its picture. */
+.goal-plate {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f6b93f;
+}
+.goal-plate .norm-plate {
+  width: 124px;
+  height: 124px;
+  margin: 0;
+}
+.goal-plate strong {
+  display: block;
+  font-family: var(--plate);
+  font-size: 40px;
+  line-height: 1;
+}
+.goal-plate strong small {
+  font-family: 'Onest Variable', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: inherit;
+}
+.stack .goal-plate p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.goal-field {
+  position: relative;
+  display: block;
+}
+.goal-field > svg {
+  position: absolute;
+  left: 10px;
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  width: 28px;
+  height: 28px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.manual-goals .goal-field input {
+  padding-left: 46px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drag-sleep .shade {
+    transition: cx 0.25s var(--ease);
+  }
+}
+
+/* Ready questions for the assistant. */
+.questions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.questions button {
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--ink);
+  background: var(--soft);
+}
+.questions [aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}

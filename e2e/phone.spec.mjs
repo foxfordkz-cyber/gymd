@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { tab } from './menu.mjs'
 
 test.beforeEach(async ({ page }) => {
   const problems = []
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   page.problems = problems
   await page.goto('/')
   await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
-  await expect(page.getByRole('button', { name: 'Зал' })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
 })
 
 test.afterEach(async ({ page }) => {
@@ -19,7 +20,6 @@ test.afterEach(async ({ page }) => {
 })
 
 const dialog = (page) => page.getByRole('dialog')
-const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click()
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 // Opens the bench press from the gym tab. The demo has trained it twice with the same result.
@@ -83,7 +83,7 @@ test('the plan of the week fills the day and leads through it', async ({ page })
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()
   await expect(dialog(page).getByText(/^Упражнение 1 из 3$/)).toBeVisible()
   await dialog(page)
-    .getByRole('button', { name: /^Сделал подход 1/ })
+    .getByRole('button', { name: /^Подход 1 готов/ })
     .click()
   await dialog(page).getByRole('button', { name: 'К подходам' }).click()
   await dialog(page).getByRole('button', { name: 'Следующее упражнение' }).click()
@@ -137,10 +137,12 @@ ${list.join('\n')}`
   )
   await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
   await expect(dialog(page).locator('.import-day')).toHaveCount(1)
-  await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
-  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  // The warm-up is the first row, the 20 exercises follow.
+  await expect(dialog(page).locator('.import-day li')).toHaveCount(21)
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('Разминка5–7 мин')
+  await expect(dialog(page).locator('.import-day li').nth(1)).toContainText('3 × 6–10 сек')
   // No picture, so the first letter stands there and not a dumbbell.
-  await expect(dialog(page).locator('.import-day li').first().locator('.thumb')).toHaveText('П')
+  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb')).toHaveText('П')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
@@ -206,13 +208,89 @@ test('a plan from another AI is pasted, moved to other weekdays and lands in the
   // Every day of the plan is shown, also one that has already gone by this week.
   await expect(page.locator('.plan-day').nth(0)).toContainText('Ноги')
   await expect(page.locator('.plan-day').nth(5)).toContainText('Спина')
-  await expect(page.locator('.habits')).toContainText('Кардио 15 минут')
+  await expect(page.locator('.plan-day').nth(0)).toContainText('Кардио 15 мин')
   await page.locator('.plan-day').nth(5).click()
   await expect(dialog(page).getByText('Подтягивания')).toBeVisible()
   await close(page)
   // The norm was unticked, so the old one stays.
   await tab(page, 'Тело')
   await expect(page.locator('.norm-card')).toContainText(/2.200/)
+})
+
+test('trainings with warm-up and cardio are pasted one by one and stand on several days', async ({
+  page,
+}) => {
+  const paste = async (text) => {
+    await tab(page, 'План')
+    await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+    await dialog(page).locator('textarea').last().fill(text)
+    await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  }
+  const days = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+  const today = (await page.evaluate(() => new Date().getDay() + 6)) % 7
+  const later = (today + 3) % 7
+  const keys = dialog(page).getByRole('group', { name: 'Дни для тренировки 1' })
+
+  await paste(
+    'Тренировка: ноги и ягодицы\nРазминка 10 минут\nПриседания 3x12\nЯгодичный мост 3x15\nКардио 20 минут',
+  )
+  for (const key of await keys.locator('[aria-pressed=true]').all()) await key.click()
+  await keys.getByRole('button', { name: days[today] }).click()
+  await expect(dialog(page)).toContainText('Встанет вместо старой: ')
+  await keys.getByRole('button', { name: days[later] }).click()
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 2 дня' }).click()
+
+  // The second one looks for a free day, the first one stays where it is.
+  await paste('Тренировка: спина\nТяга верхнего блока 3x10\nКардио 15 минут')
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
+  const row = (i) => page.locator('.plan-day').nth(i)
+  for (const day of [today, later]) {
+    await expect(row(day)).toContainText('Ноги и ягодицы')
+    await expect(row(day)).toContainText('2 упражнения')
+    await expect(row(day)).toContainText('Разминка 10 мин, кардио 20 мин')
+  }
+  const back = page.locator('.plan-day', { has: page.getByText('Спина', { exact: true }) })
+  await expect(back).toContainText('Кардио 15 мин')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+
+  // One tap marks the warm-up, a tap on the row opens the short form.
+  await tab(page, 'День')
+  await expect(page.locator('.session-line.planned')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Сделано · Разминка' }).click()
+  await expect(page.locator('.session-line.planned')).toHaveCount(3)
+  await expect(page.locator('.session-line', { hasText: 'Разминка' })).toContainText('10 мин')
+  await expect(page.locator('.hero')).toContainText('Ноги и ягодицы')
+  // Cardio comes after the last exercise and opens without weight and sets.
+  await page.locator('.session-line.planned', { hasText: 'Ягодичный мост' }).locator('.go').click()
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('40')
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Следующее упражнение' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Кардио' })).toBeVisible()
+  await expect(dialog(page).getByLabel('Подходы')).toHaveCount(0)
+  await dialog(page).getByLabel('Минуты').fill('25')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Сделано' }).click()
+  await expect(page.locator('.session-line.planned')).toHaveCount(1)
+  await expect(page.locator('.session-line', { hasText: 'Кардио' })).toContainText('25 мин')
+})
+
+test('a planned day gets warm-up and cardio by hand and is copied to another day', async ({ page }) => {
+  await tab(page, 'План')
+  await page.locator('.plan-day.free').first().click()
+  await dialog(page).getByLabel('Название').fill('Руки')
+  await dialog(page).getByRole('button', { name: 'Кардио', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Разминка', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Больше · минуты · Разминка' }).click()
+  const others = dialog(page).getByRole('group', { name: 'Поставить и на другие дни' })
+  await others.locator('[aria-pressed=false]').last().click()
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Сохранить на 2 дня' }).click()
+  const copies = page.locator('.plan-day', { hasText: 'Руки' })
+  await expect(copies).toHaveCount(2)
+  await expect(copies.last()).toContainText('Разминка 15 мин, кардио 20 мин')
 })
 
 test('a day of the plan is made by hand and trained at once', async ({ page }) => {
@@ -315,7 +393,7 @@ test('the technique opens over the set and asks YouTube only after a tap', async
 test('the rest timer gets more time, folds and ends', async ({ page }) => {
   await openBench(page)
   await dialog(page)
-    .getByRole('button', { name: /^Сделал подход 1/ })
+    .getByRole('button', { name: /^Подход 1 готов/ })
     .click()
   const screen = dialog(page).getByRole('region', { name: 'Отдых' })
   await expect(screen).toContainText(/1:(30|2\d)/)
@@ -555,6 +633,9 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
 
 test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await tab(page, 'Еда')
+  // The plate of the day, not the one that is offered below it.
+  const plate = page.locator('.table-top .day-plate .served')
+  const lying = await plate.count()
   await page.getByRole('button', { name: 'Вручную' }).click()
   await dialog(page).getByLabel('Блюдо').pressSequentially('Омлет')
   for (const [label, value] of [
@@ -565,7 +646,17 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
     await dialog(page).getByLabel(label).pressSequentially(value)
   await expect(dialog(page).getByText('150 ккал')).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
-  await expect(page.locator('.record', { hasText: 'Омлет' })).toContainText('Б 12,5 · Ж 10 · У 2,5')
+  // The omelette may also stand among the meals that are eaten often.
+  const omelette = page.locator('.meals .record', { hasText: 'Омлет' })
+  await expect(omelette).toContainText('Б 12,5 · Ж 10 · У 2,5')
+  // Calories counted from the macros follow a correction.
+  await expect(omelette).toContainText('150 ккал')
+  // It lies on the plate of the day.
+  await expect(plate).toHaveCount(lying + 1)
+  await omelette.getByRole('button', { name: /^Изменить/ }).click()
+  await dialog(page).getByLabel('Белки, г').fill('20')
+  await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(omelette).toContainText('180 ккал')
 
   await page.getByRole('button', { name: 'Профиль и доступ' }).click()
   await dialog(page).getByRole('button', { name: 'Мои цели' }).click()
@@ -598,26 +689,27 @@ const extra = (page) =>
   })
 
 test('protein is closed with the cheapest product and its price lands in the week', async ({ page }) => {
-  await tab(page, 'Еда')
+  await tab(page, 'Деньги')
   const card = page.locator('.protein')
   await expect(card.getByText('28 г до нормы')).toBeVisible()
   // Eggs give the cheapest protein in the demo: five of them cover the gap.
   const first = card.locator('.record').first()
   await expect(first).toContainText('Яйца')
   await expect(first).toContainText('5 шт')
-  const week = page.locator('.money .energy b')
+  const week = page.locator('.receipt-sum b')
   const before = Number((await week.textContent()).replace(/\D/g, ''))
   await first.getByRole('button', { name: /^Записать Яйца/ }).click()
   await expect(dialog(page).getByLabel('Цена за 250 г, ₸')).toHaveValue('325')
   await expect(dialog(page).getByRole('button', { name: 'Удалить запись' })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Добавить' }).click()
   await expect(card.getByText('Норма набрана')).toBeVisible()
-  await expect(page.locator('.meals')).toContainText('Яйца')
   await expect.poll(async () => Number((await week.textContent()).replace(/\D/g, ''))).toBe(before + 325)
+  await tab(page, 'Еда')
+  await expect(page.locator('.meals')).toContainText('Яйца')
 })
 
 test('a new product shows what its protein costs, can be changed and removed', async ({ page }) => {
-  await tab(page, 'Еда')
+  await tab(page, 'Деньги')
   const card = page.locator('.protein')
   await card.getByRole('button', { name: 'Продукт' }).click()
   await dialog(page).getByLabel('Взять из списка').selectOption({ label: 'Кефир 2,5%' })
@@ -631,6 +723,126 @@ test('a new product shows what its protein costs, can be changed and removed', a
   await dialog(page).getByRole('button', { name: 'Убрать из списка' }).click()
   await expect(row).toHaveCount(0)
   await expect(card.locator('.record')).toHaveCount(3)
+})
+
+test('a meal is put together by tapping the foods, the numbers are counted', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Собрать' }).click()
+  const sheet = dialog(page)
+  const put = (name) => sheet.getByRole('button', { name: 'Положить: ' + name, exact: true }).click()
+  await sheet.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Положи на тарелку хотя бы один продукт.')
+  await sheet.getByRole('button', { name: 'Гарнир и хлеб' }).click()
+  await put('Рис')
+  await sheet.getByRole('button', { name: 'Яйца и молочное' }).click()
+  await put('Яйцо')
+  await put('Яйцо')
+  const rows = sheet.getByRole('list', { name: 'На тарелке' })
+  await expect(rows.getByRole('listitem')).toHaveCount(2)
+  await expect(rows).toContainText('2\u00a0яйца')
+  // A found food goes on the plate and the search is ready for the next one.
+  await sheet.getByLabel('Найти продукт').fill('сметана')
+  await put('Сметана')
+  await expect(sheet.getByLabel('Найти продукт')).toHaveValue('')
+  await rows.getByRole('button', { name: 'Убрать: Сметана' }).click()
+  await rows.getByLabel('Рис, граммы').fill('200')
+  // 200 g of rice are 260 kcal, two eggs 155.
+  await expect(sheet.locator('.builder-top strong')).toHaveText(/^415/)
+  await expect(sheet.getByLabel('Название')).toHaveValue('Рис, яйцо')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await sheet.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  const row = page.locator('.meals .record').filter({ hasText: 'Рис, яйцо' })
+  await expect(row).toContainText('415 ккал')
+  // It opens as the same plate, not as numbers.
+  await row.getByRole('button', { name: 'Изменить Рис, яйцо' }).click()
+  await expect(rows.getByRole('listitem')).toHaveCount(2)
+  await rows.getByRole('button', { name: 'Меньше: Яйцо' }).click()
+  await sheet.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(row).toContainText('338 ккал')
+})
+
+test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
+  await tab(page, 'Деньги')
+  const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
+  const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])
+  await expect(eggs.locator('.pieces svg')).toHaveCount(count)
+  await expect(eggs.locator('.price-tag.best')).toBeVisible()
+  const card = page.locator('.money')
+  await expect(card.locator('.coins svg')).toHaveCount(10)
+  await expect(card.locator('.receipt li').first()).toContainText('Творог 5%')
+  await expect(card.locator('.receipt-sum')).toContainText(/1\s450/)
+  await expect(card).toContainText(/Осталось 6\s550\s₸/)
+})
+
+test('the sleep, the weight and the steps follow a slider and stay exact', async ({ page }) => {
+  const add = async (name) => {
+    await page.getByRole('button', { name: 'Добавить запись' }).click()
+    await dialog(page).getByRole('button', { name, exact: true }).click()
+  }
+  const slide = (name) => dialog(page).getByRole('slider', { name })
+  await add('Сон')
+  await slide('Длина ночи').fill('400')
+  await expect(dialog(page).getByLabel('Часы')).toHaveValue('6')
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('40')
+  await dialog(page).getByRole('button', { name: 'Длина ночи: больше' }).click()
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('55')
+  // Typing moves the drawing as well.
+  await dialog(page).getByLabel('Часы').fill('8')
+  await expect(dialog(page).locator('.drag strong')).toHaveText(/^8\sч\s55\sмин$/)
+  await dialog(page).getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.locator('.measure.sleep strong')).toHaveText(/8\sч\s55\sмин/)
+
+  await add('Вес')
+  const kg = dialog(page).getByLabel('Вес, кг', { exact: true })
+  const before = Number((await kg.inputValue()).replace(',', '.'))
+  for (let i = 0; i < 3; i++)
+    await dialog(page).getByRole('button', { name: 'Стрелка весов: больше' }).click()
+  // Three steps of 100 g, without the tail of a binary fraction.
+  await expect(kg).toHaveValue(String(Math.round(before * 10 + 3) / 10).replace('.', ','))
+  await dialog(page).getByRole('button', { name: 'Отмена' }).click()
+
+  await page.getByRole('button', { name: 'Записать шаги' }).click()
+  await slide('Путь за день').fill('8600')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('8600')
+  await expect(dialog(page).locator('.drag p')).toHaveText('Флаг взят, цель дня пройдена')
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('5')
+  await expect(slide('Путь за день')).toHaveValue('0')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('5')
+})
+
+test('the goals say whether protein, fat and carbohydrates add up', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Цели', exact: true }).click()
+  const plate = dialog(page).locator('.goal-plate')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
+  await dialog(page).getByLabel('Углеводы, г').fill('180')
+  await expect(plate).toContainText(/По БЖУ выходит 1\s830\sккал/)
+  await dialog(page).getByLabel('Энергия, ккал').fill('1830')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
+})
+
+test('the site offers a plate for what is left of the day, one tap opens it', async ({ page }) => {
+  await tab(page, 'Еда')
+  const card = page.locator('.suggest')
+  const foods = card.getByRole('listitem')
+  const first = await foods.allTextContents()
+  expect(first.length).toBeGreaterThan(1)
+  await card.getByRole('button', { name: 'Другое' }).click()
+  await expect.poll(() => foods.allTextContents()).not.toEqual(first)
+  const kcal = (await card.locator('strong').textContent()).replace(/\D/g, '')
+  const count = await foods.count()
+  await card.getByRole('button', { name: 'Беру' }).click()
+  // The same foods lie on the plate and can still be changed before they are saved.
+  await expect(dialog(page).getByRole('list', { name: 'На тарелке' }).getByRole('listitem')).toHaveCount(
+    count,
+  )
+  await expect(dialog(page).locator('.builder-top strong')).toHaveText(new RegExp('^' + kcal))
+  const rows = await page.locator('.meals .record').count()
+  await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(page.locator('.meals .record')).toHaveCount(rows + 1)
 })
 
 test('every sheet fits the width of the phone', async ({ page }) => {
@@ -649,9 +861,11 @@ test('every sheet fits the width of the phone', async ({ page }) => {
     await close(page)
   }
   await tab(page, 'Еда')
-  await page.getByRole('button', { name: 'Вручную' }).click()
-  await fits()
-  await close(page)
+  for (const name of ['Собрать', 'Вручную']) {
+    await page.getByRole('button', { name }).click()
+    await fits()
+    await close(page)
+  }
   await tab(page, 'План')
   for (const name of ['Другая программа или дни', 'Вставить план от ИИ', 'Новое дело']) {
     await page.getByRole('button', { name }).click()
@@ -683,7 +897,7 @@ test('every sheet fits the width of the phone', async ({ page }) => {
 
 test('pages and the set screen fit a phone 320 px wide', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  for (const name of ['День', 'План', 'Зал', 'Еда', 'Тело', 'Прогресс']) {
+  for (const name of ['День', 'План', 'Зал', 'Еда', 'Тело', 'Прогресс', 'Календарь']) {
     await tab(page, name)
     await expect(page.locator('main h1')).toBeVisible()
     expect(await extra(page), name).toBeLessThanOrEqual(0)
@@ -734,9 +948,50 @@ test('text fields never trigger the iOS zoom', async ({ page }) => {
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
 })
 
+test('vitamins open under the macros with percents, a week and the reason of a number', async ({
+  page,
+}) => {
+  await tab(page, 'Еда')
+  const panel = page.locator('.micro')
+  await panel.getByText('Витамины и минералы').click()
+  await expect(panel.locator('.micro-grid button')).toHaveCount(18)
+  await expect(panel.getByText(/^\d+ из 17$/)).toBeVisible()
+  await panel.getByRole('button', { name: /^Кальций/ }).click()
+  await expect(panel.getByText(/из 1\s000 мг/)).toBeVisible()
+  await expect(panel.getByText(/Верхний предел 2\s500 мг/)).toBeVisible()
+  // A suggested food opens the form with its portion.
+  const food = panel.locator('.micro-add button').first()
+  const name = await food.locator('b').textContent()
+  await food.click()
+  await expect(dialog(page).getByLabel('Блюдо')).toHaveValue(name)
+  await close(page)
+  await panel.getByRole('button', { name: 'За 7 дней' }).click()
+  await expect(panel.getByText(/В среднем за день/)).toBeVisible()
+  await panel.getByRole('button', { name: 'За день' }).click()
+  await panel.getByText('Как посчитан состав').click()
+  await expect(panel.getByText(/Health Canada/)).toBeVisible()
+})
+
+test('a meal that is eaten often is written with one tap', async ({ page }) => {
+  await tab(page, 'Еда')
+  const records = page.locator('.meals .record')
+  await expect(records.first()).toBeVisible()
+  const before = await records.count()
+  const first = page.locator('.usual .record').first()
+  const name = await first.locator('b').textContent()
+  await first.getByRole('button', { name: 'Записать ' + name }).click()
+  await expect(records).toHaveCount(before + 1)
+  await expect(records.filter({ hasText: name }).first()).toBeVisible()
+  // Another portion opens the form with the numbers of the usual one.
+  await first.getByRole('button', { name: 'Другая порция: ' + name }).click()
+  await expect(dialog(page).getByLabel('Блюдо')).toHaveValue(name)
+  await close(page)
+  await expect(records).toHaveCount(before + 1)
+})
+
 test('food sets a moderate weight goal and shows a time range', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await tab(page, 'Еда')
+  await tab(page, 'Цель')
   await page.getByRole('button', { name: 'Изменить цель' }).click()
   await dialog(page).getByLabel('Вес, кг', { exact: true }).fill('72')
   await dialog(page).getByRole('button', { name: 'Дальше' }).click()
@@ -761,15 +1016,20 @@ test('food sets a moderate weight goal and shows a time range', async ({ page })
 for (const accept of [true, false])
   test('weekly norm is ' + (accept ? 'accepted' : 'refused'), async ({ page }) => {
     await tab(page, 'Еда')
+    // The page of the day points to the goal while an answer is wanted.
+    const note = page.locator('.goal-note')
+    await expect(note).toContainText(/Новая норма 2.050 ккал/)
+    await note.click()
     const change = page.getByRole('button', { name: /Поменять на 2.050 ккал/ })
     await expect(change).toBeVisible()
     await (accept ? change : page.getByRole('button', { name: 'Оставить норму' })).click()
     await expect(page.locator('.weight-goal')).toContainText(
       accept ? 'Новая норма' : 'Норма без изменений',
     )
-    await tab(page, 'День')
-    await tab(page, 'Еда')
+    await tab(page, 'Цель')
     await expect(change).toHaveCount(0)
+    await tab(page, 'Еда')
+    await expect(note).toHaveCount(0)
     await expect(page.locator('.summary')).toContainText(accept ? /из 2.050/ : /из 2.200/)
   })
 
@@ -784,6 +1044,55 @@ test('incomplete meals leave too little evidence for a proposal', async ({ page 
   }
   await page.locator('button.date').click()
   await dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click()
+  await tab(page, 'Цель')
   await expect(page.locator('.weight-goal')).toContainText('Пока мало данных')
   await expect(page.locator('.proposal')).toHaveCount(0)
+})
+
+test('a ready plan pasted into the first field is read, every set keeps its own number', async ({
+  page,
+}) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  const wish = dialog(page).getByLabel('Пожелания, если есть')
+  const paste = (text) =>
+    wish.evaluate((field, text) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', text)
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: data })
+      field.dispatchEvent(event)
+    }, text)
+  await paste('Упор на спину, до часа')
+  await expect(wish).toBeVisible()
+  await paste('Каждый день: Кор\nПодъём ног 12-10-8\nПланка 2x40 сек')
+  await dialog(page)
+    .getByRole('button', { name: /^Поставить в неделю/ })
+    .click()
+  await tab(page, 'День')
+  await page.getByRole('button', { name: /^Подъём ног/ }).click()
+  const reps = dialog(page).getByLabel(/^Повторы · подход/)
+  await expect(reps).toHaveCount(3)
+  for (const [i, n] of ['12', '10', '8'].entries())
+    await expect(reps.nth(i)).toHaveAttribute('placeholder', n)
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(page.locator('.rest-screen')).toContainText('10 повт.')
+})
+
+test('the exercises stand in rows with drawings, the search and the technique work', async ({
+  page,
+}) => {
+  await tab(page, 'Зал')
+  const library = page.locator('.library')
+  const row = (name) => library.getByRole('region', { name, exact: true })
+  await expect(row('Из дневника').locator('.pose').first()).toContainText('Жим лёжа')
+  await expect(row('Спина').locator('.pose')).not.toHaveCount(0)
+  // Every exercise stands in one row only.
+  const names = await library.locator('.pose-go b').allInnerTexts()
+  expect(new Set(names).size).toBe(names.length)
+  await library.getByLabel('Упражнения').fill('жим')
+  await expect(library.locator('.pose-go b').first()).toHaveText('Жим лёжа')
+  await expect(library.locator('.pose-go b').last()).toHaveText(/отжимания/i)
+  await library.getByRole('button', { name: 'Техника · Жим лёжа', exact: true }).click()
+  await expect(dialog(page)).toContainText('Лопатки сведены')
 })

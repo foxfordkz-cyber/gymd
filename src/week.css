@@ -333,9 +333,8 @@ dialog .stack > div > h3 {
   line-height: 20px;
 }
 
-/* Planned days in the strip and in the calendar */
-.week .planned i,
-.month .planned i {
+/* Planned days in the strip */
+.week .planned i {
   border: 1.5px solid var(--red);
 }
 
@@ -346,18 +345,49 @@ dialog .stack > div > h3 {
   gap: 8px;
 }
 .add-menu button {
-  display: grid;
-  align-content: space-between;
-  gap: 16px;
-  min-height: 96px;
-  padding: 16px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 104px;
+  padding: 12px 14px;
   border-radius: 16px;
-  background: var(--soft);
-  font-weight: 500;
+  overflow: hidden;
+  background: #dce8f6;
+  color: #17181c;
+  font-weight: 600;
+  text-align: left;
 }
-.add-menu .lucide {
-  width: 24px;
-  height: 24px;
+.add-menu span {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center end;
+  width: 96px;
+  height: 64px;
+}
+.add-menu span svg {
+  display: block;
+  width: auto;
+  height: 64px;
+  max-width: 96px;
+}
+.add-menu .add-workout {
+  background: #f4ced0;
+}
+.add-menu .add-meal {
+  background: #f5bd48;
+}
+.add-menu .add-tape,
+.add-menu .add-product {
+  background: #fae3c6;
+}
+.add-menu .add-sleep {
+  background: #1b2a5a;
+  color: #fff;
+}
+.add-menu .add-task {
+  background: var(--soft);
 }
 
 /* Body */
@@ -405,12 +435,6 @@ dialog .stack > div > h3 {
 .tape li strong small {
   font-family: 'Onest Variable';
 }
-.water-now {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-}
 .water-now strong {
   display: block;
   font: 800 56px/48px var(--plate);
@@ -430,28 +454,6 @@ dialog .stack > div > h3 {
   min-height: 48px;
   padding-inline: 12px;
 }
-.shaker .cup {
-  fill: var(--soft);
-  stroke: #aeb3ba;
-  stroke-width: 2;
-}
-.shaker .drink {
-  fill: #3a72cf;
-  transform-origin: 50% 100%;
-  transform-box: fill-box;
-  transform: scaleY(var(--level));
-  transition: transform 0.6s var(--ease);
-}
-.shaker .lid {
-  fill: var(--ink);
-}
-.shaker .mark-line {
-  stroke: #7d838c;
-  stroke-width: 1.5;
-}
-.water-line .meter i {
-  background: #3a72cf;
-}
 .eaten .glass {
   display: flex;
   align-items: center;
@@ -468,30 +470,16 @@ dialog .stack > div > h3 {
   position: relative;
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
-  height: 128px;
-  margin-top: 16px;
+  aspect-ratio: 350 / 196;
+  margin: 16px -20px 0;
 }
 .nights button {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   height: 100%;
   border-radius: 0;
-}
-.nights button i {
-  width: calc(100% - 4px);
-  max-width: 24px;
-  border-radius: 4px 4px 0 0;
-  background: #b4bac3;
-}
-.nights [aria-pressed='true'] i {
-  background: var(--blue);
-}
-.nights .goal {
-  position: absolute;
-  inset-inline: 0;
-  border-top: 2px dashed var(--blue);
-  pointer-events: none;
 }
 .nights-dates {
   display: flex;
@@ -513,10 +501,6 @@ dialog .stack > div > h3 {
   grid-column: 1 / -1;
 }
 
-/* Six sections fit under the thumb only in the narrow font. */
-.top nav button {
-  font: 500 16px/16px var(--plate);
-}
 @media (max-width: 379px) {
   .date span {
     display: none;
@@ -526,21 +510,12 @@ dialog .stack > div > h3 {
   .top nav {
     padding-inline: 0;
   }
-  .water-now {
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 12px;
-  }
-  .shaker {
-    width: 72px;
-    height: auto;
-  }
   .plan-lifts {
     padding-inline: 12px;
   }
 }
 @media (min-width: 760px) {
   .top nav button {
-    font: 400 16px/24px 'Onest Variable';
     padding: 0 12px;
   }
   .add-menu {

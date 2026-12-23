@@ -835,11 +835,32 @@ export const wasInReps = (name, created) =>
 // Does the catalogue count the exercise in seconds? It decides only where nothing else is said.
 export const isTimed = (name) => !!findExercise(name)?.timed
 // Seconds or repetitions? Every screen asks here about a record. Its own `sec` wins over the catalogue,
-// because a plan may count any exercise in seconds.
-export const inSeconds = (row) => row.sec ?? (isTimed(row.name) && !row.inReps)
+// because a plan may count any exercise in seconds. `byPlan` is explained at `underPlan`.
+export const inSeconds = (row) => row.sec ?? row.byPlan ?? (isTimed(row.name) && !row.inReps)
 // The same for an exercise of a plan. Plans mark seconds with `sec`. A plan without the mark is counted
 // in repetitions, as it was when it was saved. Only planks always were seconds.
 export const plannedInSeconds = (lift) => inSeconds({ inReps: wasInReps(lift.name, 0), ...lift })
+// Between the first plans in seconds and the countdown the sets of an exercise that only the plan holds
+// for a time («Поза ворона 3 × 10 сек») were saved without `sec`. They follow the plan that they were
+// made with. Like `inReps`, the mark `byPlan` lives only on the screen.
+const UNMARKED = ['2026-12-23', '2026-12-31']
+export function underPlan(items, week) {
+  const held = new Set(
+    (week ?? []).flatMap((day) => day?.lifts ?? []).flatMap((l) => (l.sec ? exercise(l.name) : [])),
+  )
+  if (!held.size) return items
+  return items.map((row) =>
+    row.type === 'workouts' &&
+    row.sec === undefined &&
+    row.date >= UNMARKED[0] &&
+    row.date <= UNMARKED[1] &&
+    held.has(exercise(row.name))
+      ? { ...row, byPlan: true, inReps: undefined }
+      : row,
+  )
+}
+// A treadmill or a bike runs for minutes without sets. In a plan it is cardio, see src/parts.js.
+export const isMachine = (item) => !!item?.cardio && item.aim[0] === 1
 // A walk with dumbbells gets harder with their weight, a plank or a run with its length.
 export const weighed = (name) => findExercise(name)?.load !== 'body'
 

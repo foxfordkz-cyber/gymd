@@ -1,10 +1,49 @@
 import React, { useState } from 'react'
+import { Dumbbell, Wallet } from 'lucide-react'
 import Chart, { short } from './Chart'
+import { Filling, SmallPlate } from './Plate'
+import { Glass, Medal, Moon, Peak } from './Scenes'
+import { waterGoal } from './Shape'
+import { stepGoal } from './Steps'
+import Thumb from './Thumb'
+import { findExercise } from './catalog'
 import { clock, days, fields, fmt, lasting, monday, num, shift, total } from './day'
 import { inWords, plural, records, streak, trainingDays } from './gym'
 import { strengthNames, strengthProgress } from './lifting'
 
-function Daily({ items, date, types }) {
+const FOOD = { protein: 'chicken', fat: 'cheese', carbs: 'bread' }
+const ICON = { minutes: Dumbbell, price: Wallet }
+
+// One day of one number as the thing itself: a plate, a glass, a moon, or a ring around an icon.
+function DayPicture({ metric, day, value, part, meals }) {
+  if (metric === 'kcal') return <SmallPlate meals={meals} part={part} />
+  if (metric === 'ml') return <Glass id={day} full={part} />
+  if (metric === 'count') return <Peak part={part} />
+  if (metric === 'sleep')
+    return <span className="night-disc">{value != null && <Moon part={part} />}</span>
+  if (FOOD[metric]) return <Filling of={FOOD[metric]} part={part} />
+  const Icon = ICON[metric]
+  return (
+    <span className="ring-icon">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="none" stroke="#e6eaef" strokeWidth="5" />
+        <circle
+          cx="24"
+          cy="24"
+          r="21"
+          fill="none"
+          stroke="#c8202f"
+          strokeWidth="5"
+          strokeDasharray={`${Math.min(1, part) * 132} 132`}
+          transform="rotate(-90 24 24)"
+        />
+      </svg>
+      <Icon />
+    </span>
+  )
+}
+
+function Daily({ items, date, types, goals }) {
   const metrics = Object.entries(fields).filter(([k]) =>
     types.includes(['sleep', 'weight'].includes(k) ? k : 'meals'),
   )
@@ -13,6 +52,7 @@ function Daily({ items, date, types }) {
   if (items.some((e) => e.type === 'water')) metrics.push(['ml', 'Вода, мл'])
   if (items.some((e) => e.price > 0)) metrics.push(['price', 'Траты на еду, ₸'])
   const [key, set] = useState(metrics[0]?.[0])
+  const [picked, pick] = useState(null)
   const data = days(shift(date, -13), 14).map((day) => {
     const entries = items.filter((e) => e.date === day)
     const value =
@@ -23,10 +63,17 @@ function Daily({ items, date, types }) {
           : entries.some((e) => e[key] != null)
             ? total(entries, key)
             : null
-    return { day, value }
+    return { day, value, meals: entries.filter((e) => e.type === 'meals') }
   })
-  const nums = data.map((e) => e.value).filter((v) => v != null)
-  const max = Math.max(1, ...nums)
+  const known = data.filter((d) => d.value != null)
+  const nums = known.map((d) => d.value)
+  // A full picture is the goal of the day, without a goal it is the largest day.
+  const goal = { ...goals, count: stepGoal(goals), ml: waterGoal(goals) }[key]
+  const full = goal > 0 ? goal : Math.max(1, ...nums)
+  const now = known.find((d) => d.day === picked) ?? known.at(-1)
+  // Tenths tell something about kilograms and hours, not about 2094 kcal.
+  const mean = nums.reduce((a, b) => a + b, 0) / nums.length
+  const average = num(key === 'weight' || mean < 100 ? mean : Math.round(mean))
   return (
     <section className="card daily">
       <label>
@@ -39,22 +86,55 @@ function Daily({ items, date, types }) {
           ))}
         </select>
       </label>
-      {!nums.length ? (
+      {!now ? (
         <p>На эти даты ещё нет записей.</p>
       ) : (
         <>
-          <p>
-            Среднее по дням с записями <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
-          </p>
-          {data.reverse().map(({ day, value }) => (
-            <div key={day} className="bar">
-              <span>{short(day)}</span>
-              <i>
-                <b style={{ transform: `scaleX(${(value || 0) / max})` }} />
-              </i>
-              <b>{value == null ? '—' : num(value)}</b>
+          <div className="daily-now" aria-live="polite">
+            <div>
+              <small>{fmt(now.day)}</small>
+              <strong>{num(now.value)}</strong>
             </div>
-          ))}
+            <div>
+              <small>Среднее по дням с записями</small>
+              <b>{average}</b>
+            </div>
+          </div>
+          {key === 'weight' && known.length > 1 ? (
+            <Chart
+              points={known.map((d) => ({ date: d.day, value: d.value }))}
+              selected={known.indexOf(now)}
+              select={(i) => pick(known[i].day)}
+              unit="кг"
+              goal={goal}
+              label="Вес за 14 дней"
+            />
+          ) : (
+            key !== 'weight' && (
+              <ul className="fortnight">
+                {data.map(({ day, value, meals }) => (
+                  <li key={day}>
+                    <button
+                      aria-pressed={day === now.day}
+                      aria-label={`${fmt(day)}: ${value == null ? 'нет записи' : num(value)}`}
+                      disabled={value == null}
+                      onClick={() => pick(day)}
+                    >
+                      <small>{fmt(day, { weekday: 'short' })}</small>
+                      <DayPicture
+                        metric={key}
+                        day={day}
+                        value={value}
+                        part={(value ?? 0) / full}
+                        meals={meals}
+                      />
+                      <b>{value == null ? '—' : num(Math.round(value * 10) / 10)}</b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
         </>
       )}
     </section>
@@ -66,7 +146,7 @@ function Strength({ items, name, choose }) {
     [all, show] = useState(false)
   const names = strengthNames(items)
   const { loaded, sessions, unloaded, seconds, older } = strengthProgress(items, name)
-  const index = point ?? sessions.length - 1
+  const index = sessions[point] ? point : sessions.length - 1
   const current = sessions[index]
   const held = seconds && !loaded
   const words = held ? lasting : (n) => num(n) + (loaded ? ' кг' : ' повт.')
@@ -204,16 +284,15 @@ function Records({ items, open }) {
         {wall.slice(0, all ? undefined : 6).map((r) => (
           <li key={r.name}>
             <button onClick={() => open(r.name)}>
-              <i className={r.beaten ? 'beaten' : ''} aria-hidden="true" />
+              <span className="won">
+                <Thumb item={findExercise(r.name)} name={r.name} />
+                {r.beaten && <Medal />}
+              </span>
               <span>
                 {r.name}
                 <small>{fmt(r.date)}</small>
               </span>
-              <strong>
-                {r.best.kg && !r.seconds
-                  ? num(r.best.kg) + ' × ' + r.best.reps
-                  : inWords(r.best, r.seconds)}
-              </strong>
+              <strong>{inWords(r.best, r.seconds)}</strong>
             </button>
           </li>
         ))}
@@ -227,7 +306,7 @@ function Records({ items, open }) {
   )
 }
 
-export default function Progress({ items, date, today, types }) {
+export default function Progress({ items, date, today, types, goals }) {
   const [chosen, choose] = useState(null)
   const names = types.includes('workouts') ? strengthNames(items) : []
   const name = names.includes(chosen) ? chosen : names[0]
@@ -254,7 +333,7 @@ export default function Progress({ items, date, today, types }) {
             <p className="empty">Отметь хотя бы один подход, и здесь появятся рекорды и график.</p>
           </section>
         )}
-        <Daily items={items} date={date} types={types} />
+        <Daily items={items} date={date} types={types} goals={goals} />
       </div>
     </div>
   )

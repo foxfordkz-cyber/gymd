@@ -1,0 +1,76 @@
+.ground {
+  position: relative;
+  margin-bottom: 12px;
+}
+.ground > svg {
+  display: block;
+  width: 100%;
+}
+.band path {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ground-figure {
+  --stage: #fff;
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  display: flex;
+  align-items: flex-end;
+  width: 42%;
+  height: 66%;
+  transform: translateX(-50%);
+}
+.ground-figure .figure {
+  height: auto;
+  max-height: 100%;
+}
+.ground-figure .figure-pair {
+  width: 100%;
+}
+.track {
+  position: relative;
+  margin-bottom: 12px;
+}
+/* The sky of the scene is clear, so the person passes in front of the flags. */
+.track > svg:first-child {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+}
+.track > .mv {
+  position: relative;
+}
+.track .line {
+  fill: none;
+  stroke: #8a909a;
+  stroke-width: 2;
+}
+.track .ghost {
+  stroke: #a9afb8;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flag:not(.ghost) {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: hang 0.7s var(--ease) backwards;
+    animation-delay: calc(0.15s + var(--order) * 90ms);
+  }
+  .band {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: hang 0.7s var(--ease) backwards;
+    animation-delay: calc(0.15s + var(--order) * 90ms);
+  }
+  @keyframes hang {
+    from {
+      transform: scaleY(0.1) rotate(8deg);
+    }
+    60% {
+      transform: scaleY(1.12) rotate(-3deg);
+    }
+  }
+}
