@@ -113,6 +113,9 @@ const Tiles = ({ list, open, goals, today, ...rest }) => (
   </div>
 )
 
+// Names of muscles in the middle of a sentence.
+const named = (names) => joinNames(names).toLowerCase()
+
 // THE ANSWERS
 
 function useSave() {
@@ -287,8 +290,9 @@ function Lagging({ items, goals, today, id, hands }) {
         </Missing>
       </>
     )
-  const names = (list) => joinNames(list.map(({ name }) => name))
+  const names = (list) => named(list.map(({ name }) => name))
   const weak = rows.filter((row) => row.weak)
+  const short = rows.filter((row) => row.short)
   async function put({ id: group, step }) {
     if (!(await save(() => hands.saveWeek(step.week)))) return
     const texts = { ...added, [group]: { text: step.text, name: step.name } }
@@ -316,7 +320,9 @@ function Lagging({ items, goals, today, id, hands }) {
       <Verdict>
         {weak.length
           ? `Мало подходов: ${names(weak)}.`
-          : `Ничего не отстаёт. Меньше всех: ${names(rows)}.`}
+          : short.length
+            ? `За неделю мало: ${names(short)}.`
+            : `Ничего не отстаёт. Меньше всех: ${names(rows)}.`}
       </Verdict>
       <ul className="helper-steps">
         {rows.map((row) => {
@@ -327,7 +333,7 @@ function Lagging({ items, goals, today, id, hands }) {
               <h4>
                 {row.name}
                 <small>
-                  {row.weak
+                  {row.short
                     ? `${sets(row.count)}, нужно от ${row.need}`
                     : `${sets(row.count)} за неделю`}
                 </small>
@@ -489,7 +495,7 @@ function Ahead({ ahead: { date, day }, items, today }) {
       </p>
       <Lifts names={names} aim={inDay(day)} />
       <div className="helper-step helper-rest">
-        <h4>{still.length ? `К ней ещё не отдохнут: ${joinNames(still)}` : 'К ней мышцы отдохнут'}</h4>
+        <h4>{still.length ? `К ней ещё не отдохнут: ${named(still)}` : 'К ней мышцы отдохнут'}</h4>
         <RestMap items={items} date={today} />
       </div>
     </>
@@ -537,17 +543,43 @@ function Today({ items, goals, today, day, hands }) {
   }
   if (is.kind === 'offer') {
     const still = tired(offer.names, items, today)
+    const button = (
+      <button className="primary full" onClick={offer.start}>
+        {offer.action}
+        <ArrowRight />
+      </button>
+    )
+    if (is.ahead && restsToday(goals, today)) {
+      const { date, day: next } = is.ahead
+      return (
+        <>
+          <Verdict>
+            Следующая {onDay(date, today)}: «{next.name}».
+          </Verdict>
+          <Lifts names={next.lifts.map(({ name }) => name)} aim={inDay(next)} />
+          <div className="helper-step">
+            <h4>
+              {offer.title}
+              <small>{offer.note}</small>
+            </h4>
+            <p>
+              {still.length
+                ? `Ещё не сделана. Пока отдыхают: ${named(still)}.`
+                : 'Ещё не сделана. Мышцы для неё отдохнули, можно сегодня.'}
+            </p>
+            {button}
+          </div>
+        </>
+      )
+    }
     return (
       <>
         <Verdict>{offer.title ?? groupNames(offer.names.map((name) => ({ name })))}</Verdict>
         <p>{offer.note}</p>
         <Lifts names={offer.names} aim={aim} />
-        <button className="primary full" onClick={offer.start}>
-          {offer.action}
-          <ArrowRight />
-        </button>
+        {button}
         <div className="helper-step helper-rest">
-          <h4>{still.length ? `Ещё отдыхают: ${joinNames(still)}` : 'Мышцы для неё отдохнули'}</h4>
+          <h4>{still.length ? `Ещё отдыхают: ${named(still)}` : 'Мышцы для неё отдохнули'}</h4>
           <RestMap items={items} date={today} />
         </div>
       </>

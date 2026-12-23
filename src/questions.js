@@ -46,11 +46,13 @@ export function muscles(items, goals, today, hour) {
     count: facts.load.count,
     planned: !!goals.week?.some((day) => day?.lifts?.length),
     rows: least?.map((row) => {
-      // The plan holds enough, it only has to be done.
-      const enough = row.weak && row.plan >= row.need
+      const short = row.count < row.need
+      // The plan holds enough, it only has to be done. A skipped training is no reason for a longer one.
+      const enough = short && row.plan >= row.need
       return {
         ...row,
         name: groups[row.id][0],
+        short,
         enough,
         step: enough ? null : moreFor(facts, row.id, row.need - row.count),
       }
@@ -111,6 +113,7 @@ export function training({ queue, entries, schedule, offer }) {
   const work = openWork(entries, queue)
   if (work.next) return { kind: 'today', ...work }
   if (entries.length) return { kind: 'done', ahead: schedule?.next ?? null }
-  if (offer) return { kind: 'offer' }
+  // A training that was missed can be made up today, the question about the next one is answered first.
+  if (offer) return { kind: 'offer', ahead: schedule?.next ?? null }
   return schedule?.next ? { kind: 'rest', ahead: schedule.next } : { kind: 'plan' }
 }
