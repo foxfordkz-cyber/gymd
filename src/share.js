@@ -1,5 +1,6 @@
 import { back, front } from './outline.js'
 import { num } from './day.js'
+import { inWords } from './gym.js'
 import { lang, t } from './lang.js'
 
 const W = 1080,
@@ -141,11 +142,7 @@ export async function drawDay({ title, date, facts, day, tone }) {
     ctx.fillText(name, 104, at + 58)
     ctx.font = `800 64px ${display}`
     ctx.textAlign = 'right'
-    ctx.fillText(
-      t(r.kg > 0 ? num(r.kg) + ' × ' + r.reps : r.reps + (r.timed ? ' сек' : ' повт.')),
-      W - 104,
-      at + 67,
-    )
+    ctx.fillText(t(inWords(r, r.seconds)), W - 104, at + 67)
     ctx.textAlign = 'left'
   })
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))

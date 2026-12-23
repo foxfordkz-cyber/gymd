@@ -12,10 +12,11 @@ import {
   Trash2,
   Wind,
 } from 'lucide-react'
+import NameField from './NameField'
 import Moves, { moveOf, onTreadmill } from './Moves'
-import { clock, prepareSound, useAwake } from './Rest'
+import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
-import { iso } from './day'
+import { clock, iso } from './day'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
 import { MAX_PARTS, PARTS, addPart, kindOf, partAmount, usualPart, withMinutes } from './parts'
@@ -218,12 +219,7 @@ export function PartForm({ part, initial, date, save, drop }) {
           </summary>
           <label>
             Название
-            <input
-              maxLength={120}
-              autoComplete="off"
-              value={v.name}
-              onChange={(e) => change('name', e.target.value)}
-            />
+            <NameField maxLength={120} value={v.name} change={(name) => change('name', name)} />
           </label>
           <label>
             Заметка

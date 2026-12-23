@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { goals, signIn } from './diary.mjs'
+import { tab } from './menu.mjs'
 
 test.use({ serviceWorkers: 'block' })
 const dialog = (page) => page.getByRole('dialog')
@@ -17,13 +18,15 @@ const day = {
   lifts: [part('warm', 'Разминка', 10), part('cardio', 'Кардио', 20, 'Пульс до 130')],
 }
 
-async function openDay(page) {
-  const saved = []
-  await signIn(page, { entries: [], own: { ...goals, week: Array(7).fill(day) } })
+async function openDay(page, planned = day) {
+  const saved = [],
+    entries = []
+  await signIn(page, { entries, own: { ...goals, week: Array(7).fill(planned) } })
   await page.route('**/api/entries', (route) => {
     const body = route.request().postDataJSON()
     saved.push(body)
-    return route.fulfill({ json: { entry: { ...body, id: String(saved.length), version: 1 } } })
+    entries.push({ ...body, id: String(saved.length), version: 1 })
+    return route.fulfill({ json: { entry: entries.at(-1) } })
   })
   return saved
 }
@@ -70,3 +73,61 @@ test('a kind of cardio changes the drawing and the name of the record', async ({
   await expect(dialog(page)).toHaveCount(0)
   expect(saved.map(({ name, minutes }) => [name, minutes])).toEqual([['Велотренажёр', 25]])
 })
+
+// A warm-up, two exercises for a time and cardio stand in one training.
+const mixed = {
+  name: 'Кор',
+  lifts: [
+    part('warm', 'Разминка', 10),
+    { name: 'Планка', sets: 3, reps: 40, sec: true },
+    { name: 'Поза ворона', sets: 3, reps: 10, sec: true, volume: '3 × 10–30 сек' },
+    part('cardio', 'Беговая дорожка', 20),
+  ],
+}
+const row = (page, name) => page.locator('.session-line', { hasText: name })
+
+test('parts have minutes and a tick, exercises for a time have the countdown', async ({ page }) => {
+  const saved = await openDay(page, mixed)
+  await expect(page.locator('.session-line.planned small')).toHaveText([
+    '10 мин',
+    '3 × 40 сек',
+    '3 × 10–30 сек',
+    '20 мин',
+  ])
+  await row(page, 'Беговая дорожка').locator('.go').click()
+  await expect(dialog(page).getByRole('button', { name: 'Запустить таймер' })).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+  await row(page, 'Планка').locator('.go').click()
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+  await page.getByRole('button', { name: 'Сделано · Беговая дорожка' }).click()
+  await expect(row(page, 'Беговая дорожка')).toHaveCount(1)
+  await expect(row(page, 'Беговая дорожка')).not.toHaveClass(/planned/)
+  expect(saved.map(({ name, minutes, setsData }) => [name, minutes, setsData])).toEqual([
+    ['Беговая дорожка', 20, undefined],
+  ])
+  // The list of exercises opens this record and does not begin a second one.
+  await openTreadmill(page)
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('20')
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toHaveCount(0)
+})
+
+async function openTreadmill(page) {
+  await tab(page, 'Зал')
+  await page.locator('.pose-go', { hasText: 'Беговая дорожка' }).click()
+}
+for (const name of ['Беговая дорожка', 'Бег на дорожке'])
+  test(`a run started from the list of exercises closes the planned «${name}»`, async ({ page }) => {
+    const saved = await openDay(page, { name: 'Кардио', lifts: [part('cardio', name, 15)] })
+    await openTreadmill(page)
+    // The planned minutes are the target when the names are the same.
+    const target = name === 'Беговая дорожка' ? '15:00' : '20:00'
+    await expect(dialog(page).getByRole('button', { name: 'Ввести время' })).toContainText(target)
+    await dialog(page).getByRole('button', { name: 'Подход 1 готов' }).click()
+    await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+    await tab(page, 'День')
+    await expect(page.locator('.session-line')).toHaveCount(1)
+    await expect(page.locator('.session-line.planned')).toHaveCount(0)
+    expect(saved).toHaveLength(1)
+    expect([saved[0].name, saved[0].sec, saved[0].setsData.length]).toEqual(['Беговая дорожка', true, 1])
+  })

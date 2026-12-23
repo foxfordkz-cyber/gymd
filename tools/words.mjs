@@ -7,6 +7,7 @@ import { parseSync, Visitor } from 'rolldown/utils'
 
 const russian = /[А-Яа-яЁё]/
 const kazakh = /[әғқңөұүһі]/i
+const pattern = /\\[dpsb]|\(\?|\$\d/
 const tidy = (text) => text.replace(/[\s\u00a0]+/g, ' ').trim()
 
 // A chain of 'text ' + value + ' text' and a template literal read the same.
@@ -33,7 +34,8 @@ const jsxText = (raw) =>
 export function wordsOf(file, source) {
   const found = new Set()
   const inside = new Set()
-  const add = (text) => russian.test(text) && !kazakh.test(text) && found.add(text)
+  const add = (text) =>
+    russian.test(text) && !kazakh.test(text) && !pattern.test(text) && found.add(text)
   const chain = (node) => {
     if (inside.has(node)) return
     add(joined(flat(node)))

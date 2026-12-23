@@ -23,6 +23,21 @@ const russian = (page, own = []) =>
     own,
   )
 
+// Russian that went around src/jsx, for example the label of an icon from a library.
+const kazakh = new Set(Object.values(words))
+async function around(page) {
+  const texts = await page.evaluate(() => {
+    const names = ['aria-label', 'aria-valuetext', 'placeholder', 'title', 'alt']
+    const all = [...document.querySelectorAll('body *')].filter((x) => x.translate)
+    return all.flatMap((x) => [
+      ...names.map((name) => x.getAttribute(name)),
+      ...[...x.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data),
+    ])
+  })
+  const known = texts.map((x) => x?.trim()).filter((x) => words[x] && !kazakh.has(x))
+  expect([...new Set(known)]).toEqual([])
+}
+
 async function start(page) {
   await page.addInitScript(() => {
     if (!localStorage.getItem('gymd-lang')) localStorage.setItem('gymd-lang', '"kk"')
@@ -42,7 +57,10 @@ for (const width of [320, 390])
     await page.setViewportSize({ width, height: 740 })
     await demo(page)
     await expect(page.locator('html')).toHaveAttribute('lang', 'kk')
-    const fits = async (name) => expect(await extra(page), name).toBeLessThanOrEqual(0)
+    const fits = async (name) => {
+      expect(await extra(page), name).toBeLessThanOrEqual(0)
+      await around(page)
+    }
     const sheet = async (target, name) => {
       await target.click()
       await expect(dialog(page).getByRole('heading').first()).toBeVisible()
@@ -104,4 +122,26 @@ test('the language is chosen before the login and in the profile', async ({ page
   await dialog(page).getByRole('button', { name: 'Русский' }).click()
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+})
+
+test('a name the site gave is Kazakh in its field and Russian in the diary', async ({ page }) => {
+  const saved = []
+  await start(page)
+  await signIn(page)
+  await page.route('**/api/goals', async (route) => {
+    saved.push(route.request().postDataJSON())
+    await route.fulfill({ json: { goals: { ...goals, ...route.request().postDataJSON() } } })
+  })
+  await open(page, 'Тренировки', 'План недели')
+  await page.locator('.plan-day.busy').first().click()
+  const name = dialog(page).getByLabel(kk('Название'), { exact: true })
+  await expect(name).toHaveValue(kk('Ноги'))
+  await name.fill('Аяқ күні')
+  await expect(name).toHaveValue('Аяқ күні')
+  await name.fill(kk('Ноги'))
+  await expect(name).toHaveValue(kk('Ноги'))
+  await button(dialog(page), 'Сохранить день').click()
+  await expect.poll(() => saved.length).toBeGreaterThan(0)
+  expect(JSON.stringify(saved[0].week)).toContain('"Ноги"')
+  expect(JSON.stringify(saved[0].week)).not.toMatch(/[әғқңөұүһі]/i)
 })
