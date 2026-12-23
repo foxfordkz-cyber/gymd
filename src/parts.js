@@ -151,10 +151,27 @@ export const partOfEntry = (e, planned) =>
 
 const NUMBER = '\\d+(?:[.,]\\d+)?'
 const SPAN =
-  `(?<!\\d|\\d:)(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
+  `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
   // "5:30 мин/км" is a pace.
   `(мин|min|час(?!т)|hour|ч${END}|h${END})\\p{L}*(?!\\p{L}|\\s*/\\s*(?:км|km))\\.?`
-const TIME = new RegExp(`[~≈]?\\s*${SPAN}`, 'iu')
+const TIME = new RegExp(SPAN, 'giu')
+// Safari before 16.4 has no look-behind, so the signs before a number are looked at here. "30 мин" of
+// "5:30 мин" is no time of its own.
+function timesIn(line) {
+  const list = []
+  const next = new RegExp(TIME)
+  for (let time; (time = next.exec(line));) {
+    if (/\d:?$/.test(line.slice(0, time.index))) {
+      next.lastIndex = time.index + 1
+      continue
+    }
+    const [about] = /[~≈]?\s*$/.exec(line.slice(0, time.index))
+    time.index -= about.length
+    time[0] = about + time[0]
+    list.push(time)
+  }
+  return list
+}
 const ROUNDS = new RegExp(
   '(\\d+)\\s*(?:[xх×*]|(?:подход|сет|раунд|круг)\\p{L}*|sets?|rounds?)[\\s,:–—-]*' +
     `(?:(?:по|of|на|[xх×])\\s*)?${SPAN}`,
@@ -171,10 +188,11 @@ const range = (from, to, scale = 1) =>
 // "5–7 минут", "1x10 мин", "3 км" with the place in the line. The smaller number of a range counts.
 function readTime(line) {
   const found = ROUNDS.exec(line)
-  const way = !found && !TIME.test(line) && WAY.exec(line)
+  const spans = found ? [found] : timesIn(line)
+  const way = !spans.length && WAY.exec(line)
   if (way)
     return { at: way.index, end: way.index + way[0].length, volume: range(way[1], way[2]) + ' км' }
-  const times = (found ? [found] : [...line.matchAll(new RegExp(TIME, 'giu'))]).map((time) => {
+  const times = spans.map((time) => {
     const [from, to, unit] = time.slice(found ? 2 : 1)
     const scale = /^[чh]/i.test(unit) ? 60 : 1
     const rounds = found ? Number(found[1]) : 0
@@ -234,8 +252,21 @@ const notes = (list) =>
     MAX_NOTE,
   )
 // The colon inside "5:30" separates nothing, a pace begins the note.
-const SEPARATOR =
-  /\s*(?:[(,;|]|(?<!\d):|:(?!\d)|\s[-–—]+\s|[-–—]\s|\.\s)|\s(?=\d+:\d\d\s*(?:мин|min)\p{L}*\s*\/)/iu
+const SEPARATOR = /\s*(?:[(,;|:]|\s[-–—]+\s|[-–—]\s|\.\s)|\s(?=\d+:\d\d\s*(?:мин|min)\p{L}*\s*\/)/giu
+const gaps = (text) =>
+  [...text.matchAll(SEPARATOR)].filter(
+    ({ 0: sign, index }) =>
+      sign !== ':' || !/\d$/.test(text.slice(0, index)) || !/^\d/.test(text.slice(index + 1)),
+  )
+const cutUp = (text) => {
+  let from = 0
+  const pieces = gaps(text).map((gap) => {
+    const piece = text.slice(from, gap.index)
+    from = gap.index + gap[0].length
+    return piece
+  })
+  return [...pieces, text.slice(from)]
+}
 const LINK = /\s+(?:до|около|примерно|минимум|по|на|в течение|for|about|~)$/iu
 const PLAIN = [
   [/^warm(?:[\s-]?ups?|ing up)$/i, PARTS.warm],
@@ -259,9 +290,11 @@ const STEPS = /шаг|steps?(?!\p{L})/iu
 
 // "Кардио 1:30" may be an hour and a half or ninety seconds. The words stay, the minutes are left open.
 function readClock(line) {
-  const found = /(?<=\p{L})[\s:–—-]+(\d{1,3}:[0-5]\d)$/u.exec(line)
-  if (!found || /(?:^|\s)(?:в|at|с)$/iu.test(line.slice(0, found.index))) return null
-  return { at: found.index, end: line.length, volume: found[1], open: true }
+  const found = /\p{L}([\s:–—-]+)(\d{1,3}:[0-5]\d)$/u.exec(line)
+  if (!found) return null
+  const at = found.index + found[0].length - found[1].length - found[2].length
+  if (/(?:^|\s)(?:в|at|с)$/iu.test(line.slice(0, at))) return null
+  return { at, end: line.length, volume: found[2], open: true }
 }
 // "20 минут на дорожке", "15 min on the bike": the machine stands behind its time.
 function onMachine(source, lift) {
@@ -270,7 +303,7 @@ function onMachine(source, lift) {
   if (lift || !time?.minutes || /[\p{L}\d]/u.test(line.slice(0, time.at)) || ALWAYS.test(line))
     return null
   const [, words] = /^\s*(?:на|в|on|in)\s+(?:the\s+)?(.+)$/iu.exec(line.slice(time.end)) ?? []
-  const [name, ...more] = (words ?? '').split(SEPARATOR)
+  const [name, ...more] = cutUp(words ?? '')
   const item = name.split(' ').length <= 3 && findExercise(name)
   if (!item || !isMachine(item)) return null
   const part = makePart('cardio', item.name, { ...time, note: notes(more) })
@@ -298,7 +331,7 @@ function readNamed(source, lift) {
     // "Беговая дорожка 3x5 мин" are three sets, but half an hour is not a set.
     if (!time?.minutes || !own || (time.rounds > 1 && !sure && time.each < 17)) return null
   }
-  const gap = SEPARATOR.exec(before)
+  const [gap] = gaps(before)
   const head = tidy(gap ? before.slice(0, gap.index) : before).replace(LINK, '')
   const more = gap ? before.slice(gap.index + gap[0].length) : ''
   const bare = sure && tidy(before) === word.trim() && !tidy(after)
@@ -376,7 +409,7 @@ function machines(own, lines) {
       continue
     }
     const text = even(line)
-    const head = tidy((lift && !time ? lift.name : text.slice(0, time?.at)).split(SEPARATOR)[0])
+    const head = tidy(cutUp(lift && !time ? lift.name : text.slice(0, time?.at))[0])
     const name = /\p{L}{3}/u.test(head) ? large(cut(head, 120)) : PARTS.cardio
     const note = time ? notes([text.slice(time.end)]) : lift?.note
     const volume = lift && !time ? (lift.volume ?? `${lift.sets} × ${lasting(lift.reps)}`) : time?.volume

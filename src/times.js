@@ -4,7 +4,8 @@ const WORD = '\\s*(?:мин|min)[а-яa-z]*'
 const PACE = '(?![а-яa-z]|\\s*\\/)'
 const PLAIN = new RegExp(`(\\d+)${WORD}\\.?\\s*(\\d+)\\s*(?:сек|sec)[а-яa-z]*`, 'gi')
 const EACH = new RegExp(`(^|[xх×*]\\s*|по\\s+|of\\s+)(\\d+):([0-5]\\d)(?!\\d)(?:${WORD}${PACE})?`, 'gi')
-const CLOCK = new RegExp(`(?<![\\d:])(\\d+):([0-5]\\d)(?:${WORD}${PACE}|(?=\\s*[xх×*]\\s*\\d))`, 'gi')
+// Safari before 16.4 has no look-behind, so the sign before the time is matched and put back.
+const CLOCK = new RegExp(`(^|[^\\d:])(\\d+):([0-5]\\d)(?:${WORD}${PACE}|(?=\\s*[xх×*]\\s*\\d))`, 'gi')
 
 // `write` gets the seconds and returns the words that replace them.
 export const evenClock = (line, write) =>
@@ -14,7 +15,7 @@ export const evenClock = (line, write) =>
       // Only a cell of a table is nothing but a time.
       before || at + all.length === line.length ? before + write(a * 60 + +b) : all,
     )
-    .replace(CLOCK, (_, a, b) => write(a * 60 + +b))
+    .replace(CLOCK, (_, before, a, b) => before + write(a * 60 + +b))
 
 const inSec = (n) => n + ' сек'
 // Seconds for the sets of an exercise. The smaller number of a range counts.
