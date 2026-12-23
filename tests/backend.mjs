@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { outbox } from '../src/outbox.js'
 
 const origin = 'https://example.test'
 const seed = 'synthetic single use secret for the offline test only'
@@ -117,6 +118,87 @@ function fixture(t) {
   }
   return { db, env, client }
 }
+
+test('replay through the Worker after a committed POST loses its reply', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const task = await a.record('tasks', { name: 'Walk' })
+  let online = false,
+    lost = false,
+    local = null
+  const open = () =>
+    outbox({
+      owner: a.id,
+      online: () => online,
+      lock: (key, fn) => navigator.locks.request(key, fn),
+      storage: () => ({
+        getItem: () => local,
+        setItem: (key, value) => {
+          local = value
+        },
+        removeItem: () => {
+          local = null
+        },
+      }),
+      send: async (path, body, method) => {
+        const result = await a.call(path, method, body, 200, { 'X-Gymd-Account': a.id })
+        if (!lost) {
+          lost = true
+          throw Error('lost after commit')
+        }
+        return result
+      },
+      change: () => {},
+      saved: () => {},
+    })
+  const box = open()
+  const set = { kg: 40, reps: 8, done: true }
+  const workout = { type: 'workouts', date: day, name: 'Press', setsData: [set] }
+  const first = await box.write(workout)
+  await box.write({ type: 'meals', date: day, name: 'Soup', kcal: 200, protein: 20, fat: 8, carbs: 12 })
+  await box.write({ type: 'weight', date: day, kg: 70 })
+  await box.write({ type: 'sleep', date: day, hours: 8 })
+  await box.write({ type: 'water', date: day, ml: 500 })
+  await box.write({ ...task, done: true }, task)
+  online = true
+  await box.flush()
+  assert.equal((await a.call('day?date=' + day)).entries.length, 2)
+  online = false
+  await open().write({ ...workout, setsData: [set, set] }, first.entry)
+  online = true
+  await open().flush()
+  const { entries } = await a.call('day?date=' + day)
+  assert.equal(local, null)
+  assert.equal(entries.length, 6)
+  const byType = Object.fromEntries(entries.map((e) => [e.type, e]))
+  assert.deepEqual(byType.workouts.setsData, [set, set])
+  assert.equal(byType.meals.name, 'Soup')
+  assert.equal(byType.weight.kg, 70)
+  assert.equal(byType.sleep.hours, 8)
+  assert.equal(byType.water.ml, 500)
+  assert.equal(byType.tasks.done, true)
+})
+
+test('queued requests reject a switched session and stale deletes leave the newer entry intact', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Member', await a.invite())
+  const account = { 'X-Gymd-Account': a.id }
+  const body = { date: day, type: 'tasks', name: 'Walk', clientId: crypto.randomUUID() }
+  await b.call('entries', 'POST', body, 401, account)
+  await b.call('water', 'PUT', { date: day, ml: 250 }, 401, account)
+  await b.call('logout', 'POST', {}, 401, account)
+  assert.deepEqual((await b.call('day?date=' + day)).entries, [])
+  const { entry } = await a.call('entries', 'POST', body, 200, account)
+  const path = 'entries/' + entry.id
+  const changed = await a.call(path, 'PUT', { ...entry, done: true, previous: entry })
+  await a.call(path, 'DELETE', { previous: entry }, 409, account)
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [changed.entry])
+  await a.call(path, 'DELETE', { previous: changed.entry }, 200, account)
+  await a.call(path, 'DELETE', { previous: changed.entry }, 404, account)
+})
 
 test('owner can register once, guest registration requires an unused invite', async (t) => {
   const { db, env, client } = fixture(t)

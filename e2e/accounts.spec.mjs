@@ -317,3 +317,257 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(phone).getByRole('button', { name: 'Сохранить пароль' }).click()
   await expect(phone.getByText('Пароль обновлён')).toBeVisible()
 })
+
+// Use the same local owner as the account tests. Each phone gets an empty diary.
+async function newPhone(page, browser, username) {
+  const owner = await browser.newContext()
+  const admin = await owner.newPage()
+  await admin.goto('/')
+  await login(admin, 'anya', password)
+  await openAccess(admin)
+  await dialog(admin).getByRole('button', { name: 'Создать приглашение' }).click()
+  const code = (await dialog(admin).locator('code').textContent()).trim()
+  await owner.close()
+  await register(page, { username, name: username, code })
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await expect(page.locator('.tasks')).toBeVisible()
+}
+const waiting = (page) => page.locator('.outbox summary')
+const stored = (page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('gymd-outbox-')))
+async function tick(page, n) {
+  await dialog(page)
+    .getByLabel('Вес, кг · подход ' + n)
+    .fill('55')
+  await dialog(page)
+    .getByLabel('Повторы · подход ' + n)
+    .fill(String(10 - n))
+  await dialog(page)
+    .getByRole('button', { name: 'Выполнить подход ' + n })
+    .click()
+}
+async function newTask(page, text) {
+  await page.getByRole('button', { name: 'Новый пункт' }).click()
+  await dialog(page).getByLabel('Что сделать').fill(text)
+  await add(page).click()
+}
+
+test('a training survives an offline reload and two tabs reconnect without duplicating sets', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await newPhone(page, browser, 'training_offline')
+  await tab(page, 'Зал')
+  const start = async (name) => {
+    await page.getByPlaceholder('Найти или ввести своё').fill(name)
+    await page.getByRole('button', { name: 'Добавить «' + name + '»' }).click()
+  }
+  await start('Жим в подвале')
+  await tick(page, 1)
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await context.setOffline(true)
+  await tick(page, 2)
+  await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
+  await close(page)
+  await start('Тяга в подвале')
+  await tick(page, 1)
+  await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
+  await close(page)
+  await expect(waiting(page)).toContainText('Ждут отправки · 2')
+  await page.reload()
+  await expect(page.locator('.session-line .pending')).toHaveCount(2)
+  await expect(page.locator('.session-line').filter({ hasText: 'Жим в подвале' })).toContainText(
+    '55 × 8',
+  )
+  await page.locator('.session-line').filter({ hasText: 'Жим в подвале' }).click()
+  await tick(page, 3)
+  await expect(dialog(page).getByLabel('Снять отметку · подход 3')).toBeVisible()
+  await close(page)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  expect(await waiting(page).evaluate((el) => el.offsetHeight)).toBe(44)
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(waiting(other)).toContainText('Ждут отправки · 2')
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  await expect(waiting(other)).toHaveCount(0)
+  expect(await stored(page)).toEqual([])
+  await page.reload()
+  await expect(page.locator('.session-line')).toHaveCount(2)
+  await expect(page.locator('.session-line .finished')).toHaveCount(4)
+  await expect(page.locator('.session-line').filter({ hasText: 'Жим в подвале' })).toContainText(
+    '55 × 7',
+  )
+  expect(await page.evaluate(async () => (await caches.keys()).length)).toBe(1)
+  const paths = await page.evaluate(async () =>
+    (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname),
+  )
+  expect(paths.filter((path) => path.startsWith('/api/'))).toEqual([])
+})
+
+test('a conflicting task stays on the phone until the person compares and resolves it', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await newPhone(page, browser, 'conflict_offline')
+  await newTask(page, 'Зарядка')
+  const task = page.getByRole('checkbox', { name: 'Зарядка' })
+  await expect(task).toBeVisible()
+  const computer = await browser.newContext()
+  const second = await computer.newPage()
+  await second.goto('/')
+  await login(second, 'conflict_offline', password)
+  await second.getByRole('button', { name: 'Изменить Зарядка' }).click()
+  await context.setOffline(true)
+  await task.click()
+  await expect(task).toBeChecked()
+  await expect(waiting(page)).toContainText('Ждут отправки · 1')
+  await dialog(second).getByLabel('Что сделать').fill('Разминка')
+  await dialog(second).getByRole('button', { name: 'Сохранить' }).click()
+  await expect(second.getByRole('checkbox', { name: 'Разминка' })).toBeVisible()
+  await computer.close()
+  await context.setOffline(false)
+  await expect(waiting(page)).toContainText('Проверь')
+  await page.reload()
+  await expect(task).toBeChecked()
+  await waiting(page).click()
+  await expect(page.locator('.outbox [role=alert]')).toContainText('409')
+  await page.getByRole('button', { name: 'Сравнить с сервером' }).click()
+  await expect(page.locator('.outbox')).toContainText('Разминка')
+  page.once('dialog', (question) => question.accept())
+  await page.getByRole('button', { name: 'Заменить версию на сервере' }).click()
+  await expect(waiting(page)).toHaveCount(0)
+  await page.reload()
+  await expect(task).toBeChecked()
+})
+
+test('an expired session keeps the queue private, same account resumes, explicit logout clears it', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  await newPhone(page, browser, 'private_offline')
+  await context.setOffline(true)
+  await newTask(page, 'Моё занятие')
+  await expect(waiting(page)).toBeVisible()
+  await context.clearCookies()
+  await context.setOffline(false)
+  await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+  await login(page, 'anya', password)
+  await expect(page.locator('.tasks')).toBeVisible()
+  await expect(page.getByText('Моё занятие')).toHaveCount(0)
+  await expect(waiting(page)).toHaveCount(0)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('.tasks')).toBeVisible()
+  await expect(page.getByText('Моё занятие')).toHaveCount(0)
+  await context.setOffline(false)
+  const logout = async () => {
+    await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+    await dialog(page).getByRole('button', { name: 'Выйти' }).click()
+  }
+  await logout()
+  await login(page, 'private_offline', password)
+  await expect(page.getByRole('checkbox', { name: 'Моё занятие' })).toBeVisible()
+  await expect(waiting(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual([])
+  await context.setOffline(true)
+  await newTask(page, 'Не отправлять')
+  await expect(waiting(page)).toBeVisible()
+  page.once('dialog', async (d) => {
+    expect(d.message()).toContain('Ждут отправки')
+    await d.accept()
+  })
+  await logout()
+  await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+  expect(await stored(page)).toEqual([])
+  await context.setOffline(false)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+})
+
+test('offline diary forms keep input on failure and only send the last saved version', async ({
+  browser,
+  page,
+  context,
+}) => {
+  test.setTimeout(60000)
+  await newPhone(page, browser, 'forms_offline')
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Мои цели' }).click()
+  const goal = dialog(page).locator('[name=goal]')
+  await goal.fill('Три тренировки')
+  await dialog(page).getByRole('button', { name: 'Сохранить цели' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('интернет')
+  await expect(goal).toHaveValue('Три тренировки')
+  await close(page)
+
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('gymd-outbox-')) {
+        Storage.prototype.setItem = save
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+      return save.call(this, key, value)
+    }
+  })
+  await newTask(page, 'Убрать позже')
+  await expect(dialog(page).getByRole('alert')).toContainText('свободное место')
+  await expect(dialog(page).getByLabel('Что сделать')).toHaveValue('Убрать позже')
+  await expect(waiting(page)).toHaveCount(0)
+  await add(page).click()
+  await page.getByRole('button', { name: 'Изменить Убрать позже' }).click()
+  await dialog(page).getByRole('button', { name: 'Удалить запись' }).click()
+  await dialog(page).getByRole('button', { name: 'Подтвердить удаление' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Убрать позже' })).toHaveCount(0)
+  await expect(waiting(page)).toHaveCount(0)
+  for (const [type, label, value] of [
+    ['weight', 'Вес, кг', '70'],
+    ['sleep', 'Часы', '8'],
+  ]) {
+    await page.locator('.measure.' + type).click()
+    await dialog(page).getByLabel(label).fill(value)
+    await add(page).click()
+    await expect(page.locator('.measure.' + type + ' .pending')).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'Добавить стакан воды' }).click()
+  await expect(page.locator('.water-line .pending')).toBeVisible()
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Вручную' }).click()
+  for (const [label, value] of [
+    ['Блюдо', 'Омлет'],
+    ['Белки, г', '12'],
+    ['Жиры, г', '10'],
+    ['Углеводы, г', '2'],
+  ])
+    await dialog(page).getByLabel(label).fill(value)
+  await add(page).click()
+  await page.getByRole('button', { name: 'Изменить Омлет' }).click()
+  await dialog(page).getByLabel('Блюдо').fill('Омлет с сыром')
+  await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await page
+    .getByRole('group', { name: 'Полнота дневника' })
+    .getByRole('button', { name: 'Всё' })
+    .click()
+  await expect(page.locator('.food-mark [role=alert]')).toContainText('интернет')
+  await expect(waiting(page)).toContainText('Ждут отправки · 4')
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  const { entries, water, goals } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  expect(entries).toHaveLength(3)
+  expect(entries.find((e) => e.type === 'meals').name).toBe('Омлет с сыром')
+  expect(entries.find((e) => e.type === 'weight').kg).toBe(70)
+  expect(entries.find((e) => e.type === 'sleep').hours).toBe(8)
+  expect(water[0].ml).toBe(250)
+  expect(goals.goal).toBeFalsy()
+  expect(Object.keys(goals.foodDays ?? {})).toHaveLength(0)
+})

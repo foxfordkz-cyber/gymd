@@ -92,6 +92,7 @@ function Warmup({ kg, bar }) {
 }
 
 export function Lift({
+  pending,
   items,
   date,
   name,
@@ -165,8 +166,12 @@ export function Lift({
   async function send(...call) {
     unanswered.current = call
     try {
-      const { entry } = await api(...call)
+      const { entry, failure } = await api(...call)
       unanswered.current = null
+      if (failure && entry?.pending && navigator.onLine) {
+        remember(entry)
+        throw Error(failure.message + ' Запись ждёт отправки.')
+      }
       return entry
     } catch (e) {
       if (!e.unsure) unanswered.current = null
@@ -258,9 +263,9 @@ export function Lift({
     lock(true)
     guard.current = 'saving'
     try {
-      await api('entries/' + record.id, {}, 'DELETE')
+      const result = await api('entries/' + record.id, { previous: record }, 'DELETE')
       guard.current = null
-      store(record, true)
+      if (!result.entry?.pending) store(record, true)
       close()
     } catch (e) {
       err(e.message)
@@ -445,7 +450,9 @@ export function Lift({
                 ? 'Сохраняю…'
                 : dirty
                   ? 'Есть изменения'
-                  : message || (info.volume > 0 ? 'Поднято ' + num(info.volume) + ' кг' : '')}
+                  : pending.rows.some((r) => r.id === pending.box.resolve(record?.id))
+                    ? 'Ждёт отправки'
+                    : message || (info.volume > 0 ? 'Поднято ' + num(info.volume) + ' кг' : '')}
             </small>
           </div>
         </div>

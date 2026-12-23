@@ -567,6 +567,10 @@ async function route(request, env, url, headers) {
   }
   if (routeKey === 'POST reset') return resetPassword(request, env)
   const session = await currentSession(request, db)
+  // The cookie is shared by tabs. Never replay another account's pending writes.
+  const expected = request.headers.get('X-Gymd-Account')
+  if (expected !== null && session?.user.id !== expected)
+    throw new UserError('Войди в свой аккаунт ещё раз.', 401)
   if (session && routeKey !== 'POST logout') await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
@@ -620,10 +624,24 @@ async function route(request, env, url, headers) {
   const id = /^entries\/([a-f0-9-]{36})$/.exec(path)?.[1]
   if (method === 'PUT' && id) return saveEntry(db, user, request, id)
   if (method === 'DELETE' && id) {
+    const { previous } = await readBody(request)
+    const compare = previous && repeated.includes(previous.type)
+    const original = compare
+      ? [previous.type, dateKey(previous.date), JSON.stringify(entryData(previous))]
+      : []
     const deleted = await db
-      .prepare('DELETE FROM entries WHERE id=? AND owner=? RETURNING id')
-      .bind(id, user.id)
+      .prepare(
+        `DELETE FROM entries WHERE id=? AND owner=?
+        ${compare ? 'AND type=? AND date=? AND data=?' : ''} RETURNING id`,
+      )
+      .bind(id, user.id, ...original)
       .first()
+    if (
+      !deleted &&
+      compare &&
+      (await db.prepare('SELECT id FROM entries WHERE id=? AND owner=?').bind(id, user.id).first())
+    )
+      throw new UserError('Запись изменилась. Проверь её перед удалением.', 409)
     requireValue(deleted, notFound, 404)
     return json({ ok: true })
   }

@@ -1,6 +1,7 @@
 import React from 'react'
 import { ArrowRight, ArrowRightCircle, Check, ListPlus, Pencil, Plus, Repeat } from 'lucide-react'
 import { shift } from './day'
+import { Pending } from './OutboxView'
 
 // A weekly habit without a mark has no id yet. Its pencil opens the habit, not the mark.
 export default function Tasks({ tasks, overdue, date, edit, editHabit, save, open, busy }) {
@@ -37,6 +38,7 @@ export default function Tasks({ tasks, overdue, date, edit, editHabit, save, ope
             <span>{t.done && <Check />}</span>
             {t.name}
           </button>
+          <Pending entry={t} />
           {!t.done && !t.habit && (
             <button
               disabled={busy}

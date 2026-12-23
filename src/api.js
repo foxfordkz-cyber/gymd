@@ -1,25 +1,33 @@
 import { iso, shift } from './day.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
-export async function request(path, body, method = body ? 'POST' : 'GET') {
+export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
+export async function request(path, body, method = body ? 'POST' : 'GET', account, signal) {
   let response
   try {
+    if (!navigator.onLine) throw Error()
     response = await fetch('/api/' + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      signal,
+      headers: {
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(account && { 'X-Gymd-Account': account }),
+      },
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     })
   } catch {
-    const error = new Error('Нет связи с сервером. Проверь интернет и попробуй снова.')
+    const error = new Error('Нет связи. ' + needConnection)
     error.offline = true
     error.unsure = true
     throw error
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
-    if (response.status === 401 && path !== 'login') window.dispatchEvent(new Event('expired'))
+    if (response.status === 401 && account)
+      window.dispatchEvent(new CustomEvent('expired', { detail: account }))
     const error = new Error(data?.error || 'Сервер не ответил. Попробуйте ещё раз.')
+    error.status = response.status
     // The write may have reached the database even though its answer is missing.
     error.unsure = !data || response.status >= 500
     throw error

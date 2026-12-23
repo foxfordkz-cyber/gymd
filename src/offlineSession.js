@@ -1,0 +1,127 @@
+import { useState, useEffect } from 'react'
+import { request } from './api.js'
+import { storageError } from './outbox.js'
+
+// This hint only unlocks the local outbox. Never store a profile, session
+// cookie, history or goals. A server request still needs the matching cookie.
+const accountKey = 'gymd-active'
+const signOutKey = 'gymd-signout'
+export function activeAccount() {
+  try {
+    return localStorage.getItem(accountKey)
+  } catch {
+    return null
+  }
+}
+
+function activate(id) {
+  if (activeAccount() === id) return
+  try {
+    localStorage.removeItem(accountKey)
+    if (id) localStorage.setItem(accountKey, id)
+  } catch {
+    // Online access can still work with storage disabled.
+  }
+}
+
+function offlineProfile() {
+  const id = activeAccount()
+  if (id)
+    return { me: { user: { id, name: 'Профиль', username: 'без сети' }, local: true }, api: request }
+}
+
+// Offline sign-out locks this device immediately. Clear the HttpOnly cookie
+// before asking /me again. A later login must never be signed out by mistake.
+export async function finishSignOut() {
+  let id
+  try {
+    id = localStorage.getItem(signOutKey)
+  } catch {
+    return
+  }
+  if (!id) return
+  try {
+    await request('logout', {}, 'POST', id)
+  } catch (e) {
+    if (e.status !== 401) throw e
+  }
+  if (localStorage.getItem(signOutKey) === id) localStorage.removeItem(signOutKey)
+}
+
+export async function signOut(id, count) {
+  if (
+    count &&
+    !window.confirm('Ждут отправки: ' + count + '. При выходе они удалятся с телефона. Выйти?')
+  )
+    return false
+  try {
+    await request('logout', {}, 'POST', id, AbortSignal.timeout(12000))
+  } catch (e) {
+    if (e.offline) {
+      try {
+        localStorage.setItem(signOutKey, id)
+      } catch {
+        throw Error(storageError)
+      }
+    } else if (e.status !== 401) {
+      throw e
+    }
+  }
+  if (activeAccount() === id) activate(null)
+  return true
+}
+
+export function useSession() {
+  const [session, set] = useState(undefined),
+    [warning, warn] = useState(''),
+    [offline, lost] = useState('')
+  function enter(next) {
+    if (!next?.me.demo) activate(next?.me.user.id ?? null)
+    set(next)
+  }
+  function connect() {
+    lost('')
+    finishSignOut()
+      .then(() => request('me'))
+      .then((me) => enter(me.user ? { me, api: request } : null))
+      .catch((e) => {
+        if (e.offline) {
+          const local = offlineProfile()
+          return local ? set(local) : lost(e.message)
+        }
+        warn(e.message)
+        set(null)
+      })
+  }
+  useEffect(() => {
+    if (session === undefined) return connect()
+    if (!session) {
+      const finish = () => finishSignOut().catch(() => {})
+      window.addEventListener('online', finish)
+      return () => window.removeEventListener('online', finish)
+    }
+    if (session.me.demo) return
+    const id = session.me.user.id
+    const expired = (event) => {
+      if (event.detail !== id) return
+      if (activeAccount() === id) activate(null)
+      set(null)
+      warn('Сессия истекла. Войди в тот же аккаунт для отправки записей.')
+    }
+    const changed = (e) => {
+      if ((!e.key || e.key === accountKey) && activeAccount() !== id) set(null)
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener('expired', expired)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('expired', expired)
+    }
+  }, [session])
+
+  function exit() {
+    set(null)
+    warn('')
+  }
+  return { session, enter, exit, warning, offline, connect }
+}

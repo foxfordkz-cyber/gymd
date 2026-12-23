@@ -2,6 +2,7 @@ import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
 import { macros, money, num, total } from './day'
 import { young } from './norms'
+import { Pending } from './OutboxView'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
@@ -76,6 +77,7 @@ export function Meals({ entries, own, edit }) {
         <div key={e.id} className="record">
           <div>
             <b>{e.name}</b>
+            <Pending entry={e} />
             <small>
               {[
                 e.meal,

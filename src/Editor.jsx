@@ -381,6 +381,7 @@ export default function Editor({
   configured = false,
   connect,
   photoFirst = false,
+  online = true,
   photoFile = null,
   // Opens the tape measurements at once.
   tape = false,
@@ -481,7 +482,8 @@ export default function Editor({
                 </button>
               ))}
             </div>
-            {mode === 'photo' && (
+            {mode === 'photo' && !online && <p className="tip">Для оценки по фото нужен интернет.</p>}
+            {mode === 'photo' && online && (
               <MealEstimate
                 api={api}
                 draft={draft}
