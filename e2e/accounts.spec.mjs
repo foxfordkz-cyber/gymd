@@ -462,6 +462,7 @@ test('seconds stay seconds in the offline queue and on the server', async ({
     .last()
     .click()
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
   await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
   await close(page)
   await waiting(page).click()
