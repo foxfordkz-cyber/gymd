@@ -56,6 +56,14 @@ Send `{decision:{end,kcal,accept}}` as a separate goals patch. The server recalc
 
 Reads accept an optional `owner` query parameter. Session writes always target the signed-in account. `types` lists the visible shareable categories. The member's own entries also include private tasks. Weight and sleep are single daily values, so posting a second reading updates the existing one. Moving an existing reading onto an occupied day via PUT returns 409.
 
+### Offline replay
+
+Session requests can send `X-Gymd-Account` with the expected signed-in user ID. A missing session or a different account returns 401 before the operation, including on `me` and `logout`. This precondition cannot select an account or replace the session cookie. It protects a waiting write when another tab changes the cookie.
+
+Replay a meal, task or workout creation with the original `clientId` and identical body. After a lost response, recover the entry this way before applying a later edit. Use its ID and `previous` for PUT. DELETE now also accepts `{previous}` for these three types. A changed date or content gives 409. A missing entry gives 404, so a repeated deletion needs no further action. Omitting `previous` keeps the original deletion behavior.
+
+Weight and sleep use the existing daily upsert. Water uses an absolute daily total. These writes do not have version checks. After an offline launch without history the client reads the water total before adding the queued glasses, then retries with that same total. The original calendar date travels with every write. A 400 or 409 pauses replay for review. Goals, including `decision` and `foodDay`, never enter the queue.
+
 | Type | Fields |
 | --- | --- |
 | meals | `name, kcal, protein, fat, carbs, grams?, meal?, price?`. Nutrition values are totals for the actual serving, macros in grams. `price` is what the serving cost in tenge. Other members never receive it, even with access to meals |

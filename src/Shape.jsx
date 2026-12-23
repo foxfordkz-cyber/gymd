@@ -5,6 +5,7 @@ import Chart, { short } from './Chart'
 import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
 import { young } from './norms'
+import { Pending } from './OutboxView'
 
 export const GLASS = 250
 export const waterGoal = (goals) => goals.water || 2000
@@ -63,6 +64,7 @@ function Weight({ rows, date, own, goal, edit }) {
             <div>
               <small>{fmt(now.date)}</small>
               <strong>{num(now.value)} кг</strong>
+              <Pending entry={rows.find((e) => e.date === now.date)} />
             </div>
             <div>
               {index > 0 && (
@@ -128,6 +130,7 @@ function Tape({ rows, own, edit }) {
           <li key={key}>
             <span>
               {name}
+              <Pending entry={last} />
               <small>{short(last.date)}</small>
             </span>
             {first !== last && (
@@ -171,7 +174,7 @@ function Shaker({ share }) {
   )
 }
 
-function Water({ ml, goal, own, drink }) {
+function Water({ entry, ml, goal, own, drink }) {
   return (
     <section className="card water">
       <div className="card-head">
@@ -181,6 +184,7 @@ function Water({ ml, goal, own, drink }) {
         <Shaker share={ml / goal} />
         <div>
           <strong>{litres(ml)} л</strong>
+          <Pending entry={entry} />
           <small>
             {ml >= goal
               ? `Цель ${litres(goal)} л выполнена`
@@ -240,6 +244,7 @@ function Sleep({ rows, date, own, goal, edit }) {
             <div>
               <small>{fmt(now.date)}</small>
               <strong>{now.value == null ? 'Нет записи' : hours(now.value)}</strong>
+              <Pending entry={rows.find((e) => e.date === now.date)} />
             </div>
             <div>
               <small>в среднем</small>
@@ -331,6 +336,7 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
       <div className="col">
         {types.includes('meals') && (
           <Water
+            entry={items.find((e) => e.type === 'water' && e.date === date)}
             ml={items.find((e) => e.type === 'water' && e.date === date)?.ml ?? 0}
             goal={waterGoal(own ? goals : {})}
             own={own}
@@ -354,12 +360,13 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
   )
 }
 
-export const WaterLine = ({ ml, goal, own, drink, open }) => (
+export const WaterLine = ({ entry, ml, goal, own, drink, open }) => (
   <section className="card eaten water-line">
     <button className="eaten-open" onClick={open}>
       <span>
         <Droplet />
         Вода
+        <Pending entry={entry} />
       </span>
       <strong>
         {litres(ml)}

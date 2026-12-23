@@ -4,6 +4,7 @@ import Body from './Body'
 import Figure from './Figure'
 import { display, label } from './Lift'
 import Thumb from './Thumb'
+import { Pending } from './OutboxView'
 import { byId, catalog, findExercise, groupOf, groups, programs } from './catalog'
 import { fmt, num } from './day'
 import { joinNames, plural, recovery, trainedGroups } from './gym'
@@ -93,6 +94,7 @@ export function Session({
             <Thumb item={findExercise(e.name)} name={e.name} />
             <span>
               <b>{e.name}</b>
+              <Pending entry={e} />
               <small>
                 {[...text, e.minutes && num(e.minutes) + ' мин', e.note].filter(Boolean).join(' · ')}
               </small>

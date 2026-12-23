@@ -58,7 +58,11 @@ Calories calculated with the approximate 4/9/4 factors can differ from food labe
 
 On Android, open the profile menu and choose **Установить на телефон**. On an iPhone, open the site in Safari, tap Share and choose **На экран „Домой“**. The installed app has its own sign-in.
 
-A service worker stores the app's own files, so the app opens without a network and says that it is offline. It never stores diary data. New entries need a connection. If the network drops while a set is being saved, tick it again: the retry neither fails nor adds a second record.
+A service worker stores only the app's own files. It never stores diary data. Open Gymd and sign in online first. With browser storage and Web Locks available, you can log sets, exercises, weight, water, sleep, meals and task ticks offline. A clock marks each waiting entry. Tap **Ждут отправки** to review the queue.
+
+The page keeps the active account ID and a separate queue per account in local storage. Pending writes can include the previous version needed to detect conflicts. Anyone with access to the unlocked browser profile may be able to read them. After an offline reload only pending entries are available. Clearing site data can lose them. The demo stays in memory.
+
+Gymd sends entries in order on reconnect, reopening or signing back into the same account. Edits to a waiting workout keep its place. A rejected entry pauses the queue until you correct, retry or discard it. Confirmed entries leave the queue. Signing out warns before deleting that account's queue. Offline sign-out takes effect locally first and closes the server session when the app next connects. Photos, the assistant, sharing, account settings, goals, weekly decisions and food-day marks require a connection.
 
 ## Development
 

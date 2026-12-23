@@ -32,6 +32,11 @@ async function openBench(page) {
   await expect(dialog(page).getByRole('heading', { name: 'Жим лёжа' })).toBeVisible()
 }
 
+test('leaving the demo shows the first page again', async ({ page }) => {
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await expect(page.getByRole('button', { name: 'Попробовать демо без входа' })).toBeVisible()
+})
+
 test('repeat the last workout, log a set with one tap, move to the next exercise', async ({ page }) => {
   await tab(page, 'Зал')
   await expect(page.getByText('Как в прошлый раз')).toBeVisible()
