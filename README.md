@@ -59,7 +59,7 @@ Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute 
 2. Run `npx wrangler d1 create gymd-diary` and put the returned database ID in your local configuration. Keep the binding name `DB`.
 3. Run `npx wrangler d1 execute gymd-diary --remote --file=schema.sql` and `npm run deploy`.
 4. Generate a fresh owner code. Store **only the digest** in the Worker secret `OWNER_INVITE_HASH`. Register over HTTPS using the code and remove the bootstrap secret after registration.
-5. Invite new members from **Участники и доступ**. Optionally add `ANTHROPIC_API_KEY` as a Worker secret and configure provider billing limits. Without it, manual entry, line-based plans and local summaries remain available.
+5. Invite new members from **Участники и доступ**. To enable photo estimates and the assistant, store a long random value in the Worker secret `KEY_ENCRYPTION_SECRET`, then paste an Anthropic API key in the app under **Подключить Claude**. Set a spending limit at the provider. Without it, manual entry, line-based plans and local summaries remain available.
 
 ## Contributing
 

@@ -45,6 +45,7 @@ function MealEstimate({
   api,
   date,
   configured,
+  connect,
   setError,
   busy,
   setBusy,
@@ -129,9 +130,16 @@ function MealEstimate({
             Оценка по фото выключена
           </strong>
           <p>
-            Администратор ещё не подключил Claude. Фото никуда не отправляется. БЖУ можно указать с
-            упаковки, калории посчитаются автоматически.
+            {connect
+              ? 'Добавь ключ Claude, чтобы оценивать еду по фото. '
+              : 'Администратор ещё не подключил Claude. '}
+            Фото никуда не отправляется. БЖУ можно указать с упаковки, калории посчитаются автоматически.
           </p>
+          {connect && (
+            <button type="button" className="secondary" onClick={connect}>
+              Подключить Claude
+            </button>
+          )}
           <button type="button" className="primary" onClick={manual}>
             Ввести вручную
           </button>
@@ -338,6 +346,7 @@ export default function Editor({
   onCancel,
   api,
   configured = false,
+  connect,
   photoFirst = false,
   photoFile = null,
 }) {
@@ -436,6 +445,7 @@ export default function Editor({
                 change={change}
                 date={date}
                 configured={configured}
+                connect={connect}
                 busy={busy}
                 setBusy={setBusy}
                 setError={setError}

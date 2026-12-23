@@ -38,6 +38,7 @@ import { Lift, LiftPicker, WorkoutList } from './Lift'
 import Trends from './Trends'
 import { sameExercise } from './lifting'
 import Install from './Install'
+import ClaudeKey from './ClaudeKey'
 import './mobile.css'
 
 function Logo() {
@@ -48,8 +49,13 @@ function Logo() {
     </div>
   )
 }
+// A link like /#invite=code opens registration with the code filled in.
+// Browsers do not send the part after # to any server.
+const invited = /^#invite=([\w-]{16,256})$/.exec(location.hash)?.[1]
+if (invited) history.replaceState(null, '', location.pathname + location.search)
+
 function Auth({ enter, warning }) {
-  const [mode, setMode] = useState('login'),
+  const [mode, setMode] = useState(invited ? 'register' : 'login'),
     [error, err] = useState(warning),
     [notice, tell] = useState(''),
     [busy, set] = useState(false)
@@ -119,6 +125,7 @@ function Auth({ enter, warning }) {
                 {reset ? 'Код для сброса' : 'Код приглашения'}
                 <input
                   name={reset ? 'code' : 'invite'}
+                  defaultValue={register ? invited : undefined}
                   required
                   autoComplete="off"
                   maxLength="256"
@@ -401,7 +408,8 @@ function Dashboard({ session, exit }) {
     { user } = me
   const [date, pick] = useState(iso()),
     [owner, view] = useState(user.id),
-    [goals, setGoals] = useState(me.goals || {})
+    [goals, setGoals] = useState(me.goals || {}),
+    [claude, setClaude] = useState(me.aiConfigured)
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
     [modal, show] = useState(null)
@@ -432,6 +440,7 @@ function Dashboard({ session, exit }) {
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
+  const connect = user.admin && !claude ? () => open('claude') : null
   const reload = () => refresh((x) => x + 1)
   // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
   const store = (entry, gone) => {
@@ -586,6 +595,7 @@ function Dashboard({ session, exit }) {
     stats: 'Динамика',
     account: user.name,
     password: 'Сменить пароль',
+    claude: 'Ключ Claude',
     edit: names[modal?.type],
   }
   const dayTitle =
@@ -739,7 +749,7 @@ function Dashboard({ session, exit }) {
                 />
                 <button
                   className="shot"
-                  onClick={() => (me.aiConfigured ? camera.current?.click() : edit('meals', null, true))}
+                  onClick={() => (claude ? camera.current?.click() : edit('meals', null, true))}
                 >
                   <Camera />
                   Фото еды
@@ -868,6 +878,12 @@ function Dashboard({ session, exit }) {
                     <Users />
                     Участники и доступ
                   </button>
+                  {user.admin && (
+                    <button className="secondary" onClick={() => open('claude')}>
+                      <Sparkles />
+                      {claude ? 'Ключ Claude' : 'Подключить Claude'}
+                    </button>
+                  )}
                   <button className="secondary" onClick={() => open('password')}>
                     <KeyRound />
                     Сменить пароль
@@ -890,6 +906,7 @@ function Dashboard({ session, exit }) {
               }}
             />
           )}
+          {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
           {modal.kind === 'access' && (
             <Privacy
               api={api}
@@ -927,7 +944,8 @@ function Dashboard({ session, exit }) {
             <Assistant
               api={api}
               date={date}
-              configured={me.aiConfigured}
+              configured={claude}
+              connect={connect}
               plan={modal.kind === 'plan'}
               onAdded={reload}
               close={close}
@@ -939,7 +957,8 @@ function Dashboard({ session, exit }) {
                 {...modal}
                 date={date}
                 api={api}
-                configured={me.aiConfigured}
+                configured={claude}
+                connect={connect}
                 recent={items
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}

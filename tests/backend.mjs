@@ -18,9 +18,10 @@ if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEq
 const stubs = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === './ai.js') {
-      const stub = `export async function handleAI(request,env,user){
-        return Response.json({id:user.id,body:await request.json()});
-      }`
+      const stub = `export async function handleAI(request,env,user,apiKey){
+        return Response.json({id:user.id,body:await request.json(),key:(await apiKey())??undefined});
+      }
+      export const checkKey = (key) => globalThis.checkKey(key)`
       return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
     }
     return next(specifier, context)
@@ -189,6 +190,74 @@ test('two concurrent sign-ups never consume one invite twice', async (t) => {
   assert.equal(rejected[0].headers.get('Set-Cookie'), null)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 2)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM invites').get().n, 0)
+})
+
+test('the owner saves a Claude key on the site: encrypted, never sent back, only for the owner', async (t) => {
+  const { db, env, client } = fixture(t)
+  env.KEY_ENCRYPTION_SECRET = 'a random secret of the worker'
+  const checked = []
+  globalThis.checkKey = async (key) => {
+    checked.push(key)
+    return null
+  }
+  t.after(() => delete globalThis.checkKey)
+  const key = 'sk-ant-api03-synthetic_key-for-the-offline-test-WXYZ'
+  const owner = client(),
+    guest = client()
+  await owner.join('owner', seed)
+  await guest.join('guest', await owner.invite())
+  assert.deepEqual(await owner.call('ai-key'), { configured: false, source: null })
+  assert.equal((await owner.call('me')).aiConfigured, false)
+
+  // Nobody else can read, replace or remove it.
+  for (const method of ['GET', 'PUT', 'DELETE'])
+    await guest.call('ai-key', method, method === 'GET' ? undefined : { key }, 403)
+  await client().call('ai-key', 'PUT', { key }, 401)
+
+  // Wrong kinds of credential are refused before any request to Anthropic.
+  const wrong = [
+    '',
+    'hello',
+    'sk-ant-short',
+    key.replace('api03', 'oat01'),
+    key.replace('api03', 'admin01'),
+  ]
+  for (const value of [...wrong, key + ' x', key + '\u0000'])
+    await owner.call('ai-key', 'PUT', { key: value }, 400)
+  assert.deepEqual(checked, [])
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM settings').get().n, 0)
+
+  const saved = await owner.call('ai-key', 'PUT', { key: `  ${key}\n` })
+  assert.deepEqual(saved, { configured: true, source: 'site', hint: 'WXYZ', warning: null })
+  assert.deepEqual(checked, [key])
+  const stored = db.prepare('SELECT value FROM settings').get().value
+  assert.doesNotMatch(stored + Buffer.from(stored, 'base64').toString('latin1'), /sk-ant|WXYZ/)
+  assert.equal((await owner.call('me')).aiConfigured, true)
+
+  // Every member's request uses it, and it wins over the Worker secret.
+  env.ANTHROPIC_API_KEY = 'sk-ant-api03-from-cloudflare-0000'
+  assert.equal((await guest.call('ai', 'POST', { mode: 'coach' })).key, key)
+  assert.equal((await guest.call('me')).aiConfigured, true)
+  assert.doesNotMatch(JSON.stringify([await owner.call('ai-key'), await guest.call('me')]), /sk-ant/)
+
+  // A refused key leaves the working one in place.
+  const { UserError } = await import('../server/shared.js')
+  globalThis.checkKey = async () => {
+    throw new UserError('Anthropic не принял ключ.')
+  }
+  await owner.call('ai-key', 'PUT', { key: key + 'new' }, 400)
+  assert.equal((await owner.call('ai-key')).hint, 'WXYZ')
+
+  // With another Worker secret the stored text is useless, and the app keeps working.
+  env.KEY_ENCRYPTION_SECRET = 'replaced'
+  assert.equal((await guest.call('ai', 'POST', {})).key, env.ANTHROPIC_API_KEY)
+  env.KEY_ENCRYPTION_SECRET = 'a random secret of the worker'
+
+  assert.equal((await owner.call('ai-key', 'DELETE', {})).source, 'cloudflare')
+  delete env.ANTHROPIC_API_KEY
+  assert.deepEqual(await owner.call('ai-key'), { configured: false, source: null })
+  delete env.KEY_ENCRYPTION_SECRET
+  await owner.call('ai-key', 'PUT', { key }, 503)
 })
 
 test('no bootstrap credential means no first user', async (t) => {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ownerCode, password } from './settings.mjs'
+import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
@@ -27,6 +27,48 @@ async function openAccess(page) {
   await dialog(page).getByRole('button', { name: 'Участники и доступ' }).click()
 }
 
+// Runs first: it needs the empty database to create the owner.
+test('the owner opens the link with the code, pastes a Claude key, everybody can use it', async ({
+  browser,
+}) => {
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/#invite=' + ownerCode)
+  await expect(page.getByLabel('Код приглашения')).toHaveValue(ownerCode)
+  expect(new URL(page.url()).hash).toBe('')
+  await page.locator('[name=name]').fill('Аня')
+  await page.locator('[name=username]').fill('anya')
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Создать дневник' }).click()
+
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Подключить Claude' }).click()
+  const field = dialog(page).getByLabel('Ключ API')
+  const save = dialog(page).getByRole('button', { name: 'Проверить и сохранить' })
+  await field.fill('sk-ant-api03-a-key-that-anthropic-does-not-know')
+  await save.click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Anthropic не принял ключ')
+  await field.fill(claudeKey)
+  await save.click()
+  await expect(dialog(page).getByRole('status')).toContainText('Claude подключён')
+  await expect(dialog(page).getByText('Подключён ключ …GOOD')).toBeVisible()
+  await expect(dialog(page).getByLabel('Новый ключ API')).toHaveValue('')
+  await close(page)
+
+  // No reload needed, and a reload keeps it.
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+    await expect(dialog(page).getByRole('button', { name: 'Ключ Claude' })).toBeVisible()
+    await close(page)
+  }
+  const answer = await page.evaluate(async () => {
+    const body = JSON.stringify({ mode: 'coach', date: '2026-12-23', text: 'Привет' })
+    const headers = { 'Content-Type': 'application/json' }
+    return (await fetch('/api/ai', { method: 'POST', headers, body })).json()
+  })
+  expect(answer).toEqual({ mode: 'claude', answer: 'Ответ от проверочного сервера.' })
+})
+
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
   browser,
 }) => {
@@ -34,8 +76,9 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   const owner = await (await browser.newContext()).newPage()
   const guest = await (await browser.newContext()).newPage()
 
-  // The owner signs up with the bootstrap code and invites a second person.
-  await register(owner, { name: 'Аня', username: 'anya', code: ownerCode })
+  // The owner from the first test invites a second person.
+  await owner.goto('/')
+  await login(owner, 'anya', password)
   await openAccess(owner)
   await dialog(owner).getByRole('button', { name: 'Создать приглашение' }).click()
   const invite = (await dialog(owner).locator('code').textContent()).trim()

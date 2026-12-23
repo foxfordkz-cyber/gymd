@@ -85,9 +85,9 @@ function workoutHistory({ date, data }) {
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
   // Position is significant. Never expose unperformed targets as actual loads,
   // even when the entry also has a legacy top-level weight or repetition count.
-  const performed = setsData.slice(0, 20).map((set) =>
-    set?.done === true ? { kg: set.kg, reps: set.reps } : null,
-  )
+  const performed = setsData
+    .slice(0, 20)
+    .map((set) => (set?.done === true ? { kg: set.kg, reps: set.reps } : null))
   const completed = performed.filter(Boolean).length
   return {
     date,
@@ -137,7 +137,12 @@ async function diary(db, owner, date) {
     return { date, name: name.slice(0, 80), done }
   })
   return {
-    start, date, goals: JSON.parse(users.results[0].goals), days: daily.results, workouts, tasks,
+    start,
+    date,
+    goals: JSON.parse(users.results[0].goals),
+    days: daily.results,
+    workouts,
+    tasks,
     workoutHistoryTruncated: exercises.results.length > WORKOUT_HISTORY,
   }
 }
@@ -277,8 +282,40 @@ function validated(mode, value) {
   }
 }
 
+const connect = (apiKey) => new Anthropic({ apiKey, maxRetries: 0, timeout: 30000, logLevel: 'off' })
+
+// An empty balance has no error code of its own: it is a 400 with this text.
+const outOfMoney = (e) =>
+  e.status === 402 ||
+  e instanceof Anthropic.EnforcedSpendLimitReachedError ||
+  (e instanceof Anthropic.BadRequestError && /credit balance|spend limit|usage limits/i.test(e.message))
+
+// One tiny request. It proves that the key, the model and the balance all work.
+// Returns a warning for a good key that cannot pay yet, throws if the key must not be saved.
+export async function checkKey(apiKey) {
+  try {
+    await connect(apiKey).messages.create({
+      model: MODEL,
+      max_tokens: 16,
+      messages: [{ role: 'user', content: 'ok' }],
+      output_config: { effort: 'low' },
+    })
+    return null
+  } catch (e) {
+    if (outOfMoney(e))
+      return 'Ключ верный, но на счёте Anthropic нет денег или исчерпан лимит. Пополни счёт, и всё заработает.'
+    if (e instanceof Anthropic.AuthenticationError)
+      throw new UserError('Anthropic не принял ключ. Скопируй его целиком или создай новый.')
+    if (e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError)
+      throw new UserError(
+        'Ключ верный, но ему закрыт доступ к модели. Проверь настройки ключа в Anthropic.',
+      )
+    throw new UserError('Не удалось проверить ключ, он не сохранён. Попробуй ещё раз через минуту.', 503)
+  }
+}
+
 async function respond(mode, content, apiKey) {
-  const client = new Anthropic({ apiKey, maxRetries: 0, timeout: 30000, logLevel: 'off' })
+  const client = connect(apiKey)
   let response
   try {
     response = await client.messages.create({
@@ -293,6 +330,11 @@ async function respond(mode, content, apiKey) {
       output_config: { effort: 'low', format: { type: 'json_schema', schema: schema[mode] } },
     })
   } catch (e) {
+    if (outOfMoney(e))
+      throw new UserError(
+        'На счёте Anthropic нет денег или исчерпан лимит. Его пополняет администратор.',
+        503,
+      )
     if (e instanceof Anthropic.RateLimitError)
       throw new UserError('Claude занят. Попробуйте позже.', 429)
     if (e instanceof Anthropic.AuthenticationError)
@@ -321,7 +363,7 @@ async function respond(mode, content, apiKey) {
   }
 }
 
-export async function handleAI(request, env, user) {
+export async function handleAI(request, env, user, apiKey) {
   try {
     requireValue(user?.id, 'Войдите в аккаунт.', 401)
     const body = await readBody(request, 1_400_000)
@@ -330,7 +372,7 @@ export async function handleAI(request, env, user) {
     const date = dateKey(body.date)
     const input = text(body.text, mode === 'plan' ? 2000 : 600, mode === 'plan')
     requireValue(!body.image || mode === 'meal', 'Фото доступно только для еды.')
-    const key = env.ANTHROPIC_API_KEY?.trim()
+    const key = await apiKey()
     const payload = { date, text: input }
     const content = []
     if (mode === 'meal') {

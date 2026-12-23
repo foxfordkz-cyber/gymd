@@ -1,4 +1,5 @@
 import { handleAI } from './ai.js'
+import { claudeKey, handleKey } from './key.js'
 import {
   DAY,
   TYPES,
@@ -110,8 +111,8 @@ async function throttle(db, identities, intervalMS) {
   )
 }
 
-function accountResponse(env, user, accountGoals, headers) {
-  return json({ user, goals: accountGoals, aiConfigured: Boolean(env.ANTHROPIC_API_KEY) }, 200, headers)
+async function accountResponse(env, user, accountGoals, headers) {
+  return json({ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)) }, 200, headers)
 }
 
 async function auth(request, env, register) {
@@ -547,7 +548,13 @@ async function route(request, env, url, headers) {
     case 'POST plan':
       return applyPlan(db, user, request)
     case 'POST ai':
-      return handleAI(request, env, user)
+      return handleAI(request, env, user, () => claudeKey(env))
+    case 'GET ai-key':
+    case 'PUT ai-key':
+    case 'DELETE ai-key':
+      requireValue(user.admin, denied, 403)
+      if (method === 'PUT') await throttle(db, [[`ai-key:${user.id}`, 12]], 15 * 60000)
+      return handleKey(request, env)
     case 'GET people':
       return people(db, user)
     case 'POST resets':

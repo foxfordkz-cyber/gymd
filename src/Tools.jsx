@@ -168,24 +168,27 @@ export function Password({ save }) {
   )
 }
 
-function OneTimeCode({ code, note }) {
-  const [copied, mark] = useState(false)
+function OneTimeCode({ code, note, link }) {
+  const [copied, mark] = useState('')
+  const copy = (kind, value) => () =>
+    navigator.clipboard.writeText(value).then(
+      () => mark(kind),
+      () => mark(''),
+    )
   return (
     <div className="tip stack">
       <p>{note}</p>
       <code>{code}</code>
-      <button
-        className="secondary"
-        onClick={() =>
-          navigator.clipboard.writeText(code).then(
-            () => mark(true),
-            () => mark(false),
-          )
-        }
-      >
+      <button className="secondary" onClick={copy('code', code)}>
         <Copy />
-        {copied ? 'Код скопирован' : 'Копировать код'}
+        {copied === 'code' ? 'Код скопирован' : 'Копировать код'}
       </button>
+      {link && (
+        <button className="secondary" onClick={copy('link', link)}>
+          <Copy />
+          {copied === 'link' ? 'Ссылка скопирована' : 'Копировать ссылку с кодом'}
+        </button>
+      )}
     </div>
   )
 }
@@ -256,7 +259,8 @@ export function Privacy({ api, me, directory, reload }) {
             <OneTimeCode
               key={invite.invite}
               code={invite.invite}
-              note="Передай код лично. Он действует одни сутки для одной регистрации."
+              link={`${location.origin}/#invite=${invite.invite}`}
+              note="Передай код или ссылку лично. Они действуют одни сутки для одной регистрации."
             />
           )}
           {people.length > 1 ? (
@@ -379,7 +383,7 @@ export function Privacy({ api, me, directory, reload }) {
   )
 }
 
-export function Assistant({ date, api, configured, plan, onAdded, close }) {
+export function Assistant({ date, api, configured, connect, plan, onAdded, close }) {
   const [mode, setMode] = useState(plan ? 'plan' : 'coach'),
     [text, input] = useState(''),
     [answer, result] = useState(''),
@@ -472,6 +476,12 @@ export function Assistant({ date, api, configured, plan, onAdded, close }) {
               ? 'Локальный режим. Напиши по одному пункту на строку, до 14 строк. Даты можно поменять.'
               : 'Claude не подключён. Доступна сводка по дневнику без отправки в ИИ.'}
         </p>
+        {connect && (
+          <button type="button" className="secondary" onClick={connect}>
+            <KeyRound />
+            Подключить Claude
+          </button>
+        )}
         <button className="primary" disabled={busy}>
           {busy
             ? 'Обрабатываю…'
