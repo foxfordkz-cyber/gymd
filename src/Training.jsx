@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Activity, ArrowRight, Check, ChevronRight, Flag, Plus, X } from 'lucide-react'
+import { Activity, ArrowRight, Check, ChevronRight, CircleHelp, Flag, Plus, X } from 'lucide-react'
 import Body from './Body'
 import Figure from './Figure'
 import { display, label } from './Lift'
@@ -11,6 +11,7 @@ import { joinNames, plural, recovery, trainedGroups } from './gym'
 import { PartLine, PartThumb } from './Part'
 import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
 import { amount } from './schedule'
+import './poses.css'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
 
@@ -321,10 +322,49 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
     ...known,
     ...catalog.map((x) => x.name).filter((n) => !known.some((k) => sameExercise(k, n))),
   ].filter((n) => text || !skip.some((x) => sameExercise(x, n)))
-  const shown = names.filter((n) => {
-    if (text) return plain(n).includes(plain(text))
-    return !group || findExercise(n)?.main.some((m) => groupOf(m) === group)
-  })
+  // "жим" finds the presses first and the push-ups after them.
+  const place = (n) => (' ' + plain(n)).indexOf(' ' + plain(text)) < 0
+  const shown = text
+    ? names.filter((n) => plain(n).includes(plain(text))).sort((a, b) => place(a) - place(b))
+    : names.filter((n) => !group || findExercise(n)?.main.some((m) => groupOf(m) === group))
+  // Without a search every group has its own row, an exercise stands in the row of its first muscle.
+  const own = shown.filter((n) => known.includes(n))
+  const rest = shown.filter((n) => !known.includes(n))
+  const rows = [
+    ['Из дневника', own],
+    ...Object.entries(groups).map(([id, [title]]) => [
+      title,
+      rest.filter((n) => groupOf(findExercise(n)?.main[0]) === id),
+    ]),
+  ].filter(([, list]) => list.length)
+  const tile = (name) => {
+    const item = findExercise(name)
+    const prior = targets(items, date, name, 1)[0].prior
+    return (
+      <div key={name} className="pose">
+        <button className="pose-go" onClick={() => start(name)}>
+          <span className="pose-stage">
+            {item ? <Figure item={item} still /> : <i aria-hidden="true">{/\p{L}/u.exec(name)?.[0]}</i>}
+          </span>
+          <b>{name}</b>
+          <small>
+            {prior
+              ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior)
+              : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
+          </small>
+        </button>
+        {item && teach && (
+          <button
+            className="pose-help"
+            aria-label={'Техника · ' + name}
+            onClick={() => teach(item, name)}
+          >
+            <CircleHelp />
+          </button>
+        )}
+      </div>
+    )
+  }
   return (
     <section className="library">
       <form
@@ -364,39 +404,22 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
           ))}
         </div>
       )}
-      <div className="card exercise-list">
-        {!shown.length && <p className="empty">Такого упражнения нет в списке. Можно добавить своё.</p>}
-        {shown.map((name) => {
-          const item = findExercise(name)
-          const prior = targets(items, date, name, 1)[0].prior
-          return (
-            <div key={name} className="line">
-              {item && teach ? (
-                <button
-                  className="thumb-key"
-                  aria-label={'Техника · ' + name}
-                  onClick={() => teach(item, name)}
-                >
-                  <Thumb item={item} name={name} />
-                </button>
-              ) : (
-                <Thumb item={item} name={name} />
-              )}
-              <button className="go" onClick={() => start(name)}>
-                <span>
-                  <b>{name}</b>
-                  <small>
-                    {prior
-                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior)
-                      : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
-                  </small>
-                </span>
-                <ChevronRight />
-              </button>
-            </div>
-          )
-        })}
-      </div>
+      {!shown.length && (
+        <p className="card empty">Такого упражнения нет в списке. Можно добавить своё.</p>
+      )}
+      {text || group ? (
+        <div className="poses">{shown.map(tile)}</div>
+      ) : (
+        rows.map(([title, list]) => (
+          <section key={title} className="pose-row" aria-label={title}>
+            <h3>
+              {title}
+              <small>{list.length}</small>
+            </h3>
+            <div>{list.map(tile)}</div>
+          </section>
+        ))
+      )}
     </section>
   )
 }
