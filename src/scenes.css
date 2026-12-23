@@ -134,6 +134,14 @@
 .water .secondary {
   background: var(--card);
 }
+.glass-wall {
+  fill: #fff;
+}
+/* On a white card the glass needs a wall. */
+.fortnight .glass-wall,
+.day-facts .glass-wall {
+  fill: #d5e0ee;
+}
 .poured {
   transform-box: fill-box;
   transform-origin: 50% 100%;
@@ -319,4 +327,108 @@
 }
 .goal-legend .trend {
   border-top: 4px solid var(--blue);
+}
+
+/* Two weeks as fourteen pictures */
+.fortnight {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px 0;
+  margin: 16px -12px 0;
+}
+.fortnight button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 0;
+  border-radius: 12px;
+}
+.fortnight [aria-pressed='true'] {
+  background: var(--soft);
+}
+.fortnight button:disabled {
+  opacity: 1;
+}
+.fortnight small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.fortnight b {
+  font: 700 17px/20px var(--plate);
+}
+.fortnight svg:not(.lucide, .moon),
+.fortnight .filling,
+.night-disc,
+.ring-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.night-disc {
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1b2a5a;
+}
+.night-disc .moon {
+  right: -3px;
+  bottom: -2px;
+  width: 44px;
+  height: 44px;
+}
+.ring-icon {
+  position: relative;
+}
+.ring-icon .lucide {
+  position: absolute;
+  inset: 11px;
+  width: 18px;
+  height: 18px;
+}
+.fortnight .filling > i {
+  width: 16px;
+  height: 16px;
+}
+
+/* A record: the exercise itself and a medal */
+.won {
+  position: relative;
+  flex: none !important;
+}
+.medal {
+  position: absolute;
+  right: -8px;
+  top: -6px;
+  width: 24px;
+  height: 29px;
+}
+
+/* One day under the month */
+.day-table {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.day-table .day-plate {
+  width: 136px;
+  height: 136px;
+  margin: -4px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #f5bd48;
+}
+.day-facts > div {
+  text-align: center;
+}
+.day-facts svg:not(.moon),
+.day-facts .night-disc {
+  position: static;
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 4px;
+}
+.day-facts .night-disc {
+  position: relative;
 }

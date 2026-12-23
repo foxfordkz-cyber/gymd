@@ -19,40 +19,36 @@ export const Waves = ({ part }) => (
   </span>
 )
 
+// `id` keeps the glasses of one page apart.
+export const Glass = ({ full, id, order = 0 }) => (
+  <svg viewBox="0 0 40 48" aria-hidden="true">
+    <path className="glass-wall" d="M4 3h32l-3 38c0 3-2 5-5 5H12c-3 0-5-2-5-5z" />
+    <clipPath id={'glass-' + id}>
+      <path d="M7 10h26l-2.4 30c0 2-1 3-3 3H12.4c-2 0-3-1-3-3z" />
+    </clipPath>
+    <g clipPath={`url(#glass-${id})`}>
+      <rect
+        className="poured"
+        x="4"
+        y="10"
+        width="32"
+        height="34"
+        fill="#4d8fe0"
+        style={{ '--level': limit(full), '--order': order }}
+      />
+    </g>
+    <path d="M10 9l2 26" stroke="#fff" strokeOpacity=".8" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+)
+
 // A glass for every 250 ml of the goal, the last one can be half full.
 export function Glasses({ ml, goal, size = 250 }) {
   const count = Math.min(16, Math.max(1, Math.round(goal / size)))
   return (
     <div className="glasses" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => {
-        const full = limit(ml / size - i)
-        return (
-          <svg key={i} viewBox="0 0 40 48">
-            <path d="M4 3h32l-3 38c0 3-2 5-5 5H12c-3 0-5-2-5-5z" fill="#fff" />
-            <clipPath id={'glass-' + i}>
-              <path d="M7 10h26l-2.4 30c0 2-1 3-3 3H12.4c-2 0-3-1-3-3z" />
-            </clipPath>
-            <g clipPath={`url(#glass-${i})`}>
-              <rect
-                className="poured"
-                x="4"
-                y="10"
-                width="32"
-                height="34"
-                fill="#4d8fe0"
-                style={{ '--level': full, '--order': i }}
-              />
-            </g>
-            <path
-              d="M10 9l2 26"
-              stroke="#fff"
-              strokeOpacity=".8"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-          </svg>
-        )
-      })}
+      {Array.from({ length: count }, (_, i) => (
+        <Glass key={i} id={i} full={ml / size - i} order={i} />
+      ))}
     </div>
   )
 }
@@ -376,6 +372,42 @@ export function NormPlate({ goals }) {
             </g>
           )
         })}
+    </svg>
+  )
+}
+
+// The mark of a record that was beaten.
+export const Medal = () => (
+  <svg className="medal" viewBox="0 0 28 34" aria-hidden="true">
+    <path d="M6 2h7l3 13H9z" fill="#c8202f" />
+    <path d="M22 2h-7l-3 13h7z" fill="#e4434f" />
+    <circle cx="14" cy="22" r="11" fill="#f0ae1e" />
+    <circle cx="14" cy="22" r="7.5" fill="#ffd467" />
+    <path d="M14 17l1.5 3.2 3.5.4-2.6 2.3.7 3.5-3.1-1.8-3.1 1.8.7-3.5-2.6-2.3 3.5-.4z" fill="#c98a10" />
+  </svg>
+)
+
+// One mountain: it grows with the steps of the day and gets its snow and its flag at the goal.
+export function Peak({ part }) {
+  const share = limit(part),
+    y = 42 - share * 30
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      {share > 0 && <circle cx="37" cy="13" r="5" fill="#f7b04a" />}
+      {share > 0 && (
+        <>
+          <path d={`M4 42L24 ${y}L44 42z`} fill="#8ea9d2" />
+          <path d={`M24 ${y}L44 42H28z`} fill="#7490bf" />
+        </>
+      )}
+      {share >= 1 && (
+        <>
+          <path d="M24 12l5.3 8-3-1-2.3 3-2.3-3-3 1z" fill="#fff" />
+          <path d="M24 12V3" stroke="#17181b" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M24 3l8 2.5-8 2.5z" fill="#d9303c" />
+        </>
+      )}
+      <path d="M2 43h44" stroke="#c67f43" strokeWidth="3" strokeLinecap="round" />
     </svg>
   )
 }

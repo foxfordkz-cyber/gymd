@@ -1099,7 +1099,14 @@ function Dashboard({ session, exit }) {
           </>
         )}
         {ready && page === 'progress' && (
-          <Progress key={owner} items={history} date={date} today={iso()} types={types} />
+          <Progress
+            key={owner}
+            items={history}
+            date={date}
+            today={iso()}
+            types={types}
+            goals={own ? goals : {}}
+          />
         )}
         {ready && page === 'calendar' && (
           <Month

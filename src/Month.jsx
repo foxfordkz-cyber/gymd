@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { MacroRings } from './Plate'
-import { litres } from './Shape'
+import { DayPlate, MacroRings } from './Plate'
+import { Dial, Glass, Moon, Peak } from './Scenes'
+import { litres, waterGoal } from './Shape'
+import { stepGoal } from './Steps'
 import { days, fmt, month, num, shift } from './day'
 import {
   capital,
@@ -116,10 +118,27 @@ const listed = (title, names) =>
 function DaySummary({ day, goals, types, today }) {
   const sees = (type) => types.includes(type)
   const facts = [
-    ['weight', 'Вес', day.kg != null && num(day.kg) + ' кг'],
-    ['sleep', 'Сон', day.hours != null && num(day.hours) + ' ч'],
-    ['meals', 'Вода', day.ml != null && litres(day.ml) + ' л'],
-    ['steps', 'Шаги', day.steps != null && num(day.steps)],
+    ['weight', 'Вес', day.kg != null && num(day.kg) + ' кг', <Dial kg={day.kg} goal={goals.weight} />],
+    [
+      'sleep',
+      'Сон',
+      day.hours != null && num(day.hours) + ' ч',
+      <span className="night-disc">
+        {day.hours != null && <Moon part={day.hours / (goals.sleep || 8)} />}
+      </span>,
+    ],
+    [
+      'meals',
+      'Вода',
+      day.ml != null && litres(day.ml) + ' л',
+      <Glass id={day.date} full={(day.ml ?? 0) / waterGoal(goals)} />,
+    ],
+    [
+      'steps',
+      'Шаги',
+      day.steps != null && num(day.steps),
+      <Peak part={(day.steps ?? 0) / stepGoal(goals)} />,
+    ],
   ].filter(([type]) => sees(type))
   const left = day.date >= today ? 'В плане' : 'Не сделано'
   return (
@@ -134,15 +153,13 @@ function DaySummary({ day, goals, types, today }) {
       {sees('meals') &&
         (day.food ? (
           <div className="day-food">
-            <p>
-              <strong>{num(Math.round(day.food.kcal))}</strong>
-              {goals.kcal > 0 && ' из ' + num(goals.kcal)} ккал
-            </p>
-            {goals.kcal > 0 && (
-              <div className="meter">
-                <i style={{ transform: `scaleX(${reached(day, goals, 'kcal')})` }} />
-              </div>
-            )}
+            <div className="day-table">
+              <DayPlate meals={day.meals} goal={goals.kcal} bare />
+              <p>
+                <strong>{num(Math.round(day.food.kcal))}</strong>
+                {goals.kcal > 0 && ' из ' + num(goals.kcal)} ккал
+              </p>
+            </div>
             <MacroRings sum={(key) => day.food[key]} goals={goals} />
           </div>
         ) : (
@@ -150,8 +167,9 @@ function DaySummary({ day, goals, types, today }) {
         ))}
       {facts.length > 0 && day.date <= today && (
         <dl className="day-facts">
-          {facts.map(([type, name, value]) => (
+          {facts.map(([type, name, value, picture]) => (
             <div key={name}>
+              {picture}
               <dt>{name}</dt>
               <dd>{value || '—'}</dd>
             </div>

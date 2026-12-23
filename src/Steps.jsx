@@ -5,11 +5,11 @@ import { number } from './nutrition'
 import { Peaks, Road } from './Scenes'
 import { ErrorMsg } from './Tools'
 
-const GOAL = 8000
+export const stepGoal = (goals) => goals.steps || 8000
 
 // `write` is missing in a shared diary and on days that are still to come.
 export function StepsLine({ count, goal, open, write }) {
-  const target = goal || GOAL
+  const target = stepGoal({ steps: goal })
   return (
     <section className="card eaten steps-line">
       <button className="eaten-open" onClick={open}>
@@ -38,7 +38,7 @@ export default function Steps({ rows, date, own, goal, open }) {
     ...rows.find((row) => row.date === day),
   }))
   const { count, source } = week.at(-1)
-  const target = own ? goal || GOAL : null
+  const target = own ? stepGoal({ steps: goal }) : null
   const peak = Math.max(1, target, ...week.map((d) => d.count ?? 0))
   return (
     <section className="card steps-card">
