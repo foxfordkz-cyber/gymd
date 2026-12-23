@@ -71,10 +71,14 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
 
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
   browser,
+  browserName,
 }) => {
   test.setTimeout(120000)
   const owner = await (await browser.newContext()).newPage()
-  const guest = await (await browser.newContext()).newPage()
+  // WebKit sends the requests of a page through its service worker, where page.route below cannot
+  // stop them. Only this person, only in WebKit, runs without one. offline.spec.mjs covers it.
+  const guestOptions = browserName === 'webkit' ? { serviceWorkers: 'block' } : {}
+  const guest = await (await browser.newContext(guestOptions)).newPage()
 
   // The owner from the first test invites a second person.
   await owner.goto('/')
@@ -122,6 +126,19 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(guest.locator('.measure.weight')).toContainText('82,5 кг')
   await guest.reload()
   await expect(guest.getByText('Присед')).toBeVisible()
+
+  // The guest takes their own records out as one file.
+  await guest.getByRole('button', { name: 'Профиль и доступ' }).click()
+  const download = guest.waitForEvent('download')
+  await dialog(guest).getByRole('button', { name: 'Скачать мои данные' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^gymd-\d{4}-\d\d-\d\d\.json$/)
+  const saved = JSON.parse(Buffer.concat(await (await file.createReadStream()).toArray()).toString())
+  expect(saved.profile.username).toBe('boris')
+  expect(saved.entries).toHaveLength(2)
+  expect(saved.entries.find((e) => e.type === 'weight').kg).toBe(82.5)
+  expect(saved.entries.find((e) => e.type === 'workouts').setsData[1].reps).toBe(7)
+  await close(guest)
 
   // Nothing is visible until access is granted, then only the chosen categories.
   await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)

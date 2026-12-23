@@ -1,0 +1,28 @@
+import { json } from './shared.js'
+
+const time = (ms) => new Date(ms).toISOString()
+
+// Everything one person has written. Columns and tables are named one by one, so password data,
+// sessions, invites, other people and settings of the installation can never slip in.
+export async function exportData(db, user) {
+  const [account, records] = await db.batch([
+    db.prepare('SELECT username,name,created,goals FROM users WHERE id=?').bind(user.id),
+    db
+      .prepare('SELECT id,type,date,data,created FROM entries WHERE owner=? ORDER BY date,created,id')
+      .bind(user.id),
+  ])
+  const { username, name, created, goals } = account.results[0]
+  return json({
+    app: 'gymd',
+    exportedAt: time(Date.now()),
+    profile: { username, name, created: time(created) },
+    goals: JSON.parse(goals),
+    entries: records.results.map((row) => ({
+      id: row.id,
+      type: row.type,
+      date: row.date,
+      created: time(row.created),
+      ...JSON.parse(row.data),
+    })),
+  })
+}

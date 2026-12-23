@@ -21,6 +21,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Follow one exercise over the past year. **Динамика → Силовые** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, and marks records.
 - Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
 - Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
+- Download all your own records as one JSON file from the profile menu.
 - Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary.
 
 ## Privacy and limits
@@ -47,9 +48,13 @@ npm test
 npm run build
 npx playwright install --only-shell chromium
 npm run test:phone
+npx playwright install webkit
+npm run test:webkit
 ```
 
-`test:phone` starts a local Worker with an empty database and runs Chromium at iPhone and Pixel sizes. One test takes two people through registration, sharing, revocation and a forgotten password. Set `CHROMIUM_PATH` to use a browser you already have. These tests do not cover Safari itself.
+`test:phone` starts a local Worker with an empty database and runs Chromium at iPhone and Pixel sizes. One test takes two people through registration, sharing, revocation and a forgotten password. Set `CHROMIUM_PATH` to use a browser you already have.
+
+`test:webkit` runs the same tests at iPhone size in the WebKit build that ships with Playwright. It uses a second local Worker over HTTPS, because WebKit drops the Secure session cookie on plain `http://localhost`. **Playwright WebKit is not Safari on an iPhone.** It shares Safari's engine, but it runs on Linux in CI. It does not check the iOS keyboard, zoom, camera, Home Screen app or file downloads. Those still need a check on a real iPhone.
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
 

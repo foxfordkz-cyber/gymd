@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus, KeyRound } from 'lucide-react'
 import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
+import { number } from './nutrition'
 
 export function Modal({ title, close, children }) {
   const ref = useRef(null)
@@ -85,9 +86,10 @@ export function Goals({ goals, save }) {
   async function submit(e) {
     e.preventDefault()
     set(true)
+    err('')
     const data = Object.fromEntries(new FormData(e.target))
-    for (const k in fields) data[k] = data[k] ? Number(data[k]) : null
     try {
+      for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
       await save(data)
     } catch (ex) {
       err(ex.message)
@@ -110,7 +112,14 @@ export function Goals({ goals, save }) {
         {Object.entries(fields).map(([k, name]) => (
           <label key={k}>
             {name}
-            <input name={k} type="number" step="any" min="0" defaultValue={goals[k] ?? ''} />
+            {/* Chromium reads "68,5" in a number field as 685. */}
+            <input
+              name={k}
+              inputMode="decimal"
+              maxLength={14}
+              autoComplete="off"
+              defaultValue={String(goals[k] ?? '').replace('.', ',')}
+            />
           </label>
         ))}
       </div>

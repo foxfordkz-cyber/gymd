@@ -12,6 +12,7 @@ import {
   entryData,
   readBody,
 } from './shared.js'
+import { exportData } from './export.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
@@ -567,6 +568,8 @@ async function route(request, env, url, headers) {
     case 'GET history':
     case 'GET day':
       return history(db, user, path, url.searchParams)
+    case 'GET export':
+      return exportData(db, user)
     case 'PUT goals': {
       const updated = goals(await readBody(request))
       await db
