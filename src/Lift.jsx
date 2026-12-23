@@ -1,224 +1,29 @@
-import React, { useState, useEffect, useRef } from 'react'
-import {
-  Check,
-  Plus,
-  Minus,
-  Timer,
-  Trash2,
-  ChevronRight,
-  Dumbbell,
-  Activity,
-  ArrowUpRight,
-} from 'lucide-react'
-import { lastWorkout, sameExercise, strengthSummary, targets } from './lifting'
-import { fmt, iso, num } from './day'
+import React, { useMemo, useRef, useState } from 'react'
+import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Trash2 } from 'lucide-react'
+import { Barbell, sideText } from './Barbell'
+import Figure from './Figure'
+import { RestBar, RestScreen, clock, prepareSound, useAwake } from './Rest'
+import Technique from './Technique'
 import { ErrorMsg } from './Tools'
-import './lift.css'
+import { findExercise } from './catalog'
+import { fmt, iso, num, recall, remember as keep } from './day'
+import { newRecord, plates, plural, warmup } from './gym'
+import { strengthSummary, targets } from './lifting'
 
-const popular = [
-  'Жим лёжа',
-  'Приседания',
-  'Становая тяга',
-  'Тяга верхнего блока',
-  'Жим ногами',
-  'Подтягивания',
-  'Жим гантелей сидя',
-  'Ягодичный мост',
-]
-const display = (n) => (n == null ? '' : String(n).replace('.', ','))
-const label = (s) => display(s.kg) + ' × ' + s.reps
+export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
+export const label = (s) => display(s.kg) + ' × ' + s.reps
+const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
-const recentNames = (items, date) => [
-  ...new Set(
-    items
-      .filter((e) => e.date <= date && e.type === 'workouts' && (e.setsData || e.sets))
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .map((e) => e.name)
-      .concat(popular),
-  ),
-]
-export function LiftPicker({ items, date, start, other }) {
-  const [name, change] = useState('')
-  const last = name ? null : lastWorkout(items, date)
-  const choices = recentNames(items, date).filter(
-    (n) =>
-      n.toLowerCase().replaceAll('ё', 'е').includes(name.trim().toLowerCase().replaceAll('ё', 'е')) &&
-      !last?.names.some((x) => sameExercise(x, n)),
-  )
-  const today = (n) =>
-    strengthSummary(
-      items.find((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, n))?.setsData,
-    ).completed
-  return (
-    <div className="lift-picker">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name.trim()) start(name.trim())
-        }}
-      >
-        <label>
-          Название упражнения
-          <input
-            maxLength={120}
-            placeholder="Найти или ввести своё"
-            value={name}
-            onChange={(e) => change(e.target.value)}
-          />
-        </label>
-        {name.trim() && !choices.includes(name.trim()) && (
-          <button className="primary full">
-            <Plus />
-            Добавить «{name.trim()}»
-          </button>
-        )}
-      </form>
-      {last && (
-        <section className="repeat">
-          <h3>Как в прошлый раз · {fmt(last.date)}</h3>
-          {last.names.map((n) => {
-            const done = today(n)
-            return (
-              <button key={n} className={done ? 'started' : ''} onClick={() => start(n)}>
-                {done ? <Check /> : <Dumbbell />}
-                <span>
-                  {n}
-                  {done > 0 && <small>Сегодня · {done} подх.</small>}
-                </span>
-                <ChevronRight />
-              </button>
-            )
-          })}
-          <h3>Другие упражнения</h3>
-        </section>
-      )}
-      {!name && (
-        <button className="other" onClick={other}>
-          <Activity />
-          Кардио или запись по времени
-          <ChevronRight />
-        </button>
-      )}
-      {choices.map((n) => {
-        const prior = targets(items, date, n, 1)[0].prior
-        return (
-          <button key={n} onClick={() => start(n)}>
-            <Dumbbell />
-            <span>
-              {n}
-              {prior && (
-                <small>
-                  {fmt(prior.date)} · {label(prior)} в первом подходе
-                </small>
-              )}
-            </span>
-            <ChevronRight />
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-export function WorkoutList({ entries, own, edit, start }) {
-  return (
-    <section className="paper workouts">
-      <div className="row">
-        <h2>
-          <Dumbbell />
-          Тренировки
-        </h2>
-        {own && (
-          <button className="round" aria-label="Добавить · Тренировки" onClick={start}>
-            <Plus />
-          </button>
-        )}
-      </div>
-      {!entries.length && (
-        <p className="empty">
-          {own
-            ? 'Выбери упражнение и отмечай каждый подход по ходу тренировки.'
-            : 'Записей за этот день нет.'}
-        </p>
-      )}
-      {entries.map((e) => {
-        const summary = strengthSummary(e.setsData)
-        const text = e.setsData
-          ? [
-              summary.completed + ' из ' + e.setsData.length + ' подх.',
-              summary.volume > 0 && num(summary.volume) + ' кг объём',
-            ]
-          : [
-              e.sets && e.sets + ' подх.',
-              e.reps && e.reps + ' повт.',
-              e.kg != null && display(e.kg) + ' кг',
-            ]
-        const Wrapper = own ? 'button' : 'div'
-        return (
-          <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
-            <span>
-              <b>{e.name}</b>
-              <small>
-                {[...text, e.minutes && e.minutes + ' мин', e.note].filter(Boolean).join(' · ')}
-              </small>
-              {e.setsData && (
-                <span className="set-tags">
-                  {e.setsData.map((s, i) => (
-                    <span className={s.done ? 'finished' : ''} key={i}>
-                      {s.done ? label(s) : '№' + (i + 1) + ' —'}
-                    </span>
-                  ))}
-                </span>
-              )}
-            </span>
-            {own && <ChevronRight />}
-          </Wrapper>
-        )
-      })}
-    </section>
-  )
+
+// What the weight field means. The words in the name win over the usual equipment.
+function equipment(name, item) {
+  const key = name.toLowerCase()
+  if (/гантел|гир/.test(key)) return 'dumbbell'
+  if (/тренаж|блок|смит|кроссовер/.test(key)) return 'machine'
+  if (/штанг/.test(key)) return 'barbell'
+  return item?.load ?? 'machine'
 }
 
-function Rest({ deadline, until, start }) {
-  const [now, time] = useState(Date.now)
-  useEffect(() => {
-    if (!deadline) return
-    time(Date.now())
-    const tick = () => time(Date.now())
-    const id = setInterval(tick, 500)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [deadline])
-  const left = Math.max(0, Math.ceil((deadline - now) / 1000))
-  return (
-    <div className="lift-rest">
-      <Timer />
-      <strong>
-        {deadline
-          ? left
-            ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
-            : 'Время вышло'
-          : 'Отдых'}
-      </strong>
-      {deadline ? (
-        <>
-          <button onClick={() => until(Math.max(Date.now(), deadline) + 30000)}>+30 с</button>
-          <button onClick={() => until(0)}>Стоп</button>
-        </>
-      ) : (
-        <>
-          {[60, 90, 120].map((n) => (
-            <button key={n} onClick={() => start(n)}>
-              {n} с
-            </button>
-          ))}
-        </>
-      )}
-    </div>
-  )
-}
 function parseRow(row) {
   const kg = String(row.kg).trim().replace(',', '.'),
     reps = String(row.reps).trim()
@@ -230,7 +35,73 @@ function parseRow(row) {
     throw Error('Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.')
   return { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
 }
-export function Lift({ items, date, name, initial, api, store, reload, close, guard, next: another }) {
+const quietly = (row) => {
+  try {
+    return parseRow(row)
+  } catch {
+    return { kg: null, reps: null, done: false }
+  }
+}
+
+function RecordScreen({ win, name, bar, rest, close }) {
+  return (
+    <section className="record-screen" aria-label="Новый рекорд">
+      <p>{name}</p>
+      <h3>Новый рекорд</h3>
+      {bar && win.now.kg >= bar ? <Barbell kg={win.now.kg} bar={bar} /> : <div className="record-gap" />}
+      <strong>
+        {win.now.kg > 0 ? display(win.now.kg) + ' кг × ' + win.now.reps : win.now.reps + ' повт.'}
+      </strong>
+      <p>
+        Было {win.was.kg > 0 ? label(win.was) : win.was.reps + ' повт.'}, {fmt(win.date)}
+      </p>
+      <button className="primary" onClick={close}>
+        {rest.active && rest.big && rest.left > 0 ? 'К отдыху · ' + clock(rest.left) : 'Дальше'}
+      </button>
+    </section>
+  )
+}
+
+function Warmup({ kg, bar }) {
+  const sets = warmup(kg, bar)
+  if (!sets.length) return null
+  return (
+    <details className="fold">
+      <summary>
+        Разминка
+        <small>
+          {sets.length} {plural(sets.length, 'подход', 'подхода', 'подходов')} до {display(kg)} кг
+        </small>
+      </summary>
+      <ol className="warmup">
+        {sets.map((set) => {
+          const { list } = plates(set.kg, bar)
+          return (
+            <li key={set.kg}>
+              <b>{label(set)}</b>
+              <small>{list.length ? 'на сторону ' + sideText(list) : 'пустой гриф'}</small>
+            </li>
+          )
+        })}
+      </ol>
+    </details>
+  )
+}
+
+export function Lift({
+  items,
+  date,
+  name,
+  initial,
+  api,
+  store,
+  reload,
+  close,
+  guard,
+  rest,
+  following,
+  next: another,
+}) {
   const [rows, setRows] = useState(() =>
     initial
       ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: display(s.reps) }))
@@ -241,26 +112,42 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
     [busy, lock] = useState(false),
     [dirty, modify] = useState(false)
   const [message, tell] = useState(''),
-    [deadline, until] = useState(0),
-    [restSeconds, setRest] = useState(90),
-    [confirm, ask] = useState(false)
+    [confirm, ask] = useState(false),
+    [win, celebrate] = useState(null),
+    [lesson, teach] = useState(false),
+    [bar, setBar] = useState(() => recall('bar', 20))
   const [note, annotate] = useState(initial?.note || '')
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
     ticked = useRef(0),
-    tapped = useRef(false)
-  const guide = targets(items, date, name, rows.length)
-  const info = strengthSummary(
-    rows.map((r) => {
-      try {
-        return parseRow(r)
-      } catch {
-        return null
-      }
-    }),
-  )
+    tapped = useRef(false),
+    table = useRef(null)
+  useAwake(date === iso())
+
+  const item = findExercise(name)
+  const kind = equipment(name, item)
+  const guide = useMemo(() => targets(items, date, name, rows.length), [items, date, name, rows.length])
+  const info = strengthSummary(rows.map(quietly))
   const canStep = guide.some((s) => s.suggestion?.reps > s.prior?.reps)
   const current = rows.findIndex((s) => !s.done)
+  const best = useMemo(() => {
+    const parsed = rows.map(quietly)
+    return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i))
+  }, [rows, items, date, name])
+
+  // An empty field stands for the target, or for the set before it.
+  const planned = []
+  rows.forEach((row, i) => {
+    const hint = guide[i].suggestion ?? planned[i - 1]
+    planned.push({
+      kg: row.kg !== '' ? row.kg : display(hint?.kg),
+      reps: row.reps !== '' ? row.reps : display(hint?.reps),
+    })
+  })
+  const active = current < 0 ? rows.length - 1 : current
+  const kg = planned[active].kg === '' ? NaN : read(planned[active].kg)
+  const loaded = plates(Number.isFinite(kg) ? kg : bar, bar)
+
   function update(next) {
     setRows(next)
     modify(true)
@@ -268,10 +155,6 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
     tell('')
     err('')
     ask(false)
-  }
-  function rest(seconds) {
-    setRest(seconds)
-    until(Date.now() + seconds * 1000)
   }
   // Remember a request whose answer never arrived. The server may have stored it.
   async function send(...call) {
@@ -285,23 +168,37 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
       throw e
     }
   }
-  // Ticking an untouched row logs the target its placeholders show.
+  // Ticking a row logs what its fields show, including the grey numbers.
   async function toggle(i) {
-    const { suggestion } = guide[i]
     const row = rows[i]
     // The second half of a double tap must not undo the set.
     if (row.done && Date.now() - ticked.current < 600) return
-    const shown = !row.done && row.kg === '' && row.reps === '' && suggestion
-    const next = shown
-      ? { kg: display(suggestion.kg), reps: String(suggestion.reps), done: true }
-      : { ...row, done: !row.done }
+    prepareSound()
+    const next = row.done ? { ...row, done: false } : { ...planned[i], done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
-    const saved = await save(all)
-    if (saved && next.done) ticked.current = Date.now()
-    if (saved && next.done && date === iso() && all.some((r) => !r.done)) rest(restSeconds)
+    if (!(await save(all)) || !next.done) return
+    ticked.current = Date.now()
+    const parsed = all.map(quietly)
+    celebrate(newRecord(items, date, name, parsed, i))
+    const after = all.findIndex((r) => !r.done)
+    if (date !== iso() || after < 0) return
+    const target = guide[after].suggestion ?? parsed[i]
+    const was = guide[after].prior
+    rest.start({
+      label: `Дальше подход ${after + 1} из ${all.length}`,
+      text: target.kg > 0 ? display(target.kg) + ' кг × ' + target.reps : target.reps + ' повт.',
+      was: was && 'В прошлый раз ' + label(was),
+    })
   }
   function patch(i, vals) {
     update(rows.map((r, j) => (i === j ? { ...r, ...vals } : r)))
+  }
+  function step(field, delta) {
+    const now = planned[active]
+    const value = now[field] === '' ? NaN : read(now[field])
+    const start = field === 'reps' ? 8 : kind === 'barbell' ? bar : 0
+    const next = Number.isFinite(value) ? Math.round((value + delta) * 1000) / 1000 : start
+    patch(active, { ...now, [field]: display(Math.min(5000, Math.max(field === 'reps' ? 1 : 0, next))) })
   }
   async function save(next, finish = false) {
     if (busy) return
@@ -365,117 +262,191 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
       lock(false)
     }
   }
+  const type = () => table.current?.querySelectorAll('input')[active * 2]?.focus()
+  const stride = kind === 'dumbbell' ? 1 : 2.5
+  // Stands out only when every set is done.
+  const onward = record && !dirty && (
+    <button
+      className={'onward ' + (current < 0 ? 'primary' : 'secondary')}
+      disabled={busy}
+      onClick={() => another(name)}
+    >
+      <span>
+        Следующее упражнение
+        {following && <small>{following}</small>}
+      </span>
+      <ArrowRight />
+    </button>
+  )
   return (
     <div className="lift">
-      <div className="lift-total">
-        <div>
-          <small>Подходы</small>
-          <b>
-            {info.completed} / {rows.length}
-          </b>
-        </div>
-        <div>
-          <small>Повторы</small>
-          <b>{info.reps}</b>
-        </div>
-        <div>
-          <small>Объём</small>
-          <b>{num(info.volume)} кг</b>
-        </div>
-      </div>
-      <div className="lift-grid lift-legend">
-        <span>№</span>
-        <span>Ориентир</span>
-        <span>Кг</span>
-        <span>Повторы</span>
-        <span>Готово</span>
-      </div>
+      {kind === 'barbell' ? (
+        <Barbell kg={Number.isFinite(kg) ? kg : bar} bar={bar} />
+      ) : (
+        item && (
+          <div className="lift-figure">
+            <Figure item={item} />
+          </div>
+        )
+      )}
+      {item && (
+        <button className="lesson" onClick={() => teach(true)}>
+          {kind === 'barbell' && <Figure item={item} still />}
+          Как делать
+        </button>
+      )}
       <fieldset disabled={busy}>
-        {rows.map((s, i) => {
-          const { prior, suggestion } = guide[i]
-          return (
-            <div
-              className={'lift-grid ' + (s.done ? 'logged' : current === i ? 'next-set' : '')}
-              key={i}
-            >
-              <b>{i + 1}</b>
-              {suggestion ? (
-                <button
-                  className="hint"
-                  aria-label={'Подставить ориентир ' + label(suggestion) + ' для подхода ' + (i + 1)}
-                  onClick={() =>
-                    patch(i, { kg: display(suggestion.kg), reps: String(suggestion.reps), done: false })
-                  }
-                >
-                  <strong>
-                    {label(suggestion)}
-                    {suggestion.reps > prior.reps && <ArrowUpRight />}
-                  </strong>
-                  <small>Было {label(prior)}</small>
-                </button>
-              ) : (
-                <span className="hint">
-                  {i && rows[i - 1].kg !== '' && rows[i - 1].reps !== '' ? (
-                    <button onClick={() => patch(i, { ...rows[i - 1], done: false })}>Как №{i}</button>
-                  ) : (
-                    '—'
-                  )}
-                </span>
-              )}
-              {['kg', 'reps'].map((k) => (
-                <input
-                  key={k}
-                  aria-label={(k === 'kg' ? 'Вес, кг' : 'Повторы') + ' · подход ' + (i + 1)}
-                  value={s[k]}
-                  inputMode={k === 'kg' ? 'decimal' : 'numeric'}
-                  maxLength={9}
-                  placeholder={suggestion ? display(suggestion[k]) : '–'}
-                  // WebKit drops a selection made on focus once the finger lifts, and typing then
-                  // mixes the old number with the new one. A tap selects on click instead.
-                  onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
-                  onFocus={(e) => tapped.current || e.target.select()}
-                  onClick={(e) => {
-                    if (tapped.current) e.target.select()
-                    tapped.current = false
-                  }}
-                  onChange={(e) => patch(i, { [k]: e.target.value })}
-                />
-              ))}
-              <button
-                className="tick"
-                aria-pressed={s.done}
-                aria-label={(s.done ? 'Снять отметку · подход ' : 'Выполнить подход ') + (i + 1)}
-                onClick={() => toggle(i)}
-              >
-                <Check />
-              </button>
-            </div>
-          )
-        })}
-        <div className="lift-tools">
-          <button disabled={rows.length >= 20} onClick={() => update([...rows, fresh()])}>
-            <Plus />
-            Подход
-          </button>
+        <div className="dial">
           <button
-            disabled={rows.length === 1 || rows.at(-1).done}
-            onClick={() => update(rows.slice(0, -1))}
+            aria-label={'Меньше на ' + display(stride) + ' кг'}
+            onClick={() => step('kg', -stride)}
           >
             <Minus />
-            Убрать последний
+          </button>
+          <button className="dial-kg" aria-label="Ввести вес" onClick={type}>
+            <strong>{planned[active].kg || '—'}</strong>
+            <small>{kind === 'dumbbell' ? 'кг, одна гантель' : 'кг'}</small>
+          </button>
+          <button aria-label={'Больше на ' + display(stride) + ' кг'} onClick={() => step('kg', stride)}>
+            <Plus />
           </button>
         </div>
+        {kind === 'barbell' && (
+          <div className="side">
+            <span>
+              {loaded.list.length
+                ? 'На сторону ' + sideText(loaded.list)
+                : kg < bar
+                  ? 'Легче пустого грифа'
+                  : 'Пустой гриф'}
+              {loaded.rest > 0 && '. Ещё ' + num(loaded.rest) + ' кг блинами не набрать'}
+            </span>
+            <select
+              aria-label="Вес грифа"
+              value={bar}
+              onChange={(e) => {
+                setBar(Number(e.target.value))
+                keep('bar', Number(e.target.value))
+              }}
+            >
+              {[20, 15, 10].map((n) => (
+                <option key={n} value={n}>
+                  Гриф {n} кг
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="dial reps">
+          <button aria-label="Меньше повторов" onClick={() => step('reps', -1)}>
+            <Minus />
+          </button>
+          <span>
+            <strong>{planned[active].reps || '—'}</strong>{' '}
+            {item?.id === 'plank'
+              ? 'сек'
+              : plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')}
+          </span>
+          <button aria-label="Больше повторов" onClick={() => step('reps', 1)}>
+            <Plus />
+          </button>
+        </div>
+        <div className="sets" ref={table}>
+          <div className="lift-grid lift-legend">
+            <span />
+            <span>Прошлый раз</span>
+            <span>Кг</span>
+            <span>{item?.id === 'plank' ? 'Сек' : 'Повт.'}</span>
+            <span />
+          </div>
+          {rows.map((s, i) => {
+            const { prior, suggestion } = guide[i]
+            return (
+              <div
+                className={'lift-grid ' + (s.done ? 'logged' : current === i ? 'next-set' : '')}
+                key={i}
+              >
+                <b>{i + 1}</b>
+                {suggestion ? (
+                  <button
+                    className="hint"
+                    aria-label={'Подставить ориентир ' + label(suggestion) + ' для подхода ' + (i + 1)}
+                    onClick={() =>
+                      patch(i, {
+                        kg: display(suggestion.kg),
+                        reps: String(suggestion.reps),
+                        done: false,
+                      })
+                    }
+                  >
+                    {label(prior)}
+                    {!s.done && suggestion.reps > prior.reps && <ArrowUpRight />}
+                    {best[i] && <em>рекорд</em>}
+                  </button>
+                ) : (
+                  <span className="hint">{best[i] ? <em>рекорд</em> : '—'}</span>
+                )}
+                {['kg', 'reps'].map((k) => (
+                  <input
+                    key={k}
+                    aria-label={(k === 'kg' ? 'Вес, кг' : 'Повторы') + ' · подход ' + (i + 1)}
+                    value={s[k]}
+                    inputMode={k === 'kg' ? 'decimal' : 'numeric'}
+                    maxLength={9}
+                    placeholder={planned[i][k] || '–'}
+                    // WebKit drops a selection made on focus once the finger lifts, and typing then
+                    // mixes the old number with the new one. A tap selects on click instead.
+                    onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
+                    onFocus={(e) => tapped.current || e.target.select()}
+                    onClick={(e) => {
+                      if (tapped.current) e.target.select()
+                      tapped.current = false
+                    }}
+                    onChange={(e) => patch(i, { [k]: e.target.value })}
+                  />
+                ))}
+                <button
+                  className="tick"
+                  aria-pressed={s.done}
+                  aria-label={(s.done ? 'Снять отметку · подход ' : 'Выполнить подход ') + (i + 1)}
+                  onClick={() => toggle(i)}
+                >
+                  <Check />
+                </button>
+              </div>
+            )
+          })}
+          <div className="lift-tools">
+            <button disabled={rows.length >= 20} onClick={() => update([...rows, fresh()])}>
+              <Plus />
+              Подход
+            </button>
+            <button
+              disabled={rows.length === 1 || rows.at(-1).done}
+              onClick={() => update(rows.slice(0, -1))}
+            >
+              <Minus />
+              Убрать
+            </button>
+            <small role="status">
+              {busy
+                ? 'Сохраняю…'
+                : dirty
+                  ? 'Есть изменения'
+                  : message || (info.volume > 0 ? 'Поднято ' + num(info.volume) + ' кг' : '')}
+            </small>
+          </div>
+        </div>
       </fieldset>
-      <ErrorMsg value={error} />
       <p className="lift-note">
         {guide.some((g) => g.prior)
-          ? 'Серые цифры — ориентир. Сделал так же — жми галочку, иначе впиши своё. ' +
-            (canStep ? 'Стрелка предлагает ещё один повтор, если прошлые два раза было легко.' : '')
-          : 'Начни со своих значений. Для упражнения без отягощения введи 0 кг.'}
+          ? 'Серые цифры записываются сами. Сделал иначе, впиши свои.' +
+            (canStep ? ' Стрелка предлагает ещё один повтор, если прошлые два раза было легко.' : '')
+          : 'Начни со своих значений. Без отягощения введи 0 кг.'}
       </p>
-      <Rest deadline={deadline} until={until} start={rest} />
-      <details>
-        <summary>Заметка и история</summary>
+      {kind === 'barbell' && <Warmup kg={kg} bar={bar} />}
+      <details className="fold">
+        <summary>Заметка{record && ' и удаление'}</summary>
         <textarea
           aria-label="Заметка"
           maxLength={500}
@@ -488,14 +459,6 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
             update(rows)
           }}
         />
-        {guide.map(
-          ({ prior }, i) =>
-            prior && (
-              <p key={i}>
-                №{i + 1} · {fmt(prior.date)} · {display(prior.kg)} кг × {prior.reps}
-              </p>
-            ),
-        )}
         {record && (
           <button className="danger" disabled={busy} onClick={remove}>
             <Trash2 />
@@ -503,24 +466,44 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
           </button>
         )}
       </details>
-      {record && !dirty && (
-        <button className="secondary full" disabled={busy} onClick={another}>
-          Следующее упражнение
-          <ChevronRight />
-        </button>
-      )}
+      {current >= 0 && onward}
       <div className="lift-save">
-        <small role="status">
-          {busy ? 'Сохраняю…' : dirty ? 'Есть изменения' : message || 'Галочка сохраняет подход'}
-        </small>
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={() => (record && !dirty ? close() : save(rows, true))}
-        >
-          {record && !dirty ? 'В дневник' : 'Сохранить'}
-        </button>
+        {rest.active && !rest.big && <RestBar rest={rest} open={() => rest.resize(true)} />}
+        <ErrorMsg value={error} />
+        {current >= 0 && (
+          <button className="done" disabled={busy} onClick={() => toggle(current)}>
+            <Check />
+            Сделал подход {current + 1}
+          </button>
+        )}
+        {dirty && (
+          <button className="secondary" disabled={busy} onClick={() => save(rows, true)}>
+            Сохранить и закрыть
+          </button>
+        )}
+        {current < 0 && onward}
       </div>
+      {lesson && (
+        <section className="lesson-screen" aria-label={'Техника · ' + item.name}>
+          <button className="back" onClick={() => teach(false)}>
+            <ChevronLeft />
+            Назад к подходам
+          </button>
+          <h3>{item.name}</h3>
+          <Technique item={item} />
+        </section>
+      )}
+      {win ? (
+        <RecordScreen
+          win={win}
+          name={name}
+          bar={kind === 'barbell' && bar}
+          rest={rest}
+          close={() => celebrate(null)}
+        />
+      ) : (
+        rest.active && rest.big && <RestScreen rest={rest} />
+      )}
     </div>
   )
 }

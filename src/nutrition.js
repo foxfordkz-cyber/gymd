@@ -65,6 +65,14 @@ export function mealTotals(values, basis = 0) {
   return portion
 }
 
+// The price belongs to the weight the form started from, so it changes with the weight.
+// For a label (100 g) and a plain portion it is the price of what was eaten.
+export function mealPrice(v, basis = 0) {
+  const price = number(v.price, 'Цена', 0, 10_000_000, { optional: true })
+  if (price == null || !basis || basis !== v.originalGrams) return price
+  return Math.round((price * number(v.grams, 'Вес порции', 0.001, 10000)) / basis)
+}
+
 export function makeEntry(type, date, v, basis = 0) {
   const entry = { type, date }
   if (type === 'weight') return { ...entry, kg: number(v.kg, 'Вес', 0.001, 1000) }
@@ -82,7 +90,9 @@ export function makeEntry(type, date, v, basis = 0) {
   }
   if (!name || name.length > 120) throw new Error('Введите название длиной до 120 символов.')
   if (type === 'meals') {
-    return { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
+    const price = mealPrice(v, basis)
+    const meal = { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
+    return price == null ? meal : { ...meal, price }
   }
   if (type !== 'workouts') throw new Error('Неизвестный тип записи.')
   return {

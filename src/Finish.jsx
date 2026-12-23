@@ -1,0 +1,96 @@
+import React, { useMemo, useState } from 'react'
+import { Share2 } from 'lucide-react'
+import Body from './Body'
+import { ErrorMsg } from './Tools'
+import { findExercise, groups } from './catalog'
+import { fmt, num } from './day'
+import { daySummary, joinNames, plural } from './gym'
+import { drawDay, sharePicture } from './share'
+
+export const dayTone = (rows) => {
+  const main = new Set(),
+    help = new Set()
+  for (const row of rows) {
+    const item = findExercise(row.name)
+    item?.main.forEach((m) => main.add(m))
+    item?.help.forEach((m) => help.add(m))
+  }
+  return (m) => (main.has(m) ? 'main' : help.has(m) ? 'help' : null)
+}
+export const dayName = (summary) =>
+  joinNames(summary.groups.slice(0, 3).map((id) => groups[id][0])) ||
+  summary.rows[0]?.name ||
+  'Тренировка'
+
+export default function Finish({ items, date, close }) {
+  const day = useMemo(() => daySummary(items, date), [items, date])
+  const [busy, set] = useState(false),
+    [error, err] = useState(''),
+    [message, tell] = useState('')
+  const minutes = day.rows.reduce((sum, row) => sum + (row.minutes ?? 0), 0)
+  const facts = [
+    [day.rows.length, plural(day.rows.length, 'упражнение', 'упражнения', 'упражнений')],
+    day.sets && [day.sets, plural(day.sets, 'подход', 'подхода', 'подходов')],
+    day.volume && [num(Math.round(day.volume)), 'кг поднято'],
+    minutes && [num(minutes), 'минут'],
+  ].filter(Boolean)
+  async function share() {
+    set(true)
+    err('')
+    tell('')
+    try {
+      const picture = await drawDay({
+        title: dayName(day),
+        date: fmt(date),
+        facts,
+        day,
+        tone: dayTone(day.rows),
+      })
+      tell(await sharePicture(picture, 'gymd-' + date + '.png'))
+    } catch (e) {
+      err(e.message)
+    } finally {
+      set(false)
+    }
+  }
+  return (
+    <div className="finish">
+      <h3>{dayName(day)}</h3>
+      <dl className="facts">
+        {facts.map(([value, name]) => (
+          <div key={name}>
+            <dd>{value}</dd>
+            <dt>{name}</dt>
+          </div>
+        ))}
+      </dl>
+      {day.records.length > 0 && (
+        <ul className="new-records">
+          {day.records.map((r) => (
+            <li key={r.name}>
+              <span>
+                <small>Новый рекорд</small>
+                {r.name}
+              </span>
+              <strong>{r.kg > 0 ? num(r.kg) + ' × ' + r.reps : r.reps + ' повт.'}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+      {day.groups.length > 0 && (
+        <Body label="Мышцы, которые сегодня работали" tone={dayTone(day.rows)} />
+      )}
+      <ErrorMsg value={error} />
+      {message && <p role="status">{message}</p>}
+      <div className="finish-keys">
+        <button className="primary" onClick={share} disabled={busy}>
+          <Share2 />
+          {busy ? 'Рисую…' : 'Поделиться картинкой'}
+        </button>
+        <button className="secondary" onClick={close}>
+          Готово
+        </button>
+      </div>
+    </div>
+  )
+}

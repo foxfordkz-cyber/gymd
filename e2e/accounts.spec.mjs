@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { ownerCode, password } from './settings.mjs'
+import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
+const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click()
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 async function register(page, { name, username, code }) {
@@ -27,6 +28,48 @@ async function openAccess(page) {
   await dialog(page).getByRole('button', { name: 'Участники и доступ' }).click()
 }
 
+// Runs first: it needs the empty database to create the owner.
+test('the owner opens the link with the code, pastes a Claude key, everybody can use it', async ({
+  browser,
+}) => {
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/#invite=' + ownerCode)
+  await expect(page.getByLabel('Код приглашения')).toHaveValue(ownerCode)
+  expect(new URL(page.url()).hash).toBe('')
+  await page.locator('[name=name]').fill('Аня')
+  await page.locator('[name=username]').fill('anya')
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Создать дневник' }).click()
+
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Подключить Claude' }).click()
+  const field = dialog(page).getByLabel('Ключ API')
+  const save = dialog(page).getByRole('button', { name: 'Проверить и сохранить' })
+  await field.fill('sk-ant-api03-a-key-that-anthropic-does-not-know')
+  await save.click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Anthropic не принял ключ')
+  await field.fill(claudeKey)
+  await save.click()
+  await expect(dialog(page).getByRole('status')).toContainText('Claude подключён')
+  await expect(dialog(page).getByText('Подключён ключ …GOOD')).toBeVisible()
+  await expect(dialog(page).getByLabel('Новый ключ API')).toHaveValue('')
+  await close(page)
+
+  // No reload needed, and a reload keeps it.
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+    await expect(dialog(page).getByRole('button', { name: 'Ключ Claude' })).toBeVisible()
+    await close(page)
+  }
+  const answer = await page.evaluate(async () => {
+    const body = JSON.stringify({ mode: 'coach', date: '2026-12-23', text: 'Привет' })
+    const headers = { 'Content-Type': 'application/json' }
+    return (await fetch('/api/ai', { method: 'POST', headers, body })).json()
+  })
+  expect(answer).toEqual({ mode: 'claude', answer: 'Ответ от проверочного сервера.' })
+})
+
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
   browser,
   browserName,
@@ -38,21 +81,38 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   const guestOptions = browserName === 'webkit' ? { serviceWorkers: 'block' } : {}
   const guest = await (await browser.newContext(guestOptions)).newPage()
 
-  // The owner signs up with the bootstrap code and invites a second person.
-  await register(owner, { name: 'Аня', username: 'anya', code: ownerCode })
+  // The owner from the first test invites a second person.
+  await owner.goto('/')
+  await login(owner, 'anya', password)
   await openAccess(owner)
   await dialog(owner).getByRole('button', { name: 'Создать приглашение' }).click()
   const invite = (await dialog(owner).locator('code').textContent()).trim()
   await close(owner)
   await register(guest, { name: 'Борис', username: 'boris', code: invite })
 
+  // The owner keeps a product with its price and logs a portion of it.
+  await tab(owner, 'Еда')
+  await owner.locator('.protein').getByRole('button', { name: 'Продукт' }).click()
+  await dialog(owner).getByLabel('Взять из списка').selectOption({ label: 'Творог 5%' })
+  await dialog(owner).getByLabel('Цена, ₸').fill('1000')
+  await dialog(owner).getByLabel('Вес упаковки, г').fill('400')
+  await dialog(owner).getByRole('button', { name: 'Сохранить продукт' }).click()
+  await owner.getByRole('button', { name: /^Записать Творог/ }).click()
+  await add(owner).click()
+  await expect(owner.locator('.money')).toContainText('450')
+  await owner.reload()
+  await tab(owner, 'Еда')
+  await expect(owner.locator('.protein .record').first()).toContainText('100 г белка за 1')
+  await expect(owner.locator('.meals')).toContainText('450 ₸')
+
   // The guest fills the day: a strength set, weight and a private task.
-  await guest.getByRole('button', { name: 'Зал' }).click()
-  await dialog(guest).getByPlaceholder('Найти или ввести своё').fill('Присед')
-  await dialog(guest).getByRole('button', { name: 'Добавить «Присед»' }).click()
+  await tab(guest, 'Зал')
+  await guest.getByPlaceholder('Найти или ввести своё').fill('Присед')
+  await guest.getByRole('button', { name: 'Добавить «Присед»' }).click()
   await dialog(guest).getByLabel('Вес, кг · подход 1').fill('60')
   await dialog(guest).getByLabel('Повторы · подход 1').fill('8')
   await dialog(guest).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await dialog(guest).getByRole('button', { name: 'К подходам' }).click()
   await expect(dialog(guest).getByText('Сохранено')).toBeVisible()
   await expect(dialog(guest).getByRole('button', { name: 'Следующее упражнение' })).toBeVisible()
 
@@ -73,16 +133,18 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(dialog(guest).getByRole('alert')).toHaveCount(0)
   await close(guest)
   // Reopening at once shows both sets and does not start a second record.
-  await guest.getByRole('button', { name: 'Зал' }).click()
+  await guest.locator('.session-line').click()
   await expect(dialog(guest).getByLabel('Повторы · подход 2')).toHaveValue('7')
   await close(guest)
+  await expect(guest.locator('.session-line')).toHaveCount(1)
+  await tab(guest, 'День')
   await expect(guest.locator('.session-line')).toHaveCount(1)
   await guest.locator('.measure.weight').click()
   await dialog(guest).locator('[name=kg]').fill('82,5')
   await add(guest).click()
   await expect(guest.locator('.measure.weight')).toContainText('82,5 кг')
   await guest.reload()
-  await expect(guest.getByText('Присед')).toBeVisible()
+  await expect(guest.locator('.session-line')).toContainText('Присед')
 
   // The guest takes their own records out as one file.
   await guest.getByRole('button', { name: 'Профиль и доступ' }).click()
@@ -112,11 +174,16 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await close(owner)
   await owner.getByLabel('Чей дневник').selectOption({ label: 'Борис' })
   await expect(owner.getByText('Только просмотр · Тренировки')).toBeVisible()
-  await expect(owner.getByText('Присед')).toBeVisible()
+  await expect(owner.locator('.session-line')).toContainText('Присед')
   await expect(owner.getByText('82,5 кг')).toHaveCount(0)
   await guest.reload()
   await guest.getByLabel('Чей дневник').selectOption({ label: 'Аня' })
   await expect(guest.getByText('Только просмотр · Питание')).toBeVisible()
+  // The meal is there, what it cost is not.
+  await tab(guest, 'Еда')
+  await expect(guest.locator('.meals')).toContainText('Творог 5%')
+  await expect(guest.locator('main')).not.toContainText('₸')
+  await tab(guest, 'День')
 
   // Taking the access back closes the diary on the next read.
   await owner.getByLabel('Чей дневник').selectOption({ label: 'Мой дневник' })
@@ -143,7 +210,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await login(phone, 'boris', password)
   await expect(phone.getByRole('alert')).toContainText('Неверный логин или пароль')
   await login(phone, 'boris', 'a-new-local-password')
-  await expect(phone.getByText('Присед')).toBeVisible()
+  await expect(phone.locator('.session-line')).toContainText('Присед')
   await guest.reload()
   await expect(guest.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
 

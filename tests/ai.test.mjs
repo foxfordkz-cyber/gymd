@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
-import { handleAI } from '../server/ai.js'
+import { checkKey, handleAI } from '../server/ai.js'
 
 // The SDK is real. Only its network transport is replaced.
 function setup(t, withKey = true) {
@@ -46,7 +46,7 @@ function setup(t, withKey = true) {
       method: 'POST',
       body: JSON.stringify({ date, ...body }),
     })
-    const result = await handleAI(req, env, { id })
+    const result = await handleAI(req, env, { id }, () => env.ANTHROPIC_API_KEY)
     return { status: result.status, body: await result.json() }
   }
   const log = []
@@ -101,7 +101,7 @@ test('No key means local plans and summaries, no outbound calls or invented meal
 
 test('Coach receives 14 days of own totals, workout details and checklist, no notes or other profile', async (t) => {
   const { run, add, log } = setup(t)
-  add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15 })
+  add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15, price: 450 })
   add(
     'workouts',
     { name: 'Squats', note: 'private-note', sets: 3, reps: 8, kg: 45 },
@@ -127,6 +127,10 @@ test('Coach receives 14 days of own totals, workout details and checklist, no no
   assert.equal(diary.days.length, 2)
   assert.equal(diary.days[0].kcal, null)
   assert.equal(diary.days[1].kcal, 150)
+  assert.deepEqual(
+    diary.days.map((d) => d.spent),
+    [null, 450],
+  )
   assert.deepEqual(diary.tasks.map((x) => x.done).sort(), [false, true])
   assert.equal(diary.goals.goal, 'goal-alice')
 })
@@ -336,4 +340,61 @@ test('Local checklist preserves distances, clock times and dates', async (t) => 
   )
   add('sleep', { hours: 7 + 1 / 6 })
   assert.match((await run({ mode: 'coach' })).body.answer, /7 ч 10 мин/)
+})
+
+test('A new key is tried once: good, no money, refused, no access, no answer', async (t) => {
+  const reply = (status, message, type = 'invalid_request_error') =>
+    t.mock.method(globalThis, 'fetch', async () =>
+      status === 200
+        ? Response.json({ content: [], stop_reason: 'max_tokens' })
+        : Response.json({ type: 'error', error: { type, message } }, { status }),
+    )
+  const calls = reply(200)
+  assert.equal(await checkKey('good'), null)
+  assert.equal(calls.mock.callCount(), 1)
+  // The key is fine, so it is saved. The owner only has to add money.
+  for (const [status, message] of [
+    [400, 'Your credit balance is too low to access the Anthropic API.'],
+    [402, 'billing'],
+  ]) {
+    reply(status, message)
+    assert.match(await checkKey('poor'), /нет денег/)
+  }
+  // Everything else must not be saved, and 401 must not look like an expired session.
+  for (const [status, expected, message] of [
+    [401, 400, /не принял ключ/],
+    [403, 400, /закрыт доступ/],
+    [404, 400, /закрыт доступ/],
+    [400, 503, /не сохранён/],
+    [429, 503, /не сохранён/],
+    [529, 503, /не сохранён/],
+  ]) {
+    reply(status, 'upstream-detail')
+    await assert.rejects(checkKey('bad'), (e) => {
+      assert.equal(e.status, expected)
+      assert.match(e.message, message)
+      assert.doesNotMatch(e.message, /upstream/)
+      return true
+    })
+  }
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('network down')
+  })
+  await assert.rejects(checkKey('offline'), /не сохранён/)
+})
+
+test('An empty balance is named instead of a general failure', async (t) => {
+  const { run } = setup(t)
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(
+      {
+        type: 'error',
+        error: { type: 'invalid_request_error', message: 'Your credit balance is too low' },
+      },
+      { status: 400 },
+    ),
+  )
+  const answer = await run({ mode: 'coach', text: 'Привет' })
+  assert.equal(answer.status, 503)
+  assert.match(answer.body.error, /нет денег/)
 })

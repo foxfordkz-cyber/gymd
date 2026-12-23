@@ -24,6 +24,7 @@ export function month(s, delta = 0) {
 export const total = (items, key) =>
   items.reduce((v, item) => v + Math.round((item[key] ?? 0) * 1e9), 0) / 1e9
 export const num = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+export const money = (n) => Math.round(n).toLocaleString('ru-RU') + '\u00a0₸'
 export const labels = {
   meals: 'Питание',
   workouts: 'Тренировки',
@@ -39,4 +40,20 @@ export const fields = {
   carbs: 'Углеводы, г',
   sleep: 'Сон, ч',
   weight: 'Вес, кг',
+}
+// Small settings of this device. Private mode may refuse the storage, then the default is used.
+export function recall(key, otherwise) {
+  try {
+    return JSON.parse(localStorage.getItem('gymd-' + key)) ?? otherwise
+  } catch {
+    return otherwise
+  }
+}
+export function remember(key, value) {
+  try {
+    if (value == null) localStorage.removeItem('gymd-' + key)
+    else localStorage.setItem('gymd-' + key, JSON.stringify(value))
+  } catch {
+    /* Nothing to do: the choice lasts until the page is closed. */
+  }
 }

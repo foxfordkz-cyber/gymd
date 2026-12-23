@@ -15,9 +15,12 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
 | PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
 | POST resets | Admin only. `{user}` with another member's ID → `{code,expiresAt}`. Single use, 24 hours. A new code replaces the previous one |
+| GET ai-key | Admin only. `{configured,source,hint?}`. `source` is `site`, `cloudflare` or `null`. `hint` is the last four characters |
+| PUT ai-key | Admin only. `{key}` → the same status with `warning`. Checks the key with one short request to Anthropic, then stores it encrypted. A refused key returns 400, a failed check 503, and the previous key stays |
+| DELETE ai-key | Admin only. `{}` → status after removing the key saved on the site |
 | POST reset | `{username,code,password}` without a session → `{ok:true}`. Signs the member out everywhere |
 
-Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use Secure, HttpOnly, SameSite=Strict cookies that expire 14 days after the last day of use. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. A wrong user name, a wrong code and an expired code all return the same 403. Reset codes are stored as digests in the `invites` table under a `reset:` key that registration never matches. There is no reset for the administrator's own password.
+Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use Secure, HttpOnly, SameSite=Strict cookies that expire 14 days after the last day of use. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. A wrong user name, a wrong code and an expired code all return the same 403. No route returns the Claude key. A link `/#invite=CODE` opens registration with the code filled in. Browsers do not send the part after `#` to the server. Reset codes are stored as digests in the `invites` table under a `reset:` key that registration never matches. There is no reset for the administrator's own password.
 
 ## Visibility
 
@@ -36,7 +39,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
 | PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
-| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
+| PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,perWeek,budget,foods,goal}`. Fields are optional, missing values clear the corresponding target. `budget` is money for food a week in tenge. `foods` holds up to 30 products `{name,price?,grams?,piece?,protein,fat,carbs}` with the price and weight of a pack, the weight of one piece and nutrition for 100 g. Returns `{goals}` |
 | GET export | `{app,exportedAt,profile,goals,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
 | POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
 
@@ -44,7 +47,7 @@ Reads accept an optional `owner` query parameter. Writes always target the signe
 
 | Type | Fields |
 | --- | --- |
-| meals | `name, kcal, protein, fat, carbs, grams?, meal?`. Nutrition values are totals for the actual serving, macros in grams |
+| meals | `name, kcal, protein, fat, carbs, grams?, meal?, price?`. Nutrition values are totals for the actual serving, macros in grams. `price` is what the serving cost in tenge. Other members never receive it, even with access to meals |
 | workouts | `name, minutes?, note?` and either `setsData` or the original `sets?, reps?, kg?` |
 | sleep | `hours` greater than 0 and at most 24 |
 | weight | `kg` greater than 0 and at most 1000 |

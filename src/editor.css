@@ -33,7 +33,7 @@
   gap: 6px;
   min-height: 42px;
   font-family: inherit;
-  font-weight: 700;
+  font-weight: 500;
 }
 .gymd-editor button:disabled {
   cursor: not-allowed;
@@ -41,7 +41,7 @@
 }
 .gymd-editor :focus-visible,
 .ge-upload:focus-within {
-  outline: 3px solid #489a7d;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .ge-label,
@@ -50,7 +50,7 @@
   display: grid;
   align-content: end;
   gap: 6px;
-  font-weight: 700;
+  font-weight: 500;
   font-size: 13px;
 }
 .ge-row {
@@ -64,14 +64,14 @@
 }
 .ge-label input::placeholder,
 .ge-label textarea::placeholder {
-  font-size: 14px;
-  color: var(--muted);
+  font-size: 15px;
+  color: var(--mute);
 }
 .gymd-editor .ge-check {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -79,12 +79,12 @@
   width: 20px;
   height: 20px;
   min-height: 0;
-  accent-color: var(--green);
+  accent-color: var(--ink);
 }
 .ge-tabs,
 .ge-pills {
-  background: #f1f5f2;
-  border-radius: 15px;
+  background: var(--soft);
+  border-radius: 14px;
   display: flex;
   padding: 4px;
   gap: 2px;
@@ -96,20 +96,20 @@
   padding: 4px;
   border: none;
   border-radius: 12px;
-  color: #42544a;
+  color: var(--mute);
   font-size: 13px;
   background: transparent;
 }
 .ge-tabs button:hover,
 .ge-pills button:hover {
-  background: #e2ebe5;
+  background: #e5e8ec;
 }
 .ge-tabs [aria-pressed='true'] {
-  background: var(--green);
+  background: var(--ink);
   color: white;
 }
 .ge-tabs [aria-pressed='true']:hover {
-  background: var(--green);
+  background: var(--ink);
 }
 .ge-pills {
   border-radius: 11px;
@@ -120,14 +120,13 @@
 }
 .ge-pills [aria-pressed='true'],
 .ge-pills [aria-pressed='true']:hover {
-  color: var(--green);
+  color: var(--ink);
   background: white;
-  box-shadow: 0 1px 4px #15382518;
 }
 .gymd-editor .ge-help {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--mute);
   margin-top: -7px;
 }
 .gymd-editor .ge-help button {
@@ -136,7 +135,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--green);
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -155,9 +154,9 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 14px;
-  font-weight: 750;
-  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
 }
 .ge-adjust {
   display: grid;
@@ -166,27 +165,26 @@
   grid-template-columns: minmax(0, 1fr) repeat(3, 46px);
 }
 .ge-adjust button {
-  background: #f0f5ef;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 14px;
   font-size: 17px;
-  color: var(--green);
+  color: var(--ink);
   padding: 0;
 }
 .ge-adjust button:is(:active, :focus-visible) {
-  background: var(--lime, #def67c);
+  background: var(--card);
 }
 .ge-total {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--green);
-  color: white;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--soft);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .gymd-editor .ge-total small {
-  color: #c6ddd3;
+  color: var(--mute);
 }
 .ge-energy {
   display: flex;
@@ -197,27 +195,27 @@
   margin-bottom: 10px;
 }
 .ge-energy strong {
-  color: var(--lime, #def67c);
-  font-size: 21px;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  font: 800 32px/32px var(--plate);
+}
+.ge-energy strong small {
+  font: 500 16px/20px 'Onest Variable';
 }
 .ge-macros {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid #ffffff38;
+  border-top: 1px solid #d5d9de;
   padding-top: 10px;
   gap: 4px;
 }
 .ge-macros div {
-  font-size: 12px;
-  color: #c9e6dc;
+  font-size: 13px;
+  color: var(--mute);
 }
 .ge-macros strong {
   display: block;
   margin-top: 3px;
   font-size: 15px;
-  color: white;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .ge-details {
@@ -231,8 +229,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 14px;
-  font-weight: 750;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink);
   list-style: none;
   cursor: pointer;
@@ -242,7 +240,7 @@
 }
 .ge-details summary::after {
   content: '+';
-  color: var(--green);
+  color: var(--ink);
   font-size: 20px;
 }
 .ge-details[open] summary::after {
@@ -255,7 +253,7 @@
 }
 .ge-details p {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--mute);
   line-height: 1.5;
   overflow-wrap: anywhere;
   padding-bottom: 12px;
@@ -266,18 +264,18 @@
   gap: 10px;
 }
 .ge-upload {
-  color: var(--green);
+  color: var(--ink);
   position: relative;
-  border-radius: 16px;
-  background: #eff5f1;
+  border-radius: 14px;
+  background: var(--soft);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 96px;
   gap: 8px;
-  font-weight: 750;
-  font-size: 14px;
+  font-weight: 600;
+  font-size: 15px;
   cursor: pointer;
 }
 .ge-retake .ge-upload {
@@ -289,12 +287,12 @@
 .ge-retake svg {
   width: 18px;
 }
-.ge-camera {
-  background: var(--lime, #def67c);
-  color: var(--ink);
+.gymd-editor .ge-camera {
+  background: var(--ink);
+  color: #fff;
 }
 .ge-upload:hover {
-  box-shadow: inset 0 0 0 2px var(--green);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .ge-upload input {
   position: absolute;
@@ -305,8 +303,8 @@
 }
 .ge-photo {
   position: relative;
-  background: #f1f5f2;
-  border-radius: 16px;
+  background: var(--soft);
+  border-radius: 14px;
   overflow: hidden;
 }
 .ge-photo img {
@@ -336,12 +334,11 @@
 }
 .ge-save {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * max(20px, env(safe-area-inset-bottom)));
   z-index: 1;
   align-self: end;
-  padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px));
+  padding: 12px 0 max(20px, env(safe-area-inset-bottom));
   background: white;
-  border-top: 1px solid var(--line);
 }
 .ge-food .ge-actions button {
   min-height: 48px;
@@ -349,7 +346,7 @@
 }
 @media (max-width: 359px) {
   .ge-food .ge-tabs button {
-    font-size: 11px;
+    font-size: 13px;
   }
   .ge-adjust {
     grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
@@ -375,8 +372,8 @@
 .gymd-editor .ge-error {
   display: grid;
   gap: 8px;
-  background: #f3f8ee;
-  color: #2c4d3f;
+  background: var(--soft);
+  color: var(--ink);
   padding: 14px 16px;
   border-radius: 14px;
   font-size: 13px;
@@ -389,8 +386,8 @@
   align-items: center;
 }
 .gymd-editor .ge-error {
-  background: #fff2ec;
-  color: #9a3417;
+  background: var(--ink);
+  color: #fff;
 }
 .ge-choices {
   display: grid;
@@ -406,16 +403,16 @@
   border: 0;
   border-bottom: 1px solid var(--line);
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 15px;
 }
 .ge-choices button:hover {
-  background: #f1f5f2;
+  background: var(--soft);
 }
 .ge-choices button:focus-visible {
   outline-offset: -3px;
 }
 .ge-choices strong {
-  color: var(--green);
+  color: var(--ink);
   white-space: nowrap;
 }
 .ge-choices span {
@@ -424,7 +421,7 @@
 .ge-choices small {
   display: block;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--mute);
 }
 .ge-actions {
   display: flex;
@@ -438,16 +435,16 @@
 @media (max-width: 470px) {
   .ge-tabs button {
     flex-direction: column;
-    font-size: 12px;
+    font-size: 13px;
   }
   .ge-portion .ge-pills button {
-    font-size: 12px;
+    font-size: 13px;
   }
   .ge-row {
     gap: 7px;
   }
   .ge-label {
-    font-size: 12px;
+    font-size: 13px;
   }
   .gymd-editor input,
   .gymd-editor select {

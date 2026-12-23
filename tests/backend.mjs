@@ -18,9 +18,10 @@ if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEq
 const stubs = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === './ai.js') {
-      const stub = `export async function handleAI(request,env,user){
-        return Response.json({id:user.id,body:await request.json()});
-      }`
+      const stub = `export async function handleAI(request,env,user,apiKey){
+        return Response.json({id:user.id,body:await request.json(),key:(await apiKey())??undefined});
+      }
+      export const checkKey = (key) => globalThis.checkKey(key)`
       return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
     }
     return next(specifier, context)
@@ -191,6 +192,74 @@ test('two concurrent sign-ups never consume one invite twice', async (t) => {
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM invites').get().n, 0)
 })
 
+test('the owner saves a Claude key on the site: encrypted, never sent back, only for the owner', async (t) => {
+  const { db, env, client } = fixture(t)
+  env.KEY_ENCRYPTION_SECRET = 'a random secret of the worker'
+  const checked = []
+  globalThis.checkKey = async (key) => {
+    checked.push(key)
+    return null
+  }
+  t.after(() => delete globalThis.checkKey)
+  const key = 'sk-ant-api03-synthetic_key-for-the-offline-test-WXYZ'
+  const owner = client(),
+    guest = client()
+  await owner.join('owner', seed)
+  await guest.join('guest', await owner.invite())
+  assert.deepEqual(await owner.call('ai-key'), { configured: false, source: null })
+  assert.equal((await owner.call('me')).aiConfigured, false)
+
+  // Nobody else can read, replace or remove it.
+  for (const method of ['GET', 'PUT', 'DELETE'])
+    await guest.call('ai-key', method, method === 'GET' ? undefined : { key }, 403)
+  await client().call('ai-key', 'PUT', { key }, 401)
+
+  // Wrong kinds of credential are refused before any request to Anthropic.
+  const wrong = [
+    '',
+    'hello',
+    'sk-ant-short',
+    key.replace('api03', 'oat01'),
+    key.replace('api03', 'admin01'),
+  ]
+  for (const value of [...wrong, key + ' x', key + '\u0000'])
+    await owner.call('ai-key', 'PUT', { key: value }, 400)
+  assert.deepEqual(checked, [])
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM settings').get().n, 0)
+
+  const saved = await owner.call('ai-key', 'PUT', { key: `  ${key}\n` })
+  assert.deepEqual(saved, { configured: true, source: 'site', hint: 'WXYZ', warning: null })
+  assert.deepEqual(checked, [key])
+  const stored = db.prepare('SELECT value FROM settings').get().value
+  assert.doesNotMatch(stored + Buffer.from(stored, 'base64').toString('latin1'), /sk-ant|WXYZ/)
+  assert.equal((await owner.call('me')).aiConfigured, true)
+
+  // Every member's request uses it, and it wins over the Worker secret.
+  env.ANTHROPIC_API_KEY = 'sk-ant-api03-from-cloudflare-0000'
+  assert.equal((await guest.call('ai', 'POST', { mode: 'coach' })).key, key)
+  assert.equal((await guest.call('me')).aiConfigured, true)
+  assert.doesNotMatch(JSON.stringify([await owner.call('ai-key'), await guest.call('me')]), /sk-ant/)
+
+  // A refused key leaves the working one in place.
+  const { UserError } = await import('../server/shared.js')
+  globalThis.checkKey = async () => {
+    throw new UserError('Anthropic не принял ключ.')
+  }
+  await owner.call('ai-key', 'PUT', { key: key + 'new' }, 400)
+  assert.equal((await owner.call('ai-key')).hint, 'WXYZ')
+
+  // With another Worker secret the stored text is useless, and the app keeps working.
+  env.KEY_ENCRYPTION_SECRET = 'replaced'
+  assert.equal((await guest.call('ai', 'POST', {})).key, env.ANTHROPIC_API_KEY)
+  env.KEY_ENCRYPTION_SECRET = 'a random secret of the worker'
+
+  assert.equal((await owner.call('ai-key', 'DELETE', {})).source, 'cloudflare')
+  delete env.ANTHROPIC_API_KEY
+  assert.deepEqual(await owner.call('ai-key'), { configured: false, source: null })
+  delete env.KEY_ENCRYPTION_SECRET
+  await owner.call('ai-key', 'PUT', { key }, 503)
+})
+
 test('no bootstrap credential means no first user', async (t) => {
   const { db, env, client } = fixture(t)
   delete env.OWNER_INVITE_HASH
@@ -327,8 +396,49 @@ test('daily measurements upsert, task rescheduling, history, goals and deleting'
   await a.call('entries/' + task.id, 'DELETE')
   assert.equal((await a.call(later)).entries.length, 1)
   assert.equal((await a.call('history?from=' + day + '&to=' + tomorrow)).entries.length, 5)
-  const { goals } = await a.call('goals', 'PUT', { kcal: 2200, goal: 'example' })
+  const { goals } = await a.call('goals', 'PUT', { kcal: 2200, perWeek: 4, goal: 'example' })
+  assert.equal(goals.perWeek, 4)
   assert.deepEqual((await a.call('me')).goals, goals)
+})
+
+test('prices, the budget and products are optional and private', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  const food = { name: 'Творог', kcal: 125, protein: 17, fat: 5, carbs: 3 }
+  const plain = await b.record('meals', food)
+  assert.equal('price' in plain, false)
+  // A meal saved before prices existed can still be edited, now with a price.
+  const { entry } = await b.call('entries/' + plain.id, 'PUT', { ...plain, price: 500, previous: plain })
+  assert.equal(entry.price, 500)
+  for (const price of [-1, '500', 1e9])
+    await b.call('entries', 'POST', { type: 'meals', date: day, ...food, price }, 400)
+  // The administrator who may read the meals does not learn what they cost.
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  const [seen] = (await a.call('day?date=' + day + '&owner=' + b.id)).entries
+  assert.equal(seen.kcal, 125)
+  assert.equal('price' in seen, false)
+  assert.equal((await b.call('day?date=' + day)).entries[0].price, 500)
+
+  const curd = { name: 'Творог 5%', price: 1000, grams: 400, piece: null, protein: 17, fat: 5, carbs: 3 }
+  const { goals } = await b.call('goals', 'PUT', { protein: 120, budget: 8000, foods: [curd] })
+  assert.equal(goals.budget, 8000)
+  assert.deepEqual(goals.foods, [curd])
+  assert.deepEqual((await b.call('me')).goals, goals)
+  assert.deepEqual((await b.call('goals', 'PUT', {})).goals.foods, [])
+  for (const foods of [
+    'curd',
+    [null],
+    [{ ...curd, name: '' }],
+    [{ ...curd, protein: 0 }],
+    [{ ...curd, carbs: 90 }],
+    [{ ...curd, price: '1000' }],
+    Array(31).fill(curd),
+  ])
+    await b.call('goals', 'PUT', { foods }, 400)
+  for (const budget of [0, -1, '8000']) await b.call('goals', 'PUT', { budget }, 400)
 })
 
 test('validation rejects invalid dates, malformed goals and out of range entries', async (t) => {
@@ -339,6 +449,7 @@ test('validation rejects invalid dates, malformed goals and out of range entries
   await a.call('history?from=2025-02-01&to=2026-12-01', 'GET', undefined, 400)
   await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
   await a.call('goals', 'PUT', { weight: -1 }, 400)
+  for (const perWeek of [0, 8, 2.5, '3']) await a.call('goals', 'PUT', { perWeek }, 400)
   await a.call('goals', 'PUT', { goal: 'a'.repeat(16500) }, 413)
   await a.call('goals', 'PUT', [1], 400)
   for (const data of [

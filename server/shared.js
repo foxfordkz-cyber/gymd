@@ -59,11 +59,35 @@ function macros(v, optional) {
   }
 }
 
+// Products a member buys: the price and weight of a pack, nutrition for 100 g.
+function foods(rows) {
+  if (rows == null) return []
+  requireValue(Array.isArray(rows) && rows.length <= 30, 'Можно сохранить до 30 продуктов.')
+  return rows.map((row) => {
+    const food = {
+      name: text(row?.name, 60),
+      price: number(row.price, 10_000_000, { optional: true }),
+      grams: number(row.grams, 100000, { optional: true, positive: true }),
+      piece: number(row.piece, 1000, { optional: true, positive: true }),
+      protein: number(row.protein, 100, { positive: true }),
+      fat: number(row.fat, 100),
+      carbs: number(row.carbs, 100),
+    }
+    requireValue(food.protein + food.fat + food.carbs <= 100.5, 'Проверьте БЖУ на 100 г продукта.')
+    return food
+  })
+}
+
 export function goals(v) {
   return {
     ...macros(v, true),
     sleep: number(v.sleep, 24, { optional: true, positive: true }),
     weight: number(v.weight, 1000, { optional: true, positive: true }),
+    // Trainings a week.
+    perWeek: number(v.perWeek, 7, { optional: true, positive: true, integer: true }),
+    // Money for food a week, in tenge.
+    budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
+    foods: foods(v.foods),
     goal: text(v.goal, 500, false),
   }
 }
@@ -106,6 +130,8 @@ export function entryData(v) {
         meal: text(v.meal, 40, false),
         grams: number(v.grams, 10000, { optional: true, positive: true }),
         ...macros(v, false),
+        // Only when given: an older meal without it must stay equal to its stored copy.
+        ...(v.price == null ? {} : { price: number(v.price, 10_000_000) }),
       }
     case 'workouts':
       return {
