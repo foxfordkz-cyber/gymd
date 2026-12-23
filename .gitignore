@@ -6,3 +6,5 @@ dist/
 !.env.example
 wrangler.jsonc
 *.log
+test-results/
+playwright-report/

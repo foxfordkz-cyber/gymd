@@ -111,11 +111,7 @@ async function auth(request, env, register) {
     /^[a-z0-9_.-]{3,32}$/.test(username),
     'Логин от 3 до 32 знаков. Используйте латиницу, цифры, точку, дефис или подчёркивание.',
   )
-  const password = body.password
-  requireValue(
-    typeof password === 'string' && password.length >= 10 && password.length <= 128,
-    'Длина пароля от 10 до 128 символов.',
-  )
+  const password = newPassword(body.password)
 
   const ip = request.headers.get('CF-Connecting-IP') || 'local'
   const limits = [[`auth-ip:${ip}`, 35]]
@@ -178,6 +174,96 @@ async function auth(request, env, register) {
   return accountResponse(env, profile(account), JSON.parse(account.goals), {
     'Set-Cookie': sessionCookie(token),
   })
+}
+
+function newPassword(value) {
+  requireValue(
+    typeof value === 'string' && value.length >= 10 && value.length <= 128,
+    'Длина пароля от 10 до 128 символов.',
+  )
+  return value
+}
+
+// Keep the current session, sign out every other device.
+async function changePassword(request, db, session) {
+  const body = await readBody(request)
+  const password = newPassword(body.password)
+  const { id } = session.user
+  await throttle(db, [[`password:${id}`, 12]], 15 * 60000)
+  const row = await db.prepare('SELECT salt,password_hash FROM users WHERE id=?').bind(id).first()
+  const current = typeof body.current === 'string' ? body.current.slice(0, 128) : ''
+  requireValue(
+    equalHash(await passwordHash(current, row.salt), row.password_hash),
+    'Текущий пароль не подошёл.',
+    403,
+  )
+  const salt = random()
+  await db.batch([
+    db
+      .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?')
+      .bind(salt, await passwordHash(password, salt), id),
+    db.prepare('DELETE FROM sessions WHERE owner=? AND hash<>?').bind(id, session.hash),
+    db.prepare('DELETE FROM invites WHERE hash LIKE ?').bind(`reset:${id}:%`),
+  ])
+  return json({ ok: true })
+}
+
+// Reset codes share the invites table. The prefix keeps them apart: an invite is
+// looked up by a bare digest, so a reset code can never register a new account.
+const resetKey = async (id, code) => `reset:${id}:${await digest(code)}`
+
+async function createReset(request, db, user) {
+  requireValue(user.admin, denied, 403)
+  const id = text((await readBody(request)).user, 36)
+  requireValue(id !== user.id, 'Свой пароль смените в профиле.')
+  await throttle(db, [[`resets:${user.id}`, 30]], 3600000)
+  const member = await db.prepare('SELECT id FROM users WHERE id=?').bind(id).first()
+  requireValue(member, 'Участник не найден.', 404)
+  const code = random()
+  const expiry = Date.now() + DAY
+  await db.batch([
+    db.prepare('DELETE FROM invites WHERE hash LIKE ?').bind(`reset:${id}:%`),
+    db.prepare('INSERT INTO invites(hash,expires) VALUES (?,?)').bind(await resetKey(id, code), expiry),
+  ])
+  return json({ code, expiresAt: new Date(expiry).toISOString() })
+}
+
+async function resetPassword(request, env) {
+  const db = env.DB
+  const body = await readBody(request)
+  const username = text(body.username, 32).toLowerCase()
+  const code = text(body.code, 256)
+  const password = newPassword(body.password)
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  const limits = [
+    [`auth-ip:${ip}`, 35],
+    [`reset:${username}`, 12],
+  ]
+  await throttle(db, limits, 15 * 60000)
+  const member = await db.prepare('SELECT id FROM users WHERE username=?').bind(username).first()
+  const id = member?.id ?? 'unknown'
+  const key = await resetKey(id, code)
+  const salt = random()
+  const hash = await passwordHash(password, salt)
+  const now = Date.now()
+  // One transaction: a code changes the password once and signs out every device.
+  const [changed] = await db.batch([
+    db
+      .prepare(
+        `UPDATE users SET salt=?,password_hash=?
+         WHERE id=? AND EXISTS (SELECT 1 FROM invites WHERE hash=? AND expires>?) RETURNING id`,
+      )
+      .bind(salt, hash, id, key, now),
+    db
+      .prepare(
+        `DELETE FROM sessions WHERE owner=? AND EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, key, now),
+    db.prepare('DELETE FROM invites WHERE hash=?').bind(key),
+  ])
+  requireValue(changed.results.length, 'Код или логин не подошёл, либо код истёк.', 403)
+  return json({ ok: true })
 }
 
 async function people(db, user) {
@@ -417,6 +503,7 @@ async function route(request, env, url) {
   if (routeKey === 'POST login' || routeKey === 'POST register') {
     return auth(request, env, path === 'register')
   }
+  if (routeKey === 'POST reset') return resetPassword(request, env)
   const session = await currentSession(request, db)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
@@ -435,6 +522,10 @@ async function route(request, env, url) {
       return handleAI(request, env, user)
     case 'GET people':
       return people(db, user)
+    case 'POST resets':
+      return createReset(request, db, user)
+    case 'PUT password':
+      return changePassword(request, db, session)
     case 'POST invites':
     case 'POST shares':
       return administrator(path, request, db, user)

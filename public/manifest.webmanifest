@@ -1,9 +1,18 @@
 {
+  "id": "/",
   "name": "Gymd — дневник",
   "short_name": "Gymd",
+  "description": "Дневник тренировок, питания, сна и веса",
+  "lang": "ru",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#075947",
   "background_color": "#f4f6f3",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }

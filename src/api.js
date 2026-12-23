@@ -9,7 +9,9 @@ export async function request(path, body, method = body ? 'POST' : 'GET') {
       cache: 'no-store',
     })
   } catch {
-    throw new Error('Нет связи с сервером. Проверьте интернет и попробуйте снова.')
+    const error = new Error('Нет связи с сервером. Проверь интернет и попробуй снова.')
+    error.offline = true
+    throw error
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
@@ -73,17 +75,20 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
   add({ type: 'workouts', name: 'Велотренажёр', minutes: 20 })
-  for (const ago of [8, 4])
+  const lift = (ago, name, ...sets) =>
     add({
       date: shift(date, -ago),
       type: 'workouts',
-      name: 'Жим лёжа',
-      setsData: [
-        { kg: 40, reps: 10, done: true },
-        { kg: 45, reps: 8, done: true },
-        { kg: 45, reps: 7, done: true },
-      ],
+      name,
+      setsData: sets.map(([kg, reps]) => ({ kg, reps, done: true })),
     })
+  lift(25, 'Жим лёжа', [35, 10], [40, 8], [40, 6])
+  lift(18, 'Жим лёжа', [37.5, 10], [42.5, 7], [42.5, 6])
+  lift(11, 'Жим лёжа', [40, 9], [42.5, 9], [42.5, 7])
+  for (const ago of [8, 4]) {
+    lift(ago, 'Жим лёжа', [40, 10], [45, 8], [45, 7])
+    lift(ago, 'Тяга верхнего блока', [35, 12], [40, 10], [40, 9])
+  }
   const api = async (path, body, method) => {
     if (body?.type === 'workouts') {
       const { previous, clientId, ...entry } = body

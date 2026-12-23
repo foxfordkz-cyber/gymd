@@ -10,7 +10,7 @@ import {
   Activity,
   ArrowUpRight,
 } from 'lucide-react'
-import { targets, strengthSummary } from './lifting'
+import { lastWorkout, sameExercise, strengthSummary, targets } from './lifting'
 import { fmt, iso, num } from './day'
 import { ErrorMsg } from './Tools'
 import './lift.css'
@@ -39,9 +39,16 @@ const recentNames = (items, date) => [
 ]
 export function LiftPicker({ items, date, start, other }) {
   const [name, change] = useState('')
-  const choices = recentNames(items, date).filter((n) =>
-    n.toLowerCase().replaceAll('ё', 'е').includes(name.trim().toLowerCase().replaceAll('ё', 'е')),
+  const last = name ? null : lastWorkout(items, date)
+  const choices = recentNames(items, date).filter(
+    (n) =>
+      n.toLowerCase().replaceAll('ё', 'е').includes(name.trim().toLowerCase().replaceAll('ё', 'е')) &&
+      !last?.names.some((x) => sameExercise(x, n)),
   )
+  const today = (n) =>
+    strengthSummary(
+      items.find((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, n))?.setsData,
+    ).completed
   return (
     <div className="lift-picker">
       <form
@@ -66,6 +73,25 @@ export function LiftPicker({ items, date, start, other }) {
           </button>
         )}
       </form>
+      {last && (
+        <section className="repeat">
+          <h3>Как в прошлый раз · {fmt(last.date)}</h3>
+          {last.names.map((n) => {
+            const done = today(n)
+            return (
+              <button key={n} className={done ? 'started' : ''} onClick={() => start(n)}>
+                {done ? <Check /> : <Dumbbell />}
+                <span>
+                  {n}
+                  {done > 0 && <small>Сегодня · {done} подх.</small>}
+                </span>
+                <ChevronRight />
+              </button>
+            )
+          })}
+          <h3>Другие упражнения</h3>
+        </section>
+      )}
       {!name && (
         <button className="other" onClick={other}>
           <Activity />
@@ -204,7 +230,7 @@ function parseRow(row) {
     throw Error('Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.')
   return { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
 }
-export function Lift({ items, date, name, initial, api, reload, close, guard }) {
+export function Lift({ items, date, name, initial, api, reload, close, guard, next: another }) {
   const [rows, setRows] = useState(() =>
     initial
       ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: display(s.reps) }))
@@ -448,6 +474,12 @@ export function Lift({ items, date, name, initial, api, reload, close, guard }) 
           </button>
         )}
       </details>
+      {record && !dirty && (
+        <button className="secondary full" disabled={busy} onClick={another}>
+          Следующее упражнение
+          <ChevronRight />
+        </button>
+      )}
       <div className="lift-save">
         <small role="status">
           {busy ? 'Сохраняю…' : dirty ? 'Есть изменения' : message || 'Галочка сохраняет подход'}

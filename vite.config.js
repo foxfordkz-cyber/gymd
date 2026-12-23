@@ -1,0 +1,39 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+
+const publicFiles = ['icon-192.png', 'icon.svg', 'manifest.webmanifest']
+
+// Emits /sw.js with the exact file list of this build. Any changed file changes VERSION.
+function serviceWorker() {
+  return {
+    name: 'gymd-service-worker',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const hash = createHash('sha256')
+      const built = Object.values(bundle)
+        .filter(({ fileName }) => /\.(js|css)$|-(cyrillic|latin)-wght-/.test(fileName))
+        .sort((a, b) => a.fileName.localeCompare(b.fileName))
+      for (const file of built) hash.update(file.fileName).update(file.code ?? file.source)
+      for (const name of [
+        ...readdirSync('public')
+          .sort()
+          .map((f) => 'public/' + f),
+        'index.html',
+      ])
+        hash.update(readFileSync(name))
+      const files = ['/', ...publicFiles.map((f) => '/' + f), ...built.map((f) => '/' + f.fileName)]
+      const source = readFileSync('src/sw.js', 'utf8')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: `const VERSION = '${hash.update(source).digest('hex').slice(0, 16)}'
+const FILES = ${JSON.stringify(files)}
+${source}`,
+      })
+    },
+  }
+}
+
+// Inlined data: URLs would need a weaker Content-Security-Policy than public/_headers sets.
+export default { build: { assetsInlineLimit: 0 }, plugins: [serviceWorker()] }

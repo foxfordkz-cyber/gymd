@@ -1,0 +1,89 @@
+.strength-now {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.strength-now > div:last-child {
+  text-align: right;
+}
+.strength-now small {
+  display: block;
+  font-size: 13px;
+}
+.strength-now strong {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.strength-chart {
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+}
+.strength-chart line {
+  stroke: var(--line);
+}
+.strength-chart text {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--muted);
+}
+.strength-chart polyline {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.strength-chart rect {
+  fill: transparent;
+}
+.strength-chart circle {
+  fill: var(--green);
+  stroke: white;
+  stroke-width: 2;
+}
+.strength-chart [role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+.strength-chart [aria-pressed='true'] circle {
+  fill: var(--lime);
+  stroke: var(--green);
+}
+.strength-chart [role='button']:focus-visible circle {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.strength-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.strength-list li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.strength-list .current b {
+  color: var(--green);
+}
+.strength-list em {
+  font-style: normal;
+  font-size: 12px;
+  padding: 2px 7px;
+  margin-left: 7px;
+  border-radius: 6px;
+  background: var(--lime);
+  color: var(--ink);
+}
+.strength-list small {
+  font-size: 13px;
+}
