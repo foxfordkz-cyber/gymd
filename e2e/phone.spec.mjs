@@ -865,3 +865,21 @@ test('a ready plan pasted into the first field is read, every set keeps its own 
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
   await expect(page.locator('.rest-screen')).toContainText('10 повт.')
 })
+
+test('the exercises stand in rows with drawings, the search and the technique work', async ({
+  page,
+}) => {
+  await tab(page, 'Зал')
+  const library = page.locator('.library')
+  const row = (name) => library.getByRole('region', { name, exact: true })
+  await expect(row('Из дневника').locator('.pose').first()).toContainText('Жим лёжа')
+  await expect(row('Спина').locator('.pose')).not.toHaveCount(0)
+  // Every exercise stands in one row only.
+  const names = await library.locator('.pose-go b').allInnerTexts()
+  expect(new Set(names).size).toBe(names.length)
+  await library.getByLabel('Упражнения').fill('жим')
+  await expect(library.locator('.pose-go b').first()).toHaveText('Жим лёжа')
+  await expect(library.locator('.pose-go b').last()).toHaveText(/отжимания/i)
+  await library.getByRole('button', { name: 'Техника · Жим лёжа', exact: true }).click()
+  await expect(dialog(page)).toContainText('Лопатки сведены')
+})
