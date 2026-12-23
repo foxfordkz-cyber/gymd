@@ -446,14 +446,16 @@ test('a plan with seconds and minutes sets a time, and says where it could not',
   await dialog(page)
     .getByLabel('Или любой план текстом')
     .fill(
-      'Вторник: Пресс\nMountain climbers 3x40 sec\nБёрпи 3x40 сек\n20 минут на дорожке\nРастяжка 10 минут',
+      'Вторник: Пресс\nMountain climbers 3x40 sec\nБёрпи 3x40 сек\nСкакалка 3x100 прыжков\n20 минут на дорожке\nРастяжка 10 минут',
     )
   await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
   const line = (name) => dialog(page).locator('.import-day li', { hasText: name })
   await expect(line('Скалолаз')).toContainText('3 × 40 сек')
   await expect(line('Беговая дорожка')).toContainText('1 × 20 мин')
-  await expect(line('Бёрпи')).toContainText('3 × 10')
-  await expect(line('Бёрпи')).toContainText(/В плане 40.сек, а здесь повторы/)
+  // The plan decides: burpees are usually counted, here they are done for a time.
+  await expect(line('Бёрпи')).toContainText('3 × 40 сек')
+  await expect(line('Скакалка')).toContainText('3 × 1 мин')
+  await expect(line('Скакалка')).toContainText(/В плане 100.повторов, а здесь время/)
   await expect(dialog(page).locator('.import-day small')).toHaveCount(1)
   await expect(dialog(page).getByRole('checkbox', { name: /^Растяжка 10 минут/ })).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
@@ -461,6 +463,53 @@ test('a plan with seconds and minutes sets a time, and says where it could not',
   await expect(dialog(page)).toContainText('20:00')
   await dialog(page).getByRole('button', { name: 'Больше · время · Беговая дорожка' }).click()
   await expect(dialog(page)).toContainText('21:00')
+  await expect(dialog(page).locator('.plan-lifts li', { hasText: 'Бёрпи' })).toContainText('40сек')
+})
+
+test('an exercise that only the plan counts in seconds gets the countdown and stays a time', async ({
+  page,
+}) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page)
+    .getByLabel('Или любой план текстом')
+    .fill(
+      'Пн, Вт, Ср, Чт, Пт, Сб, Вс: Баланс\n1) Поза ворона (Crow Pose) — 3 × 10–30 сек | Отдых: 60–90 сек\nВзгляд чуть вперёд.\n2) Бёрпи — 3 × 40 сек\n3) Подъём ног в висе — 3 × 8–12',
+    )
+  await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 10–30 сек')
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 7 дней' }).click()
+  await expect(page.locator('.plan-day.busy')).toHaveCount(7)
+  await tab(page, 'День')
+  const row = (name) => page.getByRole('button', { name: new RegExp('^' + name) }).first()
+  await row('Поза ворона').click()
+  await expect(dialog(page).locator('.lift-plan')).toContainText('3 × 10–30 секОтдых: 60–90 сек')
+  await expect(dialog(page).locator('.lift-legend')).toContainText('Сек')
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 5000)
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await expect(stopwatch(page)).toContainText('Цель 10 сек')
+  await page.clock.runFor(11000)
+  await stopwatch(page).getByRole('button', { name: 'Записать подход' }).click()
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('10 сек')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  // The own weight is zero, so one tap is enough for the second set.
+  await expect(dialog(page).getByLabel('Вес, кг · подход 1')).toHaveValue('0')
+  await page.clock.runFor(1000)
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 2' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 2' })).toBeVisible()
+  await close(page)
+  const line = page.locator('.session-line', { hasText: 'Поза ворона' })
+  await expect(line.locator('.finished')).toHaveText(['10 сек', '10 сек'])
+  // Opened again, the record itself says that it holds seconds.
+  await line.click()
+  await expect(dialog(page).getByLabel('Время · подход 1')).toHaveValue('10')
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toBeVisible()
+  await close(page)
+  await row('Бёрпи').click()
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toBeVisible()
+  await expect(dialog(page).getByText('По плану 3 подхода по 40 сек')).toBeVisible()
 })
 
 test('the summary shows the record and saves a picture', async ({ page }) => {

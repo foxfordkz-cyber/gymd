@@ -98,8 +98,8 @@ export async function drawDay({ title, date, facts, day, tone }) {
     ctx.fillText(name, 104, at + 58)
     ctx.font = `800 64px ${display}`
     ctx.textAlign = 'right'
-    const best = r.kg > 0 && !r.seconds ? num(r.kg) + ' × ' + r.reps : inWords(r, r.seconds)
-    ctx.fillText(best, W - 104, at + 67)
+    const result = r.kg > 0 && !r.seconds ? num(r.kg) + ' × ' + r.reps : inWords(r, r.seconds)
+    ctx.fillText(result, W - 104, at + 67)
     ctx.textAlign = 'left'
   })
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))
