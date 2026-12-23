@@ -140,48 +140,161 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.ge-total {
+.ge-food fieldset {
+  gap: 13px;
+}
+.ge-food :is(input, textarea, select, button, summary) {
+  min-height: 46px;
+  scroll-margin-block: 20px 108px;
+  touch-action: manipulation;
+}
+.ge-food .ge-help button {
+  min-height: 44px;
+}
+.ge-review {
   display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--green);
+}
+.ge-adjust {
+  display: grid;
+  align-items: end;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 46px);
+}
+.ge-adjust button {
+  background: #f0f5ef;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 17px;
+  color: var(--green);
+  padding: 0;
+}
+.ge-adjust button:is(:active, :focus-visible) {
+  background: var(--lime, #def67c);
+}
+.ge-total {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--green);
+  color: white;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.gymd-editor .ge-total small {
+  color: #c6ddd3;
+}
+.ge-energy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.ge-energy strong {
+  color: var(--lime, #def67c);
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.ge-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #ffffff38;
+  padding-top: 10px;
+  gap: 4px;
+}
+.ge-macros div {
+  font-size: 12px;
+  color: #c9e6dc;
+}
+.ge-macros strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.ge-details {
+  border-bottom: 1px solid var(--line);
+}
+.ge-details + .ge-details {
+  margin-top: -10px;
+}
+.ge-details summary {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: #eaf4ed;
-  color: var(--green);
   font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  color: var(--ink);
+  list-style: none;
+  cursor: pointer;
 }
-.ge-total div {
-  margin-left: auto;
-  text-align: right;
+.ge-details summary::-webkit-details-marker {
+  display: none;
 }
-.ge-total strong {
-  font-size: 18px;
+.ge-details summary::after {
+  content: '+';
+  color: var(--green);
+  font-size: 20px;
 }
-.ge-total small {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
+.ge-details[open] summary::after {
+  content: '−';
+}
+.ge-details-body {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 14px;
+}
+.ge-details p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding-bottom: 12px;
+}
+.ge-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 .ge-upload {
   color: var(--green);
   position: relative;
   border-radius: 16px;
-  background: #f3f8f4;
-  border: 1px dashed #8fb6a2;
+  background: #eff5f1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 140px;
-  gap: 10px;
+  min-height: 96px;
+  gap: 8px;
+  font-weight: 750;
   font-size: 14px;
+  cursor: pointer;
+}
+.ge-retake .ge-upload {
+  min-height: 62px;
+  flex-direction: row;
+  font-size: 13px;
+  gap: 5px;
+}
+.ge-retake svg {
+  width: 18px;
+}
+.ge-camera {
+  background: var(--lime, #def67c);
+  color: var(--ink);
 }
 .ge-upload:hover {
-  background: #eaf4ed;
+  box-shadow: inset 0 0 0 2px var(--green);
 }
 .ge-upload input {
   position: absolute;
@@ -199,18 +312,64 @@
 .ge-photo img {
   width: 100%;
   display: block;
-  max-height: 224px;
+  max-height: min(210px, 23dvh);
   object-fit: contain;
+}
+.ge-photo > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  font-size: 13px;
 }
 .ge-photo button {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 42px;
+  top: 6px;
+  right: 6px;
+  width: 46px;
+  padding: 0;
   background: white;
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 50%;
+}
+.ge-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  align-self: end;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom, 0px));
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.ge-food .ge-actions button {
+  min-height: 48px;
+  padding-inline: 12px;
+}
+@media (max-width: 359px) {
+  .ge-food .ge-tabs button {
+    font-size: 11px;
+  }
+  .ge-adjust {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+    gap: 4px;
+  }
+  .ge-retake .ge-upload {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ge-total {
+    padding: 12px;
+  }
+  .ge-macros strong {
+    font-size: 13px;
+  }
+}
+@media (max-height: 420px) {
+  .ge-save {
+    position: static;
+  }
 }
 .gymd-editor .ge-note,
 .gymd-editor .ge-error {

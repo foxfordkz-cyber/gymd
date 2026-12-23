@@ -315,3 +315,139 @@ test('a reviewed plan is atomic, private and retrying never duplicates or restor
   await a.call('plan', 'POST', { ...body, tasks: [body.tasks[0]] }, 409)
   assert.equal((await get()).length, 1)
 })
+
+test('strength sets preserve order, count only completed sets and support legacy workouts', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const first = { kg: 0, reps: 10, done: true }
+  const setsData = [first, { kg: 12.5, reps: 6, done: true }, { kg: 20, reps: 4, done: false }]
+  const workout = await a.record('workouts', {
+    name: '  Pull up  ',
+    minutes: 15,
+    setsData,
+    sets: 999,
+    reps: 1000,
+    kg: 999,
+  })
+  assert.deepEqual(workout, {
+    id: workout.id,
+    type: 'workouts',
+    date: day,
+    name: 'Pull up',
+    minutes: 15,
+    setsData,
+    sets: 2,
+    reps: null,
+    kg: null,
+    note: '',
+  })
+  const started = await a.record('workouts', {
+    name: 'Press',
+    setsData: [{ ...first, done: false }],
+  })
+  assert.equal(started.sets, 0)
+  assert.equal(started.reps, null)
+  const full = await a.record('workouts', { name: 'Push up', setsData: Array(20).fill(first) })
+  assert.equal(full.sets, 20)
+  assert.equal(full.reps, 10)
+  assert.equal(full.kg, 0)
+  const legacy = await a.record('workouts', { name: 'Press', kg: 12, sets: 2, reps: 10 })
+  assert.ok(!('setsData' in legacy))
+  assert.equal(legacy.sets, 2)
+  const { entry } = await a.call('entries/' + legacy.id, 'PUT', {
+    ...legacy,
+    previous: legacy,
+    setsData,
+  })
+  assert.equal(entry.sets, 2)
+  assert.deepEqual(entry.setsData, setsData)
+})
+
+test('planned sets retain blank fields and their positions when a workout is saved and resumed', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const blank = { kg: null, reps: null, done: false }
+  const first = { kg: 0, reps: 8, done: true }
+  const setsData = [first, blank, blank]
+  const previous = await a.record('workouts', { name: 'Pull up', setsData })
+  assert.deepEqual(previous.setsData, setsData)
+  assert.equal(previous.sets, 1)
+  assert.equal(previous.kg, 0)
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [previous])
+
+  const draft = [first, { ...blank, kg: 10 }, { ...blank, reps: 4 }]
+  const { entry } = await a.call('entries/' + previous.id, 'PUT', {
+    ...previous,
+    previous,
+    setsData: draft,
+  })
+  assert.equal(entry.sets, 1)
+  assert.deepEqual(entry.setsData, draft)
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [entry])
+})
+
+test('strength API rejects invalid per-set values and malformed client IDs', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const one = { kg: 0, reps: 1, done: false }
+  const base = { date: day, type: 'workouts', name: 'Test' }
+  for (const setsData of [
+    null,
+    {},
+    [],
+    Array(21).fill(one),
+    [null],
+    [one, {}],
+    [{ ...one, kg: -1 }],
+    [{ ...one, kg: '0' }],
+    [{ ...one, kg: null, done: true }],
+    [{ ...one, reps: null, done: true }],
+    [{ kg: null, reps: null, done: true }],
+    [{ done: false }],
+    [{ ...one, reps: 1.5 }],
+    [{ ...one, reps: 0 }],
+    [{ ...one, reps: '1' }],
+    [{ ...one, done: 'true' }],
+    [{ kg: 0, reps: 2 }],
+  ])
+    await a.call('entries', 'POST', { ...base, setsData }, 400)
+  for (const clientId of [null, '', 'abc', 123, '-'.repeat(36)]) {
+    await a.call('entries', 'POST', { ...base, clientId }, 400)
+  }
+  assert.deepEqual((await a.call('day?date=' + day)).entries, [])
+})
+
+test('workout retries are atomic per account and stale saves cannot undo newer changes', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Guest', await a.invite())
+  const clientId = crypto.randomUUID()
+  const setsData = [{ kg: 30, reps: 10, done: false }]
+  const body = { clientId, type: 'workouts', date: day, name: 'Squat', setsData }
+  const save = (who, data = body, status = 200) => who.call('entries', 'POST', data, status)
+  const [first, second] = await Promise.all([save(a), save(a)])
+  const previous = first.entry
+  assert.deepEqual(first, second)
+  assert.deepEqual(await save(a, { ...body, clientId: clientId.toUpperCase() }), first)
+  assert.equal((await a.call('day?date=' + day)).entries.length, 1)
+  assert.notEqual((await save(b)).entry.id, previous.id)
+  await save(a, { ...body, name: 'Other' }, 409)
+  await save(a, { ...body, date: '2026-12-24' }, 409)
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types: ['workouts'] })
+  const read = async () => (await b.call('day?date=' + day + '&owner=' + a.id)).entries
+  assert.deepEqual(await read(), [previous])
+  const path = 'entries/' + previous.id
+  const update = { ...previous, previous, setsData: [{ ...setsData[0], done: true }] }
+  await b.call(path, 'PUT', update, 404)
+  await b.call(path, 'DELETE', undefined, 404)
+  const { entry } = await a.call(path, 'PUT', update)
+  assert.equal(entry.sets, 1)
+  await a.call(path, 'PUT', { ...previous, previous }, 409)
+  await save(a, body, 409)
+  assert.deepEqual(await read(), [entry])
+  await a.call(path, 'DELETE')
+  await save(a, body, 409)
+  assert.deepEqual(await read(), [])
+})

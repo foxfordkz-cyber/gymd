@@ -265,6 +265,42 @@ async function history(db, user, path, query) {
   return json({ types, entries: records.results.map(entry) })
 }
 
+// Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
+// Only the winning attempt inserts. Retain the receipt even if the workout is deleted.
+async function createWorkout(db, owner, clientId, date, data) {
+  requireValue(
+    typeof clientId === 'string' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(clientId),
+    'Проверьте идентификатор тренировки.',
+  )
+  const key = 'workout:' + clientId.toLowerCase()
+  const id = crypto.randomUUID()
+  const hash = await digest(JSON.stringify([date, data]))
+  const [, , saved] = await db.batch([
+    db
+      .prepare('INSERT OR IGNORE INTO plans(owner,request_id,hash,attempt) VALUES (?,?,?,?)')
+      .bind(owner, key, hash, id),
+    db
+      .prepare(
+        `INSERT INTO entries (id,owner,date,type,data,created)
+         SELECT attempt,owner,?,'workouts',?,? FROM plans
+         WHERE owner=? AND request_id=? AND attempt=?`,
+      )
+      .bind(date, data, Date.now(), owner, key, id),
+    db
+      .prepare(
+        `SELECT e.id,e.type,e.date,e.data FROM plans p
+         JOIN entries e ON e.owner=p.owner AND e.id=p.attempt
+         WHERE p.owner=? AND p.request_id=? AND p.hash=?
+           AND e.type='workouts' AND e.date=? AND e.data=?`,
+      )
+      .bind(owner, key, hash, date, data),
+  ])
+  const row = saved.results[0]
+  requireValue(row, 'Эта тренировка уже сохранялась. Обновите дневник перед повтором.', 409)
+  return row
+}
+
 async function saveEntry(db, user, request, id) {
   const body = await readBody(request)
   const { type } = body
@@ -272,9 +308,17 @@ async function saveEntry(db, user, request, id) {
   const data = JSON.stringify(entryData(body))
   let row
   if (id) {
-    const compare = type === 'tasks' && body.previous
+    const compare = (type === 'tasks' || type === 'workouts') && body.previous !== undefined
+    if (compare) {
+      requireValue(
+        body.previous &&
+          (body.previous.id === undefined || body.previous.id === id) &&
+          (body.previous.type === undefined || body.previous.type === type),
+        'Проверьте исходную запись.',
+      )
+    }
     const original = compare
-      ? [dateKey(compare.date), JSON.stringify(entryData({ ...compare, type }))]
+      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type }))]
       : []
     row = await db
       .prepare(
@@ -289,9 +333,11 @@ async function saveEntry(db, user, request, id) {
         .bind(id, user.id, type)
         .first()
       requireValue(existing, notFound, 404)
-      if (compare) throw new UserError('Задача изменилась. Обновите дневник и повторите действие.', 409)
+      if (compare) throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
       throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
     }
+  } else if (type === 'workouts' && body.clientId !== undefined) {
+    row = await createWorkout(db, user.id, body.clientId, date, data)
   } else {
     row = await db
       .prepare(

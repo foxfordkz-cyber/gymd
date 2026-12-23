@@ -73,7 +73,22 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
   add({ type: 'workouts', name: 'Велотренажёр', minutes: 20 })
+  for (const ago of [8, 4])
+    add({
+      date: shift(date, -ago),
+      type: 'workouts',
+      name: 'Жим лёжа',
+      setsData: [
+        { kg: 40, reps: 10, done: true },
+        { kg: 45, reps: 8, done: true },
+        { kg: 45, reps: 7, done: true },
+      ],
+    })
   const api = async (path, body, method) => {
+    if (body?.type === 'workouts') {
+      const { previous, clientId, ...entry } = body
+      body = entry
+    }
     if (path === 'people')
       return { people: [{ ...user, types: ['meals', 'workouts', 'weight', 'sleep'] }], shares: [] }
     if (path.startsWith('history?'))

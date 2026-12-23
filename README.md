@@ -6,10 +6,17 @@ A Russian-language training and food diary for a small, invite-only group. Share
 
 Choose **Попробовать демо без входа** for an in-memory profile. Demo changes disappear on reload.
 
+<p>
+  <img src="docs/screens/day.png" width="260" alt="Day view on a phone with calories, macros and quick actions" />
+  <img src="docs/screens/sets.png" width="260" alt="Bench press log with a target, previous result and tick for every set" />
+</p>
+
 ## A day in Gymd
 
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
-- Log sets, reps, load, duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
+- Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
+- The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
+- Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
 - Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
 - Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary.
 

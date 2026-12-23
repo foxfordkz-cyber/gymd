@@ -68,6 +68,33 @@ export function goals(v) {
   }
 }
 
+function strengthSets(rows) {
+  requireValue(
+    Array.isArray(rows) && rows.length >= 1 && rows.length <= 20,
+    'Укажите от 1 до 20 подходов.',
+  )
+  const setsData = rows.map((row) => {
+    requireValue(typeof row?.done === 'boolean', 'Проверьте статус подхода.')
+    return {
+      kg: !row.done && row.kg === null ? null : number(row.kg, 5000),
+      reps:
+        !row.done && row.reps === null
+          ? null
+          : number(row.reps, 10000, { positive: true, integer: true }),
+      done: row.done,
+    }
+  })
+  const completed = setsData.filter((row) => row.done)
+  const [first] = completed
+  const same = first && completed.every((row) => row.kg === first.kg && row.reps === first.reps)
+  return {
+    setsData,
+    sets: completed.length,
+    reps: same ? first.reps : null,
+    kg: same ? first.kg : null,
+  }
+}
+
 export function entryData(v) {
   switch (v.type) {
     case 'tasks':
@@ -84,9 +111,13 @@ export function entryData(v) {
       return {
         name: text(v.name, 120),
         minutes: number(v.minutes, 1440, { optional: true, positive: true }),
-        sets: number(v.sets, 10000, { optional: true, positive: true, integer: true }),
-        reps: number(v.reps, 10000, { optional: true, positive: true, integer: true }),
-        kg: number(v.kg, 5000, { optional: true }),
+        ...(v.setsData === undefined
+          ? {
+              sets: number(v.sets, 10000, { optional: true, positive: true, integer: true }),
+              reps: number(v.reps, 10000, { optional: true, positive: true, integer: true }),
+              kg: number(v.kg, 5000, { optional: true }),
+            }
+          : strengthSets(v.setsData)),
         note: text(v.note, 500, false),
       }
     case 'sleep':
