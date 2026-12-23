@@ -51,7 +51,9 @@ import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
 import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
-import { formula, visibleGoals } from './norms'
+import { formula, normForWeek, visibleGoals } from './norms'
+import FirstSteps from './FirstSteps'
+import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
@@ -597,18 +599,21 @@ function Dashboard({ session, exit }) {
     show((active) => (active === modal ? null : active))
     return saved
   }
+  const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
   const saveWeek = async (week) => {
-    await saveGoals(weekPatch(goals, week, now))
+    const norm = normForWeek(goals, week, lastKg, now)
+    await saveGoals({ ...weekPatch(goals, week, now), ...norm })
     // The plan of today may have been changed by hand before.
     enqueue(null)
-    say(week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст')
+    say((week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст') + newNorm(norm))
   }
   async function saveImport(patch) {
-    await saveGoals(patch)
+    const norm = patch.week && normForWeek(goals, patch.week, lastKg, now)
+    await saveGoals({ ...patch, ...norm })
     enqueue(null)
     pick(now)
     go('plan')
-    say('План стоит в неделе, каждый день можно поменять')
+    say(norm ? 'План стоит в неделе' + newNorm(norm) : 'План стоит в неделе, каждый день можно поменять')
   }
   const saveDay = (index, day, more = []) =>
     saveWeek(
@@ -812,7 +817,31 @@ function Dashboard({ session, exit }) {
       }
     )
   }
-  const invite = own && ready && !goals.week && !later && date === now && (
+  // A new diary starts with a short list instead of an empty training.
+  const starting = own && ready && !later && date === now && firstSteps(goals, history)
+  const blank = starting && isNew(goals, history)
+  const early =
+    starting &&
+    !blank &&
+    stories?.whole &&
+    trainingDays(history).size < 3 &&
+    !starting.every((s) => s.done)
+  const setAim = (wish) => show({ kind: goals.week ? 'norm' : 'setup', wish })
+  const firstCard = (blank || early) && (
+    <FirstSteps
+      first={blank}
+      steps={starting}
+      hide={putOff}
+      open={{
+        aim: () => setAim(),
+        plan: () => go('plan'),
+        weight: () => edit('weight'),
+        training: start,
+        meal: () => go('food'),
+      }}
+    />
+  )
+  const invite = own && ready && !goals.week && !later && date === now && !firstCard && (
     <section className="card plan-start">
       <h2>Не собирай каждый день с нуля</h2>
       <p>
@@ -827,17 +856,15 @@ function Dashboard({ session, exit }) {
         <ClipboardPaste />
         Вставить план от ИИ
       </button>
-      <button
-        className="secondary full"
-        onClick={() => {
-          postpone(true)
-          if (!me.demo) remember('later-' + user.id, true)
-        }}
-      >
+      <button className="secondary full" onClick={putOff}>
         Не сейчас
       </button>
     </section>
   )
+  function putOff() {
+    postpone(true)
+    if (!me.demo) remember('later-' + user.id, true)
+  }
   const chooseSet = (list) => {
     enqueue({ date, names: list })
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -949,36 +976,40 @@ function Dashboard({ session, exit }) {
             <div className="col">
               {visible('workouts') && (
                 <>
-                  <section className="hero">
-                    <h1>{title}</h1>
-                    {under && <p>{under}</p>}
-                    {restful ? (
-                      <RestDay />
-                    ) : withWeights(own ? goals : null, history, date) ? (
-                      <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
-                    ) : !item && cardio ? (
-                      <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
-                    ) : (
-                      <Ground key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
-                    )}
-                    <p className="week-count">
-                      <b>
-                        {doneWeek} {own ? 'из ' + goal + ' ' : ''}
-                        {own
-                          ? plural(goal, 'тренировки', 'тренировок', 'тренировок')
-                          : plural(doneWeek, 'тренировка', 'тренировки', 'тренировок')}{' '}
-                        за неделю
-                      </b>
-                      {inRow > 0 && (
-                        <span>
-                          {inRow} {plural(inRow, 'неделя', 'недели', 'недель')} подряд
-                        </span>
+                  {blank ? (
+                    firstCard
+                  ) : (
+                    <section className="hero">
+                      <h1>{title}</h1>
+                      {under && <p>{under}</p>}
+                      {restful ? (
+                        <RestDay />
+                      ) : withWeights(own ? goals : null, history, date) ? (
+                        <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                      ) : !item && cardio ? (
+                        <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
+                      ) : (
+                        <Ground key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
                       )}
-                    </p>
-                  </section>
-                  {!history.some((e) => e.type === 'workouts') && invite}
-                  <Session {...sessionProps} offer={proposal()} />
-                  {history.some((e) => e.type === 'workouts') && invite}
+                      <p className="week-count">
+                        <b>
+                          {doneWeek} {own ? 'из ' + goal + ' ' : ''}
+                          {own
+                            ? plural(goal, 'тренировки', 'тренировок', 'тренировок')
+                            : plural(doneWeek, 'тренировка', 'тренировки', 'тренировок')}{' '}
+                          за неделю
+                        </b>
+                        {inRow > 0 && (
+                          <span>
+                            {inRow} {plural(inRow, 'неделя', 'недели', 'недель')} подряд
+                          </span>
+                        )}
+                      </p>
+                    </section>
+                  )}
+                  {!blank && <Session {...sessionProps} offer={proposal()} />}
+                  {early && firstCard}
+                  {invite}
                 </>
               )}
             </div>
@@ -1202,7 +1233,7 @@ function Dashboard({ session, exit }) {
               goals={goals}
               today={now}
               save={saveGoals}
-              edit={() => open('norm')}
+              edit={setAim}
               api={api}
               claude={claude}
             />
@@ -1333,7 +1364,14 @@ function Dashboard({ session, exit }) {
             />
           )}
           {['setup', 'norm'].includes(modal.kind) && own && (
-            <Setup only={modal.kind} goals={goals} kg={lastKg} today={now} save={finishSetup} />
+            <Setup
+              only={modal.kind}
+              wish={modal.wish}
+              goals={goals}
+              kg={lastKg}
+              today={now}
+              save={finishSetup}
+            />
           )}
           {modal.kind === 'maker' && own && <WeekMaker goals={goals} save={saveWeek} />}
           {modal.kind === 'import' && own && (
