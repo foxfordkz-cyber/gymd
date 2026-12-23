@@ -28,6 +28,7 @@ export const calendar = {}
 for (const [of, [name, short, kk, brief, since]] of Object.entries(months)) {
   calendar[of] ??= kk
   calendar[short] ??= brief
+  calendar[short.replace('.', '')] ??= brief.replace('.', '')
   calendar[name] = kk
   calendar[`{} ${of}`] = `{} ${kk}`
   calendar[`{} ${short}`] = `{} ${short === of ? kk : brief}`

@@ -118,8 +118,8 @@ export function translator(words) {
   // Spaces around a text belong to the line it stands in.
   function look(text) {
     if (!russian.test(text)) return { text, whole: true }
-    // One letter stands for a name nobody has a picture of.
-    if (letters(text) < 2 && !known.has(tidy(text.trim()))) return { text, whole: true }
+    // One capital letter stands for a name nobody has a picture of.
+    if (/^\s*[А-ЯЁ]\s*$/.test(text)) return { text, whole: true }
     const [, before, core, after] = /^(\s*)(.*?)(\s*)$/s.exec(text)
     const key = tidy(core)
     if (core.includes('\n') && !known.has(key))
