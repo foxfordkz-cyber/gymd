@@ -1,4 +1,5 @@
 import { iso, shift } from './day'
+import { routines, weekday } from './schedule'
 export async function request(path, body, method = body ? 'POST' : 'GET') {
   let response
   try {
@@ -24,6 +25,29 @@ export async function request(path, body, method = body ? 'POST' : 'GET') {
   }
   return data
 }
+// Today is a leg day in the demo, whatever weekday it is opened on.
+function demoWeek(date) {
+  const lift = ([name, sets, reps]) => ({ name, sets, reps })
+  const week = Array(7).fill(null)
+  week[weekday(date)] = {
+    name: 'Ноги и пресс',
+    lifts: [
+      ['Приседания', 3, 8],
+      ['Румынская тяга', 3, 10],
+      ['Скручивания', 3, 20],
+    ].map(lift),
+  }
+  week[weekday(shift(date, 2))] = {
+    name: 'Верх',
+    lifts: [
+      ['Жим лёжа', 3, 8],
+      ['Тяга верхнего блока', 3, 10],
+      ['Разгибания на блоке', 2, 12],
+    ].map(lift),
+  }
+  week[weekday(shift(date, 4))] = routines[0].days[2]
+  return week
+}
 // Explicit, in-memory sandbox. No real profile or network access.
 export function sandbox() {
   const date = iso(),
@@ -44,6 +68,22 @@ export function sandbox() {
         { name: 'Яйца', price: 650, grams: 500, piece: 50, protein: 12.6, fat: 9.5, carbs: 0.7 },
         { name: 'Куриное филе, сырое', price: 2700, grams: 1000, protein: 23, fat: 2, carbs: 0 },
       ],
+      week: demoWeek(date),
+      habits: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Растяжка 10 минут',
+          days: [0, 1, 2, 3, 4, 5, 6],
+          since: shift(date, -20),
+        },
+        {
+          id: crypto.randomUUID(),
+          name: 'Купить продукты на неделю',
+          days: [weekday(shift(date, 1))],
+          since: shift(date, -20),
+        },
+      ],
+      about: { sex: 'm', born: Number(date.slice(0, 4)) - 24, height: 176, aim: 'lose' },
     },
     aiConfigured: false,
     demo: true,
@@ -56,7 +96,13 @@ export function sandbox() {
   }
   for (let i = 13; i >= 0; i--) {
     const day = shift(date, -i)
-    add({ type: 'weight', date: day, kg: 71.5 + i / 10 + Math.sin(i) * 0.35 })
+    add({
+      type: 'weight',
+      date: day,
+      kg: 71.5 + i / 10 + Math.sin(i) * 0.35,
+      ...(i === 13 ? { waist: 84, chest: 98, arm: 33.5 } : i === 1 ? { waist: 82.5, arm: 34 } : {}),
+    })
+    if (i) add({ id: 'water-' + day, type: 'water', date: day, ml: 1250 + ((i * 7) % 5) * 250 })
     add({ type: 'sleep', date: day, hours: 7.5 + Math.sin(i) * 0.8 })
   }
   add({
@@ -93,6 +139,9 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Утренняя разминка', done: true })
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
+  add({ id: 'water-' + date, type: 'water', ml: 1000 })
+  for (let week = 9; week > 1; week--)
+    add({ type: 'weight', date: shift(date, -week * 7), kg: 72.4 + week * 0.25 })
   add({ type: 'workouts', date: shift(date, -4), name: 'Велотренажёр', minutes: 20 })
   const dishes = [
     ['Завтрак', 'Овсянка с бананом', 320, 410, 13, 9, 70],
@@ -155,11 +204,18 @@ export function sandbox() {
       body.tasks.forEach((t) => add({ ...t, type: 'tasks', done: false }))
       return { ok: true }
     }
-    if (path === 'goals') return { goals: body }
+    if (path === 'goals') return { goals: Object.assign(me.goals, body) && { ...me.goals } }
+    if (path === 'water') {
+      const id = 'water-' + body.date
+      items = items.filter((e) => e.id !== id)
+      return { entry: add({ id, type: 'water', ...body }) }
+    }
     if (path === 'entries') {
-      if (['sleep', 'weight'].includes(body.type))
-        items = items.filter((e) => e.date !== body.date || e.type !== body.type)
-      return { entry: add(body) }
+      if (!['sleep', 'weight'].includes(body.type)) return { entry: add(body) }
+      const same = (e) => e.date === body.date && e.type === body.type
+      const { id, ...before } = items.find(same) ?? {}
+      items = items.filter((e) => !same(e))
+      return { entry: add({ ...before, ...body }) }
     }
     if (path.startsWith('entries/')) {
       const id = path.split('/')[1]

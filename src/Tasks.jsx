@@ -1,8 +1,9 @@
 import React from 'react'
-import { ArrowRight, ArrowRightCircle, Check, ListPlus, Pencil, Plus } from 'lucide-react'
+import { ArrowRight, ArrowRightCircle, Check, ListPlus, Pencil, Plus, Repeat } from 'lucide-react'
 import { shift } from './day'
 
-export default function Tasks({ tasks, overdue, date, edit, save, open, busy }) {
+// A weekly habit without a mark has no id yet. Its pencil opens the habit, not the mark.
+export default function Tasks({ tasks, overdue, date, edit, editHabit, save, open, busy }) {
   const done = tasks.filter((t) => t.done).length
   return (
     <section className="card tasks">
@@ -20,10 +21,12 @@ export default function Tasks({ tasks, overdue, date, edit, save, open, busy }) 
         </button>
       </div>
       {!tasks.length && (
-        <p className="empty">Добавь пункт или вставь готовый план. Выполненное можно отмечать здесь.</p>
+        <p className="empty">
+          Добавь дело на сегодня или на каждую неделю. Выполненное можно отмечать здесь.
+        </p>
       )}
       {tasks.map((t) => (
-        <div className="record" key={t.id}>
+        <div className="record" key={t.habit ?? t.id}>
           <button
             className={'task ' + (t.done ? 'done' : '')}
             role="checkbox"
@@ -34,7 +37,7 @@ export default function Tasks({ tasks, overdue, date, edit, save, open, busy }) 
             <span>{t.done && <Check />}</span>
             {t.name}
           </button>
-          {!t.done && (
+          {!t.done && !t.habit && (
             <button
               disabled={busy}
               className="icon"
@@ -45,8 +48,12 @@ export default function Tasks({ tasks, overdue, date, edit, save, open, busy }) 
               <ArrowRightCircle />
             </button>
           )}
-          <button className="icon" aria-label={'Изменить ' + t.name} onClick={() => edit('tasks', t)}>
-            <Pencil />
+          <button
+            className="icon"
+            aria-label={'Изменить ' + t.name}
+            onClick={() => editHabit(t) || edit('tasks', t)}
+          >
+            {t.habit ? <Repeat /> : <Pencil />}
           </button>
         </div>
       ))}
@@ -66,7 +73,7 @@ export default function Tasks({ tasks, overdue, date, edit, save, open, busy }) 
       )}
       <button className="text-btn" onClick={() => open('plan')}>
         <ListPlus />
-        Разобрать готовый план
+        Вставить список дел
       </button>
     </section>
   )

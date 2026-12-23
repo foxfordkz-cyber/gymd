@@ -21,13 +21,30 @@ const schema = spawnSync(
 )
 if (schema.status) process.exit(schema.status)
 
+const answer = 'Ответ от проверочного сервера.'
+const week = {
+  days: [
+    { weekdays: [1], name: 'Ноги', lifts: [{ name: 'Приседания', sets: 4, reps: 8 }] },
+    { weekdays: [5], name: 'Футбол', lifts: [] },
+  ],
+  things: [{ name: 'Растяжка 10 минут', weekdays: [1, 5] }],
+  note: 'План от проверочного сервера.',
+}
 createServer((request, response) => {
   const ok = request.headers.authorization === `Bearer ${claudeKey}`
-  const text = JSON.stringify({ answer: 'Ответ от проверочного сервера.' })
-  const body = ok
-    ? { type: 'message', role: 'assistant', content: [{ type: 'text', text }], stop_reason: 'end_turn' }
-    : { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } }
-  request.resume().on('end', () => {
+  let sent = ''
+  request.on('data', (part) => (sent += part))
+  request.on('end', () => {
+    // The answer has the shape that the request asks for.
+    const text = JSON.stringify(sent.includes('"weekdays"') ? week : { answer })
+    const body = ok
+      ? {
+          type: 'message',
+          role: 'assistant',
+          content: [{ type: 'text', text }],
+          stop_reason: 'end_turn',
+        }
+      : { type: 'error', error: { type: 'authentication_error', message: 'invalid key' } }
     response.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' }).end(JSON.stringify(body))
   })
 }).listen(claudePort, '127.0.0.1')

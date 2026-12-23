@@ -45,6 +45,14 @@ CREATE INDEX IF NOT EXISTS entry_dates ON entries(owner, date, created);
 CREATE UNIQUE INDEX IF NOT EXISTS daily_measurements ON entries(owner, date, type)
   WHERE type IN ('sleep','weight');
 
+-- How much a member drank on a day.
+CREATE TABLE IF NOT EXISTS water (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  ml INTEGER NOT NULL,
+  PRIMARY KEY (owner, date)
+);
+
 CREATE TABLE IF NOT EXISTS request_limits (
   bucket TEXT PRIMARY KEY,
   count INTEGER NOT NULL,

@@ -26,10 +26,10 @@ export const total = (items, key) =>
 export const num = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
 export const money = (n) => Math.round(n).toLocaleString('ru-RU') + '\u00a0₸'
 export const labels = {
-  meals: 'Питание',
+  meals: 'Питание и вода',
   workouts: 'Тренировки',
   sleep: 'Сон',
-  weight: 'Вес',
+  weight: 'Вес и замеры',
   tasks: 'План',
 }
 export const macros = { protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' }

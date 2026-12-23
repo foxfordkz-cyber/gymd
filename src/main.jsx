@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   CalendarDays,
+  CalendarRange,
   Camera,
   ChartNoAxesColumn,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardPaste,
   Dumbbell,
   KeyRound,
   LockKeyhole,
@@ -14,6 +16,7 @@ import {
   MessageCircle,
   Moon,
   Pencil,
+  PersonStanding,
   Play,
   Plus,
   Scale,
@@ -27,6 +30,7 @@ import '@fontsource-variable/onest/index.css'
 import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
 import './style.css'
 import './gym.css'
+import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
@@ -39,11 +43,15 @@ import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Traini
 import Install from './Install'
 import { Lift } from './Lift'
 import Progress from './Progress'
+import Setup from './Setup'
+import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
-import { Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { AddMenu, Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import WeekImport from './WeekImport'
+import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { request } from './api'
 import { groups } from './catalog'
 import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
@@ -58,24 +66,28 @@ import {
   weekTraining,
 } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
+import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
 
 const names = {
   workouts: 'Тренировка',
   meals: 'Приём пищи',
-  weight: 'Вес',
+  weight: 'Вес и замеры',
   sleep: 'Сон',
-  tasks: 'Пункт плана',
+  tasks: 'Дело',
 }
 const tabs = [
   ['day', 'День', CalendarDays],
+  ['plan', 'План', CalendarRange],
   ['gym', 'Зал', Dumbbell],
   ['food', 'Еда', Utensils],
+  ['body', 'Тело', PersonStanding],
   ['progress', 'Прогресс', ChartNoAxesColumn],
 ]
 const isLift = (kind) => kind === 'lift'
 
-function Week({ date, items, pick }) {
+function Week({ date, items, goals, pick }) {
   const trained = trainingDays(items)
+  const planned = (d) => d >= iso() && plannedOn(goals, d)
   return (
     <section className="week">
       <button aria-label="Предыдущая неделя" onClick={() => pick(shift(date, -7))}>
@@ -85,9 +97,18 @@ function Week({ date, items, pick }) {
         <button
           key={d}
           aria-pressed={d === date}
-          aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+          aria-label={
+            fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) +
+            (!trained.has(d) && planned(d) ? ', по плану ' + planned(d).name : '')
+          }
           className={[
-            trained.has(d) ? 'trained' : items.some((e) => e.date === d) ? 'dot' : '',
+            trained.has(d)
+              ? 'trained'
+              : planned(d)
+                ? 'planned'
+                : items.some((e) => e.date === d)
+                  ? 'dot'
+                  : '',
             d === iso() ? 'today' : '',
           ].join(' ')}
           onClick={() => pick(d)}
@@ -108,12 +129,8 @@ function Measures({ list, visible, own, goals, edit }) {
   return ['sleep', 'weight'].filter(visible).map((type) => {
     const Icon = type === 'sleep' ? Moon : Scale
     const e = list(type)[0]
-    const minutes = Math.round((e?.hours ?? 0) * 60)
-    const value = !e
-      ? 'Нет записи'
-      : type === 'sleep'
-        ? Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин'
-        : num(e.kg) + ' кг'
+    const known = type === 'sleep' ? e : e?.kg != null
+    const value = !known ? 'Нет записи' : type === 'sleep' ? hours(e.hours) : num(e.kg) + ' кг'
     return (
       <button
         key={type}
@@ -123,10 +140,10 @@ function Measures({ list, visible, own, goals, edit }) {
       >
         <span>
           <Icon />
-          {labels[type]}
-          {own && (e ? <Pencil /> : <Plus />)}
+          {type === 'sleep' ? 'Сон' : 'Вес'}
+          {own && (known ? <Pencil /> : <Plus />)}
         </span>
-        <strong className={e ? '' : 'none'}>{value}</strong>
+        <strong className={known ? '' : 'none'}>{value}</strong>
         {own && goals[type] > 0 && (
           <small>
             Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
@@ -138,11 +155,25 @@ function Measures({ list, visible, own, goals, edit }) {
 }
 
 // The line at the top of the day: what was trained, what is planned or what has rested longest.
-function headline({ workouts, queue, history, date, own }) {
+function headline({ workouts, queue, name, schedule, history, date, own }) {
   const say = (rows) => joinNames(trainedGroups(rows).map((id) => groups[id][0]))
   if (workouts.length) return [say(workouts) || workouts[0].name]
-  if (queue.length) return [say(queue.map((name) => ({ name }))) || queue[0], 'Тренировка на сегодня']
-  if (!own || date !== iso()) return ['Без тренировки']
+  if (queue.length)
+    return [
+      name || say(queue.map((name) => ({ name }))) || queue[0],
+      (name ? 'По плану ' : 'Тренировка ') + (date === iso() ? 'на сегодня' : onDay(date, iso())),
+    ]
+  if (own && date < iso() && schedule?.day)
+    return ['Без тренировки', `По плану было «${schedule.day.name}»`]
+  if (!own || date < iso()) return ['Без тренировки']
+  if (schedule?.missed)
+    return [
+      schedule.missed.day.name,
+      `В плане ${onDay(schedule.missed.date, iso())}, отметки нет. Можно сделать сегодня`,
+    ]
+  if (schedule?.next)
+    return ['День отдыха', `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`]
+  if (date !== iso()) return ['Без тренировки']
   const rested = mostRested(history, date)
   if (rested)
     return [
@@ -178,9 +209,7 @@ function Dashboard({ session, exit }) {
   useEffect(() => window.scrollTo(0, 0), [])
   // Exercises chosen for a day but not started yet. They stay on this device.
   const [plan, setPlan] = useState(() => (me.demo ? null : recall('plan-' + user.id, null)))
-  const queue = plan?.date === date && owner === user.id ? plan.names : []
-  const enqueue = (list) => {
-    const next = list.length ? { date, names: list } : null
+  const enqueue = (next) => {
     setPlan(next)
     if (!me.demo) remember('plan-' + user.id, next)
   }
@@ -191,6 +220,8 @@ function Dashboard({ session, exit }) {
     show({ kind: 'lift', name, initial })
   }
   const start = () => open('pickExercise')
+  // Not later than now: "Не сейчас" for the first setup, kept on this device.
+  const [later, postpone] = useState(() => !me.demo && recall('later-' + user.id, false))
   const finished = (name) => {
     const row = list('workouts').find((e) => sameExercise(e.name, name))
     return row && (!row.setsData || strengthSummary(row.setsData).completed > 0)
@@ -204,7 +235,7 @@ function Dashboard({ session, exit }) {
   }
   const own = owner === user.id,
     close = () => {
-      if (isLift(modal?.kind) && guard.current) {
+      if (['lift', 'planDay'].includes(modal?.kind) && guard.current) {
         if (
           guard.current === 'saving' ||
           !window.confirm('Есть несохранённые изменения. Закрыть без сохранения?')
@@ -221,7 +252,7 @@ function Dashboard({ session, exit }) {
   const connect = user.admin && !claude ? () => open('claude') : null
   const reload = () => refresh((x) => x + 1)
   // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
-  const store = (entry, gone) => {
+  const place = (entry, gone) => {
     const change = (d) =>
       d && {
         ...d,
@@ -229,6 +260,9 @@ function Dashboard({ session, exit }) {
       }
     setData(change)
     setYear(change)
+  }
+  const store = (entry, gone) => {
+    place(entry, gone)
     reload()
   }
   const mark = month(date) + '/' + owner
@@ -318,16 +352,66 @@ function Dashboard({ session, exit }) {
     if (!ready) return []
     if (year?.mark !== yearKey) return data.entries
     const older = year.entries.filter(
-      (e) => (e.date < data.from || e.date > data.to) && types.includes(e.type),
+      (e) =>
+        (e.date < data.from || e.date > data.to) &&
+        types.includes(e.type === 'water' ? 'meals' : e.type),
     )
     return [...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date))
   }, [ready, data, year, yearKey])
   const visible = (t) => types.includes(t),
     list = (t) => items.filter((e) => e.date === date && e.type === t)
-  async function write(entry, prior) {
+  // The plan of the week fills the day by itself. A choice made for this date comes first, even an
+  // empty one.
+  const now = iso()
+  const schedule = useMemo(
+    () => (own && ready ? agenda(goals, history, date, now) : null),
+    [own, ready, goals, history, date, now],
+  )
+  const picked = own && plan?.date === date ? plan : null
+  const planned = date >= now ? schedule?.day : null
+  const namesOf = (day) => (day.lifts.length ? day.lifts.map((l) => l.name) : [day.name])
+  const queue = picked?.names ?? (planned ? namesOf(planned) : [])
+  const queueName = picked ? picked.name : planned?.name
+  const aim = (name) => (own ? aimOf(goals, date, (n) => sameExercise(n, name)) : null)
+  // Football has no sets: a planned day without exercises opens the form with the duration.
+  const launch = (name) =>
+    [planned, ...(goals.week ?? [])].some((d) => d && !d.lifts.length && d.name === name)
+      ? edit('workouts', { name })
+      : begin(name)
+  const train = (day) => {
+    pick(now)
+    enqueue({ date: now, names: namesOf(day), name: day.name })
+    guard.current = null
+    close()
+    turn('day')
+    window.scrollTo(0, 0)
+  }
+  // Water is one number per day. Quick taps add up before the first answer comes back.
+  const cup = useRef({}),
+    sending = useRef(Promise.resolve())
+  function drink(ml) {
+    const before = cup.current[date] ?? list('water')[0]?.ml ?? 0
+    const entry = { id: 'water-' + date, type: 'water', date, ml: Math.max(0, before + ml) }
+    entry.ml = Math.min(20000, entry.ml)
+    cup.current[date] = entry.ml
+    place(entry)
+    sending.current = sending.current
+      .then(() => api('water', { date: entry.date, ml: entry.ml }, 'PUT'))
+      .catch((e) => {
+        delete cup.current[entry.date]
+        err(e.message)
+      })
+      .finally(() => {
+        // Only the last tap reads the diary again, an earlier one would show an old number.
+        if (cup.current[entry.date] !== undefined && cup.current[entry.date] !== entry.ml) return
+        delete cup.current[entry.date]
+        reload()
+      })
+  }
+  async function write(entry, prior, clientId = draft.current) {
     const id = prior?.id
     if (['meals', 'tasks', 'workouts'].includes(entry.type))
-      entry = { ...entry, ...(id ? { previous: prior } : { clientId: draft.current }) }
+      entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
     try {
       store((await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')).entry)
     } catch (e) {
@@ -341,7 +425,9 @@ function Dashboard({ session, exit }) {
     lock(true)
     err('')
     try {
-      await write({ ...t, ...patch }, t)
+      // The first tick of a weekly habit makes its record for this day.
+      if (t.id) await write({ ...t, ...patch }, t)
+      else await write({ ...t, ...patch }, null, habitKey(t.habit, t.date))
       if (patch.date) say('В плане на ' + fmt(patch.date) + ' · ' + t.name)
     } catch (e) {
       err(e.message)
@@ -371,16 +457,82 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
-  // Targets, the weekly budget and the products are saved together.
+  // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
-    setGoals((await api('goals', { ...goals, ...patch }, 'PUT')).goals)
-    close()
+    const { goals: saved } = await api('goals', patch, 'PUT')
+    setGoals(saved)
+    guard.current = null
+    show((active) => (active === modal ? null : active))
+    return saved
   }
+  const saveWeek = async (week) => {
+    await saveGoals(weekPatch(goals, week, now))
+    // The plan of today may have been changed by hand before.
+    enqueue(null)
+    say(week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст')
+  }
+  async function saveImport(patch) {
+    await saveGoals(patch)
+    enqueue(null)
+    pick(now)
+    go('plan')
+    say('План стоит в неделе, каждый день можно поменять')
+  }
+  const saveDay = (index, day) =>
+    saveWeek((goals.week ?? Array(7).fill(null)).map((old, i) => (i === index ? day : old)))
+  async function finishSetup({ goals: patch, kg }) {
+    if (kg) store((await api('entries', { type: 'weight', date: now, kg })).entry)
+    await saveGoals(patch)
+    if (patch.week) {
+      enqueue(null)
+      pick(now)
+      go('plan')
+    }
+    say(patch.week ? 'План готов, каждый день можно поменять' : 'Норма сохранена')
+  }
+  const habits = goals.habits ?? []
+  const editHabit = (task) => {
+    const habit = task && habits.find((h) => h.id === (task.habit ?? task.id))
+    if (task && !habit) return false
+    show({ kind: 'edit', type: 'tasks', habit: habit ?? null, initial: habit && { name: habit.name } })
+    return true
+  }
+  // Without weekdays it is a thing for one date, with them a habit.
+  async function saveTask(entry, repeat) {
+    const { habit, initial } = modal
+    if (!repeat?.length) return write(entry, initial)
+    const next = {
+      id: habit?.id ?? draft.current,
+      name: entry.name,
+      days: repeat,
+      since: habit?.since ?? (date < now ? date : now),
+    }
+    await saveGoals({ habits: [...habits.filter((h) => h.id !== next.id), next] })
+    say('Дело повторяется каждую неделю')
+  }
+  async function removeHabit() {
+    if (!confirm) return ask(true)
+    lock(true)
+    try {
+      await saveGoals({ habits: habits.filter((h) => h.id !== modal.habit.id) })
+      say('Дело больше не повторяется')
+    } catch (e) {
+      err(e.message)
+      close()
+    } finally {
+      lock(false)
+    }
+  }
+  const record = (type, more) => show({ kind: 'edit', type, initial: list(type)[0], ...more })
   // Without a number the product is new, without a product the numbered one goes away.
   const saveFood = (index, food) => {
     const foods = (goals.foods ?? []).filter((_, i) => i !== index)
     if (food) foods.splice(index ?? foods.length, 0, food)
     return saveGoals({ foods })
+  }
+  function go(id) {
+    turn(id)
+    window.scrollTo(0, 0)
   }
   async function logout() {
     try {
@@ -398,7 +550,13 @@ function Dashboard({ session, exit }) {
     lift: modal?.name,
     technique: modal?.name,
     finish: 'Итог тренировки',
-    plan: 'План на неделю',
+    plan: 'Список дел',
+    add: 'Добавить',
+    setup: 'Настроим за минуту',
+    norm: 'Норма на день',
+    maker: 'План недели',
+    import: 'План от ИИ',
+    planDay: modal?.kind === 'planDay' && dayHeading(modal.index, now),
     coach: 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
@@ -417,34 +575,91 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
-  const shownTabs = tabs.filter(
-    ([id]) =>
-      !ready || own || ((id !== 'gym' || visible('workouts')) && (id !== 'food' || visible('meals'))),
-  )
+  const needs = { plan: [], gym: ['workouts'], food: ['meals'], body: ['weight', 'sleep', 'meals'] }
+  const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
   const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
-  const go = (id) => {
-    turn(id)
-    window.scrollTo(0, 0)
-  }
   const workouts = list('workouts')
+  const lastKg = history.findLast((e) => e.type === 'weight' && e.kg != null && e.date <= now)?.kg
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
-  const [title, under] = ready ? headline({ workouts, queue, history, date, own }) : []
+  const [title, under] = ready
+    ? headline({ workouts, queue, name: queueName, schedule, history, date, own })
+    : []
   const kcal = total(list('meals'), 'kcal')
   const queued = queue.findIndex((n) => sameExercise(n, modal?.name))
   const sessionProps = {
     entries: workouts,
     own,
     queue,
-    start: begin,
+    aim,
+    start: launch,
     add: start,
+    resting: !!schedule && !planned,
+    restore: picked && planned && !picked.names.length ? () => enqueue(null) : null,
+    replan: planned && date > now ? () => show({ kind: 'planDay', index: weekday(date) }) : null,
     edit: editWorkout,
     finish: () => open('finish'),
-    drop: (name) => enqueue(queue.filter((n) => n !== name)),
+    drop: (name) => enqueue({ date, names: queue.filter((n) => n !== name), name: queueName }),
   }
+  // What the empty day proposes: a missed training of the plan or, without a plan, the last one.
+  function proposal() {
+    if (!own || date !== now || picked) return null
+    if (schedule?.missed) {
+      const { day, date: was } = schedule.missed
+      return {
+        note: 'Из плана, ' + fmt(was, { weekday: 'long' }),
+        title: day.name,
+        names: day.lifts.map((l) => l.name),
+        action: 'Сделать сегодня',
+        start: () => {
+          enqueue({ date, names: namesOf(day), name: day.name })
+          launch(namesOf(day)[0])
+        },
+        skip: () => enqueue({ date, names: [] }),
+      }
+    }
+    const last = !schedule && nextWorkout(history, date)
+    return (
+      last && {
+        note: 'Тренировка от ' + fmt(last.date),
+        names: last.names,
+        action: 'Повторить тренировку',
+        start: () => {
+          enqueue({ date, names: last.names })
+          begin(last.names[0])
+        },
+      }
+    )
+  }
+  const invite = own && ready && !goals.week && !later && date === now && (
+    <section className="card plan-start">
+      <h2>Не собирай каждый день с нуля</h2>
+      <p>
+        Выбери дни недели, например вт, чт и сб. Тренировки встанут на них сами, норму калорий посчитаю
+        по росту и весу.
+      </p>
+      <button className="primary full" onClick={() => open('setup')}>
+        <CalendarRange />
+        Настроить за минуту
+      </button>
+      <button className="secondary full" onClick={() => open('import')}>
+        <ClipboardPaste />
+        Вставить план от ИИ
+      </button>
+      <button
+        className="secondary full"
+        onClick={() => {
+          postpone(true)
+          if (!me.demo) remember('later-' + user.id, true)
+        }}
+      >
+        Не сейчас
+      </button>
+    </section>
+  )
   const chooseSet = (list) => {
-    enqueue(list)
+    enqueue({ date, names: list })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const addMeal = () => (claude ? camera.current?.click() : edit('meals', null, true))
@@ -467,6 +682,11 @@ function Dashboard({ session, exit }) {
             <ChevronDown />
           </button>
           <div className="actions">
+            {own && (
+              <button className="icon" aria-label="Добавить запись" onClick={() => open('add')}>
+                <Plus />
+              </button>
+            )}
             {own && (
               <button className="icon" aria-label="Помощник" onClick={() => open('coach')}>
                 <MessageCircle />
@@ -522,7 +742,9 @@ function Dashboard({ session, exit }) {
             </span>
           </div>
         )}
-        {(page === 'day' || page === 'food') && <Week date={date} items={items} pick={pick} />}
+        {['day', 'food', 'body'].includes(page) && (
+          <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
+        )}
         {!ready && !error && <p className="wait">Загружаю дневник…</p>}
         <input
           type="file"
@@ -560,14 +782,9 @@ function Dashboard({ session, exit }) {
                       )}
                     </p>
                   </section>
-                  <Session
-                    {...sessionProps}
-                    offer={date === iso() ? nextWorkout(history, date) : null}
-                    repeat={(list) => {
-                      enqueue(list)
-                      begin(list[0])
-                    }}
-                  />
+                  {!history.some((e) => e.type === 'workouts') && invite}
+                  <Session {...sessionProps} offer={proposal()} />
+                  {history.some((e) => e.type === 'workouts') && invite}
                 </>
               )}
             </div>
@@ -597,14 +814,24 @@ function Dashboard({ session, exit }) {
                     )}
                   </section>
                 )}
+                {visible('meals') && (
+                  <WaterLine
+                    ml={list('water')[0]?.ml ?? 0}
+                    goal={waterGoal(own ? goals : {})}
+                    own={own}
+                    drink={drink}
+                    open={() => go('body')}
+                  />
+                )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
               {own && (
                 <Tasks
                   overdue={items.filter(
-                    (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
+                    (e) => e.type === 'tasks' && !e.done && !e.habit && e.date === shift(date, -1),
                   )}
-                  tasks={list('tasks')}
+                  tasks={[...habitsOn(habits, list('tasks'), date), ...list('tasks')]}
+                  editHabit={editHabit}
                   date={date}
                   edit={edit}
                   open={open}
@@ -614,6 +841,36 @@ function Dashboard({ session, exit }) {
               )}
             </div>
           </div>
+        )}
+        {ready && page === 'plan' && own && (
+          <>
+            <h1>План недели</h1>
+            <WeekPage
+              goals={goals}
+              items={history}
+              today={now}
+              openDay={(index) => show({ kind: 'planDay', index })}
+              make={() => open('maker')}
+              bring={() => open('import')}
+              editHabit={editHabit}
+            />
+          </>
+        )}
+        {ready && page === 'body' && (
+          <>
+            <h1>{date === now ? 'Тело' : 'Тело, ' + fmt(date)}</h1>
+            <Shape
+              key={owner}
+              items={history}
+              date={date}
+              own={own}
+              goals={goals}
+              types={types}
+              record={record}
+              drink={drink}
+              open={open}
+            />
+          </>
         )}
         {ready && page === 'gym' && (
           <>
@@ -713,13 +970,66 @@ function Dashboard({ session, exit }) {
           key={modal.kind + (modal.name ?? '')}
           title={titles[modal.kind]}
           close={close}
-          full={['lift', 'technique', 'finish', 'pickExercise'].includes(modal.kind)}
+          full={[
+            'lift',
+            'technique',
+            'finish',
+            'pickExercise',
+            'planDay',
+            'setup',
+            'maker',
+            'import',
+          ].includes(modal.kind)}
           above={
             isLift(modal.kind) && queued >= 0 && queue.length > 1
               ? `Упражнение ${queued + 1} из ${queue.length}`
               : ''
           }
         >
+          {modal.kind === 'add' && own && (
+            <AddMenu
+              pick={{
+                workout: start,
+                meal: () => edit('meals'),
+                water: () => {
+                  drink(250)
+                  close()
+                  say('Стакан воды записан')
+                },
+                weight: () => record('weight'),
+                tape: () => record('weight', { tape: true }),
+                sleep: () => record('sleep'),
+                task: () => edit('tasks'),
+                product: () => show({ kind: 'product' }),
+              }}
+            />
+          )}
+          {['setup', 'norm'].includes(modal.kind) && own && (
+            <Setup only={modal.kind} goals={goals} kg={lastKg} today={now} save={finishSetup} />
+          )}
+          {modal.kind === 'maker' && own && <WeekMaker goals={goals} save={saveWeek} />}
+          {modal.kind === 'import' && own && (
+            <WeekImport
+              goals={goals}
+              items={history}
+              today={now}
+              api={api}
+              configured={claude}
+              initial={modal.text}
+              save={saveImport}
+            />
+          )}
+          {modal.kind === 'planDay' && own && (
+            <DayPlan
+              index={modal.index}
+              day={goals.week?.[modal.index]}
+              items={history}
+              date={now}
+              save={saveDay}
+              use={train}
+              guard={guard}
+            />
+          )}
           {modal.kind === 'pickExercise' && own && (
             <LiftPicker
               items={history}
@@ -742,6 +1052,7 @@ function Dashboard({ session, exit }) {
               close={close}
               rest={rest}
               following={following(modal.name)}
+              aim={aim(modal.name)}
               next={(name) => {
                 const planned = following(name)
                 if (planned) begin(planned)
@@ -752,10 +1063,12 @@ function Dashboard({ session, exit }) {
           {modal.kind === 'technique' && (
             <Technique item={modal.item}>
               {own && (
-                <button className="primary sticky" onClick={() => begin(modal.name)}>
-                  <Play />
-                  Начать упражнение
-                </button>
+                <div className="lift-save">
+                  <button className="primary" onClick={() => begin(modal.name)}>
+                    <Play />
+                    Начать упражнение
+                  </button>
+                </div>
               )}
             </Technique>
           )}
@@ -820,6 +1133,7 @@ function Dashboard({ session, exit }) {
             <Calendar
               date={date}
               items={history}
+              goals={own ? goals : {}}
               pick={(d) => {
                 pick(d)
                 close()
@@ -827,11 +1141,7 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'goals' && (
-            <Goals
-              goals={goals}
-              kg={history.findLast((e) => e.type === 'weight')?.kg}
-              save={saveGoals}
-            />
+            <Goals goals={goals} kg={lastKg} norm={() => open('norm')} save={saveGoals} />
           )}
           {modal.kind === 'product' && own && (
             <Product
@@ -849,6 +1159,7 @@ function Dashboard({ session, exit }) {
               connect={connect}
               plan={modal.kind === 'plan'}
               onAdded={reload}
+              toWeek={(text) => show({ kind: 'import', text })}
               close={close}
             />
           )}
@@ -864,8 +1175,21 @@ function Dashboard({ session, exit }) {
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
                 onCancel={close}
-                onSave={(v) => write(v, modal.initial)}
+                onSave={(v, repeat) =>
+                  modal.type === 'tasks' && !modal.initial?.id
+                    ? saveTask(v, repeat)
+                    : write(
+                        modal.initial?.habit ? { ...v, habit: modal.initial.habit } : v,
+                        modal.initial,
+                      )
+                }
               />
+              {modal.habit && (
+                <button className="danger" disabled={busy} onClick={removeHabit}>
+                  <Trash2 />
+                  {confirm ? 'Подтвердить удаление' : 'Удалить дело'}
+                </button>
+              )}
               {modal.initial?.id && (
                 <button className="danger" disabled={busy} onClick={remove}>
                   <Trash2 />

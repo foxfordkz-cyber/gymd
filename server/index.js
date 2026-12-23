@@ -9,6 +9,7 @@ import {
   text,
   dateKey,
   goals,
+  waterData,
   entryData,
   readBody,
 } from './shared.js'
@@ -357,7 +358,7 @@ async function history(db, user, path, query) {
   )
 
   // Fetch permissions and data in one snapshot. Even admins only read shared categories.
-  const [permissions, records] = await db.batch([
+  const [permissions, records, drinks] = await db.batch([
     db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
     db
       .prepare(
@@ -369,13 +370,23 @@ async function history(db, user, path, query) {
       ORDER BY date,created,id`,
       )
       .bind(owner, from, to, user.id, owner, user.id),
+    // Water belongs to the food category.
+    db
+      .prepare(
+        `SELECT date,ml FROM water WHERE owner=? AND date BETWEEN ? AND ? AND ml>0
+        AND (owner=? OR EXISTS (
+          SELECT 1 FROM shares s, json_each(s.types) j WHERE s.owner=? AND s.viewer=? AND j.value='meals'
+        ))
+      ORDER BY date`,
+      )
+      .bind(owner, from, to, user.id, owner, user.id),
   ])
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
   // What a meal cost stays private, like the goals and the budget.
   if (owner !== user.id) for (const item of entries) delete item.price
-  return json({ types, entries })
+  return json({ types, entries: [...entries, ...drinks.results.map(waterEntry)] })
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
@@ -414,6 +425,39 @@ async function createOnce(db, owner, clientId, type, date, data) {
   const row = saved.results[0]
   requireValue(row, 'Эта запись уже сохранялась. Обновите дневник перед повтором.', 409)
   return row
+}
+
+// Only the given fields change, so a phone with old data cannot wipe a plan made on a computer.
+async function saveGoals(db, user, patch) {
+  requireValue(patch && typeof patch === 'object' && !Array.isArray(patch), 'Проверьте цели.')
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { goals: stored } = await db
+      .prepare('SELECT goals FROM users WHERE id=?')
+      .bind(user.id)
+      .first()
+    const updated = goals({ ...JSON.parse(stored), ...patch })
+    const saved = await db
+      .prepare('UPDATE users SET goals=? WHERE id=? AND goals=? RETURNING id')
+      .bind(JSON.stringify(updated), user.id, stored)
+      .first()
+    if (saved) return json({ goals: updated })
+  }
+  throw new UserError('Цели сейчас меняются на другом устройстве. Повторите ещё раз.', 409)
+}
+
+const waterEntry = ({ date, ml }) => ({ id: 'water-' + date, type: 'water', date, ml })
+
+// The day's total, not a step, so a repeated request changes nothing.
+async function saveWater(db, user, body) {
+  const { date, ml } = waterData(body)
+  await db
+    .prepare(
+      `INSERT INTO water(owner,date,ml) VALUES (?,?,?)
+       ON CONFLICT(owner,date) DO UPDATE SET ml=excluded.ml`,
+    )
+    .bind(user.id, date, ml)
+    .run()
+  return json({ entry: waterEntry({ date, ml }) })
 }
 
 async function saveEntry(db, user, request, id) {
@@ -462,7 +506,7 @@ async function saveEntry(db, user, request, id) {
         `INSERT INTO entries (id,owner,date,type,data,created)
       VALUES (?,?,?,?,?,?)
       ON CONFLICT(owner,date,type) WHERE type IN ('sleep','weight')
-      DO UPDATE SET data=excluded.data RETURNING id,type,date,data`,
+      DO UPDATE SET data=json_patch(data,excluded.data) RETURNING id,type,date,data`,
       )
       .bind(crypto.randomUUID(), user.id, date, type, data, Date.now())
       .first()
@@ -573,14 +617,10 @@ async function route(request, env, url, headers) {
       return history(db, user, path, url.searchParams)
     case 'GET export':
       return exportData(db, user)
-    case 'PUT goals': {
-      const updated = goals(await readBody(request))
-      await db
-        .prepare('UPDATE users SET goals=? WHERE id=?')
-        .bind(JSON.stringify(updated), user.id)
-        .run()
-      return json({ goals: updated })
-    }
+    case 'PUT goals':
+      return saveGoals(db, user, await readBody(request, 65536))
+    case 'PUT water':
+      return saveWater(db, user, await readBody(request))
     case 'POST entries':
       return saveEntry(db, user, request)
   }

@@ -68,6 +68,25 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
     return (await fetch('/api/ai', { method: 'POST', headers, body })).json()
   })
   expect(answer).toEqual({ mode: 'claude', answer: 'Ответ от проверочного сервера.' })
+
+  // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
+  await expect(dialog(page).getByText('План от проверочного сервера.')).toBeVisible()
+  const legs = dialog(page).getByRole('group', { name: 'Дни для тренировки 1' })
+  await legs.getByRole('button', { name: 'Вторник' }).click()
+  await legs.getByRole('button', { name: 'Среда' }).click()
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 2 дня' }).click()
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload()
+      await tab(page, 'План')
+    }
+    await expect(page.locator('.plan-day').nth(2)).toContainText('Ноги')
+    await expect(page.locator('.plan-day').nth(5)).toContainText('Футбол')
+    await expect(page.locator('.plan-day.busy')).toHaveCount(2)
+    await expect(page.locator('.habits')).toContainText('Растяжка 10 минут')
+  }
 })
 
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
@@ -104,6 +123,28 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await tab(owner, 'Еда')
   await expect(owner.locator('.protein .record').first()).toContainText('100 г белка за 1')
   await expect(owner.locator('.meals')).toContainText('450 ₸')
+
+  // A new diary starts with the week: numbers for the norm, any weekdays, an aim.
+  await guest.getByRole('button', { name: 'Настроить за минуту' }).click()
+  await dialog(guest).getByRole('button', { name: 'Мужской' }).click()
+  await dialog(guest).getByLabel('Возраст').fill('21')
+  await dialog(guest).getByLabel('Рост, см').fill('180')
+  await dialog(guest).getByRole('button', { name: 'Дальше' }).click()
+  for (const day of ['Вторник', 'Воскресенье'])
+    await dialog(guest).getByRole('button', { name: day }).click()
+  await dialog(guest).getByRole('button', { name: 'Дальше' }).click()
+  await dialog(guest).getByRole('button', { name: 'Готово' }).click()
+  await expect(guest.locator('.plan-day.busy')).toHaveCount(3)
+  await expect(guest.locator('.plan-day').nth(6)).toContainText('Всё тело')
+  await guest.reload()
+  await tab(guest, 'План')
+  await expect(guest.locator('.plan-day.busy')).toHaveCount(3)
+  // The rest of this test follows a diary without a plan.
+  for (let left = 3; left > 0; left--) {
+    await guest.locator('.plan-day.busy').first().click()
+    await dialog(guest).getByRole('button', { name: 'Сделать днём отдыха' }).click()
+    await expect(guest.locator('.plan-day.busy')).toHaveCount(left - 1)
+  }
 
   // The guest fills the day: a strength set, weight and a private task.
   await tab(guest, 'Зал')

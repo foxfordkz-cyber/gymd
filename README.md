@@ -7,19 +7,26 @@ A Russian-language training and food diary for a small, invite-only group. Share
 Choose **Попробовать демо без входа** for an in-memory profile. Demo changes disappear on reload.
 
 <p>
-  <img src="docs/screens/day.png" width="260" alt="Day view on a phone: the muscles that rested longest, a barbell with one plate per training of the week and a training to repeat" />
-  <img src="docs/screens/sets.png" width="260" alt="Bench press with the plates for 62.5 kg on the bar, big weight and repetition buttons and the previous result of every set" />
-  <img src="docs/screens/technique.png" width="260" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
+  <img src="docs/screens/day.png" width="260" alt="Day view on a phone: the training of the plan with its exercises, sets and repetitions already in place" />
+  <img src="docs/screens/plan.png" width="260" alt="The week: seven days with a training or rest and things that repeat on chosen weekdays" />
+  <img src="docs/screens/import.png" width="260" alt="A plan written by another AI, read into trainings with a weekday picker for each of them" />
 </p>
 <p>
+  <img src="docs/screens/sets.png" width="260" alt="Bench press with the plates for 62.5 kg on the bar, big weight and repetition buttons and the previous result of every set" />
+  <img src="docs/screens/technique.png" width="260" alt="Bench press technique: a moving figure, tempo, three cues and the working muscles" />
   <img src="docs/screens/muscles.png" width="260" alt="Muscle map that shows which muscles are still resting" />
+</p>
+<p>
   <img src="docs/screens/food.png" width="260" alt="Three products compared by the price of 100 g of protein, with the portion that closes the gap of the day" />
+  <img src="docs/screens/body.png" width="260" alt="Body weight with its chart, measurements, water and sleep" />
   <img src="docs/screens/progress.png" width="260" alt="Weeks in a row, the strength chart of one exercise and personal records" />
 </p>
 
 ## A day in Gymd
 
-- The day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
+- One week that repeats. Choose any weekdays, take a ready program or build each day yourself, and the day opens with its exercises, sets and repetitions already in place. A missed training is offered on the next free day.
+- Bring a plan from your own AI. **Вставить план от ИИ** copies a request with your days, aim, norm and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names. You choose the weekday of every training before anything is saved. Reading happens on your device and needs no key.
+- Without a plan the day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
 - The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
 - Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 24 exercises have this, your own names work without it.
 - The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
@@ -30,14 +37,18 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
 - A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
 - Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
-- Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
-- Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
+- **Тело** keeps body weight, six measurements, water and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
+- Things to do can repeat on chosen weekdays, for example stretching on Tuesday and Thursday.
+- The 14-day view distinguishes missing data from zero.
+- Paste a list of things to do, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
 - Download all your own records as one JSON file from the profile menu.
-- Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary.
+- Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary. If the answer is a plan of the week, one button takes it to the same preview.
 
 ## Privacy and limits
 
 The first account needs a private bootstrap code and becomes administrator. Each subsequent registration requires a single-use invitation. The administrator can grant themselves or other members read access to selected categories for all dates. Agree on this before entering private information. Sharing in the other direction requires a second grant. Revocation blocks subsequent reads. It cannot erase copies already seen. The Cloudflare account operator controls the database. Data is not end-to-end encrypted. The administrator can create a one-time password reset code for a member. It lasts 24 hours, works once and signs the member out everywhere. An administrator can therefore take over any member's account, so choose one you trust. There is no reset for the administrator's own password.
+
+The request for another AI is shown in full before it is copied. It can hold age, height and weight, and it leaves the diary only if you paste it somewhere.
 
 The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
 

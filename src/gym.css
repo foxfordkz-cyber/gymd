@@ -867,10 +867,6 @@
 .video a .lucide {
   width: 16px;
 }
-.primary.sticky {
-  position: sticky;
-  bottom: 0;
-}
 
 /* Summary of a training */
 .finish {
