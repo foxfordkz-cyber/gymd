@@ -134,7 +134,11 @@ test('the request shown in Kazakh asks for a plan that the site understands', ()
   const goals = { week: Array(7).fill(null) }
   const ask = { goals, items: [], date: '2026-12-24', days: [1, 3], place: 'gym', wish: '' }
   const example = (text) => text.split('\n\n').slice(3, 5).join('\n\n')
+  globalThis.untranslated = new Set()
   const [russian, kazakh] = [askWeek(ask), shown(askWeek(ask))].map(example)
+  const left = [...globalThis.untranslated]
+  delete globalThis.untranslated
+  assert.deepEqual(left, [])
   assert.match(kazakh, /Сейсенбі: Аяқ\nҚыздыру 10 минут\nОтырып-тұру 3x8/)
   assert.deepEqual(read(kazakh), read(russian))
 })
@@ -186,8 +190,7 @@ test('a plan that Claude wrote in Kazakh is read in one language by everybody', 
   ])
   assert.deepEqual(found.things, [
     { name: 'Жеңіл созылу 5 минут', days: [6] },
-    { name: 'Ходьба 30 мин', days: [3] },
-    { name: 'Прогулка 30 мин', days: [5] },
+    { name: 'Ходьба 30 мин', days: [3, 5] },
     { name: '8000 шагов', days: [0] },
   ])
   // What is stored in Russian has a Kazakh text, so a Kazakh screen shows no Russian.
@@ -206,6 +209,14 @@ test('a plan that Claude wrote in Kazakh is read in one language by everybody', 
   delete globalThis.untranslated
   assert.deepEqual(left, [])
   assert.ok(kazakh.includes('3 × 10–12 әр аяққа') && kazakh.includes('Демалыс 90 сек'))
+})
+
+// A new entry like «{} на одной ноге» would take a piece out of a longer name.
+test('the name of an exercise stays whole inside a sentence', () => {
+  for (const { name } of catalog) {
+    assert.equal(say('Как обычно, ' + name), `Әдеттегідей, ${say(name)}`)
+    assert.equal(say(`${name}, ${name}`), `${say(name)}, ${say(name)}`)
+  }
 })
 
 test('a Russian plan and the own words of a person stay letter by letter', () => {

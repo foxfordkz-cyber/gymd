@@ -32,11 +32,7 @@ function inDiary({ name, volume, note, ...lift }) {
 function thingInDiary(thing) {
   const steps = /^(\d[\d\s]*)қадам\p{L}*$/iu.exec(thing.name)
   if (steps) return { ...thing, name: steps[1].trim() + ' шагов' }
-  const walk = /^серуен(?:деу)?\s+(\d+\s*мин)\p{L}*$|^(\d+\s*мин)\p{L}*\s+серуен(?:деу)?$/iu.exec(
-    thing.name,
-  )
-  if (walk) return { ...thing, name: 'Прогулка ' + (walk[1] ?? walk[2]) }
-  const part = kazakhPart(thing.name) && readPart(thing.name)?.part
+  const part = kazakhPart(thing.name.replace(/^\d+\s*мин\p{L}*\s+/iu, '')) && readPart(thing.name)?.part
   const known = part && !part.note && partOf(part.name)
   if (!known || known.detail) return thing
   // Without a training there is nothing to cool down from.
@@ -51,5 +47,11 @@ export const inDiaryWords = ({ days, things, ...found }) => ({
     for (const lift of lifts) append(own, inDiary(lift))
     return { ...day, name: trainingName(name).slice(0, 40), lifts: own }
   }),
-  things: things.map(thingInDiary),
+  // "Серуендеу 30 минут" and "Жаяу жүру 30 минут" are one thing on the days of both.
+  things: things.map(thingInDiary).reduce((all, thing) => {
+    const same = all.find((t) => t.name === thing.name)
+    if (!same) return [...all, thing]
+    const days = [...new Set([...same.days, ...thing.days])].sort()
+    return all.map((t) => (t === same ? { ...t, days } : t))
+  }, []),
 })
