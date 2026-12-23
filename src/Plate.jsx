@@ -96,7 +96,8 @@ export function SmallPlate({ meals, part }) {
   let from = 0
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="23" fill={main ? '#fff' : 'none'} stroke="#dfe3e8" />
+      <circle cx="24" cy="24" r="23" fill="#fff" stroke="#dfe3e8" />
+      {!main && <circle cx="24" cy="24" r="14" fill="#f3f4f6" stroke="#dfe3e8" />}
       <g transform="rotate(-90 24 24)" fill="none" strokeWidth="4">
         {all > 0 &&
           parts.map(([key, n]) => {

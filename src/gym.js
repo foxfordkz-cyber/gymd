@@ -40,6 +40,14 @@ export function warmup(kg, bar = 20) {
   return sets
 }
 
+// What is still open on a day: `left` of the plan, the exercise in the middle of its sets and the next one.
+export function openWork(entries, queue) {
+  const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
+  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
+  const started = entries.some((e) => !e.setsData || completedSets(e).length > 0)
+  return { left, open, next: open?.name ?? left[0], started }
+}
+
 // A saved plan without a single finished set is not a training day yet.
 export const trained = (row) =>
   row.type === 'workouts' && (!Array.isArray(row.setsData) || completedSets(row).length > 0)

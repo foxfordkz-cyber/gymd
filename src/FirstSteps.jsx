@@ -22,7 +22,8 @@ const Week = () => (
     ))}
   </svg>
 )
-const STEPS = {
+// The first records of a diary, also for an answer that waits for one of them.
+export const STEPS = {
   aim: [
     'Цель и норма',
     'Калории под рост, вес и цель',

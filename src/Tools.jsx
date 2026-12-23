@@ -3,24 +3,22 @@ import {
   X,
   Copy,
   UserPlus,
-  ArrowRight,
   ArrowLeftRight,
-  CalendarPlus,
-  CalendarRange,
+  ChevronLeft,
   Footprints,
   KeyRound,
   Target,
 } from 'lucide-react'
-import { fmt, labels, fields, shift, num } from './day'
+import { labels, fields, num } from './day'
 import { read } from './Drag'
 import { Food } from './foodArt'
 import { number } from './nutrition'
 import { Dial, Glass, Moon, NormPlate } from './Scenes'
 import { young } from './norms'
-import { readWeek } from './weekText'
 
-// `full` takes the whole phone screen, the rest rise from the bottom edge.
-export function Modal({ title, above, full, close, children }) {
+// `full` takes the whole phone screen, the rest rise from the bottom edge. `back` leads one step back
+// inside the sheet, the back button of the phone does the same.
+export function Modal({ title, above, full, back, close, children }) {
   const ref = useRef(null)
   // Closing before React removes the dialog lets the browser return focus to the opening button.
   useLayoutEffect(() => {
@@ -35,14 +33,21 @@ export function Modal({ title, above, full, close, children }) {
       aria-labelledby="heading"
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        ;(back ?? close)()
       }}
+      // Two steps back without a tap between them: the browser closes the dialog itself, unasked.
+      onClose={(e) => e.target === ref.current && close()}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}
     >
       <div className="inner">
         <div className="modal-heading">
+          {back && (
+            <button className="icon modal-back" aria-label="Назад" onClick={back}>
+              <ChevronLeft />
+            </button>
+          )}
           <div>
             {above && <small>{above}</small>}
             <h2 id="heading">{title}</h2>
@@ -484,195 +489,6 @@ export function Privacy({ api, me, directory, reload }) {
       )}
       <ErrorMsg value={error} />
       {message && <p role="status">{message}</p>}
-    </div>
-  )
-}
-
-// Questions worth asking, different for every goal. A tap writes one into the field.
-const QUESTIONS = {
-  lose: ['Что съесть вечером?', 'Почему вес стоит?', 'Не мало ли я ем?', 'Составь план на неделю'],
-  gain: ['Хватает ли белка?', 'Почему вес не растёт?', 'Какие мышцы отстают?', 'Составь план на неделю'],
-  keep: ['Что съесть вечером?', 'Чего мне не хватает?', 'Как прошла неделя?', 'Составь план на неделю'],
-}
-
-export function Assistant({ date, api, aim, configured, connect, plan, onAdded, toWeek, close }) {
-  const [mode, setMode] = useState(plan ? 'plan' : 'coach'),
-    [text, input] = useState(''),
-    [answer, result] = useState(''),
-    [tasks, draft] = useState([]),
-    [busy, set] = useState(false),
-    [error, err] = useState('')
-  const requestId = useRef(null)
-  const planning = mode === 'plan'
-  // An answer with a plan can go straight into the week.
-  const week = !planning && !busy && readWeek(answer).days.some((d) => d.lifts.length)
-  function update(i, changes) {
-    draft(tasks.map((t, j) => (i === j ? { ...t, ...changes } : t)))
-  }
-  async function ask(e) {
-    e.preventDefault()
-    err('')
-    set(true)
-    result('')
-    draft([])
-    try {
-      const r = await api('ai', { mode, date, text })
-      result(r.answer || r.note || 'Проверь план перед сохранением.')
-      requestId.current = crypto.randomUUID()
-      draft((r.tasks || []).map((t) => ({ ...t, date: shift(date, t.offset) })))
-    } catch (ex) {
-      err(ex.message)
-    } finally {
-      set(false)
-    }
-  }
-  async function apply() {
-    set(true)
-    err('')
-    try {
-      await api('plan', {
-        requestId: requestId.current,
-        tasks: tasks.map((t) => ({ date: t.date, name: t.name.trim() })),
-      })
-      onAdded()
-      close()
-    } catch (e) {
-      err(e.message)
-    } finally {
-      set(false)
-    }
-  }
-  return (
-    <div className="stack">
-      <div className="tabs">
-        {[
-          ['coach', 'Разбор дня'],
-          ['plan', 'Список дел'],
-        ].map(([m, n]) => (
-          <button
-            key={m}
-            disabled={busy}
-            aria-pressed={mode === m}
-            onClick={() => {
-              setMode(m)
-              draft([])
-              result('')
-              err('')
-              input('')
-            }}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      <form className="stack" onSubmit={ask}>
-        {configured && !planning && (
-          <div className="questions" role="group" aria-label="Готовые вопросы">
-            {(QUESTIONS[aim] ?? QUESTIONS.keep).map((question) => (
-              <button
-                type="button"
-                key={question}
-                aria-pressed={text === question}
-                disabled={busy}
-                onClick={() => input(question)}
-              >
-                {question}
-              </button>
-            ))}
-          </div>
-        )}
-        <label>
-          {planning ? 'Дела с ' + fmt(date) : 'Вопрос за ' + fmt(date)}
-          <textarea
-            value={text}
-            onChange={(e) => input(e.target.value)}
-            rows={planning ? 5 : 3}
-            maxLength={planning ? 2000 : 600}
-            required={planning}
-            placeholder={
-              planning
-                ? 'Разминка 10 минут\nТяга блока 3 × 12\nРастяжка'
-                : 'Составь план на вт, чт и сб или разбери мой день'
-            }
-          />
-        </label>
-        <p>
-          {configured
-            ? planning
-              ? 'Текст плана и выбранная дата отправятся в Claude. Изменения появятся после подтверждения.'
-              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая шаги и личные задачи. Чужие дневники не используются.'
-            : planning
-              ? 'Локальный режим. Напиши по одному пункту на строку, до 14 строк. Даты можно поменять.'
-              : 'Claude не подключён. Доступна сводка по дневнику без отправки в ИИ.'}
-        </p>
-        {connect && (
-          <button type="button" className="secondary" onClick={connect}>
-            <KeyRound />
-            Подключить Claude
-          </button>
-        )}
-        <button className="primary" disabled={busy}>
-          {busy
-            ? 'Обрабатываю…'
-            : planning
-              ? 'Разобрать список'
-              : configured
-                ? 'Спросить Claude'
-                : 'Показать сводку'}
-          <ArrowRight />
-        </button>
-      </form>
-      {answer && (
-        <div className="tip answer" role="status">
-          {answer}
-        </div>
-      )}
-      {week && (
-        <button className="primary" onClick={() => toWeek(answer)}>
-          <CalendarRange />
-          Поставить в план недели
-        </button>
-      )}
-      {!planning && !week && (
-        <button className="secondary" onClick={() => toWeek()}>
-          <CalendarRange />
-          Составить или вставить план недели
-        </button>
-      )}
-      {tasks.map((t, i) => (
-        <div className="draft" key={i}>
-          <input
-            aria-label={'Пункт ' + (i + 1)}
-            maxLength={240}
-            value={t.name}
-            onChange={(e) => update(i, { name: e.target.value })}
-          />
-          <input
-            type="date"
-            aria-label={'Дата ' + (i + 1)}
-            value={t.date}
-            onChange={(e) => update(i, { date: e.target.value })}
-          />
-          <button
-            className="icon"
-            aria-label="Убрать из плана"
-            onClick={() => draft(tasks.filter((_, j) => i !== j))}
-          >
-            <X />
-          </button>
-        </div>
-      ))}
-      <ErrorMsg value={error} />
-      {tasks.length > 0 && (
-        <button
-          className="primary"
-          disabled={busy || tasks.some((t) => !t.name.trim() || !t.date)}
-          onClick={apply}
-        >
-          <CalendarPlus />
-          Добавить в календарь · {tasks.length}
-        </button>
-      )}
     </div>
   )
 }

@@ -93,6 +93,18 @@ const Ring = ({ part, name }) => (
   </span>
 )
 
+// The muscles of a week, `count` holds the sets of every group.
+export const WorkMap = ({ count, chosen }) => (
+  <Body
+    chosen={chosen}
+    label="Мышцы, которые работали на этой неделе"
+    tone={(muscle) => {
+      const sets = count[groupOf(muscle)] ?? 0
+      return sets >= SETS ? 'main' : sets >= SMALL ? 'help' : null
+    }}
+  />
+)
+
 function SignPicture({ sign, items, goals, start }) {
   const { id, part, group, count } = sign
   if (id === 'weight')
@@ -101,17 +113,7 @@ function SignPicture({ sign, items, goals, start }) {
   if (id === 'protein') return <Filling of="chicken" part={part} />
   if (id === 'steps') return <Peak part={part} />
   if (id === 'sleep') return <Night part={part} />
-  if (id === 'muscle')
-    return (
-      <Body
-        chosen={group}
-        label="Мышцы, которые работали на этой неделе"
-        tone={(muscle) => {
-          const sets = count[groupOf(muscle)] ?? 0
-          return sets >= SETS ? 'main' : sets >= SMALL ? 'help' : null
-        }}
-      />
-    )
+  if (id === 'muscle') return <WorkMap count={count} chosen={group} />
   const week = items.filter((e) => e.date >= start && e.date <= shift(start, 6))
   if (id === 'food') {
     const meals = week.filter((e) => e.type === 'meals')
