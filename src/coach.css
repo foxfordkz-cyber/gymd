@@ -1,0 +1,368 @@
+/* The coach: a sentence, three drawn signs and one step. */
+.card.coach {
+  margin-bottom: 12px;
+}
+.coach-verdict {
+  font: 800 30px/32px var(--plate);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* The first sign is what the sentence speaks about. It is drawn large, the others stand beside it. */
+.coach-signs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 12px 16px;
+  margin: 16px 0;
+}
+.coach-sign {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.coach-sign:first-child {
+  grid-row: span 2;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+}
+.coach-sign span > small {
+  display: block;
+  line-height: 18px;
+}
+.coach-sign b {
+  display: block;
+  font: 800 26px/26px var(--plate);
+}
+.coach-sign:first-child b {
+  font-size: 38px;
+  line-height: 38px;
+}
+.coach-sign.low b {
+  color: var(--red);
+}
+/* Every drawing gets its size here. Safari gives one without a width 300 px. */
+.coach-sign > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+.coach-sign:first-child > :is(svg, .filling, .night-disc, .coach-ring) {
+  width: 108px;
+  height: 108px;
+}
+.coach-sign > .body-map {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.coach-sign > .body-map svg {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 484 / 1240;
+}
+.coach-sign:first-child > .body-map svg {
+  min-width: 0;
+  max-width: calc(50% - 4px);
+}
+.coach-sign:first-child > .body-map {
+  width: 100%;
+  height: 156px;
+  gap: 8px;
+}
+.coach-ring {
+  position: relative;
+}
+.coach-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 6;
+}
+.coach-ring > svg circle + circle {
+  stroke: var(--red);
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+.coach-ring > .thumb {
+  position: absolute;
+  inset: 15%;
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+}
+
+.coach-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.coach-step > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.coach-step p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.coach-thing {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+}
+.coach-thing > :is(svg, .food-pic, .night-disc, .thumb) {
+  position: static;
+  width: 56px;
+  height: 56px;
+}
+/* The tile is the background already. */
+.coach-thing > .thumb {
+  background: none;
+}
+.coach-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* On the page of the story. */
+dialog.story-coach {
+  --on: var(--ink);
+  --back: #fae3c6;
+}
+.story-coach .coach-verdict {
+  font: 800 36px/37px var(--plate);
+}
+.story-coach .coach-signs {
+  margin: auto 0;
+}
+/* There is more to read than on the other pages. */
+.story-coach .now b {
+  animation-duration: 20s;
+}
+.story-coach small {
+  color: #4a3b2a;
+}
+.story-coach .coach-step {
+  position: relative;
+  z-index: 2;
+  background: var(--card);
+}
+.story-coach .coach-step .coach-thing {
+  background: var(--soft);
+}
+.story-coach .body-map {
+  flex: none;
+}
+.story-next {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+/* The way to summer */
+/* The drawing goes from edge to edge, the card cuts what is too much on a phone. */
+.summer {
+  overflow: hidden;
+}
+.summer-road {
+  width: calc(100% + 40px);
+  margin: 8px -20px 0;
+  background: #dbe7f6;
+}
+.summer-real {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.summer-real.under {
+  stroke: #fff;
+  stroke-width: 6;
+}
+.summer-months {
+  position: relative;
+  height: 28px;
+  margin: -1px -20px 0;
+  background: #c67f43;
+}
+.summer-months small {
+  position: absolute;
+  top: 3px;
+  translate: -50% 0;
+  font-size: 13px;
+  color: #fff;
+}
+.summer dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 12px 0 4px;
+}
+.summer dt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.summer dd {
+  font: 800 34px/36px var(--plate);
+}
+.summer-goal {
+  display: block;
+  margin-top: 12px;
+}
+.summer-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+}
+.summer-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.summer-key li::before {
+  content: '';
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.summer-key .plan::before {
+  height: 10px;
+  background: #e9b98a;
+}
+.summer-key .won::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f0ae1e;
+}
+.summer .secondary {
+  margin-top: 12px;
+}
+@media (max-width: 359px) {
+  .summer-months .odd {
+    display: none;
+  }
+  .coach-verdict {
+    font-size: 27px;
+    line-height: 29px;
+  }
+}
+@media (min-height: 741px) {
+  .story-coach .coach-sign:first-child > :is(svg, .filling, .night-disc, .coach-ring) {
+    width: min(140px, 36vw);
+    height: min(140px, 36vw);
+  }
+  .story-coach .coach-sign:first-child > .body-map {
+    height: 190px;
+  }
+  .story-coach .coach-sign > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+    width: 60px;
+    height: 60px;
+  }
+  .story-coach .coach-sign + .coach-sign {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+}
+/* The page of the story never scrolls. On a short screen the three signs stand side by side. */
+@media (max-height: 740px) {
+  .story-coach .coach-verdict {
+    font-size: 30px;
+    line-height: 31px;
+  }
+  .story-coach .coach-signs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .story-coach .coach-sign:nth-child(n) {
+    grid-row: auto;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: start;
+    gap: 4px;
+    text-align: center;
+  }
+  .story-coach .coach-sign:nth-child(n) > :is(svg, .filling, .night-disc, .coach-ring) {
+    width: 56px;
+    height: 56px;
+  }
+  .story-coach .coach-sign:nth-child(n) > .body-map {
+    width: auto;
+    height: 56px;
+    gap: 2px;
+  }
+  .story-coach .coach-sign:nth-child(n) b {
+    font-size: 26px;
+    line-height: 26px;
+  }
+}
+@media (max-height: 640px) {
+  .story-coach > section {
+    gap: 10px;
+    padding-block: 8px 12px;
+  }
+  .story-coach .coach-verdict {
+    font-size: 26px;
+    line-height: 27px;
+  }
+  .story-coach .coach-step {
+    gap: 8px;
+    padding: 10px;
+  }
+  .story-coach .coach-step p {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .story-coach .coach-thing {
+    width: 52px;
+    height: 52px;
+  }
+  .story-coach .coach-thing > :is(svg, .food-pic, .night-disc, .thumb) {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* On a wide screen the step stands beside the sentence and the signs. */
+@media (min-width: 760px) {
+  .card.coach {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0 32px;
+    margin-bottom: 24px;
+  }
+  .coach > .card-head {
+    grid-column: 1 / -1;
+  }
+  .coach > .coach-signs {
+    margin-bottom: 0;
+  }
+  .coach > .coach-step {
+    grid-area: 2 / 2 / span 2;
+  }
+}
