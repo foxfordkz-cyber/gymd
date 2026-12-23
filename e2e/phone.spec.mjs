@@ -500,7 +500,7 @@ const extra = (page) =>
   })
 
 test('protein is closed with the cheapest product and its price lands in the week', async ({ page }) => {
-  await tab(page, 'Еда')
+  await tab(page, 'Деньги')
   const card = page.locator('.protein')
   await expect(card.getByText('28 г до нормы')).toBeVisible()
   // Eggs give the cheapest protein in the demo: five of them cover the gap.
@@ -514,12 +514,13 @@ test('protein is closed with the cheapest product and its price lands in the wee
   await expect(dialog(page).getByRole('button', { name: 'Удалить запись' })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Добавить' }).click()
   await expect(card.getByText('Норма набрана')).toBeVisible()
+  await tab(page, 'Еда')
   await expect(page.locator('.meals')).toContainText('Яйца')
   await expect.poll(async () => Number((await week.textContent()).replace(/\D/g, ''))).toBe(before + 325)
 })
 
 test('a new product shows what its protein costs, can be changed and removed', async ({ page }) => {
-  await tab(page, 'Еда')
+  await tab(page, 'Деньги')
   const card = page.locator('.protein')
   await card.getByRole('button', { name: 'Продукт' }).click()
   await dialog(page).getByLabel('Взять из списка').selectOption({ label: 'Кефир 2,5%' })
@@ -573,7 +574,7 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
 })
 
 test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
-  await tab(page, 'Еда')
+  await tab(page, 'Деньги')
   const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
   const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])
   await expect(eggs.locator('.pieces svg')).toHaveCount(count)
@@ -784,7 +785,7 @@ test('a meal that is eaten often is written with one tap', async ({ page }) => {
 
 test('food sets a moderate weight goal and shows a time range', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await tab(page, 'Еда')
+  await tab(page, 'Цель')
   await page.getByRole('button', { name: 'Изменить цель' }).click()
   await dialog(page).getByLabel('Вес, кг', { exact: true }).fill('72')
   await dialog(page).getByRole('button', { name: 'Дальше' }).click()
@@ -809,15 +810,20 @@ test('food sets a moderate weight goal and shows a time range', async ({ page })
 for (const accept of [true, false])
   test('weekly norm is ' + (accept ? 'accepted' : 'refused'), async ({ page }) => {
     await tab(page, 'Еда')
+    // The page of the day points to the goal while an answer is wanted.
+    const note = page.locator('.goal-note')
+    await expect(note).toContainText(/Новая норма 2.050 ккал/)
+    await note.click()
     const change = page.getByRole('button', { name: /Поменять на 2.050 ккал/ })
     await expect(change).toBeVisible()
     await (accept ? change : page.getByRole('button', { name: 'Оставить норму' })).click()
     await expect(page.locator('.weight-goal')).toContainText(
       accept ? 'Новая норма' : 'Норма без изменений',
     )
-    await tab(page, 'День')
-    await tab(page, 'Еда')
+    await tab(page, 'Цель')
     await expect(change).toHaveCount(0)
+    await tab(page, 'Еда')
+    await expect(note).toHaveCount(0)
     await expect(page.locator('.summary')).toContainText(accept ? /из 2.050/ : /из 2.200/)
   })
 
@@ -832,6 +838,7 @@ test('incomplete meals leave too little evidence for a proposal', async ({ page 
   }
   await page.locator('button.date').click()
   await dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click()
+  await tab(page, 'Цель')
   await expect(page.locator('.weight-goal')).toContainText('Пока мало данных')
   await expect(page.locator('.proposal')).toHaveCount(0)
 })

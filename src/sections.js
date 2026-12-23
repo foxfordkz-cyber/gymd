@@ -1,5 +1,5 @@
 // Four buttons of the menu. Some of them hold several pages, which are switched at the top. The
-// ids of the pages are the six tabs of earlier versions, so every old link still finds its page.
+// first six ids are the tabs of earlier versions, so every old link still finds its page.
 export const sections = [
   { id: 'day', name: 'День', pages: [['day', 'День']] },
   {
@@ -10,7 +10,17 @@ export const sections = [
       ['gym', 'Упражнения'],
     ],
   },
-  { id: 'food', name: 'Еда', pages: [['food', 'Еда']] },
+  {
+    id: 'food',
+    name: 'Еда',
+    // The meals of the day are what people come for, so this section always opens with them.
+    fresh: true,
+    pages: [
+      ['food', 'За день'],
+      ['aim', 'Цель'],
+      ['money', 'Деньги'],
+    ],
+  },
   {
     id: 'results',
     name: 'Прогресс',
@@ -22,7 +32,9 @@ export const sections = [
   },
 ]
 
-// What a shared diary has to open before a page is of any use. The plan always stays private.
+// These never open to others, whatever is shared.
+const secret = ['plan', 'aim', 'money']
+// What a shared diary has to open before a page is of any use.
 const needs = {
   gym: ['workouts'],
   food: ['meals'],
@@ -36,7 +48,7 @@ export const sectionOf = (menu, page) => menu.find(holds(page))
 export function openSections(own, types) {
   if (own) return sections
   const seen = ([id]) =>
-    id !== 'plan' && (!types || !needs[id] || needs[id].some((t) => types.includes(t)))
+    !secret.includes(id) && (!types || !needs[id] || needs[id].some((t) => types.includes(t)))
   return sections
     .map((section) => ({ ...section, pages: section.pages.filter(seen) }))
     .filter((section) => section.pages.length)

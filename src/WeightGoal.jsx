@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { CircleHelp, Pencil } from 'lucide-react'
+import { ChevronRight, CircleHelp, Pencil } from 'lucide-react'
 import { Dial, NormPlate } from './Scenes'
 import KiloDial from './KiloDial'
 import { DayPlate } from './Plate'
@@ -247,10 +247,35 @@ function Journey({ items, goals, kg, today, steady }) {
   )
 }
 
+// The page of the day says when the goal waits for an answer.
+export function GoalNote({ items, goals, today, open }) {
+  const { proposal, last, n } = useMemo(() => assessment(items, goals, today), [items, goals, today])
+  if (n.reason === 'young' || (goals.weight && !proposal)) return null
+  return (
+    <button className="card goal-note" onClick={open}>
+      <span aria-hidden="true">
+        <Dial kg={last?.kg} goal={goals.weight} />
+      </span>
+      <span>
+        <b>{proposal ? `Новая норма ${num(proposal.kcal)} ккал?` : 'Задай цель по весу'}</b>
+        <small>{proposal ? proposal.reason : 'Калории и БЖУ посчитаются под неё.'}</small>
+      </span>
+      <ChevronRight />
+    </button>
+  )
+}
+
 export default function WeightGoal({ items, goals, today, save, edit, api, claude }) {
   const a = useMemo(() => assessment(items, goals, today), [items, goals, today])
   const { last, n } = a
-  if (n.reason === 'young') return a.rapid ? <p className="card">{doctor}</p> : null
+  if (n.reason === 'young')
+    return (
+      <p className="card">
+        {a.rapid
+          ? doctor
+          : 'До 18 лет Gymd не считает калории и цель по весу. Об этом лучше спросить врача.'}
+      </p>
+    )
   const kg = last?.kg
   return (
     <>
