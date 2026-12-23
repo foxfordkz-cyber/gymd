@@ -33,8 +33,9 @@ import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
-import Ground from './Ground'
+import Ground, { Track } from './Ground'
 import { homeLift, shown, withWeights } from './gear.js'
+import { cardioOf } from './Moves'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
 import ExportData from './Export'
@@ -722,6 +723,12 @@ function Dashboard({ session, exit }) {
     : []
   const kcal = total(list('meals'), 'kcal')
   const steps = queue.filter((n) => !partIn(n))
+  // What the scene of the day shows: an exercise, or the cardio of a day without one.
+  const item = shown([...steps, ...moves.map((e) => e.name)])
+  const cardio = cardioOf([
+    ...queue.map((name) => ({ name, kind: partIn(name)?.part })),
+    ...workouts.map((e) => ({ name: e.name, kind: partOf(e) })),
+  ])
   const queued = steps.findIndex((n) => sameExercise(n, modal?.name))
   const sessionProps = {
     entries: workouts,
@@ -911,13 +918,10 @@ function Dashboard({ session, exit }) {
                       <RestDay />
                     ) : withWeights(own ? goals : null, history, date) ? (
                       <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    ) : !item && cardio ? (
+                      <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
                     ) : (
-                      <Ground
-                        key={monday(date) + owner}
-                        done={doneWeek}
-                        goal={goal}
-                        item={shown([...steps, ...moves.map((e) => e.name)])}
-                      />
+                      <Ground key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
                     )}
                     <p className="week-count">
                       <b>

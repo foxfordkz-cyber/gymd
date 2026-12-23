@@ -1,5 +1,6 @@
 import React from 'react'
 import Figure from './Figure'
+import Moves from './Moves'
 import { Person } from './Scenes'
 import './ground.css'
 
@@ -13,6 +14,36 @@ const Band = ({ x, color, order }) => (
     <path d={`M${x} ${BAR - 5}c-6 22-6 52 0 67 3 6 7 4 6-2-1-20-3-44-2-65`} stroke={color} />
   </g>
 )
+
+const hang = (x) => 6 + 7 * Math.sin((x / 390) * Math.PI)
+
+// The week of a person whose trainings are a warm-up and cardio: a road where every training hangs one
+// more flag on the line. The person does what stands in the plan of the day.
+export function Track({ done, goal, move, treadmill }) {
+  const slots = Math.min(7, Math.max(done, goal))
+  const at = (i) => (i % 2 ? 358 - (i >> 1) * 34 : 32 + (i >> 1) * 34)
+  return (
+    <div className="week-bar track">
+      <svg viewBox="0 0 390 60" aria-hidden="true">
+        <path className="line" d="M0 6Q195 20 390 6" />
+        {Array.from({ length: slots }, (_, i) => {
+          const x = at(i),
+            y = hang(x)
+          return (
+            <path
+              key={i}
+              className={i < done ? 'flag' : 'flag ghost'}
+              style={{ '--order': i }}
+              fill={i < done ? BANDS[i] : 'none'}
+              d={`M${x - 13} ${y}h26l-13 28z`}
+            />
+          )
+        })}
+      </svg>
+      <Moves id={move} treadmill={treadmill} />
+    </div>
+  )
+}
 
 // The week of a person who trains without weights: a pull-up bar where every training hangs up one
 // more band. Between the posts stands the exercise of the day.

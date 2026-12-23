@@ -1,4 +1,8 @@
 /* Warm-up, cardio and cool-down */
+.part-thumb .mv {
+  width: 100%;
+  height: 100%;
+}
 .part-thumb .lucide {
   width: 28px;
   height: 28px;
@@ -43,4 +47,108 @@
 }
 .other-days p {
   margin-top: 8px;
+}
+
+/* The sheet of a part */
+.part-scene {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #eef0f3;
+  --mv-halo: #eef0f3;
+}
+.part-form .part-kinds {
+  margin-block: 0;
+}
+.part-form .part-kinds button:not([aria-pressed='true']) {
+  background: var(--soft);
+}
+.part-dial {
+  margin: 4px 0;
+}
+.part-form .dial.part-dial > button {
+  background: var(--soft);
+}
+.part-form .part-dial label {
+  display: grid;
+  gap: 0;
+  text-align: center;
+}
+.part-form .part-dial input {
+  width: 100%;
+  height: 92px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  font: 800 112px/92px var(--plate);
+}
+.part-dial small {
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.part-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.part-more summary::-webkit-details-marker {
+  display: none;
+}
+.part-more[open] summary .lucide {
+  transform: rotate(180deg);
+}
+.part-more label {
+  display: block;
+  margin-top: 12px;
+}
+.part-screen .part-stage {
+  flex: 0 1 34dvh;
+  display: grid;
+  place-items: end center;
+  min-height: 0;
+  margin-top: 16px;
+}
+.part-screen .mv {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  --mv-halo: var(--blue);
+}
+.part-screen .mv-body :is(.near, .far) {
+  stroke: #fff;
+}
+.part-screen .mv-body .far {
+  stroke: #8fa9d6;
+}
+.part-screen .mv-body .near:is(.thigh, .foot) {
+  stroke: var(--yellow);
+}
+.part-screen .mv-body .rope,
+.part-screen .mv-mat {
+  stroke: var(--yellow);
+}
+.part-screen .mv-gear :is(path, circle),
+.part-screen .mv-body .bar {
+  stroke: #8fa9d6;
+}
+.part-screen .rest-clock strong {
+  font-size: min(200px, 46vw, 28dvh);
+}
+.part-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  border-radius: 16px;
+  color: var(--ink);
+  background: #fff;
+  font-weight: 600;
 }

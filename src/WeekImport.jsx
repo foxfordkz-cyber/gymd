@@ -99,7 +99,11 @@ function Preview({ goals, found, today, kg, save, back, again }) {
               const item = findExercise(lift.name)
               return (
                 <li key={lift.name}>
-                  {lift.part ? <PartThumb kind={lift.part} /> : <Thumb item={item} name={lift.name} />}
+                  {lift.part ? (
+                    <PartThumb kind={lift.part} name={lift.name} />
+                  ) : (
+                    <Thumb item={item} name={lift.name} />
+                  )}
                   <span>
                     {lift.name}
                     <b>{amount(lift, item)}</b>

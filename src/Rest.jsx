@@ -12,7 +12,7 @@ export function prepareSound() {
     /* The timer works without sound. */
   }
 }
-function ring() {
+export function ring() {
   try {
     navigator.vibrate?.([180, 90, 180])
     const start = sound.currentTime
