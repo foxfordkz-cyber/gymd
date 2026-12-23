@@ -93,8 +93,7 @@ function Preview({ goals, found, today, save, back, again }) {
                     {lift.name}
                     {lift.said && (
                       <small>
-                        В плане {lift.said}, а здесь {isTimed(lift.name) ? 'время' : 'повторы'}. Поставил{' '}
-                        {isTimed(lift.name) ? lasting(lift.reps) : lift.reps}
+                        В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь {isTimed(lift.name) ? 'время' : 'повторы'}
                       </small>
                     )}
                   </span>

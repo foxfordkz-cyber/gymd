@@ -135,7 +135,12 @@ export function Lift({
   const shown = (reps) => (timed ? tidy(display(reps)) : display(reps))
   const [rows, setRows] = useState(() =>
     initial
-      ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: shown(s.reps) }))
+      ? initial.setsData.map((s) => ({
+          ...s,
+          kg: display(s.kg),
+          reps: shown(s.reps),
+          goal: timed && s.reps < aim?.reps ? aim.reps : null,
+        }))
       : Array.from({ length: aim?.sets ?? (timed ? item.aim[0] : 3) }, fresh),
   )
   // The set that is being timed: { row, from, total } and `held` after the end.
@@ -173,9 +178,11 @@ export function Lift({
   }, [rows, items, date, name, timed, inReps])
 
   // An empty field stands for the target, for the set before it or for the plan of the week.
+  // A set that was stopped early (`goal` is what it aimed at) does not make the next one shorter.
   const planned = []
   rows.forEach((row, i) => {
-    const hint = guide[i].suggestion ?? planned[i - 1]
+    const goal = rows[i - 1]?.goal
+    const hint = guide[i].suggestion ?? (goal ? { ...planned[i - 1], reps: goal } : planned[i - 1])
     planned.push({
       kg: row.kg !== '' ? row.kg : display(hint?.kg ?? (timed && !weighed(name) ? 0 : null)),
       reps:
@@ -215,7 +222,9 @@ export function Lift({
     if (row.done && Date.now() - ticked.current < 600) return
     prepareSound()
     const { kg, reps } = planned[i]
-    const next = row.done ? { ...row, done: false } : { kg, reps: timed ? tidy(reps) : reps, done: true }
+    const next = row.done
+      ? { ...row, done: false }
+      : { ...row, kg, reps: timed ? tidy(reps) : reps, done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
     if (!(await save(all)) || !next.done) return
     ticked.current = Date.now()
@@ -223,7 +232,7 @@ export function Lift({
     celebrate(newRecord(items, date, name, parsed, i, inReps))
     const after = all.findIndex((r) => !r.done)
     if (date !== iso() || after < 0) return
-    const target = guide[after].suggestion ?? parsed[i]
+    const target = guide[after].suggestion ?? { ...parsed[i], reps: next.goal ?? parsed[i].reps }
     const was = guide[after].prior
     rest.start({
       label: `Дальше подход ${after + 1} из ${all.length}`,
@@ -246,8 +255,7 @@ export function Lift({
     patch(active, { ...now, [field]: display(Math.min(5000, Math.max(field === 'reps' ? 1 : 0, next))) })
   }
   // The clock works with what the fields show. The tap also allows the sound at the end.
-  function start(row = active) {
-    const total = seconds(planned[row].reps)
+  function start(row = active, total = seconds(planned[row].reps)) {
     if (!(total >= 1 && total <= LONGEST)) return err('Введи время в секундах или как 1:30.')
     prepareSound()
     rest.stop()
@@ -262,7 +270,7 @@ export function Lift({
       return time(null)
     }
     time({ ...hold, held })
-    patch(hold.row, { ...planned[hold.row], reps: tidy(held), done: false })
+    patch(hold.row, { ...planned[hold.row], reps: tidy(held), goal: hold.total, done: false })
   }
   async function save(next, finish = false) {
     if (busy) return
@@ -623,7 +631,7 @@ export function Lift({
           hold={hold}
           label={`Подход ${hold.row + 1} из ${rows.length}`}
           end={stop}
-          again={() => start(hold.row)}
+          again={() => start(hold.row, hold.total)}
           save={() => {
             time(null)
             toggle(hold.row)

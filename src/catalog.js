@@ -793,7 +793,7 @@ export const catalog = [
   },
   {
     id: 'elliptical',
-    name: 'Эллиптический тренажёр',
+    name: 'Эллипсоид',
     match: /элл?ип(с|т)|орбитрек|ell?iptical|cross.?trainer/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring', 'calves', 'deltoids'],
@@ -827,7 +827,7 @@ export function findExercise(name) {
 // Before the countdown came only planks were counted in seconds. Sets of the other timed exercises that
 // were written down until then hold repetitions and are shown as such: the server marks those records
 // with `inReps` when it sends them. Nothing in the diary is rewritten.
-const COUNTDOWN_SINCE = Date.parse('2026-12-23T23:00:00+05:00')
+const COUNTDOWN_SINCE = Date.parse('2026-12-23T20:50:00+05:00')
 export const wasInReps = (name, created) =>
   findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
 

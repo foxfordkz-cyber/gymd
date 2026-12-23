@@ -6,6 +6,8 @@ import { box, motions, shapes } from '../src/motions.js'
 import videos from '../src/videos.js'
 import {
   daySummary,
+  groupNames,
+  inWords,
   joinNames,
   nextWorkout,
   mostRested,
@@ -536,6 +538,28 @@ test('the day offers the training of the muscles that rested longest', () => {
     'Моё упражнение',
   ])
   assert.equal(nextWorkout([], '2026-12-23'), null)
+})
+
+test('cardio is a training of its own and leaves the muscles rested', () => {
+  const run = lift('2026-12-22', 'Беговая дорожка', [0, 1200])
+  assert.equal(groupNames([run]), 'Кардио')
+  assert.equal(groupNames([run, { name: 'Жим лёжа' }]), 'Грудь')
+  assert.equal(groupNames([]), '')
+  assert.deepEqual(trainedGroups([run]), [])
+  assert.deepEqual(weekTraining([run], '2026-12-23'), ['2026-12-22'])
+  const mixed = daySummary(
+    [run, lift('2026-12-22', 'Приседания', [60, 10]), lift('2026-12-22', 'Прогулка фермера', [24, 40])],
+    '2026-12-22',
+  )
+  // Kilograms times seconds are not a lifted weight.
+  assert.equal(mixed.volume, 600)
+})
+
+test('one set reads as weight and repetitions or as a time', () => {
+  assert.equal(inWords({ kg: 62.5, reps: 8 }), '62,5 кг × 8')
+  assert.equal(inWords({ kg: 0, reps: 8 }), '8 повт.')
+  assert.equal(inWords({ kg: 0, reps: 90 }, true), '1:30 мин')
+  assert.equal(inWords({ kg: 24, reps: 40 }, true), '24 кг × 40 сек')
 })
 
 test('the wall of records keeps the best day of each exercise', () => {

@@ -7,6 +7,8 @@ import {
   strengthProgress,
   lastWorkout,
 } from '../src/lifting.js'
+import { inSeconds, isTimed, wasInReps } from '../src/catalog.js'
+import { clock, lasting, seconds, stretch } from '../src/day.js'
 
 const today = '2026-12-23'
 const name = 'Подъём гантелей'
@@ -167,4 +169,94 @@ test('equal estimates, long sets and days without load never fake a record', () 
     ['2026-12-02'],
   )
   assert.equal(mixed.unloaded, 1)
+})
+
+test('one flag says what is counted in seconds, by any name of the exercise', () => {
+  for (const name of ['Планка', 'Боковая планка', 'Скалолаз', 'Mountain climbers', 'Бег на дорожке'])
+    assert.equal(isTimed(name), true, name)
+  for (const name of ['Бёрпи', 'Приседания', 'Махи гирей', 'Моё упражнение', ''])
+    assert.equal(isTimed(name), false, name)
+  // Planks were always seconds. The other timed exercises held repetitions before the countdown came.
+  const before = Date.parse('2026-12-01'),
+    after = Date.parse('2027-01-10')
+  assert.equal(wasInReps('Скалолаз', before), true)
+  assert.equal(wasInReps('Скалолаз', after), false)
+  assert.equal(wasInReps('Планка', before), false)
+  assert.equal(wasInReps('Боковая планка', before), false)
+  assert.equal(wasInReps('Приседания', before), false)
+  assert.equal(inSeconds({ name: 'Скалолаз' }), true)
+  assert.equal(inSeconds({ name: 'Скалолаз', inReps: true }), false)
+})
+
+test('a time is written and read as seconds or minutes', () => {
+  assert.deepEqual([5, 59, 60, 90, 1200].map(lasting), [
+    '5 сек',
+    '59 сек',
+    '1 мин',
+    '1:30 мин',
+    '20 мин',
+  ])
+  assert.deepEqual([0, 9, 60, 1199].map(clock), ['0:00', '0:09', '1:00', '19:59'])
+  assert.deepEqual(['40', '90', '1:30', ' 20:00 ', '0:05'].map(seconds), [40, 90, 90, 1200, 5])
+  for (const text of ['', '1:75', '1.5', '-5', 'минута', '1:', ':30'])
+    assert.ok(Number.isNaN(seconds(text)))
+  assert.deepEqual(
+    [40, 42, 115, 120, 580, 1200].map((n) => stretch(n, 1)),
+    [45, 45, 120, 135, 585, 1260],
+  )
+  assert.deepEqual(
+    [45, 42, 120, 135, 600, 1200, 5, 3].map((n) => stretch(n, -1)),
+    [40, 40, 115, 120, 585, 1140, 5, 3],
+  )
+})
+
+test('a time grows in steps and is never compared with repetitions', () => {
+  const on = (date, reps, more) => ({
+    date,
+    type: 'workouts',
+    name: 'Скалолаз',
+    setsData: [set(0, reps)],
+    ...more,
+  })
+  const old = [on('2026-12-01', 20, { inReps: true }), on('2026-12-05', 20, { inReps: true })]
+  const now = [on('2026-12-10', 40), on('2026-12-15', 40)]
+  const first = (items, inReps) => targets(items, today, 'Скалолаз', 1, inReps)[0].suggestion
+  assert.equal(first(old), null)
+  assert.deepEqual(first(old, true), { kg: 0, reps: 21 })
+  assert.deepEqual(first([...old, ...now]), { kg: 0, reps: 45 })
+  assert.deepEqual(first([...old, ...now], true), { kg: 0, reps: 21 })
+
+  const both = strengthProgress([...old, ...now, on('2026-12-20', 50)], 'Скалолаз')
+  assert.deepEqual([both.seconds, both.older, both.loaded], [true, 2, false])
+  assert.deepEqual(
+    both.sessions.map((s) => [s.value, s.record]),
+    [
+      [40, false],
+      [40, false],
+      [50, true],
+    ],
+  )
+  const before = strengthProgress(old, 'Скалолаз')
+  assert.deepEqual([before.seconds, before.older, before.sessions.length], [false, 0, 2])
+})
+
+test('a walk with dumbbells is judged by their weight and gives no lifted volume', () => {
+  const on = (date, kg, reps) => ({
+    date,
+    type: 'workouts',
+    name: 'Прогулка фермера',
+    setsData: [set(kg, reps)],
+  })
+  const { seconds: timed, sessions } = strengthProgress(
+    [on('2026-12-01', 24, 60), on('2026-12-08', 28, 40)],
+    'Прогулка фермера',
+  )
+  assert.equal(timed, true)
+  assert.deepEqual(
+    sessions.map((s) => [s.value, s.volume, s.record]),
+    [
+      [24, 0, false],
+      [28, 0, true],
+    ],
+  )
 })

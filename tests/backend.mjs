@@ -622,6 +622,52 @@ test('strength sets preserve order, count only completed sets and support legacy
   assert.deepEqual(entry.setsData, setsData)
 })
 
+test('old repetitions of an exercise that is timed now are marked, never rewritten', async (t) => {
+  const { client, db } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const stored = (id) => ({ ...db.prepare('SELECT data, created FROM entries WHERE id = ?').get(id) })
+  const setsData = [{ kg: 0, reps: 20, done: true }]
+  const made = {}
+  for (const name of ['Скалолаз', 'Планка', 'Приседания'])
+    made[name] = await a.record('workouts', { name, setsData })
+  const age = (when) => db.prepare('UPDATE entries SET created = ?').run(Date.parse(when))
+  const read = async () =>
+    Object.fromEntries((await a.call('day?date=' + day)).entries.map((e) => [e.name, e]))
+
+  age('2027-01-10')
+  for (const row of Object.values(await read())) assert.equal('inReps' in row, false, row.name)
+  age('2026-12-01')
+  const old = await read()
+  assert.equal(old['Скалолаз'].inReps, true)
+  assert.equal('inReps' in old['Планка'], false)
+  assert.equal('inReps' in old['Приседания'], false)
+
+  // The mark comes back with a change of the record and must not reach the database.
+  const { entry } = await a.call('entries/' + made['Скалолаз'].id, 'PUT', {
+    ...old['Скалолаз'],
+    previous: old['Скалолаз'],
+    note: 'Легко',
+  })
+  assert.equal(entry.inReps, true)
+  assert.deepEqual(entry.setsData, setsData)
+  const { data, created } = stored(entry.id)
+  assert.equal('inReps' in JSON.parse(data), false)
+  assert.equal(created, Date.parse('2026-12-01'))
+})
+
+test('a plan holds minutes of cardio in seconds', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const plan = (name, reps) => ({
+    week: [{ name: 'Кардио', lifts: [{ name, sets: 1, reps }] }, ...Array(6).fill(null)],
+  })
+  const { goals } = await a.call('goals', 'PUT', plan('Беговая дорожка', 3600))
+  assert.equal(goals.week[0].lifts[0].reps, 3600)
+  await a.call('goals', 'PUT', plan('Беговая дорожка', 10001), 400)
+  await a.call('goals', 'PUT', plan('Приседания', 1001), 400)
+})
+
 test('planned sets retain blank fields and their positions when a workout is saved and resumed', async (t) => {
   const a = fixture(t).client()
   await a.join('Owner', seed)
