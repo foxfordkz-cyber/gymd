@@ -112,7 +112,7 @@ export function Goals({ goals, save }) {
         {Object.entries(fields).map(([k, name]) => (
           <label key={k}>
             {name}
-            {/* Chrome reads "68,5" in a number field as 685. */}
+            {/* Chromium reads "68,5" in a number field as 685. */}
             <input
               name={k}
               inputMode="decimal"

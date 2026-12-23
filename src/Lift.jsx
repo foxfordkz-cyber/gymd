@@ -430,7 +430,7 @@ export function Lift({ items, date, name, initial, api, store, reload, close, gu
                   inputMode={k === 'kg' ? 'decimal' : 'numeric'}
                   maxLength={9}
                   placeholder={suggestion ? display(suggestion[k]) : '–'}
-                  // Safari drops a selection made on focus once the finger lifts, and typing then
+                  // WebKit drops a selection made on focus once the finger lifts, and typing then
                   // mixes the old number with the new one. A tap selects on click instead.
                   onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
                   onFocus={(e) => tapped.current || e.target.select()}
