@@ -13,8 +13,11 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | GET me | `{user,goals,aiConfigured}` when signed in, otherwise `{user:null}` |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
+| PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
+| POST resets | Admin only. `{user}` with another member's ID → `{code,expiresAt}`. Single use, 24 hours. A new code replaces the previous one |
+| POST reset | `{username,code,password}` without a session → `{ok:true}`. Signs the member out everywhere |
 
-Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use 14-day Secure, HttpOnly, SameSite=Strict cookies. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. There is no automated password recovery.
+Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use 14-day Secure, HttpOnly, SameSite=Strict cookies. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. A wrong user name, a wrong code and an expired code all return the same 403. Reset codes are stored as digests in the `invites` table under a `reset:` key that registration never matches. There is no reset for the administrator's own password.
 
 ## Visibility
 

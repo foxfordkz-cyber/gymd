@@ -2,13 +2,14 @@
 
 A Russian-language training and food diary for a small, invite-only group. Share meals with one person and workouts with another. Goals and checklists stay on your own account.
 
-[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
+[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
 Choose **Попробовать демо без входа** for an in-memory profile. Demo changes disappear on reload.
 
 <p>
   <img src="docs/screens/day.png" width="260" alt="Day view on a phone with calories, macros and quick actions" />
   <img src="docs/screens/sets.png" width="260" alt="Bench press log with a target, previous result and tick for every set" />
+  <img src="docs/screens/progress.png" width="260" alt="Strength progress for one exercise with a chart, best sets and records" />
 </p>
 
 ## A day in Gymd
@@ -16,17 +17,25 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
 - Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
 - The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
+- Repeat the last workout from the exercise sheet. It lists the same exercises in the same order and marks the ones already done today. Nothing is saved until you tick a set.
+- Follow one exercise over the past year. **Динамика → Силовые** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, and marks records.
 - Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
 - Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
 - Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary.
 
 ## Privacy and limits
 
-The first account needs a private bootstrap code and becomes administrator. Each subsequent registration requires a single-use invitation. The administrator can grant themselves or other members read access to selected categories for all dates. Agree on this before entering private information. Sharing in the other direction requires a second grant. Revocation blocks subsequent reads. It cannot erase copies already seen. The Cloudflare account operator controls the database. Data is not end-to-end encrypted. Automatic password recovery is unavailable.
+The first account needs a private bootstrap code and becomes administrator. Each subsequent registration requires a single-use invitation. The administrator can grant themselves or other members read access to selected categories for all dates. Agree on this before entering private information. Sharing in the other direction requires a second grant. Revocation blocks subsequent reads. It cannot erase copies already seen. The Cloudflare account operator controls the database. Data is not end-to-end encrypted. The administrator can create a one-time password reset code for a member. It lasts 24 hours, works once and signs the member out everywhere. An administrator can therefore take over any member's account, so choose one you trust. There is no reset for the administrator's own password.
 
 The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
 
 Calories calculated with the approximate 4/9/4 factors can differ from food labels. A photo cannot reliably reveal exact weight, cooking oil or every ingredient. Check estimates before saving. This tracker does not provide medical advice.
+
+## On a phone
+
+On Android, open the profile menu and choose **Установить на телефон**. On an iPhone, open the site in Safari, tap Share and choose **На экран „Домой“**. The installed app has its own sign-in.
+
+A service worker stores the app's own files, so the app opens without a network and says that it is offline. It never stores diary data. New entries need a connection.
 
 ## Development
 
@@ -36,7 +45,11 @@ Requires Node.js 24 and npm. The client and API share one origin. Tests run on s
 npm ci
 npm test
 npm run build
+npx playwright install --only-shell chromium
+npm run test:phone
 ```
+
+`test:phone` starts a local Worker with an empty database and runs Chromium at iPhone and Pixel sizes. One test takes two people through registration, sharing, revocation and a forgotten password. Set `CHROMIUM_PATH` to use a browser you already have. These tests do not cover Safari itself.
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
 
