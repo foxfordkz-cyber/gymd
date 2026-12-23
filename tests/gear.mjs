@@ -29,8 +29,11 @@ test('the plan counts more than the diary, warm-up and cardio count for nothing'
   assert.equal(withWeights(week('Отжимания'), heavy, date), false)
   const parts = { week: [{ name: 'Кардио', lifts: [{ part: 'cardio', name: 'Кардио', minutes: 20 }] }] }
   assert.equal(withWeights(parts, [lift('Отжимания', 0)], date), false)
+  assert.equal(withWeights(parts, [], date), false)
+  assert.equal(withWeights(parts, [lift('Жим лёжа', 40)], date), true)
+  // Warm-ups in the diary of a person without a plan say nothing.
   assert.equal(
-    withWeights(parts, [{ type: 'workouts', date, name: 'Разминка', minutes: 10 }], date),
+    withWeights(null, [{ type: 'workouts', date, name: 'Разминка', minutes: 10 }], date),
     true,
   )
 })
