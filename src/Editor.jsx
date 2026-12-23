@@ -21,6 +21,7 @@ import {
   mealTotals,
   measures,
 } from './nutrition.js'
+import { SleepDrag, WeightDrag, usualNight } from './Drag'
 import Builder from './Builder'
 import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
@@ -394,6 +395,8 @@ export default function Editor({
   plate = false,
   // What is already eaten that day and the goals.
   day = null,
+  // The goal of the sleep or the weight.
+  aim = null,
   online = true,
   photoFile = null,
   // Opens the tape measurements at once.
@@ -684,15 +687,31 @@ export default function Editor({
         )}
         {type === 'sleep' && (
           <>
+            <SleepDrag
+              h={values.h}
+              m={values.m}
+              goal={aim || undefined}
+              usual={usualNight(recent.filter((e) => e.date < date))}
+              set={(night) => {
+                setValues(night)
+                setError('')
+              }}
+            />
             <div className="ge-row">
               {field('h', 'Часы', { placeholder: '7' })}
               {field('m', 'Минуты', { placeholder: '30' })}
             </div>
-            <p className="ge-help">Записывайте общую длительность сна на дату пробуждения.</p>
+            <p className="ge-help">Запиши весь сон на тот день, когда проснулся.</p>
           </>
         )}
         {type === 'weight' && (
           <>
+            <WeightDrag
+              kg={values.kg}
+              last={recent.find((e) => e.kg > 0 && e.date < date)}
+              goal={aim}
+              set={(kg) => update('kg', kg)}
+            />
             {field('kg', 'Вес, кг', { placeholder: 'Например, 68,5' })}
             <details className="ge-details" open={open}>
               <summary>Замеры, см</summary>

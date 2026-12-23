@@ -1187,6 +1187,7 @@ function Dashboard({ session, exit }) {
             <StepForm
               date={date}
               entry={list('steps')[0]}
+              goal={goals.steps || undefined}
               api={api}
               save={(entry) => {
                 store(entry)
@@ -1395,6 +1396,7 @@ function Dashboard({ session, exit }) {
               api={api}
               date={date}
               configured={claude}
+              aim={goals.about?.aim}
               connect={connect}
               plan={modal.kind === 'plan'}
               onAdded={reload}
@@ -1422,6 +1424,7 @@ function Dashboard({ session, exit }) {
                       }
                     : null
                 }
+                aim={goals[modal.type]}
                 recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}

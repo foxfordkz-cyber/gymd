@@ -205,10 +205,10 @@ export function Moon({ part }) {
   )
 }
 
-// Bathroom scales: the needle stands at the weight, the red mark at the goal, 10 kg to each side.
-export function Dial({ kg, goal }) {
-  const middle = kg ?? goal ?? 0
-  const turn = (n) => Math.max(-1, Math.min(1, (n - middle) / 10)) * 80
+// Bathroom scales: the needle stands at the weight, the red mark at the goal, `span` kg to each side of
+// the middle.
+export function Dial({ kg, goal, middle = kg ?? goal ?? 0, span = 10 }) {
+  const turn = (n) => Math.max(-1, Math.min(1, (n - middle) / span)) * 80
   const mark = goal > 0 && kg ? turn(goal) : null
   return (
     <svg className="scales" viewBox="0 0 96 96" aria-hidden="true">
@@ -219,7 +219,15 @@ export function Dial({ kg, goal }) {
         <path key={a} d="M48 33v5" stroke="#8b9098" strokeWidth="2" transform={`rotate(${a} 48 60)`} />
       ))}
       {mark != null && <path d="M44 30h8l-4 9z" fill="#d9303c" transform={`rotate(${mark} 48 60)`} />}
-      {kg > 0 && <path d="M48 60V38" stroke="#17181b" strokeWidth="3" strokeLinecap="round" />}
+      {kg > 0 && (
+        <path
+          d="M48 60V38"
+          stroke="#17181b"
+          strokeWidth="3"
+          strokeLinecap="round"
+          transform={`rotate(${turn(kg)} 48 60)`}
+        />
+      )}
       <circle cx="48" cy="60" r="4" fill="#17181b" />
       <path
         d="M26 70h12M58 70h12M26 76h12M58 76h12"
