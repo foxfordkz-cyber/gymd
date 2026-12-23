@@ -36,3 +36,32 @@ test('the manifest and icons are complete', async ({ request }) => {
     expect(response.headers()['content-type']).toContain('image/')
   }
 })
+
+test.describe('right after a deploy', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('the page comes back by itself when its script was not there yet', async ({ page }) => {
+    let missing = 1
+    await page.route(/\/assets\/index-.*\.js$/, (route) =>
+      missing-- > 0 ? route.fulfill({ status: 404, body: '' }) : route.continue(),
+    )
+    await page.goto('/')
+    await expect(page.getByText('Обновляю сайт…')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+    // The next start counts its attempts from the beginning.
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+  })
+
+  test('a script that never comes does not reload the page for ever', async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem('gymd-start', '5'))
+    let asked = 0
+    await page.route(/\/assets\/index-.*\.js$/, (route) => {
+      asked++
+      return route.fulfill({ status: 404, body: '' })
+    })
+    await page.goto('/')
+    await expect(page.getByText('Сайт не загрузился. Обнови страницу.')).toBeVisible()
+    await page.waitForTimeout(3000)
+    expect(asked).toBe(1)
+  })
+})
