@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test'
+import { tab } from './menu.mjs'
+
+for (const width of [320, 390])
+  test(`weight goal, food mark and private cycle setting at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
+    await tab(page, 'Еда')
+    const goal = page.locator('.weight-goal')
+    const toggle = goal.getByRole('checkbox', { name: 'Учитывать цикл' })
+    await expect(toggle).not.toBeChecked()
+    await expect(goal.locator('.road')).toBeVisible()
+    await expect(page.locator('.food-mark .day-plate')).toBeVisible()
+    await toggle.check()
+    await expect(goal).toContainText('два периода по 28 дней')
+    await tab(page, 'День')
+    await tab(page, 'Еда')
+    await expect(toggle).toBeChecked()
+    await page.locator('.explain > summary').click()
+    await expect(page.locator('.explain .norm-plate')).toBeVisible()
+    for (const card of [goal, page.locator('.explain'), page.locator('.food-mark')])
+      expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    await toggle.uncheck()
+    await expect(goal).not.toContainText('два периода по 28 дней')
+  })

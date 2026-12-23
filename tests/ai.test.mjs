@@ -521,6 +521,16 @@ function normProfile(db, add, born = 2000) {
   add('weight', { kg: 145 }, 'bob')
 }
 
+test('the private weight smoothing setting stays out of coach and norm requests', async (t) => {
+  const { db, run, add, log } = setup(t)
+  normProfile(db, add)
+  db.exec(`UPDATE users SET goals=json_set(goals,'$.about.cycle',json('true')) WHERE id='alice'`)
+  await run({ mode: 'coach' })
+  await run({ mode: 'norm' })
+  assert.equal(log.length, 2)
+  for (const request of log) assert.doesNotMatch(JSON.stringify(request.messages), /cycle|цикл/i)
+})
+
 test('norm uses only code sentences from this account with or without Claude', async (t) => {
   const { db, run, add, log, mock } = setup(t)
   normProfile(db, add)
