@@ -962,7 +962,7 @@ function Dashboard({ session, exit }) {
           note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
         />
         {stories && ['body', 'progress'].includes(page) && <StoryRow {...stories} />}
-        {coach && ['body', 'progress'].includes(page) && <CoachCard coach={coach} />}
+        {coach && page === 'body' && <CoachCard coach={coach} />}
         {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}

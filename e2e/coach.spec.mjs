@@ -32,7 +32,7 @@ const inside = (page, name) =>
 test('the first card says one thing, its button does it and the answer stays', async ({ page }) => {
   await signIn(page, his)
   const sent = await saves(page, he)
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await expect(page.locator('main .card').first()).toHaveClass(/coach/)
   await expect(card(page).locator('.coach-verdict')).toHaveText(/^Тренировки по плану, белка хватает/)
   await expect(card(page).locator('.coach-sign')).toHaveCount(3)
@@ -47,8 +47,11 @@ test('the first card says one thing, its button does it and the answer stays', a
   expect([lift.sets, lift.reps]).toEqual([3, 14])
   // The changed plan does not bring a second step in the same week.
   await page.reload()
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await expect(card(page).getByText('Сделано, следующий шаг через неделю')).toBeVisible()
+  // One card on one page: the charts start with the charts.
+  await tab(page, 'Прогресс')
+  await expect(card(page)).toHaveCount(0)
 })
 
 test('a save that fails says so and the button stays', async ({ page }) => {
@@ -56,7 +59,7 @@ test('a save that fails says so and the button stays', async ({ page }) => {
   await page.route('**/api/goals', (route) =>
     route.fulfill({ status: 500, json: { error: 'Не получилось сохранить.' } }),
   )
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await card(page).getByRole('button').click()
   await expect(card(page).getByRole('alert')).toHaveText('Не получилось сохранить.')
   await expect(card(page).getByRole('button')).toBeEnabled()
@@ -112,7 +115,7 @@ test('the way to summer shows the plan, the weight and an honest range', async (
 
 test('one training of three: the step opens the day of the next one', async ({ page }) => {
   await signIn(page, { own: he, entries: diary(he, last(steady, { train: [1] })) })
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await expect(card(page).locator('.coach-verdict')).toHaveText(/^Отмечено 1 из 3\sтренировок/)
   await expect(card(page).locator('.coach-sign').first()).toContainText('1 из 3')
   await card(page).getByRole('button').click()
@@ -122,7 +125,7 @@ test('one training of three: the step opens the day of the next one', async ({ p
 test('an empty diary is asked for a goal and judged in nothing', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await signIn(page, { entries: [], own: {} })
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await expect(card(page).locator('.coach-verdict')).toHaveText(/^Сначала нужна цель/)
   await expect(card(page).locator('.low')).toHaveCount(0)
   expect(await inside(page, '.coach')).toEqual([0])
