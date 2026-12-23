@@ -444,7 +444,8 @@ test('tapping a filled weight and typing replaces the old number', async ({ page
 
 test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await tab(page, 'Еда')
-  const plate = page.locator('.day-plate .served')
+  // The plate of the day, not the one that is offered below it.
+  const plate = page.locator('.table-top .day-plate .served')
   const lying = await plate.count()
   await page.getByRole('button', { name: 'Вручную' }).click()
   await dialog(page).getByLabel('Блюдо').pressSequentially('Омлет')
