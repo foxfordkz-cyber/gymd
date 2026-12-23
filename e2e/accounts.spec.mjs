@@ -381,6 +381,10 @@ test('a training survives an offline reload and two tabs reconnect without dupli
   await expect(waiting(page)).toContainText('Ждут отправки · 2')
   await page.reload()
   await expect(page.locator('.session-line .pending')).toHaveCount(2)
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText('Отправятся сами')
+  await expect(page.locator('.outbox')).not.toContainText('— × —')
+  await waiting(page).click()
   await expect(page.locator('.session-line').filter({ hasText: 'Жим в подвале' })).toContainText(
     '55 × 8',
   )
@@ -437,7 +441,7 @@ test('a conflicting task stays on the phone until the person compares and resolv
   await page.reload()
   await expect(task).toBeChecked()
   await waiting(page).click()
-  await expect(page.locator('.outbox [role=alert]')).toContainText('409')
+  await expect(page.locator('.outbox [role=alert]')).toContainText('Запись изменилась')
   await page.getByRole('button', { name: 'Сравнить с сервером' }).click()
   await expect(page.locator('.outbox')).toContainText('Разминка')
   page.once('dialog', (question) => question.accept())

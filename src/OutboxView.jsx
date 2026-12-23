@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { Clock3, ChevronDown } from 'lucide-react'
 import { fmt, labels, money, num } from './day'
 import { measures } from './nutrition'
-import { needConnection } from './api'
 import './outbox.css'
 
 export function Pending({ entry }) {
@@ -12,7 +11,8 @@ export function Pending({ entry }) {
 function describe(e) {
   const title = e.name || (e.type === 'water' ? 'Вода' : labels[e.type])
   const sets = e.setsData
-    ?.map((s) => (s.done ? '' : 'план ') + (s.kg == null ? '—' : num(s.kg)) + ' × ' + (s.reps ?? '—'))
+    ?.filter((s) => s.done || s.kg != null || s.reps != null)
+    .map((s) => (s.done ? '' : 'план ') + (s.kg == null ? '—' : num(s.kg)) + ' × ' + (s.reps ?? '—'))
     .join(', ')
   return [
     title,
@@ -86,11 +86,7 @@ function Waiting({ row, box, api, reload, pick }) {
         {fmt(body.date)} · {row.deleted ? 'Удаление · ' : ''}
         {describe(body)}
       </button>
-      {row.error && (
-        <p role="alert">
-          {row.error.message} ({row.error.status})
-        </p>
-      )}
+      {row.error && <p role="alert">{row.error.message}</p>}
       {row.error?.status === 409 && previous && !current && button('compare', 'Сравнить с сервером')}
       {current && (
         <>
@@ -128,7 +124,7 @@ export function OutboxLine({ rows, online, problem, ...props }) {
             </span>
           </summary>
           <ul>
-            {!online && <li>{needConnection}</li>}
+            {!online && <li>Отправятся сами, когда появится связь.</li>}
             {blocked && (
               <li>
                 Отправка остановлена. Проверь запись с ошибкой. Нажми на дату, чтобы найти её в дневнике.
