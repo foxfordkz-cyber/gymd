@@ -4,6 +4,7 @@ import { ErrorMsg } from './Tools'
 import { WeekChoice, firstChoice, weekOf } from './WeekPlan'
 import { num } from './day'
 import { minimumWeight, norm, paces } from './norms'
+import { firstWeight } from './newDiary'
 import Forecast, { percent } from './Forecast'
 import { number } from './nutrition'
 import { plannedDays, weekPatch } from './schedule'
@@ -68,7 +69,7 @@ function Result({ result, ask }) {
 }
 
 // The first minutes: who you are, which days you train, what you want. Every step can be skipped.
-export default function Setup({ goals, kg, today, only, save }) {
+export default function Setup({ goals, kg, today, only, wish, save }) {
   const year = Number(today.slice(0, 4))
   const about = goals.about ?? {}
   const steps = only === 'norm' ? ['about', 'aim'] : ['about', 'week', 'aim']
@@ -82,6 +83,7 @@ export default function Setup({ goals, kg, today, only, save }) {
       pace: goals.pace,
     }),
     [choice, change] = useState(() => firstChoice(goals)),
+    [sample, offer] = useState(null),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const put = (patch) => {
@@ -111,7 +113,15 @@ export default function Setup({ goals, kg, today, only, save }) {
     err('')
     try {
       const { age, height, kg: weight } = read()
-      if (step < steps.length - 1) return go(step + 1)
+      if (step < steps.length - 1) {
+        // The aim was chosen with one tap, so its number is already there to be changed.
+        if (steps[step + 1] === 'aim' && !values.wanted && !sample) {
+          const first = firstWeight(weight, wish, height ? minimumWeight(height) : 0)
+          offer(first)
+          if (first) put({ wanted: comma(first) })
+        }
+        return go(step + 1)
+      }
       const target = result.reason
         ? null
         : number(values.wanted, 'Желаемый вес', 25, 400, { optional: true })
@@ -184,6 +194,7 @@ export default function Setup({ goals, kg, today, only, save }) {
             <>
               <h3>Сейчас {num(body.kg)} кг</h3>
               {input('wanted', 'Желаемый вес, кг', 'Оставь пустым для поддержки')}
+              {sample != null && wanted === sample && <p>Число для примера, поставь своё.</p>}
               {tooLow ? (
                 <p className="tip">
                   Цель ниже ИМТ 18,5. Минимум {num(Math.ceil(minimumWeight(body.height) * 10) / 10)} кг.

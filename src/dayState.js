@@ -64,13 +64,8 @@ export function monthDays(items, goals, start, today) {
       if (done.some((x) => sameExercise(x, name))) continue
       done.push(name)
       // A warm-up and cardio are done as well, but nobody counts them as exercises.
-      if (
-        !partOfEntry(
-          entry,
-          planned?.lifts.find((l) => sameExercise(l.name, name)),
-        )
-      )
-        lifted.push(name)
+      const line = planned?.lifts.find((l) => sameExercise(l.name, name))
+      if (!partOfEntry(entry, line)) lifted.push(name)
     }
     const names = planned ? namesOf(planned) : []
     const meals = of('meals')

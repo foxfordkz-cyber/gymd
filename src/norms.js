@@ -44,6 +44,18 @@ export function formula(goals, kg, today) {
   })
 }
 
+// More or fewer trainings need another norm. Only a norm that came from the formula follows the plan:
+// numbers typed by hand and a norm corrected by the diary stay.
+export function normForWeek(goals, week, kg, today) {
+  if (!goals.kcal || goals.review?.accepted) return null
+  const before = formula(goals, kg, today)
+  const after = formula({ ...goals, week, perWeek: null }, kg, today)
+  if (before.reason || after.reason || after.kcal === before.kcal) return null
+  if (!week?.some(Boolean) || Math.abs(goals.kcal - before.kcal) > 60) return null
+  const { kcal, protein, fat, carbs } = after
+  return { kcal, protein, fat, carbs }
+}
+
 // A new weigh-in or an age correction can invalidate a previously saved target.
 export function visibleGoals(goals, kg, today) {
   const n = formula(goals, kg, today)

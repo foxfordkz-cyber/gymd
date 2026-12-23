@@ -118,7 +118,7 @@ async function openTreadmill(page) {
 }
 for (const name of ['Беговая дорожка', 'Бег на дорожке'])
   test(`a run started from the list of exercises closes the planned «${name}»`, async ({ page }) => {
-    const saved = await openDay(page, { ...mixed, lifts: [part('cardio', name, 15)] })
+    const saved = await openDay(page, { name: 'Кардио', lifts: [part('cardio', name, 15)] })
     await openTreadmill(page)
     // The planned minutes are the target when the names are the same.
     const target = name === 'Беговая дорожка' ? '15:00' : '20:00'
