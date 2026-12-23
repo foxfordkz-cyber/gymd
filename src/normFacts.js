@@ -4,10 +4,16 @@ import { portion, shelf } from './products.js'
 export const doctor = 'Если вес быстро падает без причины, обратись к врачу.'
 export const strengthNote = (a) =>
   a.losingStrength
-    ? 'Сила падает. Попробуй снижать вес медленнее.'
+    ? 'Результат в подходах снижается. Попробуй более медленный темп снижения веса.'
     : a.stalled
-      ? 'Вес растёт, а лучшие подходы пока не улучшаются.'
+      ? 'Вес растёт, а результат в подходах пока тот же или ниже. Проверь, хватает ли отдыха между тренировками.'
       : null
+
+export const lossNote = (a) => {
+  if (a.checkFood)
+    return 'Вес почти не меняется. Проверь, есть ли в дневнике масло, напитки, соусы и кусочки между приёмами пищи.'
+  if (a.limited) return 'Ниже расхода в покое норму не снижаем. Если комфортно, добавь шаги на прогулке.'
+}
 
 // Every option is a complete sentence. Only a choice of wording, order and product
 // can come from the model. No model text is interpolated into an answer.
@@ -21,7 +27,7 @@ export function normFacts(goals, a) {
       `Сейчас цель — ${num(kcal)} ккал в день.`,
       `В день у тебя запланировано ${num(kcal)} ккал.`,
     ],
-    spend: [`Расход по ${a.trust ? 'дневнику и формуле' : 'формуле'} — около ${num(a.spend)} ккал.`],
+    spend: [`Расход по ${a.trust ? 'дневнику' : 'формуле'} — около ${num(a.spend)} ккал.`],
     balance: [
       kcal === a.spend
         ? 'Цель совпадает с расходом.'
@@ -63,13 +69,14 @@ export function normFacts(goals, a) {
       `Углеводы для тренировок — ${num(carbs)} г.`,
     ]
   if (a.proposal) facts.change = [a.proposal.reason + ` Предлагаю ${num(a.proposal.kcal)} ккал.`]
-  else if (review)
+  else if (review && !a.limited && !a.checkFood && !a.unstable)
     facts.change = [
       review.accepted
-        ? `Было ${num(review.from)}, стало ${num(review.to)} ккал. ${review.reason}`
-        : 'Норма осталась прежней.',
+        ? `После сверки норма — ${num(kcal)} ккал. ${review.reason}`
+        : 'Норма без изменений.',
     ]
   if (strengthNote(a)) facts.strength = [strengthNote(a)]
+  if (lossNote(a)) facts.loss = [lossNote(a)]
   return facts
 }
 

@@ -66,6 +66,17 @@ export function visibleGoals(goals, kg, today) {
       carbs: null,
     }
   const unsafe = goals.kcal < n.rest || (thin && (!n.keep || goals.kcal < n.keep))
+  // A small bounce can put yesterday's accepted floor below today's rest.
+  // Raise the displayed minimum only, without rewriting the saved decision.
+  if (
+    unsafe &&
+    !thin &&
+    n.aim === 'lose' &&
+    goals.review?.accepted &&
+    goals.review.to === goals.kcal &&
+    n.rest - goals.kcal <= 60
+  )
+    return { ...goals, ...nutrients(n.rest, kg, goals.about.height) }
   if (unsafe && goals.kcal)
     return { ...goals, kcal: null, protein: null, fat: null, carbs: null, review: null }
   return goals
