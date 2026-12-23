@@ -20,6 +20,10 @@
   border-radius: 14px;
   color: var(--ink);
 }
+.part-form + .danger {
+  width: 100%;
+  margin-top: 16px;
+}
 .steppers.one {
   grid-template-columns: minmax(0, 1fr);
 }

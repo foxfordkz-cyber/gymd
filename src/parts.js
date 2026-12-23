@@ -200,7 +200,19 @@ const tidy = (s) =>
     .replace(/\(([^()]*)$/, '$1')
     .replace(/\s+/g, ' ')
     .trim()
-const notes = (list) => cut(list.map(tidy).filter(Boolean).map(large).join('. '), MAX_NOTE)
+// "20 минут ходьбы в гору" leaves "ходьбы в гору" for the note.
+const CASES = { ходьбы: 'ходьба', растяжки: 'растяжка', бега: 'бег', разминки: 'разминка', йоги: 'йога' }
+const named = (line) =>
+  line.replace(/^[а-яё]+/i, (word) => (Object.hasOwn(CASES, word) ? CASES[word] : word))
+const notes = (list) =>
+  cut(
+    list
+      .map(tidy)
+      .filter(Boolean)
+      .map((line) => large(named(line)))
+      .join('. '),
+    MAX_NOTE,
+  )
 const SEPARATOR = /\s*(?:[:(,;|]|\s[-–—]+\s|[-–—]\s|\.\s)/
 const LINK = /\s+(?:до|около|примерно|минимум|по|на|в течение|for|about|~)$/iu
 const PLAIN = [
