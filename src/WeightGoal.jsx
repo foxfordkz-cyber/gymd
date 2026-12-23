@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react'
 import { CircleHelp, Pencil } from 'lucide-react'
-import { Dial, NormPlate, Road } from './Scenes'
+import { Dial, NormPlate } from './Scenes'
+import KiloDial from './KiloDial'
 import { DayPlate } from './Plate'
 import { ErrorMsg } from './Tools'
 import { fmt, num, shift } from './day'
-import { assessment, foodDay } from './weight'
+import { assessment, foodDay, onPlan } from './weight'
 import { doctor, lossNote, normFacts, readyAnswer, strengthNote } from './normFacts'
 import Forecast, { grams } from './Forecast'
 import WeightCharts from './WeightCharts'
@@ -30,10 +31,8 @@ export function FoodMark({ date, goals, meals, save, rest }) {
   }
   return (
     <section className="card food-mark">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ width: 64, flex: 'none' }}>
-          <DayPlate meals={meals} goal={goals.kcal} bare />
-        </div>
+      <div className="food-mark-head">
+        <DayPlate meals={meals} goal={goals.kcal} bare />
         <div>
           <b>Еда за {fmt(date)}</b>
           <p>{mark == null ? 'Если вся еда в дневнике, выбери «Всё».' : status}</p>
@@ -194,7 +193,7 @@ function Review({ goals, a, save, today }) {
   )
 }
 
-function Journey({ items, goals, kg, today }) {
+function Journey({ items, goals, kg, today, steady }) {
   const { weight, weightSince } = goals
   if (!kg || !weight)
     return (
@@ -214,21 +213,11 @@ function Journey({ items, goals, kg, today }) {
         : first,
     null,
   )
-  const part =
-    start && start.kg !== weight ? (kg - start.kg) / (weight - start.kg) : Number(kg === weight)
+  const plan = steady ? onPlan(start, goals, today) : null
   return (
     <>
-      <div
-        style={{
-          position: 'relative',
-          aspectRatio: '350/168',
-          background: '#fae3c6',
-          borderRadius: 12,
-          overflow: 'hidden',
-        }}
-      >
-        <Road part={part} />
-      </div>
+      <KiloDial from={start?.kg ?? kg} kg={kg} goal={weight} plan={plan} />
+      {plan != null && <small className="kilo-key">По плану на сегодня {num(plan)} кг</small>}
       <div className="two">
         {[
           ['Сейчас', kg],
@@ -251,15 +240,15 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
   const kg = last?.kg
   return (
     <>
-      <section className="card eaten weight-goal" style={{ overflowWrap: 'anywhere' }}>
-        <div className="card-head" style={{ flexWrap: 'wrap' }}>
+      <section className="card eaten weight-goal">
+        <div className="card-head">
           <h2>Цель по весу</h2>
           <button className="text-btn" onClick={edit}>
             <Pencil />
             {goals.weight ? 'Изменить цель' : 'Задать цель'}
           </button>
         </div>
-        <Journey {...{ items, goals, kg, today }} />
+        <Journey {...{ items, goals, kg, today }} steady={!a.limited && !a.checkFood && !n.thin} />
         {last && last.date !== today && <small>Последний вес · {fmt(last.date)}</small>}
         {a.rapid ? (
           <p className="tip">{doctor}</p>
@@ -279,7 +268,9 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
             <Review a={a} goals={goals} save={save} today={today} />
           </>
         )}
-        {!n.reason && <Cycle about={goals.about} save={save} />}
+        {!n.reason && (goals.about.sex !== 'm' || goals.about.cycle) && (
+          <Cycle about={goals.about} save={save} />
+        )}
       </section>
       {!n.reason && !a.rapid && goals.kcal > 0 && (
         <Explain key={JSON.stringify(normFacts(goals, a))} {...{ goals, a, api, today, claude }} />

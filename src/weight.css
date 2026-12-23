@@ -17,8 +17,18 @@
   grid-column: 1/-1;
 }
 .weight-goal .card-head {
+  flex-wrap: wrap;
   margin: 0;
   gap: 6px;
+}
+.food-mark-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.food-mark-head .day-plate {
+  width: 64px;
+  flex: none;
 }
 .weight-goal .text-btn {
   font-size: 14px;
@@ -116,5 +126,58 @@
   .summary .energy b {
     font-size: 68px;
     line-height: 60px;
+  }
+}
+.kilo-dial {
+  display: block;
+  width: 100%;
+}
+.kilo-dial text {
+  font: 700 24px/1 var(--plate);
+  fill: var(--ink);
+}
+.kilo-way {
+  fill: none;
+  stroke: var(--floor);
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.kilo-way.gone {
+  stroke: var(--red);
+}
+.kilo-way.away {
+  stroke: #9a9fa8;
+}
+.kilo-mark {
+  stroke: #9a9fa8;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.kilo-plan {
+  stroke: var(--blue);
+  stroke-width: 3;
+  stroke-dasharray: 2 8;
+  stroke-linecap: round;
+}
+.kilo-needle {
+  transform: rotate(var(--to));
+  transform-origin: 175px 176px;
+}
+.kilo-key::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-top: 3px dotted var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kilo-needle {
+    animation: kilo 900ms var(--ease) both;
+  }
+  @keyframes kilo {
+    from {
+      transform: rotate(var(--from));
+    }
   }
 }

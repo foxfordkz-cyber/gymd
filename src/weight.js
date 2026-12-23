@@ -104,6 +104,17 @@ export function latestWeight(items, today) {
   )
 }
 
+// The weight that the chosen pace gives today, counted from the first weight after the goal was set.
+export function onPlan(start, goals, today) {
+  const { weight, pace, about } = goals
+  const gone = start ? (Date.parse(today) - Date.parse(start.date)) / 864e5 : 0
+  if (!(pace > 0) || !weight || gone < 7) return null
+  const rate = weekly(1, about?.aim, pace)
+  if ((weight - start.kg) * rate <= 0) return null
+  const kg = start.kg * (1 + rate) ** (gone / 7)
+  return Math.round(10 * (rate < 0 ? Math.max(weight, kg) : Math.min(weight, kg))) / 10
+}
+
 export function assessment(items, saved, today) {
   const last = latestWeight(items, today)
   const kg = last?.kg

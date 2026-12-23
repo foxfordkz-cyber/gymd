@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shift } from '../src/day.js'
 import { formula } from '../src/norms.js'
-import { assessment, decide } from '../src/weight.js'
+import { assessment, decide, onPlan } from '../src/weight.js'
 import { normFacts, readyAnswer } from '../src/normFacts.js'
 
 const start = '2027-01-04'
@@ -25,7 +25,7 @@ const cycle = { ...wave, about: { ...loss.about, cycle: true } }
 const seeds = [11, 77, 23, 41, 59, 83, 97, 101]
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 
-// Same random stream and energy balance as tools/simWeight.mjs. Only the
+// The same random stream and energy balance for every diary. Only the
 // recorded calories are visible to the engine, even on explicitly complete days.
 function run(p, seed) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -142,4 +142,21 @@ test('missing diary days and a week of illness do not spoil later learning', () 
           if (w[2].a.rapid) assert.equal(w[2].step, 0)
         }
     }
+})
+
+test('the plan of today starts at the first weight and stops at the goal', () => {
+  const start = { date: '2027-01-04', kg: 72 }
+  const gain = { weight: 80, pace: 0.25, about: { aim: 'gain' } }
+  assert.equal(onPlan(start, gain, '2027-01-10'), null)
+  assert.equal(onPlan(start, gain, '2027-01-11'), 72.2)
+  assert.equal(onPlan(start, gain, '2027-06-01'), 75.9)
+  assert.equal(onPlan(start, { ...gain, weight: 73 }, '2027-06-01'), 73)
+  const lose = { weight: 58, pace: 0.5, about: { aim: 'lose' } }
+  assert.equal(onPlan({ ...start, kg: 66 }, lose, '2027-02-01'), 64.7)
+  assert.equal(onPlan({ ...start, kg: 66 }, lose, '2027-12-01'), 58)
+  // No pace, no goal, no weight yet, or a goal on the other side of the start.
+  assert.equal(onPlan(start, { ...gain, pace: 0 }, '2027-02-01'), null)
+  assert.equal(onPlan(start, { ...gain, weight: null }, '2027-02-01'), null)
+  assert.equal(onPlan(null, gain, '2027-02-01'), null)
+  assert.equal(onPlan(start, { ...gain, weight: 70 }, '2027-02-01'), null)
 })
