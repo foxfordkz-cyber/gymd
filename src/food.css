@@ -58,6 +58,10 @@
   margin: 8px 0 0;
   font-weight: 500;
 }
+.micro-stage small {
+  display: block;
+  text-wrap: balance;
+}
 .micro-stage b {
   font: 800 40px/40px var(--plate);
 }

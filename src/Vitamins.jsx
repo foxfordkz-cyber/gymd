@@ -55,7 +55,7 @@ function Detail({ n, norm, is, gap, now }) {
         {n.unit}
       </p>
       <p>{why}</p>
-      {is === 'high' && much && <p>{much} Один такой день не страшен.</p>}
+      {is === 'high' && much && <p>Один такой день обычно не страшен. {much}</p>}
       {is === 'low' && low && <p>{low}</p>}
       {norm?.most && (
         <p className="micro-note">
@@ -215,7 +215,7 @@ export default function Vitamins({ items, date, today, goals, ask, eat }) {
               <TriangleAlert />
               <span>
                 <b>Много: {r.n.name.toLowerCase().replace(/ [a-z]\d*$/, (s) => s.toUpperCase())}.</b>{' '}
-                {facts[r.n.key].much} Один такой день не страшен.
+                Один такой день обычно не страшен. {facts[r.n.key].much}
               </span>
             </p>
           ))}
