@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
 import { ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
@@ -87,7 +86,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(guest).getByRole('button', { name: 'Скачать мои данные' }).click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^gymd-\d{4}-\d\d-\d\d\.json$/)
-  const saved = JSON.parse(await readFile(await file.path(), 'utf8'))
+  const saved = JSON.parse(Buffer.concat(await (await file.createReadStream()).toArray()).toString())
   expect(saved.profile.username).toBe('boris')
   expect(saved.entries).toHaveLength(2)
   expect(saved.entries.find((e) => e.type === 'weight').kg).toBe(82.5)
