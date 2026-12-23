@@ -230,6 +230,11 @@
 .set-tags .finished {
   color: var(--ink);
 }
+.thumb b {
+  font: 700 28px/1 var(--plate);
+  text-transform: uppercase;
+  color: var(--mute);
+}
 .planned .thumb {
   opacity: 0.6;
 }
