@@ -260,6 +260,32 @@ test('water, measurements and a weekly habit are kept', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: 'Выпить витамины' })).toBeChecked()
 })
 
+test('steps are written by hand and compared with the goal', async ({ page }) => {
+  const line = page.locator('.steps-line')
+  await expect(line).toContainText('из 8 000')
+  await line.getByRole('button', { name: 'Записать шаги' }).click()
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('200001')
+  await dialog(page).getByRole('button', { name: 'Сохранить шаги' }).click()
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('6500')
+  await dialog(page).getByRole('button', { name: 'Сохранить шаги' }).click()
+  await expect(line).toContainText('6 500')
+
+  await line.getByRole('button', { name: /^Шаги/ }).click()
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Шаги' }) })
+  await expect(card).toContainText('До цели ещё 1 500')
+  await card.getByRole('button', { name: /^Цель/ }).click()
+  await dialog(page).getByLabel('Шаги', { exact: true }).fill('6000')
+  await dialog(page)
+    .getByRole('button', { name: /^Сохранить/ })
+    .click()
+  await expect(card).toContainText('Цель выполнена')
+})
+
 test('the technique opens over the set and asks YouTube only after a tap', async ({ page }) => {
   const asked = []
   await page.route('https://www.youtube-nocookie.com/**', (route) => {
@@ -440,9 +466,11 @@ test('every sheet fits the width of the phone', async ({ page }) => {
   await fits()
   await close(page)
   await tab(page, 'Тело')
-  await page.getByRole('button', { name: 'Посчитать заново' }).click()
-  await fits()
-  await close(page)
+  for (const name of ['Посчитать заново', 'Подключить телефон']) {
+    await page.getByRole('button', { name }).click()
+    await fits()
+    await close(page)
+  }
   await tab(page, 'День')
   await page.getByRole('button', { name: 'Вставить список дел' }).click()
   await dialog(page)

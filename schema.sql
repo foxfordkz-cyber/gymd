@@ -80,3 +80,21 @@ CREATE TABLE IF NOT EXISTS plans (
   attempt TEXT NOT NULL,
   PRIMARY KEY (owner,request_id)
 );
+
+CREATE TABLE IF NOT EXISTS steps (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  count INTEGER NOT NULL CHECK (typeof(count) = 'integer' AND count BETWEEN 0 AND 200000),
+  source TEXT NOT NULL CHECK (source IN ('manual','device')),
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (owner,date)
+);
+
+CREATE TABLE IF NOT EXISTS step_keys (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  hash TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS step_keys_by_owner ON step_keys(owner);

@@ -100,7 +100,15 @@ test('No key means local plans and summaries, no outbound calls or invented meal
 })
 
 test('Coach receives 14 days of own totals, workout details and checklist, no notes or other profile', async (t) => {
-  const { run, add, log } = setup(t)
+  const { run, add, log, db } = setup(t)
+  const steps = db.prepare(
+    "INSERT INTO steps(owner,date,count,source,updated) VALUES (?,?,?,'device',0)",
+  )
+  steps.run('alice', '2026-12-10', 0)
+  steps.run('alice', '2026-12-23', 9876)
+  steps.run('alice', '2026-12-09', 55)
+  steps.run('alice', '2026-12-24', 66)
+  steps.run('bob', '2026-12-23', 77)
   add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15, price: 450 })
   add(
     'workouts',
@@ -120,6 +128,10 @@ test('Coach receives 14 days of own totals, workout details and checklist, no no
   const data = log[0].messages[0].content[0].text
   assert.doesNotMatch(data, /private-|expired|future|secret|bob/)
   const { diary } = JSON.parse(data)
+  assert.deepEqual(diary.steps, [
+    { date: '2026-12-10', count: 0 },
+    { date: '2026-12-23', count: 9876 },
+  ])
   assert.equal(diary.workouts[0].sets, 3)
   assert.equal(diary.workouts[0].kg, 45)
   assert.equal(diary.workouts[0].reps, 8)

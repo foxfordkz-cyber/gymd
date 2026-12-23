@@ -89,6 +89,46 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   }
 })
 
+test('a phone sends steps with its own key until the key is revoked', async ({
+  browser,
+  playwright,
+  baseURL,
+}) => {
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/')
+  await login(page, 'anya', password)
+  await tab(page, 'Тело')
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Шаги' }) })
+  await card.getByRole('button', { name: 'Подключить телефон' }).click()
+  await dialog(page).getByLabel('Название телефона').fill('Телефон Ани')
+  await dialog(page).getByRole('button', { name: 'Создать ключ' }).click()
+  const address = (await dialog(page).locator('.tip code').nth(0).textContent()).trim()
+  const key = (await dialog(page).locator('.tip code').nth(1).textContent()).trim()
+  expect(address).toBe(new URL('/api/steps/device', baseURL).href)
+
+  // The phone has no cookies and no Origin, only the key.
+  const phone = await playwright.request.newContext()
+  const date = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+  const send = (count) =>
+    phone.post(address, { headers: { Authorization: 'Bearer ' + key }, data: { date, count } })
+  expect((await send(7300)).status()).toBe(200)
+  await dialog(page).getByRole('button', { name: 'Скрыть ключ' }).click()
+  await expect(dialog(page).getByText(key)).toHaveCount(0)
+  await close(page)
+  await page.reload()
+  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
+  await expect(card).toContainText('7 300')
+
+  await card.getByRole('button', { name: 'Подключить телефон' }).click()
+  await expect(dialog(page).getByText('Телефон Ани')).toBeVisible()
+  page.on('dialog', (question) => question.accept())
+  await dialog(page).getByRole('button', { name: 'Отозвать' }).click()
+  await expect(dialog(page).getByText('Телефон Ани')).toHaveCount(0)
+  expect((await send(9000)).status()).toBe(401)
+  await phone.dispose()
+})
+
 test('two people: invitation, diary, sharing both ways, revocation, forgotten password', async ({
   browser,
   browserName,

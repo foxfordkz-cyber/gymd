@@ -146,6 +146,7 @@ export function Goals({ goals, kg, norm, save }) {
     try {
       for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
       data.water = number(data.water, 'Вода', 100, 20000, { optional: true, integer: true })
+      data.steps = number(data.steps, 'Шаги', 1, 200000, { optional: true, integer: true })
       if (data.perWeek) data.perWeek = Number(data.perWeek)
       data.budget = number(data.budget, 'Бюджет', 1, 10_000_000, { optional: true })
       await save(data)
@@ -205,6 +206,16 @@ export function Goals({ goals, kg, norm, save }) {
             autoComplete="off"
             placeholder="2000"
             defaultValue={goals.water ?? ''}
+          />
+        </label>
+        <label>
+          Шаги
+          <input
+            name="steps"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="8000"
+            defaultValue={goals.steps ?? ''}
           />
         </label>
       </div>
@@ -406,7 +417,7 @@ export function Privacy({ api, me, directory, reload }) {
                 </select>
               </label>
               <div className="two">
-                {['meals', 'sleep', 'weight', 'workouts'].map((k) => (
+                {['meals', 'sleep', 'weight', 'workouts', 'steps'].map((k) => (
                   <label key={k} className="check">
                     <input
                       type="checkbox"
@@ -582,7 +593,7 @@ export function Assistant({ date, api, configured, connect, plan, onAdded, toWee
           {configured
             ? planning
               ? 'Текст плана и выбранная дата отправятся в Claude. Изменения появятся после подтверждения.'
-              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая личные задачи. Чужие дневники не используются.'
+              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая шаги и личные задачи. Чужие дневники не используются.'
             : planning
               ? 'Локальный режим. Напиши по одному пункту на строку, до 14 строк. Даты можно поменять.'
               : 'Claude не подключён. Доступна сводка по дневнику без отправки в ИИ.'}
