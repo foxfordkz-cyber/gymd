@@ -34,8 +34,8 @@ import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
-import Ground, { Track } from './Ground'
-import { homeLift, shown, withWeights } from './gear.js'
+import Ground, { Rack, Track } from './Ground'
+import { homeLift, shown, withBarbell, withWeights } from './gear.js'
 import { cardioOf } from './Moves'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
@@ -1009,7 +1009,11 @@ function Dashboard({ session, exit }) {
                       {restful ? (
                         <RestDay />
                       ) : withWeights(own ? goals : null, history, date) ? (
-                        <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                        withBarbell(own ? goals : null, history, date) ? (
+                          <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                        ) : (
+                          <Rack key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
+                        )
                       ) : !item && cardio ? (
                         <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
                       ) : (
@@ -1157,7 +1161,7 @@ function Dashboard({ session, exit }) {
                 <Muscles items={history} date={date} chosen={group} choose={choose} />
               </div>
             </div>
-            {own && <Programs choose={chooseSet} />}
+            {own && <Programs choose={chooseSet} iron={withWeights(goals, history, date)} />}
             {own && (
               <Library
                 items={history}

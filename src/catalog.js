@@ -611,7 +611,8 @@ const gym = [
   {
     id: 'goblet',
     name: 'Гоблет-приседания',
-    match: /гоблет|goblet|кубков|присед\S* с (одной )?(гантелью|гирей) (у груди|на груди|к груди|перед)/,
+    match:
+      /гоблет|goblet|кубков|^(?!.*(болгар|сплит|казач|ноге)).*присед\S* с (одной )?(гантелью|гирей)/,
     main: ['quadriceps', 'gluteal'],
     help: ['adductors', 'abs'],
     load: 'dumbbell',
@@ -826,7 +827,9 @@ export function findExercise(name) {
     if (found.size > 2000) found.clear()
     const item =
       catalog.find((item) => exercise(item.name) === key) ?? byWidth.find((item) => item.match.test(key))
-    found.set(key, item ?? null)
+    // A press with dumbbells has no bar to load with plates.
+    const light = item?.load === 'barbell' && /гантел|гир[яеьи]|dumbbell|kettlebell/.test(key)
+    found.set(key, light ? { ...item, load: 'dumbbell' } : (item ?? null))
   }
   return found.get(key)
 }
@@ -895,5 +898,24 @@ export const programs = [
     name: 'Низ',
     note: 'Ноги, ягодицы, пресс',
     list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'],
+  },
+  // The same without iron: a mat, a wall and a pull-up bar.
+  {
+    name: 'Всё тело',
+    note: 'Если ходишь 2–3 раза в неделю',
+    list: ['pushup', 'pullup', 'cossack', 'slrdl', 'plank'],
+    free: true,
+  },
+  {
+    name: 'Верх',
+    note: 'Грудь, спина, плечи, руки',
+    list: ['pullup', 'pushup', 'pike', 'dips', 'hang'],
+    free: true,
+  },
+  {
+    name: 'Низ',
+    note: 'Ноги, ягодицы, пресс',
+    list: ['cossack', 'slrdl', 'wallsit', 'crunch', 'sideplank'],
+    free: true,
   },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))

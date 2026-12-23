@@ -95,7 +95,7 @@ test('the month shows what was trained, planned, missed and eaten', async ({ pag
   const month = dialog(page)
   await expect(title(page)).toHaveText('декабрь 2026')
   await expect(month.locator('.month-line')).toHaveText(
-    '6 тренировок, белок набран в 9 днях из 14 записанных',
+    '6 тренировок, белка хватило в 9 днях из 14 записанных',
   )
   const numbers = (state) => month.locator('.squares .is-' + state + ' b')
   await expect(numbers('done')).toHaveText(['3', '8', '12', '16', '17', '22'])

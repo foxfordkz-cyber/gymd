@@ -308,25 +308,39 @@ export function Again({ items, date, repeat, start }) {
   )
 }
 
-export function Programs({ choose }) {
+// The sets that fit the person stand first, the others are one tap away.
+export function Programs({ choose, iron }) {
+  const [free, set] = useState(!iron)
   return (
     <section className="programs">
       <h2>Готовые наборы</h2>
-      <div>
-        {programs.map((p) => (
-          <button key={p.name} className="card program" onClick={() => choose(p.names)}>
-            <b>{p.name}</b>
-            <small>{p.note}</small>
-            <span className="strip">
-              {p.list.map((id) => (
-                <Figure key={id} item={byId(id)} still />
-              ))}
-            </span>
-            <small>
-              {p.list.length} {plural(p.list.length, 'упражнение', 'упражнения', 'упражнений')}
-            </small>
+      <div className="tabs" role="group" aria-label="Чем заниматься">
+        {[
+          [false, 'С весом'],
+          [true, 'Без веса'],
+        ].map(([id, label]) => (
+          <button key={label} aria-pressed={free === id} onClick={() => set(id)}>
+            {label}
           </button>
         ))}
+      </div>
+      <div className="program-list">
+        {programs
+          .filter((p) => !!p.free === free)
+          .map((p) => (
+            <button key={p.name} className="card program" onClick={() => choose(p.names)}>
+              <b>{p.name}</b>
+              <small>{p.note}</small>
+              <span className="strip">
+                {p.list.map((id) => (
+                  <Figure key={id} item={byId(id)} still />
+                ))}
+              </span>
+              <small>
+                {p.list.length} {plural(p.list.length, 'упражнение', 'упражнения', 'упражнений')}
+              </small>
+            </button>
+          ))}
       </div>
     </section>
   )
