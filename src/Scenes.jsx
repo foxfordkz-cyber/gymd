@@ -70,19 +70,26 @@ const LONG = TRAIL.reduce((all, [x, y], i) => {
   return all
 }, [])
 
+// Stands on the point 0, 0.
+export const Person = ({ coat = '#d9303c' }) => (
+  <>
+    <ellipse cx="0" cy="1" rx="9" ry="3" fill="#8f5123" />
+    <path d="M-1-10l-4 10M1-10l5 9" stroke="#17181b" strokeWidth="4" strokeLinecap="round" />
+    <path d="M-5-22c0-3 2-5 5-5s5 2 5 5v12H-5z" fill={coat} />
+    <path d="M3-22l6 6M-4-21l-4 7" stroke={coat} strokeWidth="3.5" strokeLinecap="round" />
+    <circle cx="0" cy="-32" r="5" fill="#f0c39c" />
+    <path d="M-5-32c0-4 2-6 5-6s5 2 5 5z" fill="#17181b" />
+  </>
+)
+
 // The walker is always seen, a narrow phone cuts the left side of the picture off. He stops in front of
 // the flag.
 const walk = (part) => (0.31 + limit(part) * 0.65) * LONG.at(-1)
-const Walker = ({ way, coat = '#d9303c' }) => {
+const Walker = ({ way, coat }) => {
   const [x, y] = TRAIL[LONG.findIndex((n) => n >= way)]
   return (
     <g className="walker" style={{ transform: `translate(${x}px, ${y}px)` }}>
-      <ellipse cx="0" cy="1" rx="9" ry="3" fill="#8f5123" />
-      <path d="M-1-10l-4 10M1-10l5 9" stroke="#17181b" strokeWidth="4" strokeLinecap="round" />
-      <path d="M-5-22c0-3 2-5 5-5s5 2 5 5v12H-5z" fill={coat} />
-      <path d="M3-22l6 6M-4-21l-4 7" stroke={coat} strokeWidth="3.5" strokeLinecap="round" />
-      <circle cx="0" cy="-32" r="5" fill="#f0c39c" />
-      <path d="M-5-32c0-4 2-6 5-6s5 2 5 5z" fill="#17181b" />
+      <Person coat={coat} />
     </g>
   )
 }
