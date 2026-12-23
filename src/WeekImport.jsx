@@ -1,15 +1,6 @@
 import React, { useRef, useState } from 'react'
-import {
-  CalendarCheck,
-  Check,
-  ChevronLeft,
-  ClipboardPaste,
-  Copy,
-  Dumbbell,
-  Sparkles,
-  X,
-} from 'lucide-react'
-import Figure from './Figure'
+import { CalendarCheck, Check, ChevronLeft, ClipboardPaste, Copy, Sparkles, X } from 'lucide-react'
+import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
 import { findExercise } from './catalog'
@@ -94,7 +85,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
               const item = findExercise(lift.name)
               return (
                 <li key={lift.name}>
-                  <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
+                  <Thumb item={item} name={lift.name} />
                   <span>
                     {lift.name}
                     <b>{amount(lift, item)}</b>
