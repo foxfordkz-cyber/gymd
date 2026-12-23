@@ -141,8 +141,9 @@ ${list.join('\n')}`
   await expect(dialog(page).locator('.import-day li')).toHaveCount(21)
   await expect(dialog(page).locator('.import-day li').first()).toContainText('Разминка5–7 мин')
   await expect(dialog(page).locator('.import-day li').nth(1)).toContainText('3 × 6–10 сек')
-  // No picture, so the first letter stands there and not a dumbbell.
-  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb')).toHaveText('П')
+  // The crow pose has its figure. Without a picture the first letter stands there, not a dumbbell.
+  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb .figure')).toBeVisible()
+  await expect(dialog(page).locator('.import-day li').nth(5).locator('.thumb')).toHaveText('У')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
@@ -408,6 +409,235 @@ test('the rest timer gets more time, folds and ends', async ({ page }) => {
   await expect(page.locator('.rest-dock')).toHaveCount(0)
 })
 
+// Opens an exercise of the catalogue and stops the clock, so that every second is given by the test.
+async function openTimed(page, name) {
+  await tab(page, 'Зал')
+  await page
+    .getByRole('button', { name: new RegExp('^' + name) })
+    .last()
+    .click()
+  await expect(dialog(page).getByRole('heading', { name, exact: true })).toBeVisible()
+  await page.evaluate(() => {
+    window.rings = 0
+    navigator.vibrate = () => ++window.rings
+  })
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 5000)
+}
+const stopwatch = (page) => dialog(page).getByRole('region', { name: 'Засечь время' })
+
+test('a plank is counted down to the end and logged', async ({ page }) => {
+  await openTimed(page, 'Планка')
+  const time = dialog(page).getByLabel('Время · подход 1')
+  await time.fill('90')
+  await time.blur()
+  await expect(time).toHaveValue('1:30')
+  await dialog(page).getByRole('button', { name: 'Больше времени' }).click()
+  await expect(time).toHaveValue('1:35')
+  await dialog(page).getByRole('button', { name: 'Меньше времени' }).click()
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+
+  const screen = stopwatch(page)
+  await expect(screen).toContainText('Цель 1:30 мин')
+  await expect(screen).toContainText('Подход 1 из 3')
+  await expect(screen.getByRole('timer')).toContainText('1:30')
+  await page.clock.runFor(31000)
+  await expect(screen.getByRole('timer')).toContainText('0:59')
+  await page.clock.runFor(58000)
+  await expect(screen.getByRole('timer')).toContainText('0:01')
+  expect(await page.evaluate(() => window.rings)).toBe(0)
+  await page.clock.runFor(2000)
+  await expect(screen).toContainText('Время вышло')
+  await expect(screen.getByRole('timer')).toContainText('1:30')
+  await page.clock.runFor(5000)
+  expect(await page.evaluate(() => window.rings)).toBe(1)
+
+  await screen.getByRole('button', { name: 'Записать подход' }).click()
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('Дальше подход 2 из 3')
+  await expect(rest).toContainText('1:30 мин')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await expect(time).toHaveValue('1:30')
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 1' })).toBeVisible()
+  await close(page)
+  await expect(page.locator('.session-line', { hasText: 'Планка' })).toContainText('1:30 мин')
+})
+
+test('a set stopped earlier keeps the seconds that were held, also after a locked screen', async ({
+  page,
+}) => {
+  await openTimed(page, 'Боковая планка')
+  const time = (n) => dialog(page).getByLabel('Время · подход ' + n)
+  await time(1).fill('60')
+  const start = dialog(page).getByRole('button', { name: 'Засечь' })
+  const screen = stopwatch(page)
+  await start.click()
+  // A phone stops the timers behind a locked screen: the clock jumps and they fire once.
+  await page.clock.fastForward(25000)
+  await expect(screen.getByRole('timer')).toContainText('0:35')
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await expect(screen).toContainText('Твоё время')
+  await expect(screen.getByRole('timer')).toContainText('0:25')
+  await screen.getByRole('button', { name: 'Записать подход' }).click()
+  // The next set still aims at a minute.
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('1 мин')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  await expect(time(1)).toHaveValue('25')
+
+  // Ten minutes later the set is over, it did not last ten minutes and nothing rings any more.
+  await start.click()
+  await expect(screen).toContainText('Цель 1 мин')
+  await page.clock.fastForward(600000)
+  await expect(screen).toContainText('Время вышло')
+  await expect(screen.getByRole('timer')).toContainText('1:00')
+  expect(await page.evaluate(() => window.rings)).toBe(0)
+  await screen.getByRole('button', { name: 'Ещё раз' }).click()
+  await page.clock.fastForward(20000)
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await screen.getByRole('button', { name: 'К подходам' }).click()
+  await expect(time(2)).toHaveValue('20')
+  // A tap by mistake changes nothing.
+  await start.click()
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await expect(screen).toHaveCount(0)
+  await expect(time(2)).toHaveValue('20')
+})
+
+test('a walk with dumbbells keeps its weight next to the time', async ({ page }) => {
+  await openTimed(page, 'Прогулка фермера')
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('24')
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await page.clock.runFor(41000)
+  await stopwatch(page).getByRole('button', { name: 'Записать подход' }).click()
+  await expect(dialog(page).getByRole('region', { name: 'Отдых' })).toContainText('24 кг × 40 сек')
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await close(page)
+  await expect(page.locator('.session-line', { hasText: 'Прогулка фермера' })).toContainText(
+    '24 × 40 сек',
+  )
+})
+
+test('a pull-up shows its repetitions large until it gets a weight', async ({ page }) => {
+  await openTimed(page, 'Подтягивания')
+  const big = dialog(page).locator('.dial-kg strong')
+  const kilos = dialog(page).getByLabel('Вес, кг · подход 1')
+  await dialog(page).getByLabel('Повторы · подход 1').fill('6')
+  await expect(big).toHaveText('6')
+  await dialog(page).getByRole('button', { name: 'Больше повторов' }).click()
+  await expect(big).toHaveText('7')
+  await expect(kilos).toHaveCount(0)
+  await expect(dialog(page).locator('.lift-legend')).not.toContainText('Кг')
+  await dialog(page).getByRole('button', { name: 'Подход 1 готов' }).click()
+  await expect(dialog(page).getByRole('region', { name: 'Отдых' })).toContainText('7 повт.')
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+
+  // The second set is done with a belt.
+  await dialog(page).getByRole('button', { name: 'Добавить вес' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Ввести вес' })).toBeFocused()
+  await expect(dialog(page).getByRole('button', { name: 'Добавить вес' })).toHaveCount(0)
+  await expect(kilos).toHaveValue('0')
+  await dialog(page).getByLabel('Вес, кг · подход 2').fill('5')
+  await expect(big).toHaveText('5')
+  await dialog(page).getByRole('button', { name: 'Подход 2 готов' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 2' })).toBeVisible()
+  await close(page)
+  const line = page.locator('.session-line', { hasText: 'Подтягивания' })
+  await expect(line.locator('.finished')).toHaveText(['7 повт.', '5 × 7'])
+  // This training has a weight, so it opens with the kilograms.
+  await line.click()
+  await expect(kilos).toHaveValue('0')
+  await expect(dialog(page).getByRole('button', { name: 'Добавить вес' })).toHaveCount(0)
+})
+
+test('a plan with seconds and minutes sets a time, and says where it could not', async ({ page }) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page)
+    .getByLabel('Или любой план текстом')
+    .fill(
+      'Вторник: Пресс\nMountain climbers 3x40 sec\nБёрпи 3x40 сек\nСкакалка 3x100 прыжков\n20 минут на дорожке\nРастяжка 10 минут\nГребля 500 м',
+    )
+  await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  const line = (name) => dialog(page).locator('.import-day li', { hasText: name })
+  await expect(line('Скалолаз')).toContainText('3 × 40 сек')
+  // Cardio and stretching are parts of the training with their minutes.
+  await expect(line('Беговая дорожка')).toHaveText('Беговая дорожка20 мин')
+  await expect(line('Растяжка')).toHaveText('Растяжка10 мин')
+  // The plan decides: burpees are usually counted, here they are done for a time.
+  await expect(line('Бёрпи')).toContainText('3 × 40 сек')
+  await expect(line('Скакалка')).toContainText('3 × 1 мин')
+  await expect(line('Скакалка')).toContainText(/В плане 100.повторов, а здесь время/)
+  await expect(dialog(page).locator('.import-day small')).toHaveCount(1)
+  await expect(dialog(page).getByRole('checkbox', { name: /^Гребля 500 м/ })).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
+  // The demo has other trainings too, on days that depend on today.
+  await expect(page.locator('.plan-day').nth(1)).toContainText('Пресс')
+  await page.locator('.plan-day').nth(1).click()
+  const planned = (name) => dialog(page).locator('.plan-lifts li', { hasText: name })
+  await expect(planned('Беговая дорожка')).toContainText('20мин')
+  await dialog(page).getByRole('button', { name: 'Больше · минуты · Беговая дорожка' }).click()
+  await expect(planned('Беговая дорожка')).toContainText('25мин')
+  await expect(planned('Бёрпи')).toContainText('40сек')
+  await dialog(page).getByRole('button', { name: 'Больше · время · Бёрпи' }).click()
+  await expect(planned('Бёрпи')).toContainText('45сек')
+})
+
+test('an exercise that only the plan counts in seconds gets the countdown and stays a time', async ({
+  page,
+}) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page)
+    .getByLabel('Или любой план текстом')
+    .fill(
+      'Пн, Вт, Ср, Чт, Пт, Сб, Вс: Баланс\n1) Поза ворона (Crow Pose) — 3 × 10–30 сек | Отдых: 60–90 сек\nВзгляд чуть вперёд.\n2) Бёрпи — 3 × 40 сек\n3) Подъём ног в висе — 3 × 8–12',
+    )
+  await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  // The words and the advice of the plan are shown before it is saved, in the plan and at the exercise.
+  const advice = 'Отдых: 60–90 сек. Взгляд чуть вперёд'
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 10–30 сек')
+  await expect(dialog(page).locator('.import-day li').first()).toContainText(advice)
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 7 дней' }).click()
+  await expect(page.locator('.plan-day.busy')).toHaveCount(7)
+  await page.locator('.plan-day.busy').first().click()
+  await expect(dialog(page).locator('.plan-lifts li').first()).toContainText('3 × 10–30 сек')
+  await expect(dialog(page).locator('.plan-lifts li').first()).toContainText(advice)
+  await close(page)
+  await tab(page, 'День')
+  const row = (name) => page.getByRole('button', { name: new RegExp('^' + name) }).first()
+  await row('Поза ворона').click()
+  await expect(dialog(page).locator('.lift-plan')).toContainText('3 × 10–30 секОтдых: 60–90 сек')
+  await expect(dialog(page).locator('.lift-legend')).toContainText('Сек')
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 5000)
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await expect(stopwatch(page)).toContainText('Цель 10 сек')
+  await page.clock.runFor(11000)
+  await stopwatch(page).getByRole('button', { name: 'Записать подход' }).click()
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('10 сек')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  // The own weight is zero, so one tap is enough for the second set.
+  await expect(dialog(page).getByLabel('Вес, кг · подход 1')).toHaveCount(0)
+  await expect(dialog(page).getByLabel('Время · подход 1')).toHaveValue('10')
+  await page.clock.runFor(1000)
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 2' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 2' })).toBeVisible()
+  await close(page)
+  const line = page.locator('.session-line', { hasText: 'Поза ворона' })
+  await expect(line.locator('.finished')).toHaveText(['10 сек', '10 сек'])
+  // Opened again, the record itself says that it holds seconds.
+  await line.click()
+  await expect(dialog(page).getByLabel('Время · подход 1')).toHaveValue('10')
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toBeVisible()
+  await close(page)
+  await row('Бёрпи').click()
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toBeVisible()
+  await expect(dialog(page).getByText('По плану 3 подхода по 40 сек')).toBeVisible()
+})
+
 test('the summary shows the record and saves a picture', async ({ page }) => {
   await openBench(page)
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
@@ -664,6 +894,11 @@ test('every sheet fits the width of the phone', async ({ page }) => {
   for (const name of ['Помощник', 'Новый пункт', 'Добавить запись']) {
     await page.getByRole('button', { name, exact: true }).click()
     await fits()
+    // The tiles of the menu are equally wide, a class of another page once shrank one of them.
+    const tiles = await page
+      .locator('.add-menu button')
+      .evaluateAll((all) => all.map((x) => x.offsetWidth))
+    expect(new Set(tiles).size, name).toBeLessThanOrEqual(1)
     await close(page)
   }
   for (const sheet of ['.date', '.measure.sleep', '.measure.weight']) {
@@ -721,6 +956,23 @@ test('pages and the set screen fit a phone 320 px wide', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
   await expect(dialog(page).getByRole('region', { name: 'Отдых' })).toBeVisible()
   expect(await extra(page), 'rest').toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await close(page)
+  // The longest time on the smallest screen.
+  await openTimed(page, 'Беговая дорожка')
+  expect(await extra(page), 'timed sets').toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await expect(stopwatch(page).getByRole('timer')).toContainText('20:00')
+  expect(await extra(page), 'countdown').toBeLessThanOrEqual(0)
+  await page.clock.fastForward(700000)
+  await stopwatch(page).getByRole('button', { name: 'Стоп' }).click()
+  await expect(stopwatch(page).getByRole('timer')).toContainText('11:40')
+  for (const name of ['К подходам', 'Ещё раз', 'Записать подход']) {
+    const key = stopwatch(page).getByRole('button', { name })
+    await expect(key).toBeInViewport({ ratio: 1 })
+    expect((await key.boundingBox()).height, name).toBeGreaterThanOrEqual(44)
+  }
+  expect(await extra(page), 'time held').toBeLessThanOrEqual(0)
 })
 
 test('strength progress shows the estimate and reacts to a tap on the chart', async ({ page }) => {

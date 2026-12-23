@@ -1,11 +1,54 @@
-// The Kazakh names of the exercises: the one the site shows and a pattern for the others people use.
-// A pattern runs on a folded name in lower case. The order matters: narrow names go first.
-// Words in a leading (?!...) mean that the name belongs to another exercise.
+// The Kazakh names of the exercises: the one the site shows (src/kk.js, a test compares them) and a
+// pattern for the others people use. A pattern runs on a folded name in lower case. The order matters:
+// narrow names go first. Words in a leading (?!...) mean that the name belongs to another exercise.
 import { fold, letters } from './kazakh.js'
-import { exercise } from './lifting.js'
+import { exercise } from './names.js'
 
 const lifts = {
   burpee: ['Бёрпи', null],
+  crow: ['Қарға қалпы', /карга\S* (калп|поза|тур)|^карга$/],
+  handstand: [
+    'Қабырғада қолмен тұру',
+    /^(?!.*(итерил|тигиз|планк)).*(^| )кол(мен|да|га)( тик)? тур(у|ыс)(?!\S)/,
+  ],
+  slrdl: ['Бір аяқпен румындық тарту', /бир аяк\S*.*(румын|станов)|(румын|станов)\S*.*бир аяк/],
+  balance: [
+    'Бір аяқта тепе-теңдік',
+    /^(?!.*отырып).*(бир аяк\S*.*(тепе.?тен|баланс|тур(у|ыс)(?!\S))|(тепе.?тен|баланс)\S*.*бир аяк)/,
+  ],
+  pike: ['Жамбасты көтеріп итерілу', /(жамбас\S* котерип|бурыш\S*|пайк).*итерил/],
+  uneven: [
+    'Бір қолды биікке қойып итерілу',
+    /бир кол\S*.*(биик|тугыр|доп|кирпиш|китап|блок|орындык)\S*.*итерил|тен емес.*итерил/,
+  ],
+  shouldertap: ['Планкада иыққа қол тигізу', /иык\S* (\S+ )?(тигиз|тию|жанас)/],
+  hollow: ['Арқада жатып қайық', /^(?!.*(ишпен|иште|етпет)).*кайык/],
+  cossack: ['Казак отырысы', /каза[кх]\S* отыр/],
+  gripper: ['Эспандерді қысу', /эспандер\S*.*(кыс|сык)(?!а)|(кыс|сык)\S* эспандер/],
+  wristcurl: ['Білезікті бүгу', /билезик\S*.*буг/],
+  wristext: ['Білезікті жазу', /билезик\S*.*(жаз|жогары)/],
+  forearmturn: ['Білекті айналдыру', /биле(к|зик)\S*.*(айнал|бур)/],
+  chintuck: [
+    'Иекті артқа тарту',
+    /^(?!.*(тартыл|штанга|гантел|блок|гир|турник)).*(^| )ие[кг]\S*.*(тарт|артка|ишке)/,
+  ],
+  neckhold: ['Мойынды қысыммен ұстау', /^(?!.*соз).*мойын\S*.*(кысым|карсы|изометр|устау|статика)/],
+  neckraise: ['Жатып басты көтеру', /(^| )басты\S* котер|жатып (бас\S* котер|мойын\S* (буг|котер))/],
+  sideplank: ['Бүйірлік планка', /(буй?ир|кыр)\S* .*планк|планк\S* .*(буй?ир|кырымен)/],
+  hang: [
+    'Белтемірге асылып тұру',
+    /^(?!.*(тартыл|аяк|тизе)).*((турник|белтемир|керме|сырык)\S* (асыл|илин)|^асыл(у|ып туру)$)/,
+  ],
+  wallsit: ['Қабырғаға сүйеніп отыру', /^(?!.*отырып).*кабырга\S*.*(отыру|орындык)/],
+  rope: [
+    'Секіргішпен секіру',
+    /^(?!.*кос).*(секирт[пки]|секиргиш|скакалка(мен|да)|(аркан|жип)\S* секир)/,
+  ],
+  treadmill: ['Жүгіру жолы', /жугир\S* жол/],
+  bike: ['Велотренажёр', /вело.?жаттык|велосипед тренаж/],
+  rower: ['Ескек тренажёры', /(^| )(ескек|есу тренаж)|^есу$/],
+  elliptical: ['Эллипсоид', null],
+  farmer: ['Фермер жүрісі', null],
   pushup: [
     'Қолмен итерілу',
     /^(?!.*(брус|сырык|аяк|гантел|штанга|бицепс)).*(итерил|(колмен|еден\S*|жерден).*котерил|(жатып|еден\S*|тирелип).*кол\S* буг|кол\S* бугип.?жазу)/,
@@ -50,7 +93,7 @@ const lifts = {
   closegrip: ['Тар ұстап жим', /тар (уста|карма)\S*.*(жим|жатып|штанга\S* котер)/],
   bench: [
     'Жатып жим',
-    /^(?!.*(аяк|француз|ашу|жаю|колбеу|енис)).*((жатып|колденен|горизонтал\S*).*(штанга|гантел|кеуде)\S*.*(котер|итер|жим)|(штанга|гантел)\S*.*жатып.*(котер|итер|жим)|жатып жим)/,
+    /^(?!.*(аяк|француз|ашу|жаю|колбеу|енис)).*((жатып|колденен|горизонтал\S*).*(штанга|гантел|кеуде)\S*.*(котер|итер|жим)|(штанга|гантел)\S*.*жатып.*(котер|итер|жим)|жатып жим)|^(штанга|кеуде)\S* жим/,
   ],
   swing: ['Гір сермеу', /гир\S*.*(серме|силте)|(серме|силте)\S*.*гир/],
   abduction: [
@@ -104,7 +147,7 @@ const lifts = {
   hack: ['Гакк отырып-тұру', /^(?!.*(балтыр|окше|аяк уш)).*гак\S*.*отырып/],
   squat: ['Отырып-тұру', /^(?!.*казак).*(отырып[\s–-]{0,3}тур|журеле)/],
   legext: ['Аяқты жазу', /аяк\S* (жазу|тузет)/],
-  calf: ['Аяқ ұшына көтерілу', /аяк\S* уш\S*.*котер|балтыр\S*.*(котер|жаттыг)|окше\S* котер/],
+  calf: ['Аяқ ұшына көтерілу', /аяк\S* уш\S*.*котер|балтыр\S*.*(котер|жаттыг)|^балтыр$|окше\S* котер/],
   twist: [
     'Орысша бұрылу',
     /^(?!.*планк).*(орыс\S* (бурыл|буру|твист|айнал)|отырып (дене|корпус|бел)\S* бур)/,
@@ -116,8 +159,8 @@ const lifts = {
   ],
   plank: ['Планка', /^такта[йи]|планка (устау|устап)/],
 }
-// Names that only look like an exercise of the catalogue: shoulder taps in a plank.
-const OTHER = /планк\S*.*иык\S*.*тигиз|кери гипер/
+// A name that only looks like an exercise of the catalogue.
+const OTHER = /кери гипер/
 
 const key = (name) => fold(exercise(letters(name))).replace(/\s+\d+$/, '')
 const shown = new Map(Object.entries(lifts).map(([id, [name]]) => [key(name), id]))
@@ -128,14 +171,40 @@ export function kazakhLift(name) {
   if (OTHER.test(own)) return 'other'
   return shown.get(own) ?? Object.keys(lifts).find((id) => lifts[id][1]?.test(own)) ?? null
 }
+// Names beside the catalogue that the site gives and shows in Kazakh.
+const beside = new Map(
+  [
+    ['Аласа белтемірге тартылу', 'Австралийские подтягивания'],
+    ['Орындықта кері итерілу', 'Обратные отжимания'],
+    ['Қабырғаға сүйеніп тұру', 'Стойка у стены'],
+  ].map(([name, own]) => [key(name), own]),
+)
 
 // What a name says beyond the name of the exercise: a dumbbell, a grip, a bench, a slow movement.
 const DETAIL =
-  /гантел|штанга|гир(?!ек)|резин|эспандер|тренажер|смит|блок|(?:^| )(?:кен|тар|кери|тура|баяу|отырып|турып|жатып|бир кол|алга|артка)(?= )|колбеу|енис|секир|сумо|буй?ир|тизе|орындык|скамейка|кабырга|канат|пауза/g
-export function detailed(name, id) {
-  const known = fold(exercise(lifts[id][0]))
-  const words = key(name)
-    .replace(/отырып[\s–-]{0,3}тур/g, '')
-    .match(DETAIL)
-  return key(name) !== known && !!words?.some((word) => !known.includes(word.trim()))
+  /гантел|штанга|гир(?!ек)|резин|эспандер|тренажер|смит|блок|(?:^| )(?:кен|тар|кери|тура|баяу|отырып|турып|жатып|бир кол|алга|артка)(?= )|бир аяк|колбеу|енис|секир|сумо|аласа|буй?ир|тизе|орындык|скамейка|кабырга|канат|пауза|жудырык|жартылай|терен/g
+// The screens know these exercises without a barbell by the Russian words.
+const WITHOUT = [
+  [/салмаксыз/g, ' без веса', (item) => item.load !== 'body'],
+  [/бир аяк\S*/g, ' на одной ноге', ({ id }) => ['squat', 'calf', 'thrust', 'lunge'].includes(id)],
+]
+
+// How the diary calls the exercise that a Kazakh name means: { name, detail }, or null. `find` gives the
+// exercise of an id. `detail` says that the name of the diary is shorter than the words of the plan.
+export function russianLift(name, find) {
+  let own = key(name)
+  if (beside.has(own)) return { name: beside.get(own), detail: false }
+  const item = find(kazakhLift(name))
+  if (!item) return null
+  const known = key(lifts[item.id][0])
+  let how = ''
+  if (own !== known)
+    for (const [words, russian, fits] of WITHOUT)
+      if (own.search(words) >= 0 && fits(item)) {
+        own = own.replace(words, '')
+        how += russian
+      }
+  const words = own.replace(/отырып[\s–-]{0,3}тур/g, '').match(DETAIL) ?? []
+  const detail = own !== known && words.some((word) => !known.includes(word.trim()))
+  return { name: item.name + how, detail }
 }

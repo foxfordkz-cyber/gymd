@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { CalendarCheck, Check, ChevronLeft, ClipboardPaste, Copy, Sparkles, X } from 'lucide-react'
+import NameField from './NameField'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
@@ -8,6 +9,7 @@ import { num } from './day'
 import { visibleGoals } from './norms'
 import { latestWeight } from './weight'
 import { plural } from './gym'
+import { inDiaryWords } from './kazakhPlan'
 import { PartThumb } from './Part'
 import { exercises, joinThings } from './parts'
 import { amount, dayList, plannedDays, trainingsOn } from './schedule'
@@ -71,12 +73,11 @@ function Preview({ goals, found, today, kg, save, back, again }) {
       <p>Поставь тренировки на любые дни. Подходы и порядок потом меняются в плане.</p>
       {rows.map((row, i) => (
         <section className="card import-day" key={i}>
-          <input
+          <NameField
             aria-label={'Название тренировки ' + (i + 1)}
             maxLength={40}
-            autoComplete="off"
             value={row.name}
-            onChange={(e) => change(i, { name: e.target.value })}
+            change={(name) => change(i, { name })}
           />
           <p>Отметь все дни, когда её делать.</p>
           <DayKeys
@@ -95,31 +96,32 @@ function Preview({ goals, found, today, kg, save, back, again }) {
             <p className="replaced">Встанет вместо старой: {trainingsOn(goals.week, row.days)}.</p>
           )}
           <ul>
-            {row.lifts.map((lift) => {
-              const item = findExercise(lift.name)
-              return (
-                <li key={lift.name}>
-                  {lift.part ? (
-                    <PartThumb kind={lift.part} name={lift.name} />
-                  ) : (
-                    <Thumb item={item} name={lift.name} />
+            {row.lifts.map((lift) => (
+              <li key={lift.name}>
+                {lift.part ? (
+                  <PartThumb kind={lift.part} name={lift.name} />
+                ) : (
+                  <Thumb item={findExercise(lift.name)} name={lift.name} />
+                )}
+                <span>
+                  {lift.name}
+                  <b>{amount(lift)}</b>
+                  {lift.said && (
+                    <small>В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь время</small>
                   )}
-                  <span>
-                    {lift.name}
-                    <b>{amount(lift, item)}</b>
-                    {lift.part && lift.note && <small className="part-about">{lift.note}</small>}
-                  </span>
-                  <button
-                    type="button"
-                    className="icon"
-                    aria-label={'Убрать · ' + lift.name}
-                    onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
-                  >
-                    <X />
-                  </button>
-                </li>
-              )
-            })}
+                  {lift.part && lift.note && <small className="part-about">{lift.note}</small>}
+                </span>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={'Убрать · ' + lift.name}
+                  onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
+                >
+                  <X />
+                </button>
+                {!lift.part && lift.note && <p className="lift-advice">{lift.note}</p>}
+              </li>
+            ))}
           </ul>
           {!exercises(row.lifts).length && <p>Занятие без упражнений.</p>}
         </section>
@@ -196,7 +198,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
 export default function WeekImport({ goals, items, today, api, configured, initial, save }) {
   const read = (text) => {
     const found = readWeek(text)
-    return found.days.length ? found : null
+    return found.days.length ? inDiaryWords(found) : null
   }
   const [text, input] = useState(initial ?? ''),
     [found, show] = useState(() => (initial ? read(initial) : null)),
@@ -252,7 +254,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
       })
       if (!answer.days.length)
         throw Error(answer.note || 'План не получился. Опиши подробнее, чего хочешь.')
-      show(joinThings({ ...answer, norm: readWeek(source).norm, claude: true }))
+      show(inDiaryWords(joinThings({ ...answer, norm: readWeek(source).norm, claude: true })))
     } catch (e) {
       err(e.message)
     } finally {

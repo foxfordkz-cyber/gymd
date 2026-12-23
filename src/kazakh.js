@@ -1,4 +1,4 @@
-import { exercise } from './lifting.js'
+import { exercise } from './names.js'
 
 // Kazakh words of a training plan. Many people type without the letters ә ғ қ ң ө ұ ү һ і, so every
 // pattern here is written without them and runs on a folded line.
@@ -35,15 +35,20 @@ const own = (line, found, group) =>
 
 const N = /(\d+(?:\s*[-–—]\s*\d+)?)(?!\d|\s*[-–—]\s*\d)/.source
 const SET = /(?:жиын|тасил|подход|сет)\p{L}*/u.source
-const REPS = /(?:кайталау|рет)\p{L}*/u.source
 const UNIT = /(сек|мин)\p{L}*/u.source
+const WHAT = /(сек|мин|кайталау|рет)\p{L}*/u.source
 const OF = /\s?-?\s?(?:дан|ден|тан|тен|нан|нен)(?!\p{L})/u.source
 const GAP = /[\s,.:;×xх*–—-]*/.source
 // "әр аяққа 10 рет"
 const EACH = /((?:ар(?:бир)?|еки)\s+(?:бир\s+)?(?:аяк|кол|жак|тарап|буй)\p{L}*\s+)?/u.source
 const PAUSE = /(?:демалыс|узилис|тыныг)/.source
-const pair = (sets, reps, unit, each) =>
-  `${sets}×${reps}${unit ? ' ' + unit.toLowerCase() : ''}${each ? ' ' + each : ''}`
+const FAILURE =
+  /шегине дейин|шаршаганша|болдырганша|барынша|канша (?:шыкса|келсе)|шама\S* (?:кел|жет)генше/.source
+// "3×20 повт": the reader has to know that these are no seconds.
+const pair = (sets, reps, what, each) =>
+  [`${sets}×${reps}`, what && (/^[см]/i.test(what) ? what.toLowerCase() : 'повт'), each]
+    .filter(Boolean)
+    .join(' ')
 const every = (pattern) => new RegExp(pattern, 'giu')
 
 const COUNTS = [
@@ -52,8 +57,8 @@ const COUNTS = [
   // "12 қайталаудан 3 жиын", "40 секундтан 3 рет", "әр аяққа 15-тен 3 рет"
   [
     every(
-      `${EACH}${N}(?:\\s*(?:${UNIT}|${REPS})${GAP}${N}\\s*${SET}` +
-        `|(?:\\s*(?:${UNIT}?|${REPS}?))??${OF}${GAP}${N}\\s*(?:${SET}|рет(?!\\p{L})))`,
+      `${EACH}${N}(?:\\s*${WHAT}${GAP}${N}\\s*${SET}` +
+        `|(?:\\s*${WHAT}?)??${OF}${GAP}${N}\\s*(?:${SET}|рет(?!\\p{L})))`,
     ),
     (found, line) => {
       const [, each, reps, unit, sets, other, times] = found
@@ -65,7 +70,7 @@ const COUNTS = [
   [
     every(
       `${N}\\s*(?:${SET}|рет(?!\\p{L}|\\s*,))${GAP}(?:ар(?:кайсы|бир)\\p{L}*\\s+)?${EACH}${N}` +
-        `(?!\\s*(?:кг|kg)|\\s*${UNIT}\\s+${PAUSE})(?:\\s*(?:${UNIT}|${REPS}))?(?:${OF})?`,
+        `(?!\\s*(?:кг|kg)|\\s*${UNIT}\\s+${PAUSE})(?:\\s*${WHAT})?(?:${OF})?`,
     ),
     (found, line) => {
       const [all, sets, each, reps, , unit] = found
@@ -75,15 +80,9 @@ const COUNTS = [
     },
   ],
   // "40 секунд × 3"
-  [
-    every(`${N}\\s*(?:${UNIT}|кайталау\\p{L}*)\\s*[×xх*]\\s*${N}`),
-    ([, reps, unit, sets]) => pair(sets, reps, unit),
-  ],
+  [every(`${N}\\s*${WHAT}\\s*[×xх*]\\s*${N}`), ([, reps, unit, sets]) => pair(sets, reps, unit)],
   // "3 жиын шегіне дейін"
-  [
-    every(`${N}\\s*(?:${SET}|рет)\\s*[:–—-]?\\s*(?=макс|шегине|шаршаганша|барынша)`),
-    ([, sets]) => sets + ' × ',
-  ],
+  [every(`${N}\\s*(?:${SET}|рет)\\s*[:–—-]?\\s*(?=макс|${FAILURE})`), ([, sets]) => sets + ' × '],
   // "Барлығын 3 рет қайтала"
   [/(\d+)\s*рет\s+кайтала(?!у\p{L})\p{L}*(?:\s+керек)?/giu, ([, times]) => times + ' айналым'],
   [every(`(\\d)${OF}`), ([, digit]) => digit],
@@ -97,14 +96,17 @@ const COUNTS = [
 // The counts of a line the way the reader knows them: "4 рет 12-ден" is "4×12". Other words stay.
 const COUNTED =
   /(?:^|\P{L})(?:жиын|тасил|рет(?:тен)?(?!\p{L})|кайтала)|\d\s?-?\s?(?:сек\p{L}*|мин\p{L}*)?(?:дан|ден|тан|тен|нан|нен)(?!\p{L})/iu
-export const counts = (line) =>
-  /\d/.test(line) && COUNTED.test(fold(line))
+export function counts(source) {
+  const line = change(source, /жарты минут\p{L}*/giu, () => '30 сек')
+  return /\d/.test(line) && COUNTED.test(fold(line))
     ? COUNTS.reduce((now, [pattern, write]) => change(now, pattern, write), line)
     : line
+}
 
 // Warm-up, cool-down and cardio. "Жүгіру" is only likely: "Жүгіру 3x100" is an exercise.
-const HOW = /(?:(?:женил|баяу|жылдам|жалпы|динамикалык|бастапкы|сонгы|корытынды|кыскаша?|жаяу)\s+)*/
-  .source
+const HOW =
+  /(?:(?:женил|баяу|жылдам|жалпы|динамикалык|бастапкы|сонгы|корытынды|кыскаша?|жаяу|каркынды|орташа|интервалды|туракты|биркалыпты|узак|тангы|кешки)\s+)*/
+    .source
 const WHEN = /(?:жаттыгу\p{L}*\s+)?(?:(?:алдында|сонында|аягында|кейин)(?:гы|ги)?\s+)?/u.source
 const starting = (words) => new RegExp(`^${HOW}${WHEN}${HOW}(?:${words.source})`, 'iu')
 const PARTS = [
@@ -120,11 +122,12 @@ const PARTS = [
     starting(/созыл\p{L}*|(?:бой|дене|булшыкет)\p{L}*\s+(?:созу|суыт|салкында)\p{L}*|суыну/u),
   ],
   ['warm', false, starting(/буын\p{L}*\s+(?:гимнастика|жаттыгу)\p{L}*/u)],
+  ['cardio', true, starting(/кардио\p{L}*/u)],
   [
     'cardio',
     false,
     starting(
-      /жугир\p{L}*|журу|журис|секирт\p{L}*|секиргиш\p{L}*|аркан\p{L}*\s+секиру|жузу(?!\p{L})|есу\s+тренаж\p{L}*|баспалдак\p{L}*/u,
+      /жугир\p{L}*|журу|журис|секирт\p{L}*|секиргиш\p{L}*|аркан\p{L}*\s+секиру|жузу(?!\p{L})|(?:ескек|есу)\s+тренаж\p{L}*|баспалдак\p{L}*/u,
     ),
   ],
 ]
@@ -143,14 +146,16 @@ const named = (names) => (name) =>
   Object.keys(names).find((own) => names[own].test(fold(name.toLowerCase()).trim())) ?? null
 
 const partIn = named({
+  'Суставная разминка': /^буын\S* кыздыру$/,
   Разминка:
-    /^(?:жалпы |бастапкы )?(?:жаттыгу\S* )?(?:алдында(?:гы)? )?(?:(?:дене\S*|бой\S*|буын\S*) )?(?:кыздыру|бой\S* жазу)(?: жасау| жаттыгулары)?$/,
+    /^(?:жалпы |бастапкы )?(?:жаттыгу\S* )?(?:алдында(?:гы)? )?(?:(?:дене\S*|бой\S*) )?(?:кыздыру|бой\S* жазу)(?: жасау| жаттыгулары)?$/,
   Заминка:
     /^(?:сонгы |корытынды )?(?:жаттыгу\S* )?(?:(?:сонында|аягында|кейин)(?:гы|ги)? )?(?:созылу|(?:бой|дене|булшыкет)\S* созу)(?: жасау| жаттыгулары)?$/,
   Кардио: /^кардио(?: жаттыгу\S*)?$/,
   Бег: /^жугиру$/,
   Ходьба: /^(?:жаяу )?(?:журу|журис)$/,
-  Велотренажёр: /^велосипед (?:айдау|тебу)$|^вело(?:тренажер|жаттыктыргыш)$/,
+  Плавание: /^жузу$/,
+  Велосипед: /^велосипед (?:айдау|тебу)$/,
   Скакалка: /^(?:секирт\S*|секиргиш\S*|скакалка\S*|аркан\S*)(?: секиру)?$/,
 })
 const numbered = (name, find) => {
@@ -158,11 +163,50 @@ const numbered = (name, find) => {
   const own = find(base)
   return own && own + number
 }
-export const partName = (name) => numbered(name, partIn) ?? name
+const MOVES = [
+  [/жугир/, 'Бег'],
+  [/журу|журис/, 'Ходьба'],
+  [/секир/, 'Скакалка'],
+  [/жузу/, 'Плавание'],
+  [/^/, 'Кардио'],
+]
+// { name, detail }: "Жеңіл созылу" is «Заминка», `detail` says that the plan has more words for it.
+export function russianPart(name) {
+  const own = numbered(name, partIn)
+  if (own) return { name: own, detail: false }
+  const kind = kazakhPart(name)?.kind
+  if (!kind) return null
+  const moves = () => MOVES.find(([words]) => words.test(fold(name.toLowerCase())))[1]
+  return { name: { warm: 'Разминка', cool: 'Заминка' }[kind] ?? moves(), detail: true }
+}
+
+const AMOUNTS = [
+  [/(?:ар(?:бир)?\s+(?:бир\s+)?|бир\s+)аяк\p{L}*/giu, 'на ногу'],
+  [/(?:ар(?:бир)?\s+(?:бир\s+)?|бир\s+)кол\p{L}*/giu, 'на руку'],
+  [/(?:ар(?:бир)?\s+(?:бир\s+)?|бир\s+)(?:жак|тарап|буй)\p{L}*/giu, 'на сторону'],
+  [every(FAILURE), 'до отказа'],
+  [/кадам\p{L}*/giu, 'шагов'],
+]
+// "3 × 10 әр аяққа" is "3 × 10 на ногу".
+export const russianAmount = (volume) =>
+  AMOUNTS.reduce((now, [words, russian]) => change(now, words, () => russian), volume)
+// "Демалыс 60 секунд", "60 секунд демалыс", "әр аяққа". A note with other words stays whole, in one language.
+export function russianNote(note) {
+  const amount = russianAmount(note.trim())
+  if (/^на (?:ногу|руку|сторону)$/.test(amount)) return amount
+  const [, before, after] =
+    /^(?:демалыс|узилис|тыныгу)[\s:–—-]*(\d[\d\s–—-]*(?:сек|мин))\p{L}*[.]?$|^(\d[\d\s–—-]*(?:сек|мин))\p{L}*\s+(?:демалыс|узилис|тыныгу)[.]?$/iu.exec(
+      fold(note.trim()),
+    ) ?? []
+  const time = before ?? after
+  return time ? 'Отдых ' + time : note
+}
 
 const titleIn = named({
   'Силовая тренировка': /^куш(?:тик)? жаттыгу\S*$/,
+  'Полная тренировка': /^толык жаттыгу$/,
   Тренировка: /^(?:жаттыгу|тренировка)$/,
+  'Верх и низ': /^жогаргы жане томенги (?:дене|болик)$/,
   'Всё тело': /^(?:букил|толык|барлык) дене(?: жаттыгу\S*)?$|^все тело$/,
   Верх: /^(?:дененин )?(?:жогаргы|устинги) (?:дене|болик|болиги|жагы)(?: куни| жаттыгу\S*)?$|^верх$/,
   Низ: /^(?:дененин )?(?:томенги|астынгы) (?:дене|болик|болиги|жагы)(?: куни| жаттыгу\S*)?$|^низ$/,
@@ -180,11 +224,17 @@ const titleIn = named({
   Дома: /^(?:уйде|уйдеги жаттыгу|уй жаттыгуы|дома)$/,
   Кардио: /^кардио(?: куни| жаттыгу\S*)?$/,
   Бег: /^(?:жугиру|бег)$/,
+  Ходьба: /^(?:жаяу журу|ходьба)$/,
+  Плавание: /^жузу$/,
+  Растяжка: /^созылу(?: куни| жаттыгу\S*)?$/,
+  Баланс: /^(?:тепе.?тендик|баланс)$/,
 })
 const small = (s) => s[0].toLowerCase() + s.slice(1)
 // "Аяқ және бөксе" is "Ноги и ягодицы". A title with a word the site does not know stays as it is.
 export function trainingName(name) {
   const [, title, bracket = ''] = /^(.*?)(\s*\([^()]*\))?$/su.exec(name.trim())
+  const whole = title && numbered(title, titleIn)
+  if (whole) return exercise(whole) === exercise(title) ? name : whole + bracket
   const pieces = title.split(/(\s+(?:және|жане|мен|пен|бен|и|and)\s+|\s*[,/+&]\s*)/iu)
   const titles = pieces.map((piece, i) => {
     if (i % 2) return /\s(?:және|жане|мен|пен|бен)\s/iu.test(piece) ? ' и ' : piece

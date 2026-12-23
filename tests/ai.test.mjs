@@ -485,12 +485,70 @@ test('Week mode returns checked trainings for any days and sends no age, height 
   assert.equal((await run(ask)).status, 422)
 })
 
+test('A person who reads Kazakh gets a Kazakh answer, names of exercises stay as in the catalogue', async (t) => {
+  const { run, log } = setup(t)
+  await run({ mode: 'coach', text: 'Бүгін қалай?', lang: 'kk' })
+  await run({ mode: 'coach', text: 'Как сегодня?' })
+  await run({ mode: 'coach', text: 'Как сегодня?', lang: 'en' })
+  assert.match(log[0].system, /Отвечай по-казахски/)
+  assert.match(log[0].system, /названия упражнений из списка.*оставь по-русски/)
+  for (const { system } of log.slice(1)) {
+    assert.match(system, /Отвечай по-русски/)
+    assert.doesNotMatch(system, /казах/)
+  }
+})
+
 test('Week mode without a key asks to paste a ready plan', async (t) => {
   const { run, log } = setup(t, false)
   const { status, body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })
   assert.equal(status, 503)
   assert.match(body.error, /Вставьте готовый план/)
   assert.equal(log.length, 0)
+})
+
+test('Claude is told what is counted in seconds and may plan any exercise in them', async (t) => {
+  const { db, run, log, mock, add } = setup(t)
+  const setsData = [{ kg: 0, reps: 20, done: true }]
+  const old = Date.parse('2026-12-01')
+  add('workouts', { name: 'Поза ворона', setsData, sec: true })
+  add('workouts', { name: 'Скалолаз', setsData })
+  add('workouts', { name: 'Планка', setsData })
+  db.prepare('UPDATE entries SET created = ?').run(old)
+  const lifts = [
+    { name: 'Поза ворона', sets: 3, reps: 10, sec: true },
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Скалолаз', sets: 3, reps: 20 },
+  ]
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({ week: [{ name: 'Баланс', lifts }, ...Array(6).fill(null)] }),
+    'alice',
+  )
+  const lift = (name, reps, seconds) => ({ name, sets: 1, reps, seconds, volume: '', note: '' })
+  mock.output = {
+    days: [
+      {
+        weekdays: [1],
+        name: 'Кардио',
+        lifts: [lift('Беговая дорожка', 1200, true), lift('Приседания', 1200, false)],
+      },
+    ],
+    things: [],
+    note: '',
+  }
+  const { body } = await run({ mode: 'week', text: '', days: [1], place: 'gym' })
+  assert.deepEqual(body.days[0].lifts, [
+    { name: 'Беговая дорожка', sets: 1, reps: 1200, sec: true },
+    { name: 'Приседания', sets: 1, reps: 1000 },
+  ])
+  const { diary } = JSON.parse(log[0].messages[0].content[0].text)
+  assert.deepEqual(diary.goals.plan, [
+    'Понедельник: Баланс. Поза ворона 3 × 10 сек, Беговая дорожка 1 × 20 мин, Скалолаз 3 × 20',
+  ])
+  assert.deepEqual(Object.fromEntries(diary.workouts.map((w) => [w.name, !!w.inSeconds])), {
+    'Поза ворона': true,
+    Скалолаз: false,
+    Планка: true,
+  })
 })
 
 test('A full week in the goals still leaves room for a question', async (t) => {

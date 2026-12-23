@@ -21,6 +21,7 @@ import {
   mealTotals,
   measures,
 } from './nutrition.js'
+import NameField from './NameField'
 import { SleepDrag, WeightDrag, usualNight } from './Drag'
 import Builder from './Builder'
 import PackScanner, { PackCard, ScanButton } from './PackScanner'
@@ -662,12 +663,11 @@ export default function Editor({
                       {mealField}
                       <label className="ge-label">
                         Название
-                        <input
+                        <NameField
                           type="text"
                           maxLength={120}
-                          autoComplete="off"
                           value={title ?? nameOf(items)}
-                          onChange={(e) => setTitle(e.target.value)}
+                          change={setTitle}
                         />
                       </label>
                     </div>

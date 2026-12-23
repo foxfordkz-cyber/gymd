@@ -4,7 +4,7 @@ A training and food diary for the phone, for a small group of people who invite 
 
 [Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
-The interface is in Russian. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
+The interface is in Russian or in Kazakh (**Қазақша** on the first page), never mixed on one screen. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
 <p>
   <img src="docs/screens/day.png" width="200" alt="The day of a person who lifts: a barbell with a plate for every training of the week and the exercises of the plan" />
@@ -44,7 +44,8 @@ The interface is in Russian. **Попробовать демо без входа
 - One week that repeats, on any weekdays. The day opens with its exercises, sets and repetitions in place. A missed training is offered on the next free day.
 - **Вставить план от ИИ** copies a request with your days, aim and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names, warm-up and cardio with their minutes. The reading happens on the device and needs no key.
 - Sets are logged one by one with the previous result beside them. The target repeats the last completed set, adds one repetition after two identical sessions and never raises the weight by itself.
-- **Как делать** shows a moving figure, the tempo, three cues and the working muscles for 44 exercises.
+- **Как делать** shows a moving figure, the tempo, three cues and the working muscles for 69 exercises. 29 of them need no weight, among them a crow pose, a handstand, a Cossack squat and slow work for the wrists and the neck.
+- Planks, hangs and whatever a plan counts in seconds are done for a time: **Засечь** counts the set down and keeps the seconds that were held. Warm-up and cardio have their own timer in minutes.
 - Records, an estimated one-rep maximum (Epley formula) and weeks in a row for one exercise or all of them.
 
 **Food**
@@ -64,6 +65,7 @@ The interface is in Russian. **Попробовать демо без входа
 
 - Water, [steps from a phone](docs/steps.md), sleep, weight and six measurements, set with a slider or typed exactly.
 - Every week becomes a story: pages with the muscles, records, plates, weight, nights, steps and money of these seven days, and a picture to share that leaves out food, weight and money.
+- **Что дальше** reads the last week against the goal and gives one sentence, three numbers and one next step with a button. A road to 1 June shows the plan, the real weight and an honest range. [The rules and their sources](docs/coach.md) are written down.
 - Things to do that repeat on chosen weekdays, and a pasted list that becomes a checklist after a preview.
 - **Вместе** shows the week of two people on one road, if both have opened their trainings to each other.
 - An optional assistant answers questions about the diary. All own records can be downloaded as one JSON file.
@@ -126,4 +128,4 @@ See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers
 
 ## License
 
-Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt) and [Sofia Sans](public/SofiaSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.
+Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt), [Sofia Sans](public/SofiaSans-OFL.txt) and [Fira Sans Extra Condensed](public/FiraSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.

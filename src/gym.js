@@ -1,5 +1,5 @@
-import { findExercise, groupOf, groups } from './catalog.js'
-import { days, monday, shift } from './day.js'
+import { findExercise, groupOf, groups, inSeconds, isTimed, muscleNames, tires } from './catalog.js'
+import { days, lasting, monday, shift } from './day.js'
 import {
   completedSets,
   lastWorkout,
@@ -79,7 +79,7 @@ export const recovery = remembered((items, date) => {
     const ago = between(row.date, date)
     const base = ago <= 1 ? 2 : ago <= 3 ? 1 : 0
     for (const [muscles, main] of [
-      [found.main, true],
+      [found.main, tires(found)],
       [found.help, false],
     ])
       for (const muscle of muscles) {
@@ -118,11 +118,12 @@ export const nextWorkout = remembered((items, date) => {
   return latest
 })
 
-// Muscle groups of the given exercises, in the order they were trained.
+// Muscle groups of the given exercises, in the order they were trained. Cardio and light exercises
+// belong to none.
 export function trainedGroups(rows) {
   const ids = []
-  for (const row of rows)
-    for (const muscle of findExercise(row.name)?.main ?? []) {
+  for (const item of rows.map((row) => findExercise(row.name)))
+    for (const muscle of item && tires(item) ? item.main : []) {
       const id = groupOf(muscle)
       if (id && !ids.includes(id)) ids.push(id)
     }
@@ -134,6 +135,24 @@ export function joinNames(names) {
   return list.length < 2 ? (list[0] ?? '') : list.slice(0, -1).join(', ') + ' и ' + list.at(-1)
 }
 
+// "Грудь и спина". A training without anything else is called "Кардио" or after its small muscles:
+// "Шея и предплечья".
+export function groupNames(rows, most) {
+  const names = trainedGroups(rows).map((id) => groups[id][0])
+  if (names.length) return joinNames(names.slice(0, most))
+  const items = rows.map((row) => findExercise(row.name)).filter(Boolean)
+  if (items.some((item) => item.cardio)) return 'Кардио'
+  const small = joinNames(
+    [...new Set(items.flatMap((item) => item.main))].slice(0, most).map((m) => muscleNames[m]),
+  )
+  return small && small[0].toUpperCase() + small.slice(1)
+}
+
+// One set in words: "60 кг × 8", "8 повт.", "40 сек", "24 кг × 40 сек".
+export const inWords = ({ kg, reps }, seconds) =>
+  (kg > 0 ? String(kg).replace('.', ',') + ' кг × ' : '') +
+  (seconds ? lasting(reps) : kg > 0 ? reps : reps + ' повт.')
+
 export const plural = (n, one, few, many) => {
   const tens = n % 100
   const last = n % 10
@@ -143,12 +162,16 @@ export const plural = (n, one, few, many) => {
 
 // Tells whether set `index` beats everything before it. The very first training of an exercise
 // has nothing to beat. Returns the previous best set or null.
-export function newRecord(items, date, name, sets, index) {
+export function newRecord(items, date, name, sets, index, inReps = !isTimed(name)) {
   const before = items.filter((row) => row.date < date)
-  const old = strengthProgress(before, name)
+  const old = strengthProgress(before, name, inReps)
   if (!old.sessions.length) return null
   const session = (setsData) =>
-    strengthProgress([...before, { type: 'workouts', date, name, setsData }], name).sessions.at(-1)
+    strengthProgress(
+      [...before, { type: 'workouts', date, name, setsData, sec: !inReps }],
+      name,
+      inReps,
+    ).sessions.at(-1)
   const others = session(sets.filter((_, i) => i !== index))
   const now = session(sets)
   if (now?.date !== date || !now.record) return null
@@ -161,10 +184,18 @@ export function newRecord(items, date, name, sets, index) {
 export const records = remembered((items) => {
   return strengthNames(items)
     .map((name) => {
-      const { loaded, sessions } = strengthProgress(items, name)
+      const { loaded, sessions, seconds } = strengthProgress(items, name)
       if (!sessions.length) return null
       const best = sessions.reduce((a, b) => (b.value > a.value + 1e-6 ? b : a))
-      return { name, loaded, best: best.best, value: best.value, date: best.date, beaten: best.record }
+      return {
+        name,
+        loaded,
+        seconds,
+        best: best.best,
+        value: best.value,
+        date: best.date,
+        beaten: best.record,
+      }
     })
     .filter(Boolean)
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -179,13 +210,15 @@ export const daySummary = remembered((items, date) => {
   for (const row of rows) {
     const done = completedSets(row)
     sets += done.length
-    volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
-    const last = strengthProgress(
+    if (!inSeconds(row)) volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
+    const { sessions, seconds } = strengthProgress(
       items.filter((x) => x.date <= date),
       row.name,
-    ).sessions.at(-1)
+      !inSeconds(row),
+    )
+    const last = sessions.at(-1)
     if (last?.date === date && last.record && !beaten.some((x) => sameExercise(x.name, row.name)))
-      beaten.push({ name: row.name, ...last.best })
+      beaten.push({ name: row.name, ...last.best, ...(seconds && { seconds }) })
   }
   return { rows, sets, volume, records: beaten, groups: trainedGroups(rows) }
 })

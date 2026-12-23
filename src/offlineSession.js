@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { request } from './api.js'
 import { storageError } from './outbox.js'
 import { maxPacks, validPack } from './barcode.js'
+import { t } from './lang.js'
 
 // Safari 15 has Web Locks but no AbortSignal.timeout. There a request simply has no limit.
 export const limit = () => AbortSignal.timeout?.(12000)
@@ -74,7 +75,7 @@ export async function finishSignOut() {
 export async function signOut(id, count) {
   if (
     count &&
-    !window.confirm('Ждут отправки: ' + count + '. При выходе они удалятся с телефона. Выйти?')
+    !window.confirm(t('Ждут отправки: ' + count + '. При выходе они удалятся с телефона. Выйти?'))
   )
     return false
   try {

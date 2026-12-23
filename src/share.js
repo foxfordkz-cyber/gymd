@@ -1,5 +1,7 @@
 import { back, front } from './outline.js'
 import { num } from './day.js'
+import { inWords } from './gym.js'
+import { lang, t } from './lang.js'
 
 const W = 1080,
   H = 1350
@@ -76,14 +78,17 @@ function drawRoad(ctx) {
 
 // The picture contains only what the summary screen shows: no name, food or body weight.
 export async function drawDay({ title, date, facts, day, tone }) {
+  const letters = lang === 'kk' ? 'Жұқа әғңөүһі 82,5' : 'Грудь 82,5'
   await Promise.all([
-    document.fonts.load(`800 100px ${display}`, 'Грудь 82,5'),
-    document.fonts.load(`500 34px ${plain}`, 'подход 2'),
+    document.fonts.load(`800 100px ${display}`, letters),
+    document.fonts.load(`500 34px ${plain}`, letters),
   ])
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
+  // The Russian shapes of т, д and г, see plate-kk.css.
+  ctx.lang = 'ru'
   const worked = [...front, ...back].some(([muscle]) => muscle !== 'hair' && tone(muscle))
   ctx.fillStyle = worked ? '#e6e8eb' : '#cfe0f5'
   ctx.fillRect(0, 0, W, H)
@@ -91,7 +96,7 @@ export async function drawDay({ title, date, facts, day, tone }) {
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = '#5f636b'
   ctx.font = `500 36px ${plain}`
-  ctx.fillText(date, 72, 112)
+  ctx.fillText(t(date), 72, 112)
   ctx.textAlign = 'right'
   ctx.fillText('gymd', W - 72, 112)
   ctx.textAlign = 'left'
@@ -99,7 +104,7 @@ export async function drawDay({ title, date, facts, day, tone }) {
   ctx.fillStyle = '#17181b'
   ctx.font = `800 150px ${display}`
   let y = 252
-  for (const line of lines(ctx, title, W - 144).slice(0, 2)) {
+  for (const line of lines(ctx, t(title), W - 144).slice(0, 2)) {
     ctx.fillText(line, 68, y)
     y += 132
   }
@@ -109,10 +114,10 @@ export async function drawDay({ title, date, facts, day, tone }) {
   for (const [value, name] of facts.slice(0, 4)) {
     ctx.fillStyle = '#17181b'
     ctx.font = `800 124px ${display}`
-    ctx.fillText(String(value), 70, y + 84)
+    ctx.fillText(t(String(value)), 70, y + 84)
     ctx.fillStyle = '#5f636b'
     ctx.font = `500 34px ${plain}`
-    ctx.fillText(name, 72, y + 130)
+    ctx.fillText(t(name), 72, y + 130)
     y += 186
   }
   const height = day.records.length ? 700 : 860
@@ -132,16 +137,12 @@ export async function drawDay({ title, date, facts, day, tone }) {
     ctx.fill()
     ctx.fillStyle = '#17181b'
     ctx.font = `600 34px ${plain}`
-    let name = 'Рекорд · ' + r.name
+    let name = t('Рекорд · ' + r.name)
     while (ctx.measureText(name).width > 620) name = name.slice(0, -2) + '…'
     ctx.fillText(name, 104, at + 58)
     ctx.font = `800 64px ${display}`
     ctx.textAlign = 'right'
-    ctx.fillText(
-      r.kg > 0 ? num(r.kg) + ' × ' + r.reps : r.reps + (r.timed ? ' сек' : ' повт.'),
-      W - 104,
-      at + 67,
-    )
+    ctx.fillText(t(inWords(r, r.seconds)), W - 104, at + 67)
     ctx.textAlign = 'left'
   })
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'))

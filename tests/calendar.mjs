@@ -68,6 +68,31 @@ test('a warm-up and cardio are done but not counted as exercises', () => {
   assert.match(sentence(cardio, own, today), /тренировка была$/)
 })
 
+test('an exercise for a time is an exercise, a planned run counts once however it was written', () => {
+  const run = makePart('cardio', 'Беговая дорожка', { minutes: 20 })
+  const plank = { name: 'Планка', sets: 3, reps: 40, sec: true }
+  const own = {
+    ...goals,
+    week: week.map((d, i) => (i === 1 ? { name: 'Кор', lifts: [plank, run] } : d)),
+  }
+  const held = (name, reps) => ({
+    type: 'workouts',
+    date: on(22),
+    name,
+    sec: true,
+    setsData: [{ kg: 0, reps, done: true }],
+  })
+  const ticked = { type: 'workouts', date: on(22), name: 'Беговая дорожка', minutes: 20 }
+  const parts = month([held('Планка', 40), ticked], own)[21]
+  assert.deepEqual([parts.done, parts.lifted, parts.left], [['Планка', 'Беговая дорожка'], 1, []])
+  // With the countdown the run has a set like the plank. It closes the planned part.
+  const timed = month([held('Планка', 40), held('Беговая дорожка', 1200)], own)[21]
+  assert.deepEqual([timed.done, timed.lifted, timed.left], [['Планка', 'Беговая дорожка'], 2, []])
+  // Both records of one day are still one run.
+  const both = month([ticked, held('Беговая дорожка', 1200)], own)[21]
+  assert.deepEqual([both.done, both.left], [['Беговая дорожка'], ['Планка']])
+})
+
 test('a training on another day than planned is not a missed one', () => {
   // Tuesday the 15th was made up on Wednesday, Saturday the 19th on Sunday.
   const list = month([lift(16), lift(17), lift(20)])

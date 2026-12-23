@@ -44,7 +44,7 @@ async function swipe(page, dx, dy = 0) {
   await grid.dispatchEvent('pointerup', { ...finger, clientX: x + dx, clientY: y + dy })
 }
 
-test('four buttons lead to every page and remember the one inside', async ({ page }) => {
+test('four buttons lead to every page, training remembers the one inside', async ({ page }) => {
   await signIn(page)
   await expect(menu(page).getByRole('button')).toHaveText(['День', 'Тренировки', 'Еда', 'Прогресс'])
   await menu(page).getByRole('button', { name: 'Тренировки' }).click()
@@ -62,7 +62,8 @@ test('four buttons lead to every page and remember the one inside', async ({ pag
   await inside(page).getByRole('button', { name: 'Календарь' }).click()
   await expect(page.getByRole('grid')).toBeVisible()
 
-  // Water on the day still opens the body page, and the menu comes back to the last choice.
+  // Water on the day still opens the body page. «Прогресс» opens on its first page, where the
+  // advice of the week is, «Тренировки» on the page used last.
   await tab(page, 'День')
   await page.locator('.water-line .eaten-open').click()
   await expect(inside(page).getByRole('button', { name: 'Тело' })).toHaveAttribute(
@@ -73,7 +74,8 @@ test('four buttons lead to every page and remember the one inside', async ({ pag
   await menu(page).getByRole('button', { name: 'Тренировки' }).click()
   await expect(page.locator('.muscles')).toBeVisible()
   await menu(page).getByRole('button', { name: 'Прогресс' }).click()
-  await expect(page.getByRole('grid')).toBeVisible()
+  await expect(page.locator('.shape-weight')).toBeVisible()
+  await expect(page.getByRole('grid')).toHaveCount(0)
 })
 
 test('a wide screen has the same four sections', async ({ page }) => {

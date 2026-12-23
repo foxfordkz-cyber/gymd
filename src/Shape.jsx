@@ -324,7 +324,7 @@ function Norm({ goals, open }) {
   )
 }
 
-export default function Shape({ items, date, own, goals, types, record, drink, open }) {
+export default function Shape({ items, date, own, goals, types, record, drink, open, road }) {
   const rows = (type) => items.filter((e) => e.type === type && e.date <= date)
   const body = rows('weight')
   return (
@@ -333,6 +333,7 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
         {types.includes('weight') && (
           <>
             <Weight rows={body} date={date} own={own} goal={own ? goals.weight : null} edit={record} />
+            {road}
             <Tape rows={body} own={own} edit={record} />
           </>
         )}

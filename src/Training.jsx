@@ -5,12 +5,20 @@ import Figure from './Figure'
 import { display, label } from './Lift'
 import Thumb from './Thumb'
 import { Pending } from './OutboxView'
-import { byId, catalog, findExercise, groupOf, groups, programs } from './catalog'
-import { fmt, num } from './day'
-import { joinNames, plural, recovery, trainedGroups } from './gym'
+import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs, tires } from './catalog'
+import { fmt, lasting, num } from './day'
+import { groupNames, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
-import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
-import { amount, inSeconds } from './schedule'
+import {
+  lastWorkout,
+  nextInSeconds,
+  sameExercise,
+  strengthNames,
+  strengthSummary,
+  targets,
+} from './lifting'
+import { amount } from './schedule'
+import { t } from './lang'
 import './poses.css'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
@@ -90,7 +98,7 @@ export function Session({
           ? []
           : [
               e.sets && e.sets + ' подх.',
-              e.reps && e.reps + ' повт.',
+              e.reps && (inSeconds(e) ? lasting(e.reps) : e.reps + ' повт.'),
               e.kg != null && display(e.kg) + ' кг',
             ]
         const part = partOf(e)
@@ -113,9 +121,7 @@ export function Session({
                 <span className="set-tags">
                   {e.setsData.map((s, i) => (
                     <span className={s.done ? 'finished' : ''} key={i}>
-                      {s.done
-                        ? label(s, inSeconds(aim?.(e.name), findExercise(e.name)))
-                        : 'подход ' + (i + 1)}
+                      {s.done ? label(s, inSeconds(e)) : 'подход ' + (i + 1)}
                     </span>
                   ))}
                 </span>
@@ -141,7 +147,7 @@ export function Session({
                 <Thumb item={findExercise(name)} name={name} />
                 <span>
                   <b>{name}</b>
-                  {aim?.(name) && <small>{amount(aim(name), findExercise(name))}</small>}
+                  {aim?.(name) && <small>{amount(aim(name))}</small>}
                 </span>
               </button>
               {!replan && (
@@ -271,16 +277,15 @@ export function Again({ items, date, repeat, start }) {
           items.find((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, name))
             ?.setsData,
         ).completed
-        const { prior } = targets(items, date, name, 1)[0]
+        const seconds = nextInSeconds(items, date, name)
+        const { prior } = targets(items, date, name, 1, !seconds)[0]
         return (
           <button key={name} className="line" onClick={() => start(name)}>
             <Thumb item={findExercise(name)} name={name} />
             <span>
               <b>{name}</b>
               <small>
-                {done
-                  ? `Сегодня · ${done} подх.`
-                  : prior && 'Первый подход ' + label(prior, inSeconds(null, findExercise(name)))}
+                {done ? `Сегодня · ${done} подх.` : prior && 'Первый подход ' + label(prior, seconds)}
               </small>
             </span>
             {done ? <Check className="all-done" /> : <ChevronRight />}
@@ -331,36 +336,50 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
     ...catalog.map((x) => x.name).filter((n) => !known.some((k) => sameExercise(k, n))),
   ].filter((n) => text || !skip.some((x) => sameExercise(x, n)))
   // "жим" finds the presses first and the push-ups after them.
-  const place = (n) => (' ' + plain(n)).indexOf(' ' + plain(text)) < 0
+  const place = (n) => ![n, t(n)].some((name) => (' ' + plain(name)).includes(' ' + plain(text)))
   const shown = text
-    ? names.filter((n) => plain(n).includes(plain(text))).sort((a, b) => place(a) - place(b))
-    : names.filter((n) => !group || findExercise(n)?.main.some((m) => groupOf(m) === group))
+    ? names
+        .filter((n) => [n, t(n)].some((name) => plain(name).includes(plain(text))))
+        .sort((a, b) => place(a) - place(b))
+    : names.filter((n) => {
+        const item = findExercise(n)
+        return !group || (!item?.light && item?.main.some((m) => groupOf(m) === group))
+      })
   // Without a search every group has its own row, an exercise stands in the row of its first muscle.
+  // Light exercises have a row of their own: a wrist curl is no exercise for the biceps.
   const own = shown.filter((n) => known.includes(n))
   const rest = shown.filter((n) => !known.includes(n))
   const rows = [
     ['Из дневника', own],
     ...Object.entries(groups).map(([id, [title]]) => [
       title,
-      rest.filter((n) => groupOf(findExercise(n)?.main[0]) === id),
+      rest.filter((n) => {
+        const item = findExercise(n)
+        return item && tires(item) && groupOf(item.main[0]) === id
+      }),
     ]),
+    ['Кисти, шея и баланс', rest.filter((n) => findExercise(n)?.light)],
+    ['Кардио', rest.filter((n) => findExercise(n)?.cardio)],
   ].filter(([, list]) => list.length)
   const tile = (name) => {
     const item = findExercise(name)
-    const prior = targets(items, date, name, 1)[0].prior
+    const seconds = nextInSeconds(items, date, name)
+    const prior = targets(items, date, name, 1, !seconds)[0].prior
     return (
       <div key={name} className="pose">
         <button className="pose-go" onClick={() => start(name)}>
           <span className="pose-stage">
-            {item ? <Figure item={item} still /> : <i aria-hidden="true">{/\p{L}/u.exec(name)?.[0]}</i>}
+            {item ? (
+              <Figure item={item} still />
+            ) : (
+              <i aria-hidden="true">{/\p{L}/u.exec(t(name))?.[0]}</i>
+            )}
           </span>
           <b>{name}</b>
           <small>
             {prior
-              ? fmt(prior.date, { day: 'numeric', month: 'short' }) +
-                ' · ' +
-                label(prior, inSeconds(null, item))
-              : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
+              ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior, seconds)
+              : item && groupNames([{ name }])}
           </small>
         </button>
         {item && teach && (

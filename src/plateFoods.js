@@ -2,6 +2,7 @@
 import { dishNames, foodNames, foodsNamed, onPlate, partsOf } from './micro.js'
 import { picturesOf } from './foodPictures.js'
 import { plural } from './gym.js'
+import { t } from './lang.js'
 
 export const MOST = 12
 const round = (n) => Math.round(n * 10) / 10
@@ -175,8 +176,9 @@ export function findFoods(query, many = 24) {
       .replaceAll('ё', 'е')
       .indexOf(' ' + q)
   const byName = [...dishNames, ...foodNames]
-    .filter(({ id, name }) => id !== 0 && at(name) >= 0)
-    .sort((a, b) => at(a.name) - at(b.name))
+    .map(({ id, name }) => ({ id, place: Math.max(at(name), at(t(name))) }))
+    .filter(({ id, place }) => id !== 0 && place >= 0)
+    .sort((a, b) => a.place - b.place)
   const ids = [
     ...byName.map(({ id }) => id),
     ...foodsNamed(q),
