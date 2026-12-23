@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { december, full, signIn } from './diary.mjs'
+import { goals, december, full, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 
 // The answers come from diary.mjs. A service worker would ask the real server past them.
@@ -361,4 +361,18 @@ test('without opened trainings there is no shared road', async ({ page }) => {
   await signIn(page, { shared: ['meals'] })
   await expect(page.locator('.steps-line')).toBeVisible()
   await expect(page.locator('.together')).toHaveCount(0)
+})
+
+test('a plan without weights has a pull-up bar with a band for every training', async ({ page }) => {
+  const day = (...names) => ({
+    name: 'Турник',
+    lifts: names.map((name) => ({ name, sets: 3, reps: 8 })),
+  })
+  const week = [null, null, day('Подтягивания', 'Отжимания'), null, day('Планка'), null, null]
+  await signIn(page, { own: { ...goals, week } })
+  const ground = page.locator('.ground')
+  await expect(ground.locator('.band')).toHaveCount(1)
+  await expect(ground.locator('.ghost')).toHaveCount(2)
+  await expect(ground.locator('.figure').first()).toBeVisible()
+  await expect(page.locator('.hero .plate')).toHaveCount(0)
 })

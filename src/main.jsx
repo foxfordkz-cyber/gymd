@@ -33,6 +33,8 @@ import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
+import Ground from './Ground'
+import { shown, withWeights } from './gear.js'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
 import ExportData from './Export'
@@ -882,8 +884,15 @@ function Dashboard({ session, exit }) {
                     {under && <p>{under}</p>}
                     {restful ? (
                       <RestDay />
-                    ) : (
+                    ) : withWeights(own ? goals : null, history, date) ? (
                       <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    ) : (
+                      <Ground
+                        key={monday(date) + owner}
+                        done={doneWeek}
+                        goal={goal}
+                        item={shown([...steps, ...moves.map((e) => e.name)])}
+                      />
                     )}
                     <p className="week-count">
                       <b>
