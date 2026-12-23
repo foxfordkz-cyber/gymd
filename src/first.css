@@ -1,0 +1,163 @@
+.first-steps {
+  margin-top: 12px;
+  padding: 0 0 8px;
+  overflow: hidden;
+}
+.first-road {
+  position: relative;
+  min-height: 200px;
+  padding: 20px;
+  background: #cfe0f5;
+}
+.first-road > :not(.road) {
+  position: relative;
+}
+.first-road :is(h1, h2) {
+  max-width: 7em;
+  font: 800 44px/0.95 var(--plate);
+}
+.first-road p {
+  margin: 6px 0 0;
+  color: var(--ink);
+}
+.first-road .icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  height: 44px;
+  background: none;
+}
+.first-steps ol {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+.first-steps li button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 16px;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.first-steps li button:disabled {
+  opacity: 1;
+}
+.first-steps li button > span:not(.first-pic) {
+  flex: 1;
+  min-width: 0;
+}
+.first-steps b {
+  font-weight: 600;
+}
+.first-steps small {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.first-steps li .lucide {
+  flex: none;
+  color: var(--mute);
+}
+.first-pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+.first-pic > :is(svg, .thumb) {
+  position: static;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+}
+.first-pic .norm-plate circle:first-child {
+  display: none;
+}
+.first-steps .got .first-pic {
+  width: 36px;
+  height: 36px;
+  margin: 0 8px;
+}
+.first-steps .got .first-pic > :is(svg, .thumb) {
+  width: 36px;
+  height: 36px;
+}
+.first-steps .got button {
+  min-height: 48px;
+  color: var(--mute);
+}
+.first-steps .got .lucide {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--red);
+}
+.first-steps .first-next {
+  margin: 0 8px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.first-steps .first-next button {
+  min-height: 76px;
+  padding: 8px;
+}
+.first-steps .first-next b {
+  font: 800 24px/1.1 var(--plate);
+}
+
+.aim-choice {
+  display: grid;
+  gap: 12px;
+}
+.aim-choice h2 {
+  margin: 8px 0 0;
+  font: 800 40px/1 var(--plate);
+}
+.aim-choice button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 148px;
+  padding: 16px 8px 16px 20px;
+  border-radius: 20px;
+  overflow: hidden;
+  text-align: left;
+}
+.aim-gain {
+  background: #f5bd48;
+}
+.aim-lose {
+  background: #cfe0f5;
+}
+.aim-keep {
+  background: #fbdcc0;
+}
+.aim-choice span {
+  flex: 1;
+  min-width: 0;
+}
+.aim-choice b {
+  display: block;
+  font: 800 32px/1 var(--plate);
+}
+.aim-choice small {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.aim-choice .day-plate {
+  flex: none;
+  width: 124px;
+  margin: 0;
+}

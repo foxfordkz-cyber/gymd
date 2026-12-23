@@ -4,6 +4,8 @@ import { Dial, NormPlate } from './Scenes'
 import KiloDial from './KiloDial'
 import { DayPlate } from './Plate'
 import { ErrorMsg } from './Tools'
+import { AimChoice } from './FirstSteps'
+import { knowsAim } from './newDiary'
 import { fmt, num, shift } from './day'
 import { assessment, foodDay, onPlan } from './weight'
 import { doctor, lossNote, normFacts, readyAnswer, strengthNote } from './normFacts'
@@ -277,12 +279,13 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
       </p>
     )
   const kg = last?.kg
+  if (!knowsAim(goals)) return <AimChoice choose={edit} />
   return (
     <>
       <section className="card eaten weight-goal">
         <div className="card-head">
           <h2>Цель по весу</h2>
-          <button className="text-btn" onClick={edit}>
+          <button className="text-btn" onClick={() => edit()}>
             <Pencil />
             {goals.weight ? 'Изменить цель' : 'Задать цель'}
           </button>
