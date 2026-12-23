@@ -1,4 +1,7 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
+import { isTimed } from '../src/catalog.js'
+import { LONGEST } from '../src/day.js'
+
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight']
 export const DAY = 86400000
 
@@ -92,7 +95,8 @@ function week(rows) {
       lifts: lifts.map((lift) => ({
         name: text(lift?.name, 120),
         sets: number(lift.sets, 20, { positive: true, integer: true }),
-        reps: number(lift.reps, 1000, { positive: true, integer: true }),
+        // Twenty minutes on a treadmill are 1200 seconds.
+        reps: number(lift.reps, isTimed(lift.name) ? LONGEST : 1000, { positive: true, integer: true }),
       })),
     }
   })

@@ -1,10 +1,8 @@
 import React, { useState } from 'react'
 import Chart, { short } from './Chart'
-import { days, fields, fmt, monday, num, shift, total } from './day'
-import { plural, records, streak, trainingDays } from './gym'
+import { clock, days, fields, fmt, lasting, monday, num, shift, total } from './day'
+import { inWords, plural, records, streak, trainingDays } from './gym'
 import { strengthNames, strengthProgress } from './lifting'
-
-const setLabel = ({ kg, reps }) => (kg ? num(kg) + ' кг × ' + reps : reps + ' повт.')
 
 function Daily({ items, date, types }) {
   const metrics = Object.entries(fields).filter(([k]) =>
@@ -66,10 +64,11 @@ function Strength({ items, name, choose }) {
   const [point, select] = useState(null),
     [all, show] = useState(false)
   const names = strengthNames(items)
-  const { loaded, sessions, unloaded } = strengthProgress(items, name)
+  const { loaded, sessions, unloaded, seconds, older } = strengthProgress(items, name)
   const index = point ?? sessions.length - 1
   const current = sessions[index]
-  const unit = loaded ? 'кг' : 'повт.'
+  const held = seconds && !loaded
+  const words = held ? lasting : (n) => num(n) + (loaded ? ' кг' : ' повт.')
   return (
     <section className="card strength">
       <label>
@@ -88,18 +87,24 @@ function Strength({ items, name, choose }) {
       </label>
       <div className="strength-now" aria-live="polite">
         <div>
-          <small>{loaded ? 'Расчётный максимум' : 'Лучший подход'}</small>
-          <strong>
-            {num(current.value)} {unit}
-          </strong>
+          <small>
+            {!loaded ? 'Лучший подход' : seconds ? 'Самый большой вес' : 'Расчётный максимум'}
+          </small>
+          <strong>{words(current.value)}</strong>
         </div>
         <div>
           <small>{fmt(current.date)}</small>
-          <b>{setLabel(current.best)}</b>
+          <b>{inWords(current.best, seconds)}</b>
         </div>
       </div>
       {sessions.length > 1 ? (
-        <Chart points={sessions} selected={index} select={select} unit={unit} />
+        <Chart
+          points={sessions}
+          selected={index}
+          select={select}
+          show={words}
+          tick={held && Math.max(...sessions.map((s) => s.value)) >= 120 ? clock : undefined}
+        />
       ) : (
         <p>Пока одна тренировка. График появится после второй.</p>
       )}
@@ -109,7 +114,7 @@ function Strength({ items, name, choose }) {
             <li key={s.date} className={i === index ? 'current' : ''}>
               <span>{short(s.date)}</span>
               <b>
-                <span>{setLabel(s.best)}</span>
+                <span>{inWords(s.best, seconds)}</span>
                 {s.record && <em>рекорд</em>}
               </b>
               <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
@@ -126,8 +131,11 @@ function Strength({ items, name, choose }) {
       <p className="small">
         Показан последний год, рекорды считаются за него же.
         {loaded &&
+          !seconds &&
           ' Максимум на один повтор посчитан по лучшему подходу дня, повторы сверх 12 его не увеличивают. Это оценка, а не цель на следующую тренировку.'}
         {unloaded > 0 && ' Дней только со своим весом, без графика: ' + unloaded + '.'}
+        {older > 0 &&
+          ` Раньше здесь записывались повторы. Эти дни остались в дневнике, но в график не вошли: ${older}.`}
       </p>
     </section>
   )
@@ -201,7 +209,9 @@ function Records({ items, open }) {
                 <small>{fmt(r.date)}</small>
               </span>
               <strong>
-                {r.best.kg ? num(r.best.kg) + ' × ' + r.best.reps : r.best.reps + ' повт.'}
+                {r.best.kg && !r.seconds
+                  ? num(r.best.kg) + ' × ' + r.best.reps
+                  : inWords(r.best, r.seconds)}
               </strong>
             </button>
           </li>

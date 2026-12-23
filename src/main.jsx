@@ -53,18 +53,8 @@ import { AddMenu, Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { request } from './api'
-import { groups } from './catalog'
 import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
-import {
-  joinNames,
-  mostRested,
-  nextWorkout,
-  plural,
-  streak,
-  trainedGroups,
-  trainingDays,
-  weekTraining,
-} from './gym'
+import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
 
@@ -156,11 +146,10 @@ function Measures({ list, visible, own, goals, edit }) {
 
 // The line at the top of the day: what was trained, what is planned or what has rested longest.
 function headline({ workouts, queue, name, schedule, history, date, own }) {
-  const say = (rows) => joinNames(trainedGroups(rows).map((id) => groups[id][0]))
-  if (workouts.length) return [say(workouts) || workouts[0].name]
+  if (workouts.length) return [groupNames(workouts) || workouts[0].name]
   if (queue.length)
     return [
-      name || say(queue.map((name) => ({ name }))) || queue[0],
+      name || groupNames(queue.map((name) => ({ name }))) || queue[0],
       (name ? 'По плану ' : 'Тренировка ') + (date === iso() ? 'на сегодня' : onDay(date, iso())),
     ]
   if (own && date < iso() && schedule?.day)

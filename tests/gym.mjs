@@ -100,7 +100,7 @@ test('typed names lead to the right exercise', () => {
     'Махи гантелями в стороны': 'lateral',
   }
   for (const [name, id] of Object.entries(cases)) assert.equal(findExercise(name)?.id, id, name)
-  for (const name of ['Велотренажёр', 'Плавание', '', null]) assert.equal(findExercise(name), null)
+  for (const name of ['Велосипед', 'Плавание', '', null]) assert.equal(findExercise(name), null)
 })
 
 // How people and their assistants really write it. A new narrow pattern must not take a name of an old one.
@@ -289,11 +289,72 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Бег в упоре лёжа',
       'Mountain climbers',
     ],
-    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Sit-ups'],
-    plank: [
+    crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Bicycle crunches', 'Sit-ups'],
+    sideplank: [
       'Боковая планка',
-      'Планка с поворотом корпуса',
+      'Боковая планка с подъёмом ноги',
+      'Планка на боку',
+      'Планка боком',
       'Side plank',
+      'Side plank left',
+    ],
+    wallsit: [
+      'Стульчик у стены',
+      'Упражнение «стульчик»',
+      'Приседания у стены, статика',
+      'Wall sit',
+      'Wall sits',
+    ],
+    hang: [
+      'Вис на турнике',
+      'Вис на перекладине',
+      'Мёртвый вис',
+      'Активный вис',
+      'Dead hang',
+      'Bar hang',
+    ],
+    farmer: [
+      'Прогулка фермера',
+      'Фермерская прогулка с гирями',
+      'Проходка фермера',
+      'Farmer’s walk',
+      "Farmer's carry",
+      'Farmer walks',
+    ],
+    rope: ['Скакалка', 'Прыжки на скакалке', 'Прыжки со скакалкой', 'Jump rope', 'Rope skipping'],
+    treadmill: [
+      'Беговая дорожка',
+      'Бег на дорожке',
+      'Ходьба в горку на беговой дорожке',
+      'Treadmill',
+      'Incline treadmill walk',
+    ],
+    bike: [
+      'Велотренажёр',
+      'Вело тренажер',
+      'Сайкл',
+      'Stationary bike',
+      'Exercise bike',
+      'Assault bike',
+      'Bike',
+      'Indoor cycling',
+    ],
+    rower: ['Гребной тренажёр', 'Гребля', 'Гребля на тренажёре', 'Rowing machine', 'Rower'],
+    elliptical: [
+      'Эллиптический тренажёр',
+      'Эллипс',
+      'Эллипсоид',
+      'Орбитрек',
+      'Elliptical',
+      'Elliptical trainer',
+      'Cross trainer',
+    ],
+    plank: [
+      'Планка',
+      'Планка на локтях',
+      'Планка с поворотом корпуса',
+      'Plank',
+      'Forearm plank',
       'Планка с отведением ноги',
       'Отведение ноги в сторону в планке',
     ],
@@ -315,6 +376,12 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Stair climber',
     'Мёртвый жук',
     'Dead bug',
+    'Велосипед',
+    'Двойные прыжки на скакалке',
+    'Гребная тяга',
+    'Battle rope',
+    'Hang clean',
+    'Растяжка на дорожке',
   ]
   for (const name of unknown) assert.equal(findExercise(name), null, name)
 })

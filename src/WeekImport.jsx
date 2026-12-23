@@ -12,8 +12,8 @@ import {
 import Figure from './Figure'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
-import { findExercise } from './catalog'
-import { num } from './day'
+import { findExercise, isTimed } from './catalog'
+import { lasting, num } from './day'
 import { plural } from './gym'
 import { dayList, plannedDays } from './schedule'
 import { askWeek, readWeek, spread, weekFrom } from './weekText'
@@ -89,10 +89,17 @@ function Preview({ goals, found, today, save, back, again }) {
               return (
                 <li key={lift.name}>
                   <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
-                  <span>{lift.name}</span>
+                  <span>
+                    {lift.name}
+                    {lift.said && (
+                      <small>
+                        В плане {lift.said}, а здесь {isTimed(lift.name) ? 'время' : 'повторы'}. Поставил{' '}
+                        {isTimed(lift.name) ? lasting(lift.reps) : lift.reps}
+                      </small>
+                    )}
+                  </span>
                   <b>
-                    {lift.sets} × {lift.reps}
-                    {item?.id === 'plank' && ' сек'}
+                    {lift.sets} × {isTimed(lift.name) ? lasting(lift.reps) : lift.reps}
                   </b>
                   <button
                     type="button"

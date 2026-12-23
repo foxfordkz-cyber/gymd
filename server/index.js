@@ -13,6 +13,7 @@ import {
   entryData,
   readBody,
 } from './shared.js'
+import { wasInReps } from '../src/catalog.js'
 import { exportData } from './export.js'
 
 const encoder = new TextEncoder()
@@ -30,7 +31,13 @@ const profile = (row) => ({
   name: row.name,
   admin: Boolean(row.admin),
 })
-const entry = (row) => ({ id: row.id, type: row.type, date: row.date, ...JSON.parse(row.data) })
+// `inReps` is not stored. It tells the screens that an old record of an exercise that is counted in
+// seconds now still holds repetitions.
+function entry(row) {
+  const data = JSON.parse(row.data)
+  const old = row.type === 'workouts' && data.setsData && wasInReps(data.name, row.created)
+  return { id: row.id, type: row.type, date: row.date, ...data, ...(old && { inReps: true }) }
+}
 
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
@@ -362,7 +369,7 @@ async function history(db, user, path, query) {
     db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
     db
       .prepare(
-        `SELECT id,date,type,data FROM entries
+        `SELECT id,date,type,data,created FROM entries
       WHERE owner=? AND date BETWEEN ? AND ?
         AND (owner=? OR (type<>'tasks' AND type IN (
           SELECT j.value FROM shares s, json_each(s.types) j WHERE s.owner=? AND s.viewer=?
@@ -415,7 +422,7 @@ async function createOnce(db, owner, clientId, type, date, data) {
       .bind(date, type, data, Date.now(), owner, key, id),
     db
       .prepare(
-        `SELECT e.id,e.type,e.date,e.data FROM plans p
+        `SELECT e.id,e.type,e.date,e.data,e.created FROM plans p
          JOIN entries e ON e.owner=p.owner AND e.id=p.attempt
          WHERE p.owner=? AND p.request_id=? AND p.hash=?
            AND e.type=? AND e.date=? AND e.data=?`,
@@ -485,7 +492,7 @@ async function saveEntry(db, user, request, id) {
         `UPDATE OR IGNORE entries SET date=?,data=?
       WHERE id=? AND owner=? AND type=? ${
         compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
-      } RETURNING id,type,date,data`,
+      } RETURNING id,type,date,data,created`,
       )
       .bind(date, data, id, user.id, type, ...original)
       .first()
@@ -506,7 +513,7 @@ async function saveEntry(db, user, request, id) {
         `INSERT INTO entries (id,owner,date,type,data,created)
       VALUES (?,?,?,?,?,?)
       ON CONFLICT(owner,date,type) WHERE type IN ('sleep','weight')
-      DO UPDATE SET data=json_patch(data,excluded.data) RETURNING id,type,date,data`,
+      DO UPDATE SET data=json_patch(data,excluded.data) RETURNING id,type,date,data,created`,
       )
       .bind(crypto.randomUUID(), user.id, date, type, data, Date.now())
       .first()

@@ -1132,6 +1132,56 @@
   font-weight: 600;
 }
 
+/* A set for time. Red is work, the way blue is rest. */
+.time-key {
+  margin-bottom: 16px;
+}
+.lift .time-key + .sets {
+  margin-top: 0;
+}
+.timed .lift-grid {
+  grid-template-columns: 20px minmax(0, 1fr) 60px 76px 44px;
+}
+.hold-screen {
+  background: #8c1620;
+}
+.hold-screen .level {
+  background: var(--red);
+}
+.hold-aim {
+  align-self: center;
+  min-height: 44px;
+  padding-top: 10px;
+  font-weight: 500;
+}
+.hold-screen .rest-clock .long {
+  font-size: min(176px, 42vw, 36dvh);
+}
+.hold-keys {
+  display: grid;
+  gap: 8px;
+}
+.hold-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 18px;
+  font-weight: 600;
+}
+.hold-key.rest-next {
+  background: var(--card);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-screen .level,
+  .rest-bar .level {
+    transition: none;
+  }
+}
+
 @media (max-width: 359px) {
   .dial {
     grid-template-columns: 56px minmax(0, 1fr) 56px;
@@ -1150,6 +1200,9 @@
   .lift-grid {
     grid-template-columns: 14px minmax(0, 1fr) 60px 48px 44px;
     gap: 6px;
+  }
+  .timed .lift-grid {
+    grid-template-columns: 14px minmax(0, 1fr) 48px 60px 44px;
   }
   .sets {
     padding-inline: 8px;

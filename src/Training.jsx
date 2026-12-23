@@ -3,9 +3,9 @@ import { Activity, ArrowRight, Check, ChevronRight, Dumbbell, Flag, Plus, X } fr
 import Body from './Body'
 import Figure from './Figure'
 import { display, label } from './Lift'
-import { byId, catalog, findExercise, groupOf, groups, programs } from './catalog'
-import { fmt, num } from './day'
-import { joinNames, plural, recovery, trainedGroups } from './gym'
+import { byId, catalog, findExercise, groupOf, groups, inSeconds, isTimed, programs } from './catalog'
+import { fmt, lasting, num } from './day'
+import { groupNames, plural, recovery } from './gym'
 import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
@@ -84,7 +84,7 @@ export function Session({
           ? []
           : [
               e.sets && e.sets + ' подх.',
-              e.reps && e.reps + ' повт.',
+              e.reps && (inSeconds(e) ? lasting(e.reps) : e.reps + ' повт.'),
               e.kg != null && display(e.kg) + ' кг',
             ]
         const all = e.setsData && summary.completed === e.setsData.length
@@ -101,7 +101,7 @@ export function Session({
                 <span className="set-tags">
                   {e.setsData.map((s, i) => (
                     <span className={s.done ? 'finished' : ''} key={i}>
-                      {s.done ? label(s) : 'подход ' + (i + 1)}
+                      {s.done ? label(s, inSeconds(e)) : 'подход ' + (i + 1)}
                     </span>
                   ))}
                 </span>
@@ -121,7 +121,7 @@ export function Session({
                 {aim?.(name) && (
                   <small>
                     {aim(name).sets} {plural(aim(name).sets, 'подход', 'подхода', 'подходов')} по{' '}
-                    {aim(name).reps}
+                    {isTimed(name) ? lasting(aim(name).reps) : aim(name).reps}
                   </small>
                 )}
               </span>
@@ -259,7 +259,9 @@ export function Again({ items, date, repeat, start }) {
             <span>
               <b>{name}</b>
               <small>
-                {done ? `Сегодня · ${done} подх.` : prior && 'Первый подход ' + label(prior)}
+                {done
+                  ? `Сегодня · ${done} подх.`
+                  : prior && 'Первый подход ' + label(prior, isTimed(name))}
               </small>
             </span>
             {done ? <Check className="all-done" /> : <ChevronRight />}
@@ -375,8 +377,10 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
                   <b>{name}</b>
                   <small>
                     {prior
-                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior)
-                      : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
+                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) +
+                        ' · ' +
+                        label(prior, isTimed(name))
+                      : item && groupNames([{ name }])}
                   </small>
                 </span>
                 <ChevronRight />

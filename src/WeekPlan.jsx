@@ -17,9 +17,9 @@ import Body from './Body'
 import Figure from './Figure'
 import { ErrorMsg } from './Tools'
 import { Library } from './Training'
-import { findExercise, groups } from './catalog'
-import { days, fmt, local, monday, shift } from './day'
-import { joinNames, plural, trainedGroups, trainingDays } from './gym'
+import { findExercise, isTimed } from './catalog'
+import { LONGEST, clock, days, fmt, local, monday, shift, stretch } from './day'
+import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import {
   assign,
@@ -172,12 +172,7 @@ function DayRow({ index, day, date, today, trained, since, open }) {
         {day && (
           <small>
             {day.lifts.length
-              ? [
-                  joinNames(trainedGroups(day.lifts).map((id) => groups[id][0])),
-                  countLifts(day.lifts.length),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
+              ? [groupNames(day.lifts), countLifts(day.lifts.length)].filter(Boolean).join(' · ')
               : 'Без упражнений'}
           </small>
         )}
@@ -314,26 +309,27 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
   )
 }
 
-function Stepper({ value, change, max, label, unit }) {
+const byOne = (value, way) => value + way
+function Stepper({ value, change, max, label, unit, step = byOne, show = String }) {
   return (
     <span className="stepper">
       <button
         type="button"
         aria-label={'Меньше · ' + label}
         disabled={value <= 1}
-        onClick={() => change(value - 1)}
+        onClick={() => change(step(value, -1))}
       >
         <Minus />
       </button>
       <span>
-        <b>{value}</b>
+        <b>{show(value)}</b>
         <small>{unit}</small>
       </span>
       <button
         type="button"
         aria-label={'Больше · ' + label}
         disabled={value >= max}
-        onClick={() => change(value + 1)}
+        onClick={() => change(step(value, 1))}
       >
         <Plus />
       </button>
@@ -360,11 +356,11 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
   }
   const patch = (i, values) => update(lifts.map((l, j) => (i === j ? { ...l, ...values } : l)))
   const add = (title) => {
-    if (!lifts.some((l) => sameExercise(l.name, title)))
-      update([...lifts, { name: title, sets: 3, reps: findExercise(title)?.id === 'plank' ? 40 : 10 }])
+    const [sets, reps] = findExercise(title)?.aim ?? [3, 10]
+    if (!lifts.some((l) => sameExercise(l.name, title))) update([...lifts, { name: title, sets, reps }])
     pick(false)
   }
-  const muscles = joinNames(trainedGroups(lifts).map((id) => groups[id][0]))
+  const muscles = groupNames(lifts)
   async function submit(next) {
     lock(true)
     err('')
@@ -419,6 +415,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
         <ol className="card plan-lifts">
           {lifts.map((lift, i) => {
             const item = findExercise(lift.name)
+            const timed = isTimed(lift.name)
             return (
               <li key={lift.name}>
                 <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
@@ -455,11 +452,17 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
                   />
                   <Stepper
                     value={lift.reps}
-                    max={1000}
-                    label={'повторы · ' + lift.name}
+                    max={timed ? LONGEST : 1000}
+                    label={(timed ? 'время · ' : 'повторы · ') + lift.name}
                     unit={
-                      item?.id === 'plank' ? 'сек' : plural(lift.reps, 'повтор', 'повтора', 'повторов')
+                      !timed
+                        ? plural(lift.reps, 'повтор', 'повтора', 'повторов')
+                        : lift.reps < 60
+                          ? 'сек'
+                          : 'мин'
                     }
+                    step={timed ? stretch : undefined}
+                    show={timed && lift.reps >= 60 ? clock : undefined}
                     change={(reps) => patch(i, { reps })}
                   />
                 </span>

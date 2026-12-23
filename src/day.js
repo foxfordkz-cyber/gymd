@@ -41,6 +41,23 @@ export const fields = {
   sleep: 'Сон, ч',
   weight: 'Вес, кг',
 }
+// Seconds as 0:40 or 20:00.
+export const clock = (left) => Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+// Seconds in words: "40 сек", "20 мин", "1:30 мин".
+export const lasting = (n) => (n < 60 ? n + ' сек' : (n % 60 ? clock(n) : num(n / 60)) + ' мин')
+// Reads "90" and "1:30" typed into a field. Anything else is not a time.
+export function seconds(text) {
+  const [, minutes, rest] = /^(?:(\d{1,3}):(?=[0-5]?\d$))?(\d+)$/.exec(String(text).trim()) ?? []
+  return rest === undefined ? NaN : Number(minutes ?? 0) * 60 + Number(rest)
+}
+export const LONGEST = 10000
+// The next round time up (1) or down (-1). A run changes by minutes, a plank by five seconds.
+export function stretch(n, way) {
+  const from = way > 0 ? n : n - 1
+  const step = from < 120 ? 5 : from < 600 ? 15 : 60
+  const next = way > 0 ? Math.floor(n / step) * step + step : Math.ceil(n / step) * step - step
+  return Math.min(LONGEST, Math.max(Math.min(5, n), next))
+}
 // Small settings of this device. Private mode may refuse the storage, then the default is used.
 export function recall(key, otherwise) {
   try {

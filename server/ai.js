@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { catalog } from '../src/catalog.js'
+import { LONGEST, lasting } from '../src/day.js'
+import { catalog, isTimed, wasInReps } from '../src/catalog.js'
 import { dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
@@ -84,7 +85,7 @@ function jpeg(url) {
   throw new UserError(error)
 }
 
-function workoutHistory({ date, data }) {
+function workoutHistory({ date, data, created }) {
   const { name, minutes, kg, sets, reps, setsData } = JSON.parse(data)
   // Keep the full exercise name. Two variants may only differ at the end.
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
@@ -98,6 +99,7 @@ function workoutHistory({ date, data }) {
     date,
     name,
     minutes,
+    ...(isTimed(name) && !wasInReps(name, created) && { inSeconds: true }),
     sets: completed,
     incomplete: completed !== setsData.length,
     setsData: performed,
@@ -111,7 +113,7 @@ function shortGoals({ week, weekSince, habits, about, ...goals }) {
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${l.sets}×${l.reps}`).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${l.sets}×${isTimed(l.name) ? lasting(l.reps) : l.reps}`).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
@@ -123,7 +125,7 @@ async function diary(db, owner, date) {
   const details = (type) =>
     db
       .prepare(
-        `SELECT date, data FROM entries WHERE owner = ?
+        `SELECT date, data, created FROM entries WHERE owner = ?
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
@@ -193,7 +195,9 @@ function localCoach({ date, days, goals, tasks, workouts }) {
   }
   lines.push(`Дней с тренировками за две недели — ${days.filter((d) => d.workouts > 0).length}.`)
   for (const w of workouts.filter((w) => w.date === date && w.setsData).slice(0, 3)) {
-    const results = w.setsData.filter(Boolean).map((s) => `${s.kg} кг × ${s.reps}`)
+    const results = w.setsData
+      .filter(Boolean)
+      .map((s) => `${s.kg} кг × ${w.inSeconds ? lasting(s.reps) : s.reps}`)
     const detail = results.length ? ' ' + results.join(', ') + '.' : ''
     lines.push(`${w.name} — выполнено ${w.sets} из ${w.setsData.length}.${detail}`)
   }
@@ -264,6 +268,7 @@ const schema = {
   }),
 }
 
+const timed = catalog.filter((item) => item.timed).map((item) => item.name)
 const known =
   'Если упражнение есть в этом списке, пиши его название точно так: ' +
   catalog.map((item) => item.name).join(', ') +
@@ -286,7 +291,7 @@ const prompts = {
     'protein, fat, carbs — на 100 г. spent — траты на еду за день, goals.budget — бюджет на неделю. ' +
     'На вопрос, чем добрать белок, предложи порцию из этих продуктов и её цену. Цен, которых нет, не называй. ' +
     'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
-    'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. Не умножай ' +
+    'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. При inSeconds=true reps — секунды, а не повторы. Не умножай ' +
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
     'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
     'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
@@ -296,7 +301,7 @@ const prompts = {
     'реалистичный следующий шаг на завтра без наказания и компенсаций. Не утверждай, что что-то изменил. До 900 знаков. ' +
     'goals.plan — его план тренировок по дням недели, goals.habits — дела по дням недели, water — выпитая вода в мл. ' +
     'Если просят составить, изменить или перенести план недели, ответь только планом на всю неделю, до 2000 знаков: ' +
-    'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8», между днями пустая строка. ' +
+    'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8» или «Планка 3x40 сек», между днями пустая строка. ' +
     'Под ответом у человека есть кнопка, которая поставит такой план в неделю. ' +
     known,
   week:
@@ -306,8 +311,11 @@ const prompts = {
     'на дни days и место place (gym — зал, home — дома без оборудования), с учётом цели, прошлых тренировок и нынешнего плана из diary. ' +
     'До 8 упражнений в день, у новых упражнений начинай с умеренного объёма. При упоминании боли или травмы не давай нагрузку ' +
     'на это место и напиши об этом в note. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
-    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, для планки reps — секунды. ' +
-    'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и кардио после тренировки — ' +
+    'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000. ' +
+    `На время, а не на повторы: ${timed.join(', ')}. У них reps — секунды, до ${LONGEST}. ` +
+    'Занятие на кардиотренажёре из этого списка — lifts с sets 1: 20 минут на дорожке это reps 1200. ' +
+    'Если для другого упражнения в плане даны секунды, поставь reps 10 и напиши в note, сколько секунд было. ' +
+    'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и прочее кардио — ' +
     'things с названием и длительностью. note до 300 знаков: что допущено или пропущено, иначе пустая строка. ' +
     known,
 }
@@ -332,7 +340,7 @@ function plannedWeek({ days, things, note }) {
         lifts: lifts.map((l) => ({
           name: text(l.name, 120),
           sets: whole(l.sets, 20),
-          reps: whole(l.reps, 1000),
+          reps: whole(l.reps, isTimed(l.name) ? LONGEST : 1000),
         })),
       }
     }),

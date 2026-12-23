@@ -1,3 +1,9 @@
+import { isTimed, weighed } from './catalog.js'
+import { stretch } from './day.js'
+import { exercise } from './names.js'
+
+export { exercise }
+
 // Screens ask the same questions about the same list of entries many times while they draw. The
 // answer is kept as long as the list itself. Lists are replaced on a change, never edited.
 export function remembered(ask) {
@@ -9,17 +15,6 @@ export function remembered(ask) {
     if (!answers.has(key)) answers.set(key, ask(items, ...rest))
     return answers.get(key)
   }
-}
-
-const plainNames = new Map()
-export function exercise(name) {
-  if (typeof name !== 'string') return ''
-  if (!plainNames.has(name)) {
-    if (plainNames.size > 2000) plainNames.clear()
-    const plain = name.normalize('NFC').toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ')
-    plainNames.set(name, plain)
-  }
-  return plainNames.get(name)
 }
 
 function completed(set) {
@@ -65,10 +60,14 @@ function sameCompleteSessions(a, b) {
   return true
 }
 
-export const targets = remembered((items, date, name, count = 3) => {
+// Seconds are never compared with repetitions: `inReps` asks for the records made before the exercise
+// was counted in seconds.
+export const targets = remembered((items, date, name, count = 3, inReps = false) => {
   const key = exercise(name)
+  const more = isTimed(name) && !inReps ? (reps) => stretch(reps, 1) : (reps) => reps + 1
   const history = items
     .filter((row) => row.type === 'workouts' && row.date < date && key && exercise(row.name) === key)
+    .filter((row) => !!row.inReps === inReps)
     .map(session)
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -81,7 +80,7 @@ export const targets = remembered((items, date, name, count = 3) => {
     const addRep = canProgress && last === history[0] && reps < 10000
     return {
       prior: { kg, reps, date: last.date },
-      suggestion: { kg, reps: addRep ? reps + 1 : reps },
+      suggestion: { kg, reps: addRep ? more(reps) : reps },
       reason: addRep ? 'Если было легко' : 'Повторить прошлый подход',
     }
   })
@@ -128,15 +127,22 @@ export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min
 
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.
+// A timed exercise is judged by its seconds, or by the weight if it is done with one. Records from
+// the time when it was counted in repetitions are left out and counted in `older`.
 export const strengthProgress = remembered((items, name) => {
+  const rows = items
+    .filter((row) => row.type === 'workouts' && sameExercise(row.name, name))
+    .map((row) => ({ date: row.date, inReps: !!row.inReps, sets: completedSets(row) }))
+    .filter((row) => row.sets.length)
+  const inReps = rows.length > 0 && rows.every((row) => row.inReps)
+  const seconds = isTimed(name) && !inReps
   const byDate = new Map()
-  for (const row of items) {
-    if (row.type !== 'workouts' || !sameExercise(row.name, name)) continue
-    const sets = completedSets(row)
-    if (sets.length) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...sets])
-  }
-  const loaded = [...byDate.values()].some((sets) => sets.some((set) => set.kg > 0))
-  const score = (set) => (loaded ? oneRepMax(set) : set.reps)
+  for (const row of rows)
+    if (row.inReps === inReps) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...row.sets])
+  const older = new Set(rows.filter((row) => row.inReps !== inReps).map((row) => row.date)).size
+  const loaded =
+    (!seconds || weighed(name)) && [...byDate.values()].some((sets) => sets.some((set) => set.kg > 0))
+  const score = (set) => (!loaded ? set.reps : seconds ? set.kg : oneRepMax(set))
   let record = null
   const all = [...byDate]
   const scored = all.filter(([, sets]) => sets.some((set) => score(set) > 0))
@@ -150,8 +156,8 @@ export const strengthProgress = remembered((items, name) => {
       const value = score({ kg, reps })
       const improved = record !== null && value > record + 1e-6
       record = Math.max(record ?? 0, value)
-      const volume = sets.reduce((sum, set) => sum + set.kg * set.reps, 0)
+      const volume = seconds ? 0 : sets.reduce((sum, set) => sum + set.kg * set.reps, 0)
       return { date, best: { kg, reps }, value, volume, sets: sets.length, record: improved }
     })
-  return { loaded, sessions, unloaded: all.length - scored.length }
+  return { loaded, sessions, unloaded: all.length - scored.length, seconds, older }
 })

@@ -255,12 +255,13 @@ export function balance(week) {
   for (const lift of taken(week).flatMap((i) => week[i].lifts)) {
     const item = findExercise(lift.name)
     if (!item) continue
-    for (const m of item.main) muscles[m] = 'main'
-    for (const m of item.help) muscles[m] ??= 'help'
+    for (const m of item.cardio ? [] : item.main) muscles[m] = 'main'
+    for (const m of [...item.main, ...item.help]) muscles[m] ??= 'help'
     for (const row of rows) {
       const own = groups[row.id][1]
-      if (item.main.some((m) => own.includes(m))) row.sets += lift.sets
-      else if (item.help.some((m) => own.includes(m))) row.help = true
+      const direct = item.main.some((m) => own.includes(m))
+      if (direct && !item.cardio) row.sets += lift.sets
+      else if (direct || item.help.some((m) => own.includes(m))) row.help = true
     }
   }
   return { muscles, rows }

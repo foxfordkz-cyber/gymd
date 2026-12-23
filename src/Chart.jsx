@@ -11,8 +11,18 @@ const W = 340,
   bottom = 26
 
 // A line over time. `points` hold { date, value } and `record` for a yellow mark. A tap or the
-// mouse selects the nearest point. `goal` draws a dashed level.
-export default function Chart({ points, selected, select, unit, goal, label = 'График прогресса' }) {
+// mouse selects the nearest point. `goal` draws a dashed level. `show` writes a value in words and
+// `tick` writes it next to the axis.
+export default function Chart({
+  points,
+  selected,
+  select,
+  unit,
+  goal,
+  label = 'График прогресса',
+  show = (v) => `${num(v)} ${unit}`,
+  tick,
+}) {
   const time = (date) => Date.parse(date)
   const first = time(points[0].date),
     span = time(points.at(-1).date) - first
@@ -32,7 +42,7 @@ export default function Chart({ points, selected, select, unit, goal, label = '�
         <g key={v}>
           <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} />
           <text x={left - 7} y={y(v) + 4} textAnchor="end">
-            {num(high - low < 6 ? v : Math.round(v))}
+            {tick ? tick(Math.round(v)) : num(high - low < 6 ? v : Math.round(v))}
           </text>
         </g>
       ))}
@@ -54,7 +64,7 @@ export default function Chart({ points, selected, select, unit, goal, label = '�
             role="button"
             tabIndex={0}
             aria-pressed={selected === i}
-            aria-label={`${fmt(p.date)}, ${num(p.value)} ${unit}`}
+            aria-label={`${fmt(p.date)}, ${show(p.value)}`}
             onClick={() => select(i)}
             onPointerEnter={(e) => e.pointerType === 'mouse' && select(i)}
             onKeyDown={(e) => {

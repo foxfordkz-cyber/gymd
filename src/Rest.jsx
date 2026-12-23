@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown, SkipForward, Timer } from 'lucide-react'
-import { recall, remember } from './day'
+import { clock, recall, remember } from './day'
 
 let sound = null
 // Browsers allow sound only after a tap, so the tap on a set prepares it.
@@ -58,20 +58,18 @@ export function useAwake(active) {
   }, [active])
 }
 
-// The timer belongs to the whole app: it keeps going while the next exercise is chosen.
-export function useRest() {
-  const [state, set] = useState(null),
-    [now, tick] = useState(Date.now),
-    [big, grow] = useState(false)
+// The time now, as long as there is a moment to wait for. A phone stops the ticks behind a locked
+// screen, so the clock is read again every time and as soon as the page is seen.
+export function useUntil(until) {
+  const [now, tick] = useState(Date.now)
   const rung = useRef(0)
-  const until = state?.until
   useEffect(() => {
     if (!until) return
     const step = () => {
       tick(Date.now())
       if (Date.now() < until || rung.current === until) return
       rung.current = until
-      // Coming back to the app long after the rest is over should stay silent.
+      // Coming back to the app long after the end should stay silent.
       if (Date.now() - until < 3000) ring()
     }
     step()
@@ -82,6 +80,15 @@ export function useRest() {
       document.removeEventListener('visibilitychange', step)
     }
   }, [until])
+  return now
+}
+
+// The timer belongs to the whole app: it keeps going while the next exercise is chosen.
+export function useRest() {
+  const [state, set] = useState(null),
+    [big, grow] = useState(false)
+  const until = state?.until
+  const now = useUntil(until)
   const seconds = recall('rest', 90)
   return {
     active: !!state,
@@ -112,8 +119,6 @@ export function useRest() {
     },
   }
 }
-
-export const clock = (left) => Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
 
 export function RestScreen({ rest }) {
   const over = rest.left === 0
