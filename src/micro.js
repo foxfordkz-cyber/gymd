@@ -390,8 +390,9 @@ const servings = foods
 const PRICE = { lose: 250, keep: 600, gain: 2500 }
 
 // Up to `many` foods that together close the most gaps, none of them over an upper level. `left` holds
-// the calories and the protein still open today: while losing weight a food has to fit into them.
-export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
+// the calories and the protein still open today: while losing weight a food has to fit into them. `only`
+// names the gaps to close, without it all of them count.
+export function advice(sum, about, year, { left = {}, many = 3, only } = {}) {
   const aim = PRICE[about?.aim] ? about.aim : 'keep'
   let room = aim === 'lose' && left.kcal != null ? Math.max(0, left.kcal) : Infinity
   let protein = Math.max(0, left.protein ?? 0)
@@ -416,7 +417,7 @@ export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
       }
       if (aims.some(over)) continue
       const closed = aims
-        .filter(({ ref }) => ref.aim)
+        .filter(({ n, ref }) => ref.aim && (!only || only.includes(n.key)))
         .map(({ n, ref }) => ({
           n,
           part: Math.min(Math.max(0, ref.aim - have[n.key]), gives(n.key)) / ref.aim,
