@@ -433,6 +433,17 @@ function Dashboard({ session, exit }) {
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
   const reload = () => refresh((x) => x + 1)
+  // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
+  const store = (entry, gone) => {
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
+        },
+    )
+    reload()
+  }
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
   const fetchKey = own ? mark : date + '/' + owner
@@ -457,7 +468,7 @@ function Dashboard({ session, exit }) {
       })
       .catch((e) => {
         if (active) {
-          if (!own) setData(null)
+          if (!own && !e.unsure) setData(null)
           err(e.message)
         }
       })
@@ -465,9 +476,19 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
+  // Coming back the next morning opens the new day, unless a window is still open.
+  const today = useRef(iso()),
+    windowOpen = useRef(false)
+  windowOpen.current = !!modal
   useEffect(() => {
     const fn = () => {
-      if (!document.hidden) reload()
+      if (document.hidden) return
+      if (!windowOpen.current) {
+        const before = today.current
+        today.current = iso()
+        pick((shown) => (shown === before ? today.current : shown))
+      }
+      reload()
     }
     document.addEventListener('visibilitychange', fn)
     return () => document.removeEventListener('visibilitychange', fn)
@@ -498,11 +519,14 @@ function Dashboard({ session, exit }) {
     list = (t) => items.filter((e) => e.date === date && e.type === t)
   async function write(entry, prior) {
     const id = prior?.id
-    if (id && entry.type === 'workouts') entry = { ...entry, previous: prior }
-    if (id && entry.type === 'tasks')
-      entry = { ...entry, previous: { date: prior.date, name: prior.name, done: prior.done } }
-    await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
-    reload()
+    if (['meals', 'tasks', 'workouts'].includes(entry.type))
+      entry = { ...entry, ...(id ? { previous: prior } : { clientId: draft.current }) }
+    try {
+      store((await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')).entry)
+    } catch (e) {
+      reload()
+      throw e
+    }
     close()
     say('Запись сохранена')
   }
@@ -519,16 +543,22 @@ function Dashboard({ session, exit }) {
     }
   }
   const [confirm, ask] = useState(false)
-  useEffect(() => ask(false), [modal])
+  // One id per opened form, so pressing "Добавить" again after a lost answer adds nothing twice.
+  const draft = useRef(null)
+  useEffect(() => {
+    ask(false)
+    draft.current = crypto.randomUUID()
+  }, [modal])
   async function remove() {
     if (!confirm) return ask(true)
     lock(true)
     try {
       await api('entries/' + modal.initial.id, {}, 'DELETE')
-      reload()
+      store(modal.initial, true)
       say('Запись удалена')
     } catch (e) {
       err(e.message)
+      reload()
     } finally {
       close()
       lock(false)
@@ -803,11 +833,7 @@ function Dashboard({ session, exit }) {
           </>
         )}
       </main>
-      {toast && (
-        <div role="status" className="toast">
-          {toast}
-        </div>
-      )}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
       {modal && (
         <Modal key={modal.kind} title={titles[modal.kind]} close={close}>
           {modal.kind === 'pickExercise' && own && (
@@ -820,6 +846,7 @@ function Dashboard({ session, exit }) {
               name={modal.name}
               initial={modal.initial}
               api={api}
+              store={store}
               reload={reload}
               guard={guard}
               close={close}

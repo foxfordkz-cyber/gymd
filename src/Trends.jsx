@@ -144,7 +144,7 @@ function Strength({ api, date, owner }) {
   const names = strengthNames(items)
   if (!names.length) return <p>Отметь хотя бы один подход, и здесь появится прогресс по упражнению.</p>
   const name = chosen ?? names[0]
-  const { loaded, sessions } = strengthProgress(items, name)
+  const { loaded, sessions, unloaded } = strengthProgress(items, name)
   const index = point ?? sessions.length - 1
   const current = sessions[index]
   const unit = loaded ? 'кг' : 'повт.'
@@ -195,12 +195,12 @@ function Strength({ api, date, owner }) {
           ))
           .reverse()}
       </ul>
-      {loaded && (
-        <p className="small">
-          Максимум на один повтор посчитан по лучшему подходу дня. Это оценка, а не цель на следующую
-          тренировку.
-        </p>
-      )}
+      <p className="small">
+        Показан последний год, рекорды считаются за него же.
+        {loaded &&
+          ' Максимум на один повтор посчитан по лучшему подходу дня, повторы сверх 12 его не увеличивают. Это оценка, а не цель на следующую тренировку.'}
+        {unloaded > 0 && ' Дней только со своим весом, без графика: ' + unloaded + '.'}
+      </p>
     </>
   )
 }

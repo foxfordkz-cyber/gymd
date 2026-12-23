@@ -230,7 +230,7 @@ function parseRow(row) {
     throw Error('Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.')
   return { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
 }
-export function Lift({ items, date, name, initial, api, reload, close, guard, next: another }) {
+export function Lift({ items, date, name, initial, api, store, reload, close, guard, next: another }) {
   const [rows, setRows] = useState(() =>
     initial
       ? initial.setsData.map((s) => ({ ...s, kg: display(s.kg), reps: display(s.reps) }))
@@ -245,7 +245,9 @@ export function Lift({ items, date, name, initial, api, reload, close, guard, ne
     [restSeconds, setRest] = useState(90),
     [confirm, ask] = useState(false)
   const [note, annotate] = useState(initial?.note || '')
-  const id = useRef(crypto.randomUUID())
+  const id = useRef(crypto.randomUUID()),
+    unanswered = useRef(null),
+    ticked = useRef(0)
   const guide = targets(items, date, name, rows.length)
   const info = strengthSummary(
     rows.map((r) => {
@@ -270,16 +272,31 @@ export function Lift({ items, date, name, initial, api, reload, close, guard, ne
     setRest(seconds)
     until(Date.now() + seconds * 1000)
   }
+  // Remember a request whose answer never arrived. The server may have stored it.
+  async function send(...call) {
+    unanswered.current = call
+    try {
+      const { entry } = await api(...call)
+      unanswered.current = null
+      return entry
+    } catch (e) {
+      if (!e.unsure) unanswered.current = null
+      throw e
+    }
+  }
   // Ticking an untouched row logs the target its placeholders show.
   async function toggle(i) {
     const { suggestion } = guide[i]
     const row = rows[i]
+    // The second half of a double tap must not undo the set.
+    if (row.done && Date.now() - ticked.current < 600) return
     const shown = !row.done && row.kg === '' && row.reps === '' && suggestion
     const next = shown
       ? { kg: display(suggestion.kg), reps: String(suggestion.reps), done: true }
       : { ...row, done: !row.done }
     const all = rows.map((r, j) => (i === j ? next : r))
     const saved = await save(all)
+    if (saved && next.done) ticked.current = Date.now()
     if (saved && next.done && date === iso() && all.some((r) => !r.done)) rest(restSeconds)
   }
   function patch(i, vals) {
@@ -293,33 +310,36 @@ export function Lift({ items, date, name, initial, api, reload, close, guard, ne
       const data = next.map(parseRow)
       if (!data.some((r) => r.reps != null || r.kg != null))
         throw Error('Введи вес или повторы хотя бы для одного подхода.')
+      lock(true)
+      guard.current = 'saving'
+      // Repeating it unchanged is safe and tells what the diary holds now.
+      let base = record
+      if (unanswered.current) {
+        base = await send(...unanswered.current)
+        remember(base)
+      }
       const body = {
         name,
         type: 'workouts',
         date,
         setsData: data,
         note,
-        minutes: record?.minutes ?? null,
-        ...(record ? { previous: record } : { clientId: id.current }),
+        minutes: base?.minutes ?? null,
+        ...(base ? { previous: base } : { clientId: id.current }),
       }
-      lock(true)
-      guard.current = 'saving'
-      const result = await api(
-        record ? 'entries/' + record.id : 'entries',
-        body,
-        record ? 'PUT' : 'POST',
-      )
-      remember(result.entry)
+      const saved = await send(base ? 'entries/' + base.id : 'entries', body, base ? 'PUT' : 'POST')
+      remember(saved)
       setRows(next)
       modify(false)
       guard.current = null
-      reload()
+      store(saved)
       tell('Сохранено')
       if (finish) close()
       return true
     } catch (e) {
       err(e.message)
-      guard.current = dirty ? 'dirty' : null
+      guard.current = dirty || unanswered.current ? 'dirty' : null
+      reload()
     } finally {
       lock(false)
     }
@@ -334,11 +354,12 @@ export function Lift({ items, date, name, initial, api, reload, close, guard, ne
     try {
       await api('entries/' + record.id, {}, 'DELETE')
       guard.current = null
-      reload()
+      store(record, true)
       close()
     } catch (e) {
       err(e.message)
       guard.current = dirty ? 'dirty' : null
+      reload()
     } finally {
       lock(false)
     }

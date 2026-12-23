@@ -51,7 +51,28 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(guest).getByRole('button', { name: 'Выполнить подход 1' }).click()
   await expect(dialog(guest).getByText('Сохранено')).toBeVisible()
   await expect(dialog(guest).getByRole('button', { name: 'Следующее упражнение' })).toBeVisible()
+
+  // The network drops after the server stored the second set. Ticking again must just work.
+  await guest.route('**/api/entries/*', async (route) => {
+    await route.fetch()
+    await route.abort()
+    await guest.unroute('**/api/entries/*')
+  })
+  await dialog(guest).getByLabel('Вес, кг · подход 2').fill('62,5')
+  await dialog(guest).getByLabel('Повторы · подход 2').fill('6')
+  const second = dialog(guest).getByRole('button', { name: 'Выполнить подход 2' })
+  await second.click()
+  await expect(dialog(guest).getByRole('alert')).toContainText('Нет связи')
+  await dialog(guest).getByLabel('Повторы · подход 2').fill('7')
+  await second.click()
+  await expect(dialog(guest).getByText('Сохранено')).toBeVisible()
+  await expect(dialog(guest).getByRole('alert')).toHaveCount(0)
   await close(guest)
+  // Reopening at once shows both sets and does not start a second record.
+  await guest.getByRole('button', { name: 'Зал' }).click()
+  await expect(dialog(guest).getByLabel('Повторы · подход 2')).toHaveValue('7')
+  await close(guest)
+  await expect(guest.locator('.session-line')).toHaveCount(1)
   await guest.locator('.measure.weight').click()
   await dialog(guest).locator('[name=kg]').fill('82,5')
   await add(guest).click()

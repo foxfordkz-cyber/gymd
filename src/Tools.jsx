@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus, KeyRound } from 'lucide-react'
 import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
 
 export function Modal({ title, close, children }) {
   const ref = useRef(null)
-  useEffect(() => {
+  // Closing before React removes the dialog lets the browser return focus to the opening button.
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog.showModal()
     return () => dialog.close()

@@ -150,3 +150,21 @@ test('bodyweight work is judged by repetitions, older summary rows still count',
   )
   assert.deepEqual(strengthProgress([], name).sessions, [])
 })
+
+test('equal estimates, long sets and days without load never fake a record', () => {
+  const on = (date, ...setsData) => ({ date, name, type: 'workouts', setsData })
+  const equal = strengthProgress([on('2026-12-01', set(20, 4)), on('2026-12-02', set(21.25, 2))], name)
+  assert.deepEqual(
+    equal.sessions.map((s) => s.record),
+    [false, false],
+  )
+  const long = strengthProgress([on('2026-12-01', set(60, 5)), on('2026-12-02', set(30, 50))], name)
+  assert.equal(long.sessions[1].record, false)
+  assert.equal(long.sessions[1].value, 42)
+  const mixed = strengthProgress([on('2026-12-01', set(0, 12)), on('2026-12-02', set(10, 5))], name)
+  assert.deepEqual(
+    mixed.sessions.map((s) => s.date),
+    ['2026-12-02'],
+  )
+  assert.equal(mixed.unloaded, 1)
+})

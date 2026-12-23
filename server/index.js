@@ -65,12 +65,23 @@ async function currentSession(request, db) {
   const hash = await digest(token)
   const row = await db
     .prepare(
-      `SELECT u.id, u.username, u.name, u.admin, u.goals
+      `SELECT u.id, u.username, u.name, u.admin, u.goals, s.expires
     FROM sessions s JOIN users u ON u.id=s.owner WHERE s.hash=? AND s.expires>?`,
     )
     .bind(hash, Date.now())
     .first()
-  return row && { hash, user: profile(row), goals: JSON.parse(row.goals) }
+  return row && { token, hash, expires: row.expires, user: profile(row), goals: JSON.parse(row.goals) }
+}
+
+// People who keep using the diary stay signed in. At most one write a day per device.
+async function extendSession(db, session, headers) {
+  const now = Date.now()
+  if (session.expires - now > SESSION_MS - DAY) return
+  await db
+    .prepare('UPDATE sessions SET expires=? WHERE hash=?')
+    .bind(now + SESSION_MS, session.hash)
+    .run()
+  headers.set('Set-Cookie', sessionCookie(session.token))
 }
 
 // Fixed windows, short retention. Only digests of account names and client IPs enter the limiter.
@@ -151,7 +162,7 @@ async function auth(request, env, register) {
         .bind(inviteHash, id),
     ])
     requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
-    account = { id, username, name, admin, goals: '{}' }
+    account = { id, username, name, admin, goals: '{}', password_hash: hash }
   } else {
     account = await db
       .prepare('SELECT id,username,name,admin,salt,password_hash,goals FROM users WHERE username=?')
@@ -165,12 +176,17 @@ async function auth(request, env, register) {
 
   const token = random()
   const now = Date.now()
-  await db.batch([
+  // A reset that lands after the password check above must not leave this login alive.
+  const [, opened] = await db.batch([
     db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
     db
-      .prepare('INSERT INTO sessions (hash, owner, expires) VALUES (?,?,?)')
-      .bind(await digest(token), account.id, now + SESSION_MS),
+      .prepare(
+        `INSERT INTO sessions (hash, owner, expires)
+         SELECT ?,id,? FROM users WHERE id=? AND password_hash=? RETURNING hash`,
+      )
+      .bind(await digest(token), now + SESSION_MS, account.id, account.password_hash),
   ])
+  requireValue(opened.results.length, 'Неверный логин или пароль.', 401)
   return accountResponse(env, profile(account), JSON.parse(account.goals), {
     'Set-Cookie': sessionCookie(token),
   })
@@ -198,13 +214,19 @@ async function changePassword(request, db, session) {
     403,
   )
   const salt = random()
-  await db.batch([
+  const hash = await passwordHash(password, salt)
+  // Every step checks the stored password, so a reset that finished first wins.
+  const changed = 'EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)'
+  const [updated] = await db.batch([
     db
-      .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=?')
-      .bind(salt, await passwordHash(password, salt), id),
-    db.prepare('DELETE FROM sessions WHERE owner=? AND hash<>?').bind(id, session.hash),
-    db.prepare('DELETE FROM invites WHERE hash LIKE ?').bind(`reset:${id}:%`),
+      .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=? AND password_hash=? RETURNING id')
+      .bind(salt, hash, id, row.password_hash),
+    db
+      .prepare(`DELETE FROM sessions WHERE owner=? AND hash<>? AND ${changed}`)
+      .bind(id, session.hash, id, hash),
+    db.prepare(`DELETE FROM invites WHERE hash LIKE ? AND ${changed}`).bind(`reset:${id}:%`, id, hash),
   ])
+  requireValue(updated.results.length, 'Пароль уже изменился. Войдите заново.', 409)
   return json({ ok: true })
 }
 
@@ -352,14 +374,16 @@ async function history(db, user, path, query) {
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
-// Only the winning attempt inserts. Retain the receipt even if the workout is deleted.
-async function createWorkout(db, owner, clientId, date, data) {
+const repeated = ['meals', 'tasks', 'workouts']
+
+// Only the winning attempt inserts. Retain the receipt even if the entry is deleted.
+async function createOnce(db, owner, clientId, type, date, data) {
   requireValue(
     typeof clientId === 'string' &&
       /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(clientId),
-    'Проверьте идентификатор тренировки.',
+    'Проверьте идентификатор записи.',
   )
-  const key = 'workout:' + clientId.toLowerCase()
+  const key = (type === 'workouts' ? 'workout' : type) + ':' + clientId.toLowerCase()
   const id = crypto.randomUUID()
   const hash = await digest(JSON.stringify([date, data]))
   const [, , saved] = await db.batch([
@@ -369,21 +393,21 @@ async function createWorkout(db, owner, clientId, date, data) {
     db
       .prepare(
         `INSERT INTO entries (id,owner,date,type,data,created)
-         SELECT attempt,owner,?,'workouts',?,? FROM plans
+         SELECT attempt,owner,?,?,?,? FROM plans
          WHERE owner=? AND request_id=? AND attempt=?`,
       )
-      .bind(date, data, Date.now(), owner, key, id),
+      .bind(date, type, data, Date.now(), owner, key, id),
     db
       .prepare(
         `SELECT e.id,e.type,e.date,e.data FROM plans p
          JOIN entries e ON e.owner=p.owner AND e.id=p.attempt
          WHERE p.owner=? AND p.request_id=? AND p.hash=?
-           AND e.type='workouts' AND e.date=? AND e.data=?`,
+           AND e.type=? AND e.date=? AND e.data=?`,
       )
-      .bind(owner, key, hash, date, data),
+      .bind(owner, key, hash, type, date, data),
   ])
   const row = saved.results[0]
-  requireValue(row, 'Эта тренировка уже сохранялась. Обновите дневник перед повтором.', 409)
+  requireValue(row, 'Эта запись уже сохранялась. Обновите дневник перед повтором.', 409)
   return row
 }
 
@@ -394,7 +418,7 @@ async function saveEntry(db, user, request, id) {
   const data = JSON.stringify(entryData(body))
   let row
   if (id) {
-    const compare = (type === 'tasks' || type === 'workouts') && body.previous !== undefined
+    const compare = repeated.includes(type) && body.previous !== undefined
     if (compare) {
       requireValue(
         body.previous &&
@@ -403,13 +427,16 @@ async function saveEntry(db, user, request, id) {
         'Проверьте исходную запись.',
       )
     }
+    // A retry after a lost answer finds its own data already stored and succeeds.
     const original = compare
-      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type }))]
+      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
       : []
     row = await db
       .prepare(
         `UPDATE OR IGNORE entries SET date=?,data=?
-      WHERE id=? AND owner=? AND type=? ${compare ? 'AND date=? AND data=?' : ''} RETURNING id,type,date,data`,
+      WHERE id=? AND owner=? AND type=? ${
+        compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
+      } RETURNING id,type,date,data`,
       )
       .bind(date, data, id, user.id, type, ...original)
       .first()
@@ -422,8 +449,8 @@ async function saveEntry(db, user, request, id) {
       if (compare) throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
       throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
     }
-  } else if (type === 'workouts' && body.clientId !== undefined) {
-    row = await createWorkout(db, user.id, body.clientId, date, data)
+  } else if (repeated.includes(type) && body.clientId !== undefined) {
+    row = await createOnce(db, user.id, body.clientId, type, date, data)
   } else {
     row = await db
       .prepare(
@@ -488,7 +515,7 @@ async function applyPlan(db, user, request) {
   return json({ ok: true, created: receipt.meta?.changes === 1 })
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, headers) {
   const { method } = request
   const path = url.pathname.slice('/api/'.length)
   const routeKey = `${method} ${path}`
@@ -505,6 +532,7 @@ async function route(request, env, url) {
   }
   if (routeKey === 'POST reset') return resetPassword(request, env)
   const session = await currentSession(request, db)
+  if (session && routeKey !== 'POST logout') await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
   }
@@ -562,8 +590,9 @@ export default {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     let response
+    const extra = new Headers()
     try {
-      response = await route(request, env, url)
+      response = await route(request, env, url, extra)
     } catch (err) {
       response =
         err instanceof UserError
@@ -571,6 +600,7 @@ export default {
           : json({ error: 'Не удалось выполнить запрос. Попробуйте ещё раз.' }, 500)
     }
     const result = new Response(response.body, response)
+    for (const [name, value] of extra) result.headers.set(name, value)
     result.headers.set('Cache-Control', 'private, no-store')
     result.headers.set('X-Content-Type-Options', 'nosniff')
     result.headers.set('Cross-Origin-Resource-Policy', 'same-origin')

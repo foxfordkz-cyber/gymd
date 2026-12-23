@@ -11,12 +11,16 @@ export async function request(path, body, method = body ? 'POST' : 'GET') {
   } catch {
     const error = new Error('Нет связи с сервером. Проверь интернет и попробуй снова.')
     error.offline = true
+    error.unsure = true
     throw error
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
     if (response.status === 401 && path !== 'login') window.dispatchEvent(new Event('expired'))
-    throw new Error(data?.error || 'Сервер не ответил. Попробуйте ещё раз.')
+    const error = new Error(data?.error || 'Сервер не ответил. Попробуйте ещё раз.')
+    // The write may have reached the database even though its answer is missing.
+    error.unsure = !data || response.status >= 500
+    throw error
   }
   return data
 }
@@ -90,7 +94,7 @@ export function sandbox() {
     lift(ago, 'Тяга верхнего блока', [35, 12], [40, 10], [40, 9])
   }
   const api = async (path, body, method) => {
-    if (body?.type === 'workouts') {
+    if (body?.type) {
       const { previous, clientId, ...entry } = body
       body = entry
     }

@@ -103,10 +103,12 @@ export function lastWorkout(items, date) {
   return day ? { date: day, names: uniqueNames(rows.filter((row) => row.date === day)) } : null
 }
 
-// Epley estimate. A single repetition is its own maximum.
-export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + reps / 30))
+// Epley estimate. A single repetition is its own maximum. The formula overrates long sets,
+// so repetitions above 12 add nothing.
+export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min(reps, 12) / 30))
 
-// One point per day. Without any load the best set is judged by repetitions.
+// One point per day. Without any load the best set is judged by repetitions. Once an exercise
+// has been loaded, days without load have no estimate and are only counted.
 export function strengthProgress(items, name) {
   const byDate = new Map()
   for (const row of items) {
@@ -117,18 +119,20 @@ export function strengthProgress(items, name) {
   const loaded = [...byDate.values()].some((sets) => sets.some((set) => set.kg > 0))
   const score = (set) => (loaded ? oneRepMax(set) : set.reps)
   let record = null
-  const sessions = [...byDate]
+  const all = [...byDate]
+  const scored = all.filter(([, sets]) => sets.some((set) => score(set) > 0))
+  const sessions = scored
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, sets]) => {
       const { kg, reps } = sets.reduce((best, set) => {
         const gain = score(set) - score(best)
-        return gain > 0 || (gain === 0 && set.reps > best.reps) ? set : best
+        return gain > 1e-6 || (Math.abs(gain) <= 1e-6 && set.reps > best.reps) ? set : best
       })
       const value = score({ kg, reps })
-      const improved = record !== null && value > record
+      const improved = record !== null && value > record + 1e-6
       record = Math.max(record ?? 0, value)
       const volume = sets.reduce((sum, set) => sum + set.kg * set.reps, 0)
       return { date, best: { kg, reps }, value, volume, sets: sets.length, record: improved }
     })
-  return { loaded, sessions }
+  return { loaded, sessions, unloaded: all.length - scored.length }
 }

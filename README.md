@@ -35,7 +35,7 @@ Calories calculated with the approximate 4/9/4 factors can differ from food labe
 
 On Android, open the profile menu and choose **Установить на телефон**. On an iPhone, open the site in Safari, tap Share and choose **На экран „Домой“**. The installed app has its own sign-in.
 
-A service worker stores the app's own files, so the app opens without a network and says that it is offline. It never stores diary data. New entries need a connection.
+A service worker stores the app's own files, so the app opens without a network and says that it is offline. It never stores diary data. New entries need a connection. If the network drops while a set is being saved, tick it again: the retry neither fails nor adds a second record.
 
 ## Development
 

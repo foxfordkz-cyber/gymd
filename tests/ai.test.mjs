@@ -139,7 +139,9 @@ test('Coach keeps distinct loads, session dates and exercise variants without co
   const last = { kg: 47, reps: 6, done: true }
   add('workouts', {
     name: name + ' А',
-    kg: 999, reps: 42, sets: 3,
+    kg: 999,
+    reps: 42,
+    sets: 3,
     setsData: [first, missed, last],
   })
   add('workouts', { name: name + ' Б', setsData: [{ kg: 0, reps: 7, done: true }] })
@@ -149,7 +151,10 @@ test('Coach keeps distinct loads, session dates and exercise variants without co
   const content = log[0].messages[0].content[0].text
   assert.doesNotMatch(content, /999|Другой/)
   const { workouts, days } = JSON.parse(content).diary
-  assert.deepEqual(days.map((d) => d.workouts), [0, 2])
+  assert.deepEqual(
+    days.map((d) => d.workouts),
+    [0, 2],
+  )
   assert.equal(workouts.length, 3)
   const a = workouts.find((w) => w.name === name + ' А' && w.date === '2026-12-23')
   assert.deepEqual(a.setsData, [{ kg: 42.5, reps: 12 }, null, { kg: 47, reps: 6 }])
