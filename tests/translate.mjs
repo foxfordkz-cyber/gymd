@@ -73,6 +73,6 @@ test('lines keep their breaks, a pattern may start with a capital letter', () =>
     missed(() => assert.equal(say('С'), 'С')),
     [],
   )
-  assert.equal(say('7 ч'), '7 сағ')
+  assert.equal(say('7 ч'), '7\u00a0сағ')
   assert.equal(say('дек'), 'жел')
 })
