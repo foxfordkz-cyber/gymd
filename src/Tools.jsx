@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus } from 'lucide-react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus, KeyRound } from 'lucide-react'
 import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
 
 export function Modal({ title, close, children }) {
   const ref = useRef(null)
-  useEffect(() => {
+  // Closing before React removes the dialog lets the browser return focus to the opening button.
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog.showModal()
     return () => dialog.close()
@@ -127,10 +128,72 @@ export const ErrorMsg = ({ value }) =>
     </div>
   ) : null
 
+export function Password({ save }) {
+  const [error, err] = useState(''),
+    [busy, set] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    set(true)
+    err('')
+    try {
+      await save(Object.fromEntries(new FormData(e.target)))
+    } catch (ex) {
+      err(ex.message)
+      set(false)
+    }
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <label>
+        Текущий пароль
+        <input name="current" type="password" required maxLength={128} autoComplete="current-password" />
+      </label>
+      <label>
+        Новый пароль
+        <input
+          name="password"
+          type="password"
+          required
+          minLength={10}
+          maxLength={128}
+          placeholder="Не меньше 10 символов"
+          autoComplete="new-password"
+        />
+      </label>
+      <ErrorMsg value={error} />
+      <button disabled={busy} className="primary">
+        Сохранить пароль
+      </button>
+    </form>
+  )
+}
+
+function OneTimeCode({ code, note }) {
+  const [copied, mark] = useState(false)
+  return (
+    <div className="tip stack">
+      <p>{note}</p>
+      <code>{code}</code>
+      <button
+        className="secondary"
+        onClick={() =>
+          navigator.clipboard.writeText(code).then(
+            () => mark(true),
+            () => mark(false),
+          )
+        }
+      >
+        <Copy />
+        {copied ? 'Код скопирован' : 'Копировать код'}
+      </button>
+    </div>
+  )
+}
+
 export function Privacy({ api, me, directory, reload }) {
   const { people, shares } = directory
   const [invite, setInvite] = useState(null),
-    [copy, setCopy] = useState(false)
+    [reset, setReset] = useState(null)
   const [owner, setOwner] = useState(me.user.id),
     [selected, setViewer] = useState(null)
   const viewer =
@@ -183,7 +246,6 @@ export function Privacy({ api, me, directory, reload }) {
             onClick={() =>
               run(async () => {
                 setInvite(await api('invites', {}))
-                setCopy(false)
               })
             }
           >
@@ -191,22 +253,11 @@ export function Privacy({ api, me, directory, reload }) {
             Создать приглашение
           </button>
           {invite && (
-            <div className="tip stack">
-              <p>Передай код лично. Он действует одни сутки для одной регистрации.</p>
-              <code>{invite.invite}</code>
-              <button
-                className="secondary"
-                onClick={() =>
-                  run(async () => {
-                    await navigator.clipboard.writeText(invite.invite)
-                    setCopy(true)
-                  })
-                }
-              >
-                <Copy />
-                {copy ? 'Код скопирован' : 'Копировать код'}
-              </button>
-            </div>
+            <OneTimeCode
+              key={invite.invite}
+              code={invite.invite}
+              note="Передай код лично. Он действует одни сутки для одной регистрации."
+            />
           )}
           {people.length > 1 ? (
             <>
@@ -282,6 +333,32 @@ export function Privacy({ api, me, directory, reload }) {
                     {p.types.map((k) => labels[k]).join(', ')}
                   </div>
                 ))}
+              <h3>Забытый пароль</h3>
+              {people
+                .filter((p) => p.id !== me.user.id)
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const { code } = await api('resets', { user: p.id })
+                        setReset({ code, name: p.name, username: p.username })
+                      })
+                    }
+                  >
+                    <KeyRound />
+                    Код для сброса · {p.name}
+                  </button>
+                ))}
+              {reset && (
+                <OneTimeCode
+                  key={reset.code}
+                  code={reset.code}
+                  note={`Передай код лично · ${reset.name}, логин ${reset.username}. Он действует одни сутки и сработает один раз.`}
+                />
+              )}
             </>
           ) : (
             <p>После регистрации второго участника здесь появятся настройки доступа.</p>

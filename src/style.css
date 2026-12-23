@@ -194,9 +194,13 @@ small,
   display: block;
 }
 .loading {
-  height: 100dvh;
+  min-height: 100dvh;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
 }
 .auth {
   display: grid;
@@ -1033,5 +1037,15 @@ dialog::backdrop {
   margin-top: 8px;
 }
 .text-btn {
+  color: var(--green);
+}
+.install-hint {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.install-hint svg {
+  flex: none;
+  width: 20px;
   color: var(--green);
 }

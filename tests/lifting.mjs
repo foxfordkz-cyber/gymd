@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { targets, strengthSummary } from '../src/lifting.js'
+import {
+  targets,
+  strengthSummary,
+  strengthNames,
+  strengthProgress,
+  lastWorkout,
+} from '../src/lifting.js'
 
 const today = '2026-12-23'
 const name = 'Подъём гантелей'
@@ -82,4 +88,83 @@ test('summary counts only completed sets and gives bodyweight sets zero external
   assert.deepEqual(summary, { volume: 187.5, reps: 22, completed: 3 })
   assert.deepEqual(strengthSummary(), { volume: 0, reps: 0, completed: 0 })
   assert.deepEqual(strengthSummary([set(35, 5, false)]), { volume: 0, reps: 0, completed: 0 })
+})
+
+test('strength names and the last workout ignore cardio, untouched rows and today', () => {
+  const row = (date, name, setsData, more) => ({ date, name, type: 'workouts', setsData, ...more })
+  const items = [
+    row('2026-12-10', 'Присед', [set(60, 5)]),
+    row('2026-12-18', 'Жим', [set(40, 10)]),
+    row('2026-12-18', 'Тяга', [set(35, 12), set(null, null, false)]),
+    row('2026-12-18', ' жим ', [set(42.5, 8)]),
+    row('2026-12-20', 'Выпады', [set(20, 10, false)]),
+    { date: '2026-12-21', name: 'Бег', type: 'workouts', minutes: 30 },
+    { date: '2026-12-21', name: 'Жим', type: 'tasks' },
+    row(today, 'Бицепс', [set(10, 10)]),
+  ]
+  assert.deepEqual(lastWorkout(items, today), { date: '2026-12-18', names: ['Жим', 'Тяга'] })
+  assert.equal(lastWorkout(items, '2026-12-10'), null)
+  assert.deepEqual(strengthNames(items), ['Бицепс', 'Жим', 'Тяга', 'Присед'])
+})
+
+test('strength progress estimates one-rep max, sums volume and marks only real records', () => {
+  const day = (date, ...setsData) => ({ date, name, type: 'workouts', setsData })
+  const { loaded, sessions } = strengthProgress(
+    [
+      day('2026-12-08', set(100, 1), set(90, 3)),
+      day('2026-12-01', set(90, 3), set(200, 5, false)),
+      day('2026-12-15', set(100, 1)),
+      day('2026-12-20', set(60, 10)),
+      { date: '2026-12-20', name: 'другое', type: 'workouts', setsData: [set(300, 5)] },
+    ],
+    name,
+  )
+  assert.equal(loaded, true)
+  assert.deepEqual(
+    sessions.map((s) => [s.date, s.best, s.volume, s.sets, s.record]),
+    [
+      ['2026-12-01', { kg: 90, reps: 3 }, 270, 1, false],
+      ['2026-12-08', { kg: 100, reps: 1 }, 370, 2, true],
+      ['2026-12-15', { kg: 100, reps: 1 }, 100, 1, false],
+      ['2026-12-20', { kg: 60, reps: 10 }, 600, 1, false],
+    ],
+  )
+  assert.ok(Math.abs(sessions[0].value - 99) < 1e-9)
+  assert.equal(sessions[1].value, 100)
+  assert.ok(Math.abs(sessions[3].value - 80) < 1e-9)
+})
+
+test('bodyweight work is judged by repetitions, older summary rows still count', () => {
+  const rows = [
+    { date: '2026-12-01', name, type: 'workouts', sets: 3, reps: 8, kg: 0 },
+    { date: '2026-12-05', name, type: 'workouts', setsData: [set(0, 11), set(0, 9)] },
+  ]
+  const { loaded, sessions } = strengthProgress(rows, name)
+  assert.equal(loaded, false)
+  assert.deepEqual(
+    sessions.map((s) => [s.value, s.sets, s.volume, s.record]),
+    [
+      [8, 3, 0, false],
+      [11, 2, 0, true],
+    ],
+  )
+  assert.deepEqual(strengthProgress([], name).sessions, [])
+})
+
+test('equal estimates, long sets and days without load never fake a record', () => {
+  const on = (date, ...setsData) => ({ date, name, type: 'workouts', setsData })
+  const equal = strengthProgress([on('2026-12-01', set(20, 4)), on('2026-12-02', set(21.25, 2))], name)
+  assert.deepEqual(
+    equal.sessions.map((s) => s.record),
+    [false, false],
+  )
+  const long = strengthProgress([on('2026-12-01', set(60, 5)), on('2026-12-02', set(30, 50))], name)
+  assert.equal(long.sessions[1].record, false)
+  assert.equal(long.sessions[1].value, 42)
+  const mixed = strengthProgress([on('2026-12-01', set(0, 12)), on('2026-12-02', set(10, 5))], name)
+  assert.deepEqual(
+    mixed.sessions.map((s) => s.date),
+    ['2026-12-02'],
+  )
+  assert.equal(mixed.unloaded, 1)
 })

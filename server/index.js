@@ -65,12 +65,23 @@ async function currentSession(request, db) {
   const hash = await digest(token)
   const row = await db
     .prepare(
-      `SELECT u.id, u.username, u.name, u.admin, u.goals
+      `SELECT u.id, u.username, u.name, u.admin, u.goals, s.expires
     FROM sessions s JOIN users u ON u.id=s.owner WHERE s.hash=? AND s.expires>?`,
     )
     .bind(hash, Date.now())
     .first()
-  return row && { hash, user: profile(row), goals: JSON.parse(row.goals) }
+  return row && { token, hash, expires: row.expires, user: profile(row), goals: JSON.parse(row.goals) }
+}
+
+// People who keep using the diary stay signed in. At most one write a day per device.
+async function extendSession(db, session, headers) {
+  const now = Date.now()
+  if (session.expires - now > SESSION_MS - DAY) return
+  await db
+    .prepare('UPDATE sessions SET expires=? WHERE hash=?')
+    .bind(now + SESSION_MS, session.hash)
+    .run()
+  headers.set('Set-Cookie', sessionCookie(session.token))
 }
 
 // Fixed windows, short retention. Only digests of account names and client IPs enter the limiter.
@@ -111,11 +122,7 @@ async function auth(request, env, register) {
     /^[a-z0-9_.-]{3,32}$/.test(username),
     'Логин от 3 до 32 знаков. Используйте латиницу, цифры, точку, дефис или подчёркивание.',
   )
-  const password = body.password
-  requireValue(
-    typeof password === 'string' && password.length >= 10 && password.length <= 128,
-    'Длина пароля от 10 до 128 символов.',
-  )
+  const password = newPassword(body.password)
 
   const ip = request.headers.get('CF-Connecting-IP') || 'local'
   const limits = [[`auth-ip:${ip}`, 35]]
@@ -155,7 +162,7 @@ async function auth(request, env, register) {
         .bind(inviteHash, id),
     ])
     requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
-    account = { id, username, name, admin, goals: '{}' }
+    account = { id, username, name, admin, goals: '{}', password_hash: hash }
   } else {
     account = await db
       .prepare('SELECT id,username,name,admin,salt,password_hash,goals FROM users WHERE username=?')
@@ -169,15 +176,116 @@ async function auth(request, env, register) {
 
   const token = random()
   const now = Date.now()
-  await db.batch([
+  // A reset that lands after the password check above must not leave this login alive.
+  const [, opened] = await db.batch([
     db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
     db
-      .prepare('INSERT INTO sessions (hash, owner, expires) VALUES (?,?,?)')
-      .bind(await digest(token), account.id, now + SESSION_MS),
+      .prepare(
+        `INSERT INTO sessions (hash, owner, expires)
+         SELECT ?,id,? FROM users WHERE id=? AND password_hash=? RETURNING hash`,
+      )
+      .bind(await digest(token), now + SESSION_MS, account.id, account.password_hash),
   ])
+  requireValue(opened.results.length, 'Неверный логин или пароль.', 401)
   return accountResponse(env, profile(account), JSON.parse(account.goals), {
     'Set-Cookie': sessionCookie(token),
   })
+}
+
+function newPassword(value) {
+  requireValue(
+    typeof value === 'string' && value.length >= 10 && value.length <= 128,
+    'Длина пароля от 10 до 128 символов.',
+  )
+  return value
+}
+
+// Keep the current session, sign out every other device.
+async function changePassword(request, db, session) {
+  const body = await readBody(request)
+  const password = newPassword(body.password)
+  const { id } = session.user
+  await throttle(db, [[`password:${id}`, 12]], 15 * 60000)
+  const row = await db.prepare('SELECT salt,password_hash FROM users WHERE id=?').bind(id).first()
+  const current = typeof body.current === 'string' ? body.current.slice(0, 128) : ''
+  requireValue(
+    equalHash(await passwordHash(current, row.salt), row.password_hash),
+    'Текущий пароль не подошёл.',
+    403,
+  )
+  const salt = random()
+  const hash = await passwordHash(password, salt)
+  // Every step checks the stored password, so a reset that finished first wins.
+  const changed = 'EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)'
+  const [updated] = await db.batch([
+    db
+      .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=? AND password_hash=? RETURNING id')
+      .bind(salt, hash, id, row.password_hash),
+    db
+      .prepare(`DELETE FROM sessions WHERE owner=? AND hash<>? AND ${changed}`)
+      .bind(id, session.hash, id, hash),
+    db.prepare(`DELETE FROM invites WHERE hash LIKE ? AND ${changed}`).bind(`reset:${id}:%`, id, hash),
+  ])
+  requireValue(updated.results.length, 'Пароль уже изменился. Войдите заново.', 409)
+  return json({ ok: true })
+}
+
+// Reset codes share the invites table. The prefix keeps them apart: an invite is
+// looked up by a bare digest, so a reset code can never register a new account.
+const resetKey = async (id, code) => `reset:${id}:${await digest(code)}`
+
+async function createReset(request, db, user) {
+  requireValue(user.admin, denied, 403)
+  const id = text((await readBody(request)).user, 36)
+  requireValue(id !== user.id, 'Свой пароль смените в профиле.')
+  await throttle(db, [[`resets:${user.id}`, 30]], 3600000)
+  const member = await db.prepare('SELECT id FROM users WHERE id=?').bind(id).first()
+  requireValue(member, 'Участник не найден.', 404)
+  const code = random()
+  const expiry = Date.now() + DAY
+  await db.batch([
+    db.prepare('DELETE FROM invites WHERE hash LIKE ?').bind(`reset:${id}:%`),
+    db.prepare('INSERT INTO invites(hash,expires) VALUES (?,?)').bind(await resetKey(id, code), expiry),
+  ])
+  return json({ code, expiresAt: new Date(expiry).toISOString() })
+}
+
+async function resetPassword(request, env) {
+  const db = env.DB
+  const body = await readBody(request)
+  const username = text(body.username, 32).toLowerCase()
+  const code = text(body.code, 256)
+  const password = newPassword(body.password)
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  const limits = [
+    [`auth-ip:${ip}`, 35],
+    [`reset:${username}`, 12],
+  ]
+  await throttle(db, limits, 15 * 60000)
+  const member = await db.prepare('SELECT id FROM users WHERE username=?').bind(username).first()
+  const id = member?.id ?? 'unknown'
+  const key = await resetKey(id, code)
+  const salt = random()
+  const hash = await passwordHash(password, salt)
+  const now = Date.now()
+  // One transaction: a code changes the password once and signs out every device.
+  const [changed] = await db.batch([
+    db
+      .prepare(
+        `UPDATE users SET salt=?,password_hash=?
+         WHERE id=? AND EXISTS (SELECT 1 FROM invites WHERE hash=? AND expires>?) RETURNING id`,
+      )
+      .bind(salt, hash, id, key, now),
+    db
+      .prepare(
+        `DELETE FROM sessions WHERE owner=? AND EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, key, now),
+    db.prepare('DELETE FROM invites WHERE hash=?').bind(key),
+  ])
+  requireValue(changed.results.length, 'Код или логин не подошёл, либо код истёк.', 403)
+  return json({ ok: true })
 }
 
 async function people(db, user) {
@@ -266,14 +374,16 @@ async function history(db, user, path, query) {
 }
 
 // Reuse the per-owner receipt table with a separate namespace from checklist UUIDs.
-// Only the winning attempt inserts. Retain the receipt even if the workout is deleted.
-async function createWorkout(db, owner, clientId, date, data) {
+const repeated = ['meals', 'tasks', 'workouts']
+
+// Only the winning attempt inserts. Retain the receipt even if the entry is deleted.
+async function createOnce(db, owner, clientId, type, date, data) {
   requireValue(
     typeof clientId === 'string' &&
       /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(clientId),
-    'Проверьте идентификатор тренировки.',
+    'Проверьте идентификатор записи.',
   )
-  const key = 'workout:' + clientId.toLowerCase()
+  const key = (type === 'workouts' ? 'workout' : type) + ':' + clientId.toLowerCase()
   const id = crypto.randomUUID()
   const hash = await digest(JSON.stringify([date, data]))
   const [, , saved] = await db.batch([
@@ -283,21 +393,21 @@ async function createWorkout(db, owner, clientId, date, data) {
     db
       .prepare(
         `INSERT INTO entries (id,owner,date,type,data,created)
-         SELECT attempt,owner,?,'workouts',?,? FROM plans
+         SELECT attempt,owner,?,?,?,? FROM plans
          WHERE owner=? AND request_id=? AND attempt=?`,
       )
-      .bind(date, data, Date.now(), owner, key, id),
+      .bind(date, type, data, Date.now(), owner, key, id),
     db
       .prepare(
         `SELECT e.id,e.type,e.date,e.data FROM plans p
          JOIN entries e ON e.owner=p.owner AND e.id=p.attempt
          WHERE p.owner=? AND p.request_id=? AND p.hash=?
-           AND e.type='workouts' AND e.date=? AND e.data=?`,
+           AND e.type=? AND e.date=? AND e.data=?`,
       )
-      .bind(owner, key, hash, date, data),
+      .bind(owner, key, hash, type, date, data),
   ])
   const row = saved.results[0]
-  requireValue(row, 'Эта тренировка уже сохранялась. Обновите дневник перед повтором.', 409)
+  requireValue(row, 'Эта запись уже сохранялась. Обновите дневник перед повтором.', 409)
   return row
 }
 
@@ -308,7 +418,7 @@ async function saveEntry(db, user, request, id) {
   const data = JSON.stringify(entryData(body))
   let row
   if (id) {
-    const compare = (type === 'tasks' || type === 'workouts') && body.previous !== undefined
+    const compare = repeated.includes(type) && body.previous !== undefined
     if (compare) {
       requireValue(
         body.previous &&
@@ -317,13 +427,16 @@ async function saveEntry(db, user, request, id) {
         'Проверьте исходную запись.',
       )
     }
+    // A retry after a lost answer finds its own data already stored and succeeds.
     const original = compare
-      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type }))]
+      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
       : []
     row = await db
       .prepare(
         `UPDATE OR IGNORE entries SET date=?,data=?
-      WHERE id=? AND owner=? AND type=? ${compare ? 'AND date=? AND data=?' : ''} RETURNING id,type,date,data`,
+      WHERE id=? AND owner=? AND type=? ${
+        compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
+      } RETURNING id,type,date,data`,
       )
       .bind(date, data, id, user.id, type, ...original)
       .first()
@@ -336,8 +449,8 @@ async function saveEntry(db, user, request, id) {
       if (compare) throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
       throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
     }
-  } else if (type === 'workouts' && body.clientId !== undefined) {
-    row = await createWorkout(db, user.id, body.clientId, date, data)
+  } else if (repeated.includes(type) && body.clientId !== undefined) {
+    row = await createOnce(db, user.id, body.clientId, type, date, data)
   } else {
     row = await db
       .prepare(
@@ -402,7 +515,7 @@ async function applyPlan(db, user, request) {
   return json({ ok: true, created: receipt.meta?.changes === 1 })
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, headers) {
   const { method } = request
   const path = url.pathname.slice('/api/'.length)
   const routeKey = `${method} ${path}`
@@ -417,7 +530,9 @@ async function route(request, env, url) {
   if (routeKey === 'POST login' || routeKey === 'POST register') {
     return auth(request, env, path === 'register')
   }
+  if (routeKey === 'POST reset') return resetPassword(request, env)
   const session = await currentSession(request, db)
+  if (session && routeKey !== 'POST logout') await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
   }
@@ -435,6 +550,10 @@ async function route(request, env, url) {
       return handleAI(request, env, user)
     case 'GET people':
       return people(db, user)
+    case 'POST resets':
+      return createReset(request, db, user)
+    case 'PUT password':
+      return changePassword(request, db, session)
     case 'POST invites':
     case 'POST shares':
       return administrator(path, request, db, user)
@@ -471,8 +590,9 @@ export default {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     let response
+    const extra = new Headers()
     try {
-      response = await route(request, env, url)
+      response = await route(request, env, url, extra)
     } catch (err) {
       response =
         err instanceof UserError
@@ -480,6 +600,7 @@ export default {
           : json({ error: 'Не удалось выполнить запрос. Попробуйте ещё раз.' }, 500)
     }
     const result = new Response(response.body, response)
+    for (const [name, value] of extra) result.headers.set(name, value)
     result.headers.set('Cache-Control', 'private, no-store')
     result.headers.set('X-Content-Type-Options', 'nosniff')
     result.headers.set('Cross-Origin-Resource-Policy', 'same-origin')

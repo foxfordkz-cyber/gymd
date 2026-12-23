@@ -67,3 +67,72 @@ export function targets(items, date, name, count = 3) {
     }
   })
 }
+
+export const sameExercise = (a, b) => exercise(a) === exercise(b)
+
+function completedSets(row) {
+  const { count, at } = session(row)
+  return Array.from({ length: Math.min(count, 100) }, (_, i) => at(i)).filter(completed)
+}
+
+function uniqueNames(rows) {
+  const seen = new Set()
+  return rows
+    .map((row) => row.name)
+    .filter((name) => {
+      const key = exercise(name)
+      return key && !seen.has(key) && seen.add(key)
+    })
+}
+
+const newestFirst = (a, b) => b.date.localeCompare(a.date)
+
+// Exercises with at least one completed set, most recent first.
+export function strengthNames(items) {
+  return uniqueNames(
+    items.filter((row) => row.type === 'workouts' && completedSets(row).length).sort(newestFirst),
+  )
+}
+
+// The last earlier day with strength work, exercises in the order they were logged.
+export function lastWorkout(items, date) {
+  const rows = items.filter(
+    (row) => row.type === 'workouts' && row.date < date && completedSets(row).length,
+  )
+  const day = rows.reduce((latest, row) => (row.date > latest ? row.date : latest), '')
+  return day ? { date: day, names: uniqueNames(rows.filter((row) => row.date === day)) } : null
+}
+
+// Epley estimate. A single repetition is its own maximum. The formula overrates long sets,
+// so repetitions above 12 add nothing.
+export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min(reps, 12) / 30))
+
+// One point per day. Without any load the best set is judged by repetitions. Once an exercise
+// has been loaded, days without load have no estimate and are only counted.
+export function strengthProgress(items, name) {
+  const byDate = new Map()
+  for (const row of items) {
+    if (row.type !== 'workouts' || !sameExercise(row.name, name)) continue
+    const sets = completedSets(row)
+    if (sets.length) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...sets])
+  }
+  const loaded = [...byDate.values()].some((sets) => sets.some((set) => set.kg > 0))
+  const score = (set) => (loaded ? oneRepMax(set) : set.reps)
+  let record = null
+  const all = [...byDate]
+  const scored = all.filter(([, sets]) => sets.some((set) => score(set) > 0))
+  const sessions = scored
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, sets]) => {
+      const { kg, reps } = sets.reduce((best, set) => {
+        const gain = score(set) - score(best)
+        return gain > 1e-6 || (Math.abs(gain) <= 1e-6 && set.reps > best.reps) ? set : best
+      })
+      const value = score({ kg, reps })
+      const improved = record !== null && value > record + 1e-6
+      record = Math.max(record ?? 0, value)
+      const volume = sets.reduce((sum, set) => sum + set.kg * set.reps, 0)
+      return { date, best: { kg, reps }, value, volume, sets: sets.length, record: improved }
+    })
+  return { loaded, sessions, unloaded: all.length - scored.length }
+}

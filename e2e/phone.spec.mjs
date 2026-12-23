@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  const problems = []
+  page.on('pageerror', (error) => problems.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+  page.problems = problems
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
+  await expect(page.getByRole('button', { name: 'Зал' })).toBeVisible()
+})
+
+test.afterEach(async ({ page }) => {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow, 'the page must not scroll sideways').toBeLessThanOrEqual(0)
+  expect(page.problems).toEqual([])
+})
+
+const dialog = (page) => page.getByRole('dialog')
+
+test('repeat the last workout, log a set with one tap, move to the next exercise', async ({ page }) => {
+  await page.getByRole('button', { name: 'Зал' }).click()
+  await expect(dialog(page).getByText('Как в прошлый раз')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Жим лёжа' }).click()
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Следующее упражнение' }).click()
+  await expect(dialog(page).getByText('Сегодня · 1 подх.')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Тяга верхнего блока' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Тяга верхнего блока' })).toBeVisible()
+})
+
+test('picking today’s exercise again continues the same record', async ({ page }) => {
+  for (const set of [1, 2]) {
+    await page.getByRole('button', { name: 'Зал' }).click()
+    const again = dialog(page).getByRole('button', { name: 'Жим лёжа' })
+    if (set === 1) await again.click()
+    await dialog(page)
+      .getByRole('button', { name: 'Выполнить подход ' + set })
+      .click()
+    await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+  }
+  await expect(page.getByRole('button', { name: /Жим лёжа/ })).toHaveCount(1)
+})
+
+test('strength progress shows the estimate and reacts to a tap on the chart', async ({ page }) => {
+  await page.getByRole('button', { name: 'Динамика' }).click()
+  await dialog(page).getByRole('button', { name: 'Силовые' }).click()
+  await expect(dialog(page).getByText('Расчётный максимум')).toBeVisible()
+  const latest = await dialog(page).locator('.strength-now strong').textContent()
+  await dialog(page).locator('.strength-chart [role=button]').first().click()
+  await expect(dialog(page).locator('.strength-now strong')).not.toHaveText(latest)
+  await dialog(page).getByLabel('Упражнение').selectOption('Тяга верхнего блока')
+  await expect(dialog(page).locator('.strength-list li')).toHaveCount(2)
+})
+
+test('text fields never trigger the iOS zoom', async ({ page }) => {
+  await page.getByRole('button', { name: 'Зал' }).click()
+  await dialog(page).getByRole('button', { name: 'Жим лёжа' }).click()
+  const sizes = await page
+    .locator('input:visible, textarea:visible, select:visible')
+    .evaluateAll((fields) => fields.map((f) => parseFloat(getComputedStyle(f).fontSize)))
+  expect(sizes.length).toBeGreaterThan(3)
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+})

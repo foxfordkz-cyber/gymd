@@ -13,8 +13,11 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | GET me | `{user,goals,aiConfigured}` when signed in, otherwise `{user:null}` |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
+| PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
+| POST resets | Admin only. `{user}` with another member's ID → `{code,expiresAt}`. Single use, 24 hours. A new code replaces the previous one |
+| POST reset | `{username,code,password}` without a session → `{ok:true}`. Signs the member out everywhere |
 
-Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use 14-day Secure, HttpOnly, SameSite=Strict cookies. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. There is no automated password recovery.
+Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are normalized to lowercase. Passwords use 10–128 characters. A display name can contain up to 48 characters. The API returns a user profile `{id,username,name,admin}`. Sessions use Secure, HttpOnly, SameSite=Strict cookies that expire 14 days after the last day of use. The database stores hashes of session and invitation tokens. Login and registration share a fixed-window IP limit and login has a per-user limit. Session state and verifier parameters are in `server/index.js`. Use a unique long password. A wrong user name, a wrong code and an expired code all return the same 403. Reset codes are stored as digests in the `invites` table under a `reset:` key that registration never matches. There is no reset for the administrator's own password.
 
 ## Visibility
 
@@ -31,7 +34,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | GET day?date=2026-12-23 | `{entries,types}` for one day |
 | GET history?from=2026-12-01&to=2026-12-31 | Same shape, both endpoints inclusive, maximum 366 days |
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
-| PUT entries/:id | Full replacement with same type. Can change date. Send the original task or workout in `previous` to reject stale edits with HTTP 409. Returns `{entry}` |
+| PUT entries/:id | Full replacement with same type. Can change date. Send the original meal, task or workout in `previous` to reject stale edits with HTTP 409. Repeating an update that is already stored succeeds. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
 | PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
 | POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
@@ -68,7 +71,7 @@ POST `entries` can save an exercise while a session is in progress. For example,
 
 - Send 1–20 ordered sets, each with `kg`, `reps` and a boolean `done`. A completed set requires a weight in kilograms from 0 through 5000 and an integer repetition count from 1 through 10000. In a planned set with `done: false`, either or both numbers can be explicitly `null`. The API keeps blank rows such as `{"kg":null,"reps":null,"done":false}` in their original positions. Zero kilograms means a bodyweight exercise and stays distinct from an unentered weight.
 - With `setsData`, the server derives `sets` from completed sets only. It can be zero. The top-level `kg` and `reps` describe one set when all completed sets match. Otherwise both are null. For the example, `sets` is 2 and both summary values are null. Use the array for exact loads and repetitions. Older workouts keep their original shape.
-- Generate a fresh optional `clientId` UUID once per new workout. Retry a lost response with the same ID and identical payload. This returns the existing entry without inserting a duplicate. A different payload or a replay after editing or deleting the workout returns 409. IDs are scoped to the current account. Omitting the key creates a new entry on every POST.
+- Generate a fresh optional `clientId` UUID once per new workout. Meals and tasks accept it too. Retry a lost response with the same ID and identical payload. This returns the existing entry without inserting a duplicate. A different payload or a replay after editing or deleting the workout returns 409. IDs are scoped to the current account. Omitting the key creates a new entry on every POST.
 - Use the returned `entry.id` for edits. PUT the updated workout with the original returned entry in `previous`. If the original date or saved data changed, reload the diary and reconcile after a 409. A deleted or foreign entry returns 404.
 
 ## Confirming a checklist

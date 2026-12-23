@@ -24,16 +24,20 @@ import {
   LockKeyhole,
   ChevronDown,
   BookOpen,
+  KeyRound,
 } from 'lucide-react'
 import '@fontsource-variable/manrope/index.css'
 
 import './style.css'
 import Editor from './Editor'
-import { Goals, Modal, Calendar, Assistant, Privacy, ErrorMsg } from './Tools'
-import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month, fields } from './day'
+import { Goals, Modal, Calendar, Assistant, Password, Privacy, ErrorMsg } from './Tools'
+import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month } from './day'
 import { request, sandbox } from './api'
 import Artwork from './Artwork'
 import { Lift, LiftPicker, WorkoutList } from './Lift'
+import Trends from './Trends'
+import { sameExercise } from './lifting'
+import Install from './Install'
 import './mobile.css'
 
 function Logo() {
@@ -45,18 +49,30 @@ function Logo() {
   )
 }
 function Auth({ enter, warning }) {
-  const [register, mode] = useState(false),
+  const [mode, setMode] = useState('login'),
     [error, err] = useState(warning),
+    [notice, tell] = useState(''),
     [busy, set] = useState(false)
+  const register = mode === 'register',
+    reset = mode === 'reset'
+  function change(next) {
+    setMode(next)
+    err('')
+    tell('')
+  }
   async function submit(e) {
     e.preventDefault()
     set(true)
     err('')
+    tell('')
     try {
-      const me = await request(
-        register ? 'register' : 'login',
-        Object.fromEntries(new FormData(e.target)),
-      )
+      const me = await request(mode, Object.fromEntries(new FormData(e.target)))
+      if (reset) {
+        change('login')
+        tell('Пароль обновлён. Войди с новым паролем.')
+        set(false)
+        return
+      }
       enter({ me, api: request })
     } catch (e) {
       err(e.message)
@@ -79,33 +95,30 @@ function Auth({ enter, warning }) {
       <section className="auth-side">
         <div className="sign">
           <Logo />
-          <h2>{register ? 'Новый дневник' : 'С возвращением'}</h2>
+          <h2>{register ? 'Новый дневник' : reset ? 'Новый пароль' : 'С возвращением'}</h2>
           <p>
             {register
               ? 'Введи личный код, чтобы создать профиль.'
-              : 'Записывай подходы, питание, сон и вес.'}
+              : reset
+                ? 'Код для сброса создаёт администратор. Он действует одни сутки.'
+                : 'Записывай подходы, питание, сон и вес.'}
           </p>
           <div className="tabs">
-            {['Войти', 'По приглашению'].map((v, i) => (
-              <button
-                key={v}
-                aria-pressed={register === !!i}
-                disabled={busy}
-                onClick={() => {
-                  mode(!!i)
-                  err('')
-                }}
-              >
-                {v}
+            {[
+              ['login', 'Войти'],
+              ['register', 'По приглашению'],
+            ].map(([m, name]) => (
+              <button key={m} aria-pressed={mode === m} disabled={busy} onClick={() => change(m)}>
+                {name}
               </button>
             ))}
           </div>
-          <form className="stack" onSubmit={submit} key={String(register)}>
-            {register && (
+          <form className="stack" onSubmit={submit} key={mode}>
+            {(register || reset) && (
               <label>
-                Код приглашения
+                {reset ? 'Код для сброса' : 'Код приглашения'}
                 <input
-                  name="invite"
+                  name={reset ? 'code' : 'invite'}
                   required
                   autoComplete="off"
                   maxLength="256"
@@ -132,29 +145,36 @@ function Auth({ enter, warning }) {
               />
             </label>
             <label>
-              Пароль
+              {reset ? 'Новый пароль' : 'Пароль'}
               <input
                 type="password"
                 name="password"
                 required
                 minLength="10"
                 maxLength="128"
-                placeholder={register ? 'Не меньше 10 символов' : 'Введи пароль'}
-                autoComplete={register ? 'new-password' : 'current-password'}
+                placeholder={register || reset ? 'Не меньше 10 символов' : 'Введи пароль'}
+                autoComplete={register || reset ? 'new-password' : 'current-password'}
               />
             </label>
             {register && (
               <p className="small">
                 Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
-                цели остаются личными. Сохрани пароль, автоматического восстановления пока нет.
+                цели остаются личными. Если забудешь пароль, администратор создаст код для сброса.
               </p>
             )}
             <ErrorMsg value={error} />
+            {notice && <p role="status">{notice}</p>}
             <button className="primary" disabled={busy}>
-              {busy ? 'Подождите…' : register ? 'Создать дневник' : 'Войти'}
+              {busy ? 'Подождите…' : register ? 'Создать дневник' : reset ? 'Сохранить пароль' : 'Войти'}
               <ArrowRight />
             </button>
           </form>
+          {mode === 'login' && (
+            <button className="demo" disabled={busy} onClick={() => change('reset')}>
+              <KeyRound />
+              Есть код для сброса пароля
+            </button>
+          )}
           <button className="demo" disabled={busy} onClick={() => enter(sandbox())}>
             <BookOpen />
             Попробовать демо без входа
@@ -376,59 +396,6 @@ function Tasks({ tasks, overdue, date, edit, save, open, busy }) {
     </section>
   )
 }
-function Trends({ items, date, types }) {
-  const metrics = Object.entries(fields).filter(([k]) =>
-    types.includes(['sleep', 'weight'].includes(k) ? k : 'meals'),
-  )
-  if (types.includes('workouts')) metrics.push(['minutes', 'Тренировки, мин'])
-  const [key, set] = useState(metrics[0]?.[0])
-  const data = days(shift(date, -13), 14).map((day) => {
-    const entries = items.filter((e) => e.date === day)
-    const value =
-      key === 'weight'
-        ? entries.find((e) => e.type === 'weight')?.kg
-        : key === 'sleep'
-          ? entries.find((e) => e.type === 'sleep')?.hours
-          : entries.some((e) => e[key] != null)
-            ? total(entries, key)
-            : null
-    return { day, value }
-  })
-  const nums = data.map((e) => e.value).filter((v) => v != null)
-  const max = Math.max(1, ...nums)
-  return (
-    <div className="stack">
-      <label>
-        Последние 14 дней
-        <select value={key} onChange={(e) => set(e.target.value)}>
-          {metrics.map(([k, name]) => (
-            <option value={k} key={k}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!nums.length ? (
-        <p>На эти даты ещё нет записей.</p>
-      ) : (
-        <>
-          <div className="tip">
-            Среднее по дням с записями · <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
-          </div>
-          {data.reverse().map(({ day, value }) => (
-            <div key={day} className="bar">
-              <span>{fmt(day, { day: 'numeric', month: 'short' })}</span>
-              <i>
-                <b style={{ width: ((value || 0) * 100) / max + '%' }} />
-              </i>
-              <b>{value == null ? '—' : num(value)}</b>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
-  )
-}
 function Dashboard({ session, exit }) {
   const { me, api } = session,
     { user } = me
@@ -444,7 +411,9 @@ function Dashboard({ session, exit }) {
     [rev, refresh] = useState(0)
   const camera = useRef(null),
     guard = useRef(null)
-  const begin = (name, initial) => {
+  // Reopen today's record of the same exercise instead of starting a second one.
+  const begin = (name, record) => {
+    const initial = record ?? list('workouts').find((e) => e.setsData && sameExercise(e.name, name))
     guard.current = null
     show({ kind: 'lift', name, initial })
   }
@@ -464,6 +433,17 @@ function Dashboard({ session, exit }) {
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
   const reload = () => refresh((x) => x + 1)
+  // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
+  const store = (entry, gone) => {
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          entries: [...d.entries.filter((e) => e.id !== entry.id), ...(gone ? [] : [entry])],
+        },
+    )
+    reload()
+  }
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
   const fetchKey = own ? mark : date + '/' + owner
@@ -488,7 +468,7 @@ function Dashboard({ session, exit }) {
       })
       .catch((e) => {
         if (active) {
-          if (!own) setData(null)
+          if (!own && !e.unsure) setData(null)
           err(e.message)
         }
       })
@@ -496,9 +476,19 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
+  // Coming back the next morning opens the new day, unless a window is still open.
+  const today = useRef(iso()),
+    windowOpen = useRef(false)
+  windowOpen.current = !!modal
   useEffect(() => {
     const fn = () => {
-      if (!document.hidden) reload()
+      if (document.hidden) return
+      if (!windowOpen.current) {
+        const before = today.current
+        today.current = iso()
+        pick((shown) => (shown === before ? today.current : shown))
+      }
+      reload()
     }
     document.addEventListener('visibilitychange', fn)
     return () => document.removeEventListener('visibilitychange', fn)
@@ -509,6 +499,19 @@ function Dashboard({ session, exit }) {
       return () => clearTimeout(id)
     }
   }, [toast])
+  const [online, connection] = useState(navigator.onLine)
+  useEffect(() => {
+    const update = () => {
+      connection(navigator.onLine)
+      if (navigator.onLine) reload()
+    }
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
   const ready = data?.mark === fetchKey,
     items = ready ? data.entries : [],
     types = ready ? data.types : []
@@ -516,11 +519,14 @@ function Dashboard({ session, exit }) {
     list = (t) => items.filter((e) => e.date === date && e.type === t)
   async function write(entry, prior) {
     const id = prior?.id
-    if (id && entry.type === 'workouts') entry = { ...entry, previous: prior }
-    if (id && entry.type === 'tasks')
-      entry = { ...entry, previous: { date: prior.date, name: prior.name, done: prior.done } }
-    await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
-    reload()
+    if (['meals', 'tasks', 'workouts'].includes(entry.type))
+      entry = { ...entry, ...(id ? { previous: prior } : { clientId: draft.current }) }
+    try {
+      store((await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')).entry)
+    } catch (e) {
+      reload()
+      throw e
+    }
     close()
     say('Запись сохранена')
   }
@@ -537,16 +543,22 @@ function Dashboard({ session, exit }) {
     }
   }
   const [confirm, ask] = useState(false)
-  useEffect(() => ask(false), [modal])
+  // One id per opened form, so pressing "Добавить" again after a lost answer adds nothing twice.
+  const draft = useRef(null)
+  useEffect(() => {
+    ask(false)
+    draft.current = crypto.randomUUID()
+  }, [modal])
   async function remove() {
     if (!confirm) return ask(true)
     lock(true)
     try {
       await api('entries/' + modal.initial.id, {}, 'DELETE')
-      reload()
+      store(modal.initial, true)
       say('Запись удалена')
     } catch (e) {
       err(e.message)
+      reload()
     } finally {
       close()
       lock(false)
@@ -573,6 +585,7 @@ function Dashboard({ session, exit }) {
     access: 'Участники и доступ',
     stats: 'Динамика',
     account: user.name,
+    password: 'Сменить пароль',
     edit: names[modal?.type],
   }
   const dayTitle =
@@ -686,6 +699,11 @@ function Dashboard({ session, exit }) {
             <ChevronRight />
           </button>
         </section>
+        {!online && !me.demo && (
+          <div role="status" className="tip">
+            Нет интернета. Новые записи сохранятся только после подключения.
+          </div>
+        )}
         <ErrorMsg value={error} />
         {error && (
           <button className="secondary" onClick={reload}>
@@ -815,11 +833,7 @@ function Dashboard({ session, exit }) {
           </>
         )}
       </main>
-      {toast && (
-        <div role="status" className="toast">
-          {toast}
-        </div>
-      )}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
       {modal && (
         <Modal key={modal.kind} title={titles[modal.kind]} close={close}>
           {modal.kind === 'pickExercise' && own && (
@@ -832,9 +846,11 @@ function Dashboard({ session, exit }) {
               name={modal.name}
               initial={modal.initial}
               api={api}
+              store={store}
               reload={reload}
               guard={guard}
               close={close}
+              next={start}
             />
           )}
           {modal.kind === 'account' && (
@@ -847,16 +863,32 @@ function Dashboard({ session, exit }) {
                 Мои цели
               </button>
               {!me.demo && (
-                <button className="secondary" onClick={() => open('access')}>
-                  <Users />
-                  Участники и доступ
-                </button>
+                <>
+                  <button className="secondary" onClick={() => open('access')}>
+                    <Users />
+                    Участники и доступ
+                  </button>
+                  <button className="secondary" onClick={() => open('password')}>
+                    <KeyRound />
+                    Сменить пароль
+                  </button>
+                </>
               )}
               <button className="secondary" onClick={logout}>
                 <LogOut />
                 Выйти
               </button>
+              <Install />
             </div>
+          )}
+          {modal.kind === 'password' && (
+            <Password
+              save={async (body) => {
+                await api('password', body, 'PUT')
+                close()
+                say('Пароль обновлён. На других устройствах нужно войти заново.')
+              }}
+            />
           )}
           {modal.kind === 'access' && (
             <Privacy
@@ -888,7 +920,9 @@ function Dashboard({ session, exit }) {
               }}
             />
           )}
-          {modal.kind === 'stats' && ready && <Trends items={items} date={date} types={types} />}
+          {modal.kind === 'stats' && ready && (
+            <Trends items={items} date={date} types={types} api={api} owner={owner} />
+          )}
           {['coach', 'plan'].includes(modal.kind) && own && (
             <Assistant
               api={api}
@@ -927,25 +961,39 @@ function Dashboard({ session, exit }) {
 }
 function App() {
   const [session, set] = useState(undefined),
-    [warning, warn] = useState('')
+    [warning, warn] = useState(''),
+    [offline, lost] = useState('')
+  function connect() {
+    lost('')
+    request('me')
+      .then((me) => set(me.user ? { me, api: request } : null))
+      .catch((e) => {
+        if (e.offline) return lost(e.message)
+        warn(e.message)
+        set(null)
+      })
+  }
   useEffect(() => {
     const expired = () => {
       set(null)
       warn('Сессия истекла. Войди ещё раз.')
     }
     window.addEventListener('expired', expired)
-    request('me')
-      .then((me) => set(me.user ? { me, api: request } : null))
-      .catch((e) => {
-        warn(e.message)
-        set(null)
-      })
+    connect()
     return () => window.removeEventListener('expired', expired)
   }, [])
   if (session === undefined)
     return (
       <div className="loading">
         <Logo />
+        {offline && (
+          <>
+            <p role="alert">{offline}</p>
+            <button className="primary" onClick={connect}>
+              Повторить
+            </button>
+          </>
+        )}
       </div>
     )
   return session ? (
@@ -961,3 +1009,4 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')).render(<App />)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')

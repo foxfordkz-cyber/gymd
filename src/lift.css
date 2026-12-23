@@ -4,6 +4,7 @@
   margin-bottom: 12px;
 }
 .lift-picker > button,
+.lift-picker .repeat > button,
 .session-line {
   display: flex;
   text-align: left;
@@ -17,14 +18,27 @@
   overflow-wrap: anywhere;
 }
 .lift-picker > button svg,
+.repeat > button svg,
 .session-line svg {
   color: var(--green);
   flex-shrink: 0;
 }
 .lift-picker > button svg:last-child,
+.repeat > button svg:last-child,
 .session-line svg {
   margin-left: auto;
   width: 17px;
+}
+.repeat h3 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 18px 0 2px;
+}
+.repeat .started {
+  color: var(--green);
+}
+.lift .full {
+  margin-bottom: 12px;
 }
 .lift-picker .other {
   color: var(--green);

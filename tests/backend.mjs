@@ -451,3 +451,147 @@ test('workout retries are atomic per account and stale saves cannot undo newer c
   await save(a, body, 409)
   assert.deepEqual(await read(), [])
 })
+
+test('changing a password needs the current one and signs out other devices', async (t) => {
+  const { client } = fixture(t)
+  const phone = client(),
+    laptop = client()
+  await phone.join('Owner', seed)
+  await laptop.call('login', 'POST', { username: 'owner', password })
+  const next = 'another-local-password'
+  await client().call('password', 'PUT', { current: password, password: next }, 401)
+  await phone.call('password', 'PUT', { current: 'not the password', password: next }, 403)
+  await phone.call('password', 'PUT', { password: next }, 403)
+  await phone.call('password', 'PUT', { current: password, password: 'short' }, 400)
+  assert.ok((await laptop.call('me')).user)
+  await phone.call('password', 'PUT', { current: password, password: next })
+  assert.ok((await phone.call('me')).user)
+  assert.equal((await laptop.call('me')).user, null)
+  await laptop.call('login', 'POST', { username: 'owner', password }, 401)
+  await laptop.call('login', 'POST', { username: 'owner', password: next })
+})
+
+test('a reset code works once, for one member, and cannot register an account', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client(),
+    b = client(),
+    c = client(),
+    guest = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  await c.join('Cat', await a.invite())
+  const next = 'fresh-local-password'
+  await b.call('resets', 'POST', { user: c.id }, 403)
+  await a.call('resets', 'POST', { user: a.id }, 400)
+  await a.call('resets', 'POST', { user: 'nobody' }, 404)
+  const stale = (await a.call('resets', 'POST', { user: b.id })).code
+  const { code } = await a.call('resets', 'POST', { user: b.id })
+  const attempt = (username, value, status, chosen = next) =>
+    guest.call('reset', 'POST', { username, code: value, password: chosen }, status)
+  await attempt('bob', stale, 403)
+  await attempt('cat', code, 403)
+  await attempt('missing', code, 403)
+  await attempt('bob', code, 400, 'short')
+  await guest.call('register', 'POST', { username: 'mallory', password, invite: code }, 403)
+  await guest.call('register', 'POST', { username: 'mallory', password, invite: `reset:${b.id}:` }, 403)
+  assert.ok((await b.call('me')).user)
+  await attempt('bob', code, 200)
+  assert.equal((await b.call('me')).user, null)
+  assert.ok((await c.call('me')).user)
+  await b.call('login', 'POST', { username: 'bob', password }, 401)
+  await b.call('login', 'POST', { username: 'bob', password: next })
+  await attempt('bob', code, 403)
+  const old = (await a.call('resets', 'POST', { user: b.id })).code
+  db.exec('UPDATE invites SET expires=0')
+  await attempt('bob', old, 403)
+  const stored = JSON.stringify(db.prepare('SELECT * FROM invites').all())
+  assert.ok(!stored.includes(old))
+  // An invite is not a reset code either.
+  await attempt('bob', await a.invite(), 403)
+})
+
+test('a retry after a lost answer succeeds, a real conflict still fails', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const entries = () => db.prepare('SELECT COUNT(*) AS n FROM entries').get().n
+  const set = (reps) => ({ kg: 60, reps, done: true })
+  const lift = { type: 'workouts', date: day, name: 'Squat' }
+  const first = await a.record('workouts', { name: 'Squat', setsData: [set(8)] })
+  const update = { ...lift, setsData: [set(8), set(7)], previous: first }
+  const saved = (await a.call('entries/' + first.id, 'PUT', update)).entry
+  // The phone never saw that answer and sends the same request again.
+  assert.deepEqual((await a.call('entries/' + first.id, 'PUT', update)).entry, saved)
+  await a.call('entries/' + first.id, 'PUT', { ...update, setsData: [set(1)] }, 409)
+
+  for (const [type, data] of [
+    ['meals', { name: 'Рис', kcal: 300, protein: 6, fat: 1, carbs: 66 }],
+    ['tasks', { name: 'Растяжка' }],
+    ['workouts', { name: 'Бег', minutes: 30 }],
+  ]) {
+    const clientId = crypto.randomUUID()
+    const before = entries()
+    const one = await a.record(type, { ...data, clientId })
+    const two = await a.record(type, { ...data, clientId })
+    assert.equal(one.id, two.id)
+    assert.equal(one.type, type)
+    assert.equal(entries(), before + 1)
+    await a.call('entries', 'POST', { type, date: day, ...data, name: 'Другое', clientId }, 409)
+  }
+})
+
+test('a meal edited from an old copy does not overwrite a newer one', async (t) => {
+  const { client } = fixture(t)
+  const phone = client()
+  await phone.join('Owner', seed)
+  const meal = { name: 'Суп', kcal: 100, protein: 5, fat: 3, carbs: 12 }
+  const old = await phone.record('meals', { ...meal, meal: 'Обед', grams: 250 })
+  const put = (changes, status) =>
+    phone.call('entries/' + old.id, 'PUT', { ...old, ...changes, previous: old }, status)
+  await put({ kcal: 500 }, 200)
+  await put({ name: 'Борщ' }, 409)
+  const { entries } = await phone.call('day?date=' + day)
+  assert.equal(entries[0].kcal, 500)
+})
+
+test('sessions in use are extended, at most once a day', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const expires = () => db.prepare('SELECT expires FROM sessions').get().expires
+  const fresh = expires()
+  await a.call('day?date=' + day)
+  assert.equal(expires(), fresh)
+  db.prepare('UPDATE sessions SET expires=?').run(Date.now() + 60000)
+  const cookie = a.cookie
+  a.cookie = ''
+  await a.call('day?date=' + day, 'GET', undefined, 401)
+  a.cookie = cookie
+  await a.call('day?date=' + day)
+  assert.ok(expires() > Date.now() + 13 * 86400000)
+  assert.equal(a.cookie, cookie)
+})
+
+test('a reset that lands during a login or a password change wins', async (t) => {
+  const { db, env, client } = fixture(t)
+  const a = client(),
+    other = client()
+  await a.join('Owner', seed)
+  const { batch } = env.DB
+  // Replace the stored hash just before the final write, after the old password was accepted.
+  const interrupt = () => {
+    let calls = 0
+    env.DB.batch = (queries) => {
+      if (++calls === 2) db.exec("UPDATE users SET password_hash='" + '0'.repeat(64) + "'")
+      return batch(queries)
+    }
+  }
+  const original = db.prepare('SELECT password_hash FROM users').get().password_hash
+  interrupt()
+  await other.call('login', 'POST', { username: 'owner', password }, 401)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 1)
+  db.prepare('UPDATE users SET password_hash=?').run(original)
+  interrupt()
+  await a.call('password', 'PUT', { current: password, password: 'one more password' }, 409)
+  assert.equal(db.prepare('SELECT password_hash FROM users').get().password_hash, '0'.repeat(64))
+})
