@@ -3,7 +3,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { num } from './day'
 import { mealNow } from './nutrition'
 import { DayPlate } from './Plate'
-import { rowOf, shortName } from './plateFoods'
+import { called, rowOf } from './plateFoods'
 import { suggest } from './nextMeal'
 import './builder.css'
 
@@ -50,9 +50,10 @@ export default function Suggest({ meals, history, goals, put }) {
             <small> ккал</small>
           </strong>
           <ul>
-            {idea.parts.map(({ id, grams }) => (
-              <li key={id}>
-                <em>{shortName(id).replace(' подсолнечное', '')}</em> <span>{whole(grams)}&nbsp;г</span>
+            {idea.parts.map((item) => (
+              <li key={item.id}>
+                <em>{called(item).replace(' подсолнечное', '')}</em>{' '}
+                <span>{whole(item.grams)}&nbsp;г</span>
               </li>
             ))}
           </ul>
