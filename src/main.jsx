@@ -73,7 +73,9 @@ import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
-import { Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import Helper, { titleOf } from './Helper'
+import TaskList from './TaskList'
+import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
@@ -441,6 +443,7 @@ function Dashboard({ session, exit }) {
   const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
+  const whole = loaded && year?.mark === yearKey
   const stories = own &&
     ready &&
     online &&
@@ -449,7 +452,7 @@ function Dashboard({ session, exit }) {
       goals,
       today: now,
       seen: 'stories-' + user.id,
-      whole: loaded && year?.mark === yearKey,
+      whole,
       open: tell,
     }
   const schedule = useMemo(
@@ -530,7 +533,7 @@ function Dashboard({ session, exit }) {
       if (e.status) reload()
       throw e
     }
-    close()
+    if (!helping) close()
   }
   async function markPart({ name, minutes }) {
     lock(true)
@@ -598,12 +601,14 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
+  // The helper stays open after a save, its answer says that it is done.
+  const helping = modal?.kind === 'coach'
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const { goals: saved } = await api('goals', patch, 'PUT')
     setGoals(saved)
     guard.current = null
-    show((active) => (active === modal ? null : active))
+    if (!helping) show((active) => (active === modal ? null : active))
     return saved
   }
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
@@ -700,7 +705,7 @@ function Dashboard({ session, exit }) {
     maker: 'План недели',
     import: 'План от ИИ',
     planDay: modal?.kind === 'planDay' && dayHeading(modal.index, now),
-    coach: 'Помощник',
+    coach: modal?.ask ? titleOf(modal.ask, goals, now) : 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
     stepEdit: 'Шаги',
@@ -727,10 +732,11 @@ function Dashboard({ session, exit }) {
   // One answer for the last full week. It is counted only where somebody sees it.
   const coach = useCoach({
     on:
-      !!stories?.whole &&
-      (!!told ||
-        ['body', 'progress'].includes(page) ||
-        (page === 'day' && !!toldOn(now, new Date().getHours()))),
+      (own && whole && modal?.ask === 'week') ||
+      (!!stories?.whole &&
+        (!!told ||
+          ['body', 'progress'].includes(page) ||
+          (page === 'day' && !!toldOn(now, new Date().getHours())))),
     items: history,
     goals,
     today: now,
@@ -1334,7 +1340,9 @@ function Dashboard({ session, exit }) {
           key={modal.kind + (modal.name ?? '')}
           title={titles[modal.kind]}
           close={close}
+          back={modal.ask && (() => window.history.back())}
           full={[
+            'coach',
             'lift',
             'technique',
             'finish',
@@ -1522,9 +1530,9 @@ function Dashboard({ session, exit }) {
           )}
           {!online &&
             !me.demo &&
-            ['coach', 'plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(
-              modal.kind,
-            ) && <p className="tip">{needConnection}</p>}
+            ['plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(modal.kind) && (
+              <p className="tip">{needConnection}</p>
+            )}
           {modal.kind === 'password' && (
             <Password
               save={async (body) => {
@@ -1568,18 +1576,34 @@ function Dashboard({ session, exit }) {
               remove={modal.food?.index == null ? null : () => saveFood(modal.food.index)}
             />
           )}
-          {['coach', 'plan'].includes(modal.kind) && own && (
-            <Assistant
-              api={api}
-              date={date}
-              configured={claude}
-              aim={goals.about?.aim}
-              connect={connect}
-              plan={modal.kind === 'plan'}
-              onAdded={reload}
+          {modal.kind === 'coach' && own && (
+            <Helper
+              {...{ api, date, claude, connect, goals, coach }}
+              asked={modal.ask}
+              // The answers are about today, so is the page behind them.
+              pick={(ask) => {
+                if (ask && ask !== 'claude') pick(now)
+                show({ kind: 'coach', ask })
+              }}
+              id={me.demo ? null : user.id}
+              items={history}
+              today={now}
+              online={me.demo || online}
+              ready={{
+                ...{ eat: loaded, muscles: loaded, vitamins: loaded, training: loaded },
+                ...{ week: !!coach, summer: whole },
+              }}
+              day={{ queue, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
+              hands={{
+                ...{ write, saveWeek, open, start, build, record, launch, close },
+                edit: editWorkout,
+                aim: () => setAim(),
+              }}
               toWeek={(text) => show({ kind: 'import', text })}
-              close={close}
             />
+          )}
+          {modal.kind === 'plan' && own && (
+            <TaskList {...{ api, date, connect, close }} configured={claude} onAdded={reload} />
           )}
           {modal.kind === 'edit' && own && (
             <>

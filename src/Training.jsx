@@ -7,7 +7,7 @@ import Thumb from './Thumb'
 import { Pending } from './OutboxView'
 import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs, tires } from './catalog'
 import { fmt, lasting, num } from './day'
-import { groupNames, plural, recovery } from './gym'
+import { groupNames, openWork, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
 import {
   lastWorkout,
@@ -46,11 +46,8 @@ export function Session({
   mark,
   busy,
 }) {
-  const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
-  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
-  const next = open?.name ?? left[0]
+  const { left, open, next, started } = openWork(entries, queue)
   const look = useOutfit()
-  const started = entries.some((e) => strengthSummary(e.setsData).completed || !e.setsData)
   if (own && offer && !entries.length && !left.length)
     return (
       <section className="card offer">
@@ -210,23 +207,15 @@ const state = (ago, level) =>
         ? ''
         : 'отдохнули'
 
-export function Muscles({ items, date, chosen, choose }) {
+// How rested every muscle is on this day.
+export function RestMap({ items, date, chosen, pick }) {
   const map = recovery(items, date)
-  const about = (id) => {
-    const parts = groups[id][1].map((m) => map[m]).filter(Boolean)
-    const known = parts.filter((p) => p.ago !== null)
-    return {
-      ago: known.length ? Math.min(...known.map((p) => p.ago)) : null,
-      level: Math.max(0, ...parts.map((p) => p.level)),
-    }
-  }
-  const picked = chosen && about(chosen)
   return (
-    <section className="card muscles">
+    <>
       <Body
         label="Карта мышц: красным показано, что ещё отдыхает"
         chosen={chosen}
-        pick={(id) => choose(id === chosen ? null : id)}
+        pick={pick}
         tone={(m) => ['', 'help', 'main'][map[m]?.level ?? 0]}
       />
       <div className="legend">
@@ -243,6 +232,24 @@ export function Muscles({ items, date, chosen, choose }) {
           отдохнули
         </span>
       </div>
+    </>
+  )
+}
+
+export function Muscles({ items, date, chosen, choose }) {
+  const map = recovery(items, date)
+  const about = (id) => {
+    const parts = groups[id][1].map((m) => map[m]).filter(Boolean)
+    const known = parts.filter((p) => p.ago !== null)
+    return {
+      ago: known.length ? Math.min(...known.map((p) => p.ago)) : null,
+      level: Math.max(0, ...parts.map((p) => p.level)),
+    }
+  }
+  const picked = chosen && about(chosen)
+  return (
+    <section className="card muscles">
+      <RestMap {...{ items, date, chosen }} pick={(id) => choose(id === chosen ? null : id)} />
       <p className="muscle-note" aria-live="polite">
         {picked ? (
           <>
