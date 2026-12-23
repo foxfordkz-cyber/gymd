@@ -9,6 +9,14 @@
   } catch {
     // Without a memory of the attempts the page must not reload for ever.
   }
+  // The app and its Kazakh words may be the very files that are missing.
+  let kazakh = /^kk\b/i.test(navigator.language)
+  try {
+    const chosen = localStorage.getItem('gymd-lang')
+    if (chosen) kazakh = chosen === '"kk"'
+  } catch {
+    // The language of the phone is used.
+  }
   let lost = false
   let loaded = false
   addEventListener(
@@ -22,7 +30,7 @@
       )
         return
       lost = true
-      let message = 'Нет связи. Жду подключения…'
+      let message = kazakh ? 'Байланыс жоқ. Қосылуды күтіп тұрмын…' : 'Нет связи. Жду подключения…'
       const show = () => {
         const text = document.getElementById('start')
         if (text) text.textContent = message
@@ -33,7 +41,14 @@
         } catch {
           tries = MOST
         }
-        message = tries < MOST ? 'Обновляю сайт…' : 'Сайт не загрузился. Обнови страницу.'
+        message =
+          tries < MOST
+            ? kazakh
+              ? 'Сайт жаңарып жатыр…'
+              : 'Обновляю сайт…'
+            : kazakh
+              ? 'Сайт жүктелмеді. Бетті жаңарт.'
+              : 'Сайт не загрузился. Обнови страницу.'
         show()
         if (tries < MOST) setTimeout(() => location.reload(), 1500 + tries * 1500)
       }

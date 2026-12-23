@@ -1,0 +1,80 @@
+/* Kazakh letters missing from Sofia Sans Extra Condensed: Әә Ғғ Ққ Ңң Өө Ұұ Үү Һһ (Іі are already present).
+   Fira Sans Extra Condensed runs heavier and taller than Sofia Sans Extra Condensed, so each weight steps down
+   one grade (400->500, 600->700, 700->800) with size-adjust: 94% to match x-height, cap height and stroke.
+   unicode-range keeps these files unloaded unless a Kazakh letter actually appears. */
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-ext-400-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0492-0493, U+049A-049B, U+04A2-04A3, U+04AE-04AF, U+04BA-04BB, U+04D8-04D9, U+04E8-04E9;
+}
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-400-normal.woff2')
+    format('woff2');
+  unicode-range: U+04B0-04B1;
+}
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-ext-600-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0492-0493, U+049A-049B, U+04A2-04A3, U+04AE-04AF, U+04BA-04BB, U+04D8-04D9, U+04E8-04E9;
+}
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-600-normal.woff2')
+    format('woff2');
+  unicode-range: U+04B0-04B1;
+}
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-ext-700-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0492-0493, U+049A-049B, U+04A2-04A3, U+04AE-04AF, U+04BA-04BB, U+04D8-04D9, U+04E8-04E9;
+}
+
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  size-adjust: 94%;
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-700-normal.woff2')
+    format('woff2');
+  unicode-range: U+04B0-04B1;
+}
+
+/* Sofia Sans draws т, д, г and other letters in the Bulgarian way unless the text is Russian.
+   The page stays lang="kk" for screen readers, only the letter shapes follow the Russian set. */
+:root:lang(kk) {
+  -webkit-locale: 'ru';
+  font-language-override: 'RUS';
+}

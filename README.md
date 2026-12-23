@@ -4,7 +4,7 @@ A training and food diary for the phone, for a small group of people who invite 
 
 [Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
-The interface is in Russian. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
+The interface is in Russian or in Kazakh (**Қазақша** on the first page), never mixed on one screen. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
 <p>
   <img src="docs/screens/day.png" width="200" alt="The day of a person who lifts: a barbell with a plate for every training of the week and the exercises of the plan" />
@@ -128,4 +128,4 @@ See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers
 
 ## License
 
-Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt) and [Sofia Sans](public/SofiaSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.
+Original code uses the MIT license. The fonts are [Onest](public/Onest-OFL.txt), [Sofia Sans](public/SofiaSans-OFL.txt) and [Fira Sans Extra Condensed](public/FiraSans-OFL.txt) under the SIL Open Font License. The muscle map uses outlines from react-native-body-highlighter under MIT, see [dependency notices](public/notices.txt). Videos belong to their authors and play from YouTube.

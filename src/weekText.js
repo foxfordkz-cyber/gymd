@@ -829,7 +829,7 @@ export function askWeek({ goals, items, date, days, place, wish }) {
     .filter(Boolean)
   const now = plannedDays(goals).map(
     (i) =>
-      `${shortDays[i]} ${goals.week[i].name} (${goals.week[i].lifts.map((l) => (l.part ? `${l.name} ${amount(l)}`.trim() : l.name)).join(', ')})`,
+      `${shortDays[i]}: ${goals.week[i].name} (${goals.week[i].lifts.map((l) => (l.part ? `${l.name} ${amount(l)}`.trim() : l.name)).join(', ')})`,
   )
   const facts = [
     days.length > 0 && `Дни тренировок: ${dayList(days)}`,
@@ -848,7 +848,7 @@ export function askWeek({ goals, items, date, days, place, wish }) {
           .join(''),
     sleep && `Сплю в среднем ${number(sleep)} ч`,
     lifts.length > 0 && 'Лучшие подходы последних тренировок:\n  ' + lifts.join('\n  '),
-    now.length > 0 && 'Нынешний план: ' + now.join('; '),
+    now.length > 0 && 'Нынешний план:\n  ' + now.join('\n  '),
   ].filter(Boolean)
   const [one, two] = days.length ? days : [1, 3]
   return [

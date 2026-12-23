@@ -1123,7 +1123,7 @@
 .light .lift-grid {
   grid-template-columns: 20px minmax(0, 1fr) 76px 44px;
 }
-.add-weight {
+.lift-weight {
   display: flex;
   justify-content: center;
   min-height: 44px;

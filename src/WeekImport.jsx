@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { CalendarCheck, Check, ChevronLeft, ClipboardPaste, Copy, Sparkles, X } from 'lucide-react'
+import NameField from './NameField'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
@@ -71,12 +72,11 @@ function Preview({ goals, found, today, kg, save, back, again }) {
       <p>Поставь тренировки на любые дни. Подходы и порядок потом меняются в плане.</p>
       {rows.map((row, i) => (
         <section className="card import-day" key={i}>
-          <input
+          <NameField
             aria-label={'Название тренировки ' + (i + 1)}
             maxLength={40}
-            autoComplete="off"
             value={row.name}
-            onChange={(e) => change(i, { name: e.target.value })}
+            change={(name) => change(i, { name })}
           />
           <p>Отметь все дни, когда её делать.</p>
           <DayKeys

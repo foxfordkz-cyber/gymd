@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
+import Language from './Language'
 import { request, sandbox } from './api'
 import { finishSignOut } from './offlineSession'
 
@@ -146,6 +147,7 @@ export default function Auth({ enter, warning }) {
             <BookOpen />
             Попробовать демо без входа
           </button>
+          <Language />
         </div>
       </section>
     </main>

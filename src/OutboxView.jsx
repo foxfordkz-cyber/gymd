@@ -4,6 +4,7 @@ import { inSeconds } from './catalog'
 import { fmt, labels, lasting, money, num } from './day'
 import { inWords } from './gym'
 import { measures } from './nutrition'
+import { t } from './lang'
 import './outbox.css'
 
 export function Pending({ entry }) {
@@ -53,15 +54,17 @@ function Waiting({ row, box, api, reload, pick }) {
   async function act(action) {
     if (
       action === 'discard' &&
-      !window.confirm('Убрать эту запись с телефона? Данные на сервере останутся как есть.')
+      !window.confirm(t('Убрать эту запись с телефона? Данные на сервере останутся как есть.'))
     )
       return
     if (
       action === 'replace' &&
       !window.confirm(
-        row.deleted
-          ? 'Удалить эту запись на сервере?'
-          : 'Заменить запись на сервере версией с телефона?',
+        t(
+          row.deleted
+            ? 'Удалить эту запись на сервере?'
+            : 'Заменить запись на сервере версией с телефона?',
+        ),
       )
     )
       return

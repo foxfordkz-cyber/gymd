@@ -24,6 +24,8 @@ export const sections = [
   {
     id: 'results',
     name: 'Прогресс',
+    // Opens with the advice of the week, which stands on its first page only.
+    fresh: true,
     pages: [
       ['body', 'Тело'],
       ['progress', 'Графики'],

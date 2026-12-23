@@ -18,6 +18,7 @@ import {
   targets,
 } from './lifting'
 import { amount } from './schedule'
+import { t } from './lang'
 import './poses.css'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
@@ -342,9 +343,11 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
     ...catalog.map((x) => x.name).filter((n) => !known.some((k) => sameExercise(k, n))),
   ].filter((n) => text || !skip.some((x) => sameExercise(x, n)))
   // "жим" finds the presses first and the push-ups after them.
-  const place = (n) => (' ' + plain(n)).indexOf(' ' + plain(text)) < 0
+  const place = (n) => ![n, t(n)].some((name) => (' ' + plain(name)).includes(' ' + plain(text)))
   const shown = text
-    ? names.filter((n) => plain(n).includes(plain(text))).sort((a, b) => place(a) - place(b))
+    ? names
+        .filter((n) => [n, t(n)].some((name) => plain(name).includes(plain(text))))
+        .sort((a, b) => place(a) - place(b))
     : names.filter((n) => {
         const item = findExercise(n)
         return !group || (!item?.light && item?.main.some((m) => groupOf(m) === group))
@@ -373,7 +376,11 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
       <div key={name} className="pose">
         <button className="pose-go" onClick={() => start(name)}>
           <span className="pose-stage">
-            {item ? <Figure item={item} still /> : <i aria-hidden="true">{/\p{L}/u.exec(name)?.[0]}</i>}
+            {item ? (
+              <Figure item={item} still />
+            ) : (
+              <i aria-hidden="true">{/\p{L}/u.exec(t(name))?.[0]}</i>
+            )}
           </span>
           <b>{name}</b>
           <small>
