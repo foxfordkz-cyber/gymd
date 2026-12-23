@@ -45,6 +45,10 @@
   stroke: var(--stage, #fff);
   stroke-width: 0.012;
 }
+/* A part of the body that melts into the next one, without the thin line between them. */
+.f-skin {
+  fill: #2a2c31;
+}
 .f-far {
   fill: #6b7078;
 }

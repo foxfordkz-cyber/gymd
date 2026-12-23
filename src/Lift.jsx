@@ -6,7 +6,7 @@ import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
-import { findExercise, inSeconds, isTimed, plannedInSeconds, weighed } from './catalog'
+import { findExercise, inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
 import {
   LONGEST,
   clock,
@@ -136,7 +136,8 @@ export function Lift({
   // knows, follows the plan.
   const [timed] = useState(() =>
     initial
-      ? inSeconds(initial) || !!(initial.sec === undefined && aim?.sec && !isTimed(name))
+      ? inSeconds(initial) ||
+        !!(initial.sec === undefined && aim?.sec && (!isTimed(name) || wasUnknown(name)))
       : nextInSeconds(items, date, name, aim),
   )
   const inReps = !timed

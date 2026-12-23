@@ -1,4 +1,4 @@
-import { byId, findExercise, groups, plannedInSeconds } from './catalog.js'
+import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
 
@@ -265,12 +265,12 @@ export function balance(week) {
   for (const lift of taken(week).flatMap((i) => week[i].lifts)) {
     const item = findExercise(lift.name)
     if (!item) continue
-    for (const m of item.cardio ? [] : item.main) muscles[m] = 'main'
+    for (const m of tires(item) ? item.main : []) muscles[m] = 'main'
     for (const m of [...item.main, ...item.help]) muscles[m] ??= 'help'
     for (const row of rows) {
       const own = groups[row.id][1]
       const direct = item.main.some((m) => own.includes(m))
-      if (direct && !item.cardio) row.sets += lift.sets
+      if (direct && tires(item)) row.sets += lift.sets
       else if (direct || item.help.some((m) => own.includes(m))) row.help = true
     }
   }

@@ -215,7 +215,8 @@ test('seconds and minutes become a time, and the plan decides what is counted in
     ['3x40 sec Side plank', 'Боковая планка', 3, 40],
     ['Side plank 3x30s each side', 'Боковая планка', 3, 30, { volume: '3 × 30s each side' }],
     // The catalogue does not know it, a letter glued to the number is still a second.
-    ['Crow pose 3x30s each side', 'Crow pose', 3, 30, { volume: '3 × 30s each side' }],
+    ['Human flag 3x30s each side', 'Human flag', 3, 30, { volume: '3 × 30s each side' }],
+    ['Crow pose 3x30s', 'Поза ворона', 3, 30],
     ['Mountain climbers 3x40 sec', 'Скалолаз', 3, 40],
     ['Планка 40 сек x 3', 'Планка', 3, 40],
     ['Планка: 3 подхода, 1 мин 30 сек', 'Планка', 3, 90],
