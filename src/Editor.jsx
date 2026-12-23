@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { Camera, Check, Clock3, ImagePlus, LoaderCircle, PencilLine, Sparkles, X } from 'lucide-react'
+import {
+  Camera,
+  Check,
+  Clock3,
+  CookingPot,
+  ImagePlus,
+  LoaderCircle,
+  PencilLine,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import {
   estimateDraft,
   frequentMeals,
@@ -11,6 +21,8 @@ import {
   mealTotals,
   measures,
 } from './nutrition.js'
+import Builder from './Builder'
+import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
 import './editor.css'
 
@@ -378,6 +390,10 @@ export default function Editor({
   configured = false,
   connect,
   photoFirst = false,
+  // Starts from the foods, not from the numbers of a label.
+  plate = false,
+  // What is already eaten that day and the goals.
+  day = null,
   online = true,
   photoFile = null,
   // Opens the tape measurements at once.
@@ -386,7 +402,14 @@ export default function Editor({
   habit = null,
 }) {
   const isMeal = type === 'meals'
-  const [mode, setMode] = useState(photoFirst && !initial ? 'photo' : 'manual')
+  const [mode, setMode] = useState(() =>
+    isMeal && (plate || fromPlate(initial)) ? 'plate' : photoFirst && !initial ? 'photo' : 'manual',
+  )
+  const [items, putItems] = useState(() => (isMeal && fromPlate(initial) ? initial.parts : []))
+  // The name of the plate follows the foods until the person writes another one.
+  const [title, setTitle] = useState(() =>
+    items.length && initial.name !== nameOf(items) ? initial.name : null,
+  )
   const [values, setValues] = useState(() => {
     if (type === 'sleep') {
       const mins = Math.round((initial?.hours || 0) * 60)
@@ -408,7 +431,8 @@ export default function Editor({
   const [open] = useState(tape || Object.keys(measures).some((key) => initial?.[key] != null))
 
   function update(key, value) {
-    setValues((v) => ({ ...v, [key]: value }))
+    // Another dish is made of other foods.
+    setValues((v) => ({ ...v, [key]: value, ...(isMeal && key === 'name' ? { parts: undefined } : {}) }))
     setError('')
   }
 
@@ -418,12 +442,21 @@ export default function Editor({
   }
 
   function pick(item, note) {
+    if (fromPlate(item)) {
+      putItems(item.parts)
+      setTitle(item.name === nameOf(item.parts) ? null : item.name)
+      setValues((v) => ({ ...v, price: item.price ?? v.price }))
+      switchMode('plate')
+      return
+    }
     const originalGrams = item.originalGrams ?? item.grams
     setBasis(originalGrams || 0)
     setValues({ ...item, price: item.price ?? values.price, meal: values.meal, originalGrams })
     setEstimate(note || '')
     switchMode('manual')
   }
+
+  const writes = mode === 'manual' || mode === 'plate'
 
   function field(key, label, options = {}) {
     const text = key === 'name'
@@ -449,10 +482,20 @@ export default function Editor({
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || (isMeal && mode !== 'manual')) return
+    if (busy || (isMeal && !writes)) return
     setError('')
     try {
-      const entry = makeEntry(type, date, values, basis)
+      const onPlate = isMeal && mode === 'plate'
+      const made = onPlate && mealOf(items)
+      if (onPlate && !made.parts.length) throw new Error('Положи на тарелку хотя бы один продукт.')
+      const entry = onPlate
+        ? makeEntry(type, date, {
+            ...made,
+            name: title?.trim() || nameOf(made.parts),
+            meal: values.meal,
+            price: values.price,
+          })
+        : makeEntry(type, date, values, basis)
       if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
       setBusy('save')
       await onSave(entry, repeat)
@@ -463,6 +506,17 @@ export default function Editor({
     }
   }
 
+  const mealField = isMeal && (
+    <label className="ge-label">
+      Приём пищи
+      <select value={values.meal} onChange={(e) => update('meal', e.target.value)}>
+        {meals.map((label) => (
+          <option key={label}>{label}</option>
+        ))}
+      </select>
+    </label>
+  )
+
   return (
     <form className={'gymd-editor' + (isMeal ? ' ge-food' : '')} onSubmit={submit} aria-busy={!!busy}>
       <fieldset disabled={!!busy}>
@@ -470,6 +524,7 @@ export default function Editor({
           <>
             <div className="ge-tabs" role="group" aria-label="Как добавить еду">
               {[
+                ['plate', 'Собрать', CookingPot],
                 ['manual', 'Вручную', PencilLine],
                 ['photo', 'По фото', Camera],
                 ['recent', 'Частые', Clock3],
@@ -514,6 +569,41 @@ export default function Editor({
                   Здесь появятся ваши блюда из дневника. Добавьте первое вручную или по фото.
                 </p>
               ))}
+            {mode === 'plate' && (
+              <>
+                <Builder
+                  items={items}
+                  change={(next) => {
+                    putItems(next)
+                    setError('')
+                  }}
+                  recent={recent}
+                  day={day}
+                  byHand={(name) => {
+                    if (name && !values.name) update('name', name)
+                    switchMode('manual')
+                  }}
+                />
+                {items.length > 0 && (
+                  <>
+                    <div className="ge-row ge-dish">
+                      {mealField}
+                      <label className="ge-label">
+                        Название
+                        <input
+                          type="text"
+                          maxLength={120}
+                          autoComplete="off"
+                          value={title ?? nameOf(items)}
+                          onChange={(e) => setTitle(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    {field('price', 'Цена порции, ₸', { placeholder: 'Если хочешь считать деньги' })}
+                  </>
+                )}
+              </>
+            )}
             {mode === 'manual' && (
               <>
                 {estimate && (
@@ -523,14 +613,7 @@ export default function Editor({
                   </div>
                 )}
                 <div className="ge-row ge-dish">
-                  <label className="ge-label">
-                    Приём пищи
-                    <select value={values.meal} onChange={(e) => update('meal', e.target.value)}>
-                      {meals.map((label) => (
-                        <option key={label}>{label}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {mealField}
                   {field('name', 'Блюдо', { placeholder: 'Омлет с сыром' })}
                 </div>
                 <Portion
@@ -627,11 +710,11 @@ export default function Editor({
             {error}
           </p>
         )}
-        <div className={'ge-actions' + (isMeal && mode === 'manual' ? ' ge-save' : '')}>
+        <div className={'ge-actions' + (isMeal && writes ? ' ge-save' : '')}>
           <button type="button" className="secondary" onClick={onCancel}>
             Отмена
           </button>
-          {(!isMeal || mode === 'manual') && (
+          {(!isMeal || writes) && (
             <button type="submit" className="primary">
               {busy ? <LoaderCircle className="ge-spin" size={18} /> : <Check size={18} />}
               {busy

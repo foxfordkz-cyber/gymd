@@ -534,6 +534,43 @@ test('a new product shows what its protein costs, can be changed and removed', a
   await expect(card.locator('.record')).toHaveCount(3)
 })
 
+test('a meal is put together by tapping the foods, the numbers are counted', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Собрать' }).click()
+  const sheet = dialog(page)
+  const put = (name) => sheet.getByRole('button', { name: 'Положить: ' + name, exact: true }).click()
+  await sheet.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Положи на тарелку хотя бы один продукт.')
+  await sheet.getByRole('button', { name: 'Гарнир и хлеб' }).click()
+  await put('Рис')
+  await sheet.getByRole('button', { name: 'Яйца и молочное' }).click()
+  await put('Яйцо')
+  await put('Яйцо')
+  const rows = sheet.getByRole('list', { name: 'На тарелке' })
+  await expect(rows.getByRole('listitem')).toHaveCount(2)
+  await expect(rows).toContainText('2\u00a0яйца')
+  // A found food goes on the plate and the search is ready for the next one.
+  await sheet.getByLabel('Найти продукт').fill('сметана')
+  await put('Сметана')
+  await expect(sheet.getByLabel('Найти продукт')).toHaveValue('')
+  await rows.getByRole('button', { name: 'Убрать: Сметана' }).click()
+  await rows.getByLabel('Рис, граммы').fill('200')
+  // 200 g of rice are 260 kcal, two eggs 155.
+  await expect(sheet.locator('.builder-top strong')).toHaveText(/^415/)
+  await expect(sheet.getByLabel('Название')).toHaveValue('Рис, яйцо')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await sheet.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  const row = page.locator('.meals .record').filter({ hasText: 'Рис, яйцо' })
+  await expect(row).toContainText('415 ккал')
+  // It opens as the same plate, not as numbers.
+  await row.getByRole('button', { name: 'Изменить Рис, яйцо' }).click()
+  await expect(rows.getByRole('listitem')).toHaveCount(2)
+  await rows.getByRole('button', { name: 'Меньше: Яйцо' }).click()
+  await sheet.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(row).toContainText('338 ккал')
+})
+
 test('every sheet fits the width of the phone', async ({ page }) => {
   const fits = async () => {
     const name = await dialog(page).getByRole('heading').first().textContent()
@@ -550,9 +587,11 @@ test('every sheet fits the width of the phone', async ({ page }) => {
     await close(page)
   }
   await tab(page, 'Еда')
-  await page.getByRole('button', { name: 'Вручную' }).click()
-  await fits()
-  await close(page)
+  for (const name of ['Собрать', 'Вручную']) {
+    await page.getByRole('button', { name }).click()
+    await fits()
+    await close(page)
+  }
   await tab(page, 'План')
   for (const name of ['Другая программа или дни', 'Вставить план от ИИ', 'Новое дело']) {
     await page.getByRole('button', { name }).click()

@@ -101,18 +101,33 @@ export const foodNames = foods.map(({ id, name }) => ({ id, name }))
 // the meal correct it, and the person can change it.
 const dishes = [
   ['плов', { 169757: 55, 174031: 18, 170393: 14, 170000: 6, 171025: 7 }],
-  ['борщ', { 0: 42, 169146: 12, 169975: 12, 170440: 14, 174031: 10, 170393: 4, 170000: 3, 170457: 3 }],
-  ['бешбармак|бесбармак', { 175087: 40, 169761: 20, 170000: 5, 0: 35 }],
-  ['куырдак|қуырдақ|куурдак', { 168626: 45, 170440: 38, 170000: 12, 171025: 5 }],
+  [
+    'борщ',
+    {
+      0: 41,
+      169146: 12,
+      169975: 12,
+      170440: 14,
+      174031: 10,
+      170393: 4,
+      170000: 3,
+      171257: 2.5,
+      171025: 1.5,
+    },
+  ],
+  ['бешбармак|бесбармак', { 175087: 30, 172544: 12, 169761: 22, 170000: 5, 0: 31 }],
+  ['куырдак|қуырдақ|куурдак', { 168626: 45, 170440: 36, 170000: 12, 171025: 7 }],
   ['лагман', { 168928: 38, 174031: 15, 170108: 10, 170457: 10, 170000: 5, 171025: 4, 0: 18 }],
-  ['пельмен|мант(?:ы|ов|ами)|самс', { 169761: 34, 174030: 40, 170000: 9, 0: 17 }],
-  ['сырник', { 172182: 70, 169761: 12, 171287: 10, 171025: 4, 169655: 4 }],
+  ['пельмен|мант(?:ы|ов|ами)', { 169761: 34, 171797: 36, 170000: 10, 0: 20 }],
+  ['самс', { 169761: 40, 171797: 28, 170000: 12, 173410: 10, 0: 10 }],
+  ['яичниц|глазунь', { 171287: 93, 171025: 7 }],
+  ['сырник', { 172182: 68, 169761: 12, 171287: 10, 171025: 6, 169655: 4 }],
   ['омлет', { 171287: 80, 172217: 17, 173410: 3 }],
   ['блин|оладь|оладий', { 172217: 50, 169761: 28, 171287: 14, 171025: 5, 169655: 3 }],
   ['баурсак', { 169761: 57, 172217: 25, 171025: 15, 169655: 3 }],
   ['шаурм|донер', { 174924: 25, 171477: 32, 169975: 16, 170457: 10, 168409: 8, 171009: 9 }],
   ['бургер', { 174924: 30, 174031: 42, 171241: 8, 170457: 8, 169249: 6, 171009: 6 }],
-  ['пицц', { 169761: 42, 171241: 25, 170457: 18, 172968: 10, 171413: 5 }],
+  ['пицц', { 169761: 36, 171241: 22, 170457: 24, 172968: 10, 171413: 3, 0: 5 }],
   ['оливье', { 170440: 40, 171287: 15, 170420: 15, 172968: 12, 168409: 8, 171009: 10 }],
   ['винегрет', { 169146: 32, 170440: 26, 169279: 16, 170393: 12, 170420: 8, 171025: 6 }],
   ['котлет', { 174031: 78, 169761: 10, 170000: 8, 171287: 4 }],
@@ -120,6 +135,68 @@ const dishes = [
   words: new RegExp(`(^|[^а-я])(?:${words})[а-я]*`),
   parts: Object.entries(shares).map(([id, share]) => ({ id: Number(id), share: share / 100 })),
 }))
+
+// Dishes that can be put on a plate as one thing: key in the diary, name, usual serving in grams.
+const served = [
+  ['plov', 'Плов', 300],
+  ['borsch', 'Борщ', 350],
+  ['besh', 'Бешбармак', 350],
+  ['kuyrdak', 'Куырдак', 250],
+  ['lagman', 'Лагман', 400],
+  ['manty', 'Манты', 250],
+  ['pelmeni', 'Пельмени', 250],
+  ['samsa', 'Самса', 150],
+  ['kotleta', 'Котлеты', 100],
+  ['glazunya', 'Яичница', 120],
+  ['omlet', 'Омлет', 150],
+  ['syrniki', 'Сырники', 150],
+  ['bliny', 'Блины', 150],
+  ['baursak', 'Баурсаки', 100],
+  ['doner', 'Донер', 350],
+  ['burger', 'Бургер', 220],
+  ['pizza', 'Пицца', 200],
+  ['olivie', 'Оливье', 150],
+  ['vinegret', 'Винегрет', 150],
+].map(([id, name, grams]) => ({
+  id,
+  name,
+  grams,
+  parts: dishes.find((d) => d.words.test(name.toLowerCase())).parts,
+}))
+const servedById = new Map(served.map((dish) => [dish.id, dish]))
+export const dishNames = served.map(({ id, name, grams }) => ({ id, name, grams }))
+
+// A food of the table or a dish, with the calories and the macros of 100 g.
+export function onPlate(id) {
+  const dish = servedById.get(id)
+  if (!dish) return foodById(id)
+  return {
+    id,
+    name: dish.name,
+    ...Object.fromEntries(
+      MACROS.map((key) => [
+        key,
+        dish.parts.reduce((sum, part) => sum + byId.get(part.id)[key] * part.share, 0),
+      ]),
+    ),
+  }
+}
+
+// The foods whose words are in a query: "курица" finds the fillet and the thigh.
+export const foodsNamed = (query) =>
+  foods.filter((food) => food.id && food.words.test(query)).map(({ id }) => id)
+
+// The foods behind what was put on the plate: a dish is what it is usually made of.
+function unfold(parts) {
+  const weights = new Map()
+  const put = (id, grams) => weights.set(id, (weights.get(id) ?? 0) + grams)
+  for (const { id, grams } of parts) {
+    const dish = servedById.get(id)
+    if (dish) for (const part of dish.parts) put(part.id, part.share * grams)
+    else if (byId.has(id)) put(id, grams)
+  }
+  return [...weights].map(([id, grams]) => ({ id, grams: Math.round(grams * 10) / 10 }))
+}
 
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
@@ -184,7 +261,7 @@ const combine = (places) =>
 
 // { parts: [{ id, grams }], sure } or null when the name says nothing. `parts` of the meal go first.
 export function partsOf(meal) {
-  if (meal.parts?.length) return { parts: meal.parts.filter((p) => byId.has(p.id)), sure: true }
+  if (meal.parts?.length) return { parts: unfold(meal.parts), sure: true }
   const places = named(meal.name)
   if (!places.length || !(meal.kcal > 0)) return null
   const usual = places.map((p) => p.share)

@@ -485,6 +485,37 @@ test('daily measurements upsert, task rescheduling, history, goals and deleting'
   assert.deepEqual((await a.call('me')).goals, goals)
 })
 
+test('the foods of a meal are optional, checked and stay with it', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const food = { name: 'Плов, яйцо', kcal: 620, protein: 25, fat: 33, carbs: 53 }
+  const parts = [
+    { id: 'plov', grams: 300 },
+    { id: 173424, grams: 50 },
+  ]
+  const plain = await a.record('meals', food)
+  assert.equal('parts' in plain, false)
+  const { entry } = await a.call('entries/' + plain.id, 'PUT', { ...plain, parts, previous: plain })
+  assert.deepEqual(entry.parts, parts)
+  // The stored copy is compared with the one the phone had: the foods must not make them differ.
+  const saved = await a.call('entries/' + entry.id, 'PUT', { ...entry, kcal: 600, previous: entry })
+  assert.deepEqual(saved.entry.parts, parts)
+  assert.deepEqual((await a.call('day?date=' + entry.date)).entries[0].parts, parts)
+  for (const wrong of [
+    [],
+    'plov',
+    [null],
+    [{ id: 'plov' }],
+    [{ id: 'plov', grams: 0 }],
+    [{ id: 'Плов', grams: 100 }],
+    [{ id: 1.5, grams: 100 }],
+    [{ id: -1, grams: 100 }],
+    Array(13).fill({ id: 173424, grams: 50 }),
+  ])
+    await a.call('entries', 'POST', { type: 'meals', date: entry.date, ...food, parts: wrong }, 400)
+})
+
 test('prices, the budget and products are optional and private', async (t) => {
   const { client } = fixture(t)
   const a = client(),

@@ -120,7 +120,14 @@ export function makeEntry(type, date, v, basis = 0) {
   if (type === 'meals') {
     const price = mealPrice(v, basis)
     const meal = { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
-    return price == null ? meal : { ...meal, price }
+    // Half of the portion is half of every food in it.
+    const share = v.originalGrams && meal.grams ? meal.grams / v.originalGrams : 1
+    const parts = v.parts?.map(({ id, grams }) => ({ id, grams: Math.round(grams * share * 10) / 10 }))
+    return {
+      ...meal,
+      ...(price == null ? {} : { price }),
+      ...(parts?.length ? { parts: parts.filter(({ grams }) => grams > 0) } : {}),
+    }
   }
   if (type !== 'workouts') throw new Error('Неизвестный тип записи.')
   return {
@@ -154,9 +161,18 @@ export function usualMeals(entries, date, meal, many = 4) {
       const latest = [...items].sort((a, b) => b.date.localeCompare(a.date))
       const times = (item) => items.filter((other) => portionOf(other) === portionOf(item)).length
       const item = latest.reduce((best, next) => (times(next) > times(best) ? next : best))
-      const { name, grams, kcal, protein, fat, carbs, price } = item
+      const { name, grams, kcal, protein, fat, carbs, price, parts } = item
       return {
-        meal: { name, grams, kcal, protein, fat, carbs, ...(price == null ? {} : { price }) },
+        meal: {
+          name,
+          grams,
+          kcal,
+          protein,
+          fat,
+          carbs,
+          ...(price == null ? {} : { price }),
+          ...(parts ? { parts } : {}),
+        },
         count: items.length,
         weight: items.length + 2 * items.filter((other) => other.meal === meal).length,
         last: latest[0].date,
