@@ -55,12 +55,20 @@ const dumbbell = (c) => [
   ['plate', circle(c, 0.085)],
   ['steel', circle(c, 0.026)],
 ]
+// The same dumbbell with its handle across the view: `dir` runs along the handle.
+const longDumbbell = (c, dir) => [['plate', limb(along(c, dir, 0.075), along(c, dir, -0.075), 0.052)]]
+const kettlebell = (c, dir) => [
+  ['steel', circle(along(c, dir, 0.03), 0.05)],
+  ['plate', circle(along(c, dir, 0.12), 0.1)],
+]
 const cable = (a, b) => ['cable', limb(a, b, 0.008)]
 const grip = (c) => ['steel', circle(c, 0.032)]
 
 const stand = { hip: [-0.02, 0.94], lean: 2, foot: [-0.05, 0.09] }
 
 // back: drawn behind the body, front: over the body, gear: between the body and the near arm.
+// via: a pose halfway, for a movement that is not a straight way from the start to the end.
+// hold: the hand stays at the chest and turns with the body. draw: the exercise is seen from the front.
 export const motions = {
   bench: {
     a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.5, 1.16], upper: 0.3 },
@@ -113,7 +121,7 @@ export const motions = {
     ],
     front: (p) => dumbbell(p.hand),
   },
-  lateral: { front: true },
+  lateral: { draw: (t, main, help) => frontShapes(t, main, help) },
   pushdown: {
     a: { ...stand, lean: 9, arm: [6, 112] },
     b: { ...stand, lean: 9, arm: [4, 14] },
@@ -267,6 +275,162 @@ export const motions = {
     toe: [0.04, -0.09],
     back: () => [['pad', 'M-.8 0H1.12V.02H-.8Z']],
   },
+
+  // Figure.jsx plays the movements below as one second there and two seconds back. So a press, a squat
+  // or a fly starts from its lowest point here, and the weight goes up for one second and down for two.
+  burpee: {
+    a: { hip: [0, 0.94], lean: 0, foot: [-0.03, 0.09], sole: [0.17, -0.045], hand: [0.1, 1.98] },
+    via: { hip: [-0.26, 0.37], lean: 62, foot: [-0.05, 0.09], sole: [0.17, -0.045], hand: [0.3, 0.05] },
+    b: { hip: [-0.17, 0.4227], lean: 69.3, foot: [-0.97, 0.12], sole: [0.04, -0.09], hand: [0.3, 0.04] },
+    elbow: -1,
+  },
+  climber: {
+    a: { hip: [0.16, 0.47], lean: 74, foot: [-0.62, 0.12], far: [0.1, 0.17], hand: [0.65, 0.04] },
+    via: { hip: [0.15, 0.58], lean: 84, foot: [-0.22, 0.22], far: [-0.18, 0.2], hand: [0.65, 0.04] },
+    b: { hip: [0.16, 0.47], lean: 74, foot: [0.1, 0.17], far: [-0.62, 0.12], hand: [0.65, 0.04] },
+    toe: [0.04, -0.09],
+    farToe: [0.04, -0.09],
+    elbow: -1,
+  },
+  legraise: {
+    a: { hip: [0, 1.085], lean: 0, leg: [2, -4], hand: [0, 2.15], upper: 0.3 },
+    b: { hip: [0.06, 1.1], lean: -9, leg: [92, 84], hand: [0, 2.15], upper: 0.3 },
+    elbow: -1,
+    back: () => [line(-0.62, 0, -0.62, 2.15), line(-0.62, 2.15, 0, 2.15), line(-0.8, 0.02, -0.4, 0.02)],
+    front: (p) => [grip(p.hand)],
+  },
+  french: {
+    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [190, 292] },
+    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [186, 188] },
+    back: () => [pad(0.16, 0.44, 1.08, 0.44), line(0.3, 0, 0.3, 0.41), line(0.94, 0, 0.94, 0.41)],
+    gear: (p) => smallPlate(p.hand),
+  },
+  closegrip: {
+    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.73, 0.78], upper: 0.27 },
+    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.5, 1.16], upper: 0.3 },
+    elbow: -1,
+    back: () => [pad(0.16, 0.44, 1.08, 0.44), line(0.3, 0, 0.3, 0.41), line(0.94, 0, 0.94, 0.41)],
+    gear: (p) => plate(p.hand),
+  },
+  hammer: {
+    a: { ...stand, lean: 0, arm: [3, 10] },
+    b: { ...stand, lean: 0, arm: [10, 142] },
+    front: (p) => longDumbbell(p.hand, P(p.fore.y, -p.fore.x)),
+  },
+  facepull: {
+    a: { ...stand, lean: -2, hand: [0.52, 1.56], upper: 0.3 },
+    b: { ...stand, lean: -5, hand: [0.1, 1.6], upper: 0.2 },
+    elbow: -1,
+    back: (p) => [
+      line(1.05, 0, 1.05, 2.05),
+      line(0.83, 0.02, 1.2, 0.02),
+      ['pad', circle(P(1.02, 1.74), 0.05)],
+      cable(P(1.0, 1.74), p.hand),
+    ],
+    front: (p) => [grip(p.hand)],
+  },
+  hyper: {
+    a: { hip: [0.12, 0.86], lean: 138, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
+    b: { hip: [0.12, 0.86], lean: 42, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
+    toe: [0.1, -0.13],
+    elbow: -1,
+    back: () => [
+      line(-0.5, 0.02, 0.4, 0.02),
+      line(-0.42, 0.1, 0.12, 0.62),
+      line(0.14, 0.02, 0.14, 0.62),
+      pad(0.07, 0.6, 0.2, 0.72, 0.05),
+      line(-0.44, 0.08, -0.3, 0.2, 0.03),
+      line(-0.37, 0.16, -0.54, 0.33, 0.016),
+      ['pad', circle(P(-0.55, 0.34), 0.045)],
+    ],
+  },
+  dbrow: {
+    a: { hip: [-0.1, 0.93], lean: 80, foot: [-0.18, 0.09], far: [-0.42, 0.56], hand: [0.42, 0.45] },
+    b: { hip: [-0.1, 0.93], lean: 78, foot: [-0.18, 0.09], far: [-0.42, 0.56], hand: [0.2, 0.86] },
+    farToe: [-0.13, -0.03],
+    elbow: -1,
+    back: (p) => [
+      pad(-0.5, 0.45, 0.72, 0.45),
+      line(-0.36, 0, -0.36, 0.42),
+      line(0.6, 0, 0.6, 0.42),
+      ['far', limb(p.shoulder, P(0.47, 0.75), 0.056, 0.044)],
+      ['far', limb(P(0.47, 0.75), P(0.52, 0.53), 0.044, 0.036)],
+    ],
+    front: (p) => longDumbbell(p.hand, P(1, 0)),
+  },
+  swing: {
+    a: { hip: [-0.33, 0.8], lean: 66, foot: [-0.05, 0.09], arm: [-34, -38] },
+    b: { hip: [-0.02, 0.94], lean: -2, foot: [-0.05, 0.09], arm: [84, 88] },
+    under: (p) => kettlebell(p.hand, p.fore),
+  },
+  bulgarian: {
+    a: { hip: [-0.1, 0.52], lean: 14, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
+    b: { hip: [-0.02, 0.86], lean: 6, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
+    farToe: [-0.15, -0.03],
+    back: () => [
+      pad(-0.95, 0.42, -0.56, 0.42),
+      line(-0.88, 0, -0.88, 0.39),
+      line(-0.63, 0, -0.63, 0.39),
+    ],
+    front: (p) => dumbbell(P(p.hand.x, p.hand.y - 0.03)),
+  },
+  goblet: {
+    a: { hip: [-0.32, 0.45], lean: 24, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
+    b: { hip: [-0.03, 0.935], lean: 2, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
+    elbow: -1,
+    gear: (p) => longDumbbell(along(p.hand, p.nose, 0.02), p.spine),
+  },
+  hack: {
+    a: { hip: [0.03, 0.53], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
+    b: { hip: [-0.2, 0.86], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
+    toe: [0.15, 0.06],
+    elbow: -1,
+    back: (p) => [
+      line(0.35, 0.06, -0.86, 1.72),
+      line(-0.8, 0, -0.8, 1.62),
+      line(-0.85, 0.02, 0.6, 0.02),
+      line(0.52, 0.02, 0.52, 0.28),
+      ['frame', limb(P(0.26, 0.13), P(0.6, 0.35), 0.034)],
+      ['pad', limb(along(p.hip, p.spine, -0.04, -0.15), along(p.shoulder, p.spine, 0.06, -0.15), 0.045)],
+    ],
+    front: (p) => [
+      ['pad', limb(along(p.shoulder, p.spine, 0.1, -0.12), along(p.shoulder, p.spine, 0.1, 0.05), 0.04)],
+    ],
+  },
+  stepup: {
+    a: {
+      hip: [0.0, 0.92],
+      lean: 10,
+      foot: [0.32, 0.49],
+      far: [-0.14, 0.09],
+      farSole: [0.17, -0.045],
+      drop: 1,
+    },
+    via: {
+      hip: [0.16, 1.13],
+      lean: 12,
+      foot: [0.32, 0.49],
+      far: [-0.06, 0.52],
+      farSole: [0.08, -0.13],
+      drop: 1,
+    },
+    b: {
+      hip: [0.33, 1.34],
+      lean: 2,
+      foot: [0.32, 0.49],
+      far: [0.36, 0.5],
+      farSole: [0.17, -0.045],
+      drop: 1,
+    },
+    back: () => [['frame', 'M.16 0H.74V.41H.16Z']],
+    front: (p) => dumbbell(P(p.hand.x, p.hand.y - 0.03)),
+  },
+  shrug: { draw: (t, main, help) => frontShapes(t, main, help, true) },
+  rearfly: { draw: rearFly },
+  fly: { draw: lyingFly },
+  pecdeck: { draw: pecDeck },
+  abduction: { draw: abduction },
+  twist: { draw: twist },
 }
 
 // Where a muscle lies on the figure. A muscle that is not listed is not visible from the side.
@@ -321,7 +485,12 @@ const dir = (a, b) => {
 
 function solve(m, t) {
   const v = {}
-  for (const k in m.a) v[k] = mix(m.a[k], m.b[k], t)
+  const [from, to, part] = !m.via
+    ? [m.a, m.b, t]
+    : t < 0.5
+      ? [m.a, m.via, t * 2]
+      : [m.via, m.b, t * 2 - 1]
+  for (const k in from) v[k] = mix(from[k], to[k], part)
   const hip = P(...v.hip)
   const spine = P(Math.sin(rad(v.lean)), Math.cos(rad(v.lean)))
   const nose = P(spine.y, -spine.x)
@@ -354,6 +523,7 @@ function solve(m, t) {
     if (v.hang != null)
       hand = P(v.hang, shoulder.y - Math.sqrt((UPPER + FORE - 0.004) ** 2 - (shoulder.x - v.hang) ** 2))
     else if (v.drop) hand = P(shoulder.x, shoulder.y - (UPPER + FORE - 0.004))
+    else if (v.hold) hand = along(shoulder, spine, -v.hold[0], v.hold[1])
     else hand = P(...v.hand)
     elbow = joint(shoulder, hand, v.upper ?? UPPER, FORE, m.elbow ?? 1)
   }
@@ -367,6 +537,8 @@ function solve(m, t) {
   if (v.far) {
     p.farAnkle = P(...v.far)
     p.farKnee = joint(hip, p.farAnkle, THIGH, SHIN, 1)
+    const [x, y] = v.farSole ?? m.farToe ?? [0.07, -0.13]
+    p.farToe = P(p.farAnkle.x + x, p.farAnkle.y + y)
   }
   return p
 }
@@ -380,7 +552,7 @@ function sideShapes(m, t, main, help) {
   const shift = (q) => P(q.x + 0.03, q.y + 0.012)
   const farAnkle = p.farAnkle ?? shift(p.ankle),
     farKnee = p.farKnee ?? shift(p.knee)
-  const farToe = p.farAnkle ? P(farAnkle.x + 0.07, farAnkle.y - 0.13) : shift(p.toe)
+  const farToe = p.farToe ?? shift(p.toe)
   add('far', limb(farAnkle, farToe, 0.04, 0.028))
   add('far', limb(shift(p.hip), farKnee, 0.088, 0.054))
   add('far', limb(farKnee, farAnkle, 0.054, 0.034))
@@ -409,43 +581,204 @@ function sideShapes(m, t, main, help) {
   return out
 }
 
-// Raising the arms to the sides is only visible from the front.
-function frontShapes(t, main, help) {
+const role = (main, help) => (muscle) =>
+  main.includes(muscle) ? 'main' : help.includes(muscle) ? 'help' : null
+
+// Raising the arms to the sides is only visible from the front. A shrug lifts the shoulders instead.
+function frontShapes(t, main, help, shrug) {
   const out = []
   const add = (key, d) => out.push([key, d])
-  const has = (muscle) => (main.includes(muscle) ? 'main' : help.includes(muscle) ? 'help' : null)
+  const has = role(main, help)
+  const up = shrug ? 0.075 * t : 0
   for (const s of [-1, 1]) {
     add('body', limb(P(0.1 * s, 0.92), P(0.125 * s, 0.5), 0.088, 0.058))
     add('body', limb(P(0.125 * s, 0.5), P(0.13 * s, 0.09), 0.056, 0.036))
     add('body', limb(P(0.13 * s, 0.07), P(0.17 * s, 0.035), 0.04, 0.032))
   }
-  add('body', limb(P(-0.11, 1.38), P(-0.075, 0.94), 0.09, 0.09))
-  add('body', limb(P(0.11, 1.38), P(0.075, 0.94), 0.09, 0.09))
+  add('body', limb(P(-0.11, 1.38 + up), P(-0.075, 0.94), 0.09, 0.09))
+  add('body', limb(P(0.11, 1.38 + up), P(0.075, 0.94), 0.09, 0.09))
   add('body', limb(P(0, 1.36), P(0, 0.96), 0.12, 0.1))
   add('body', limb(P(0, 1.42), P(0, 1.6), 0.055, 0.05))
   add('body', circle(P(0, 1.68), 0.104))
   if (has('trapezius'))
     for (const s of [-1, 1])
-      add(has('trapezius'), limb(P(0.045 * s, 1.52), P(0.14 * s, 1.44), 0.026, 0.026))
+      add(has('trapezius'), limb(P(0.045 * s, 1.52), P(0.14 * s, 1.44 + up), 0.026, 0.026))
   for (const s of [-1, 1]) {
-    const shoulder = P(0.185 * s, 1.4)
+    const shoulder = P(0.185 * s, 1.4 + up)
     const reach = (deg, from, d) =>
       P(from.x + s * Math.sin(rad(deg)) * d, from.y - Math.cos(rad(deg)) * d)
-    const lift = mix(10, 86, t)
+    const lift = shrug ? 8 : mix(10, 86, t)
     const elbow = reach(lift, shoulder, UPPER)
     const hand = reach(lift + 6, elbow, FORE)
     add('body', limb(shoulder, elbow, 0.064, 0.046))
     add('body', limb(elbow, hand, 0.046, 0.034))
     add(has('deltoids') ?? 'body', circle(P(shoulder.x + 0.006 * s, shoulder.y + 0.004), 0.06))
     const grab = reach(lift + 6, elbow, FORE + 0.02)
-    add('plate', limb(reach(lift + 96, grab, 0.075), reach(lift - 84, grab, 0.075), 0.052))
-    add('body', circle(hand, 0.042))
+    if (shrug) {
+      add(has('forearm') ?? 'body', limb(elbow, reach(lift + 6, elbow, 0.18), 0.036, 0.026))
+      out.push(...dumbbell(grab))
+    } else {
+      add('plate', limb(reach(lift + 96, grab, 0.075), reach(lift - 84, grab, 0.075), 0.052))
+      add('body', circle(hand, 0.042))
+    }
   }
   return out
 }
 
+// An arm seen from the front or from the head end of a bench. `s` is the side, 0 points down,
+// 90 to the side, 180 up.
+function openArm(out, s, shoulder, upper, fore, l1 = UPPER, l2 = FORE) {
+  const reach = (deg, from, d) => P(from.x + s * Math.sin(rad(deg)) * d, from.y - Math.cos(rad(deg)) * d)
+  const elbow = reach(upper, shoulder, l1)
+  const hand = reach(fore, elbow, l2)
+  out.push(['body', limb(shoulder, elbow, 0.064, 0.046)], ['body', limb(elbow, hand, 0.046, 0.034)])
+  return { elbow, hand }
+}
+
+// Bent over and facing the viewer: the back is behind the head, the arms open to the sides.
+function rearFly(t, main, help) {
+  const out = []
+  const add = (key, d) => out.push([key, d])
+  const has = role(main, help)
+  for (const s of [-1, 1]) {
+    add('body', limb(P(0.1 * s, 0.86), P(0.14 * s, 0.48), 0.092, 0.06))
+    add('body', limb(P(0.14 * s, 0.48), P(0.13 * s, 0.09), 0.058, 0.036))
+    add('body', limb(P(0.13 * s, 0.07), P(0.17 * s, 0.035), 0.04, 0.032))
+  }
+  add('body', limb(P(-0.12, 1.06), P(-0.08, 0.92), 0.1, 0.09))
+  add('body', limb(P(0.12, 1.06), P(0.08, 0.92), 0.1, 0.09))
+  add('body', limb(P(-0.09, 1.1), P(0.09, 1.1), 0.1))
+  if (has('upper-back'))
+    for (const s of [-1, 1]) add(has('upper-back'), limb(P(0.05 * s, 1.145), P(0.12 * s, 1.12), 0.036))
+  for (const s of [-1, 1]) {
+    const shoulder = P(0.2 * s, 1.04)
+    const { hand } = openArm(out, s, shoulder, mix(8, 88, t), mix(-2, 78, t))
+    add(has('deltoids') ?? 'body', circle(P(shoulder.x + 0.006 * s, shoulder.y + 0.01), 0.06))
+    out.push(...dumbbell(hand))
+  }
+  add('body', circle(P(0, 0.98), 0.104))
+  return out
+}
+
+// Lying on a bench, seen from behind the head.
+function lyingFly(t, main, help) {
+  const out = []
+  const add = (key, d) => out.push([key, d])
+  const has = role(main, help)
+  for (const s of [-1, 1]) {
+    add('far', limb(P(0.12 * s, 0.56), P(0.27 * s, 0.5), 0.085, 0.056))
+    add('far', limb(P(0.27 * s, 0.5), P(0.29 * s, 0.09), 0.054, 0.036))
+    add('far', limb(P(0.29 * s, 0.07), P(0.32 * s, 0.035), 0.038, 0.03))
+  }
+  out.push(line(0, 0.03, 0, 0.4, 0.03), line(-0.2, 0.02, 0.2, 0.02), pad(-0.13, 0.42, 0.13, 0.42, 0.045))
+  add('body', limb(P(-0.13, 0.57), P(0.13, 0.57), 0.09))
+  add('body', limb(P(-0.07, 0.63), P(0.07, 0.63), 0.1))
+  if (has('chest'))
+    for (const s of [-1, 1])
+      add(has('chest'), limb(P(0.045 * s, 0.685), P(0.13 * s, 0.655), 0.04, 0.036))
+  for (const s of [-1, 1]) {
+    const shoulder = P(0.2 * s, 0.59)
+    const { hand } = openArm(out, s, shoulder, mix(92, 173, t), mix(122, 205, t))
+    add(has('deltoids') ?? 'body', circle(shoulder, 0.06))
+    out.push(...dumbbell(hand))
+  }
+  add('body', circle(P(0, 0.57), 0.104))
+  return out
+}
+
+// Sitting in a machine and facing the viewer. `knees` is how far the knees are from the middle.
+function seated(out, knees) {
+  out.push(line(-0.3, 0.02, 0.3, 0.02), line(0, 0.02, 0, 0.4, 0.03))
+  out.push(['pad', limb(P(0, 0.62), P(0, 1.12), 0.13)], pad(-0.17, 0.42, 0.17, 0.42, 0.045))
+  out.push(['body', limb(P(-0.11, 1.0), P(-0.075, 0.56), 0.09)])
+  out.push(['body', limb(P(0.11, 1.0), P(0.075, 0.56), 0.09)])
+  out.push(['body', limb(P(0, 0.98), P(0, 0.58), 0.12, 0.1)])
+  out.push(['body', limb(P(0, 1.04), P(0, 1.22), 0.055, 0.05)], ['body', circle(P(0, 1.3), 0.104)])
+  for (const s of [-1, 1]) {
+    const knee = P(knees * s, 0.5)
+    const ankle = P((knees + 0.01) * s, 0.09)
+    out.push(['body', limb(knee, ankle, 0.056, 0.036)])
+    out.push(['body', limb(P(ankle.x, 0.07), P(ankle.x + 0.03 * s, 0.035), 0.04, 0.032)])
+    out.push(['body', limb(P(0.09 * s, 0.54), knee, 0.09, 0.068)])
+  }
+}
+
+function pecDeck(t, main, help) {
+  const out = [line(-0.42, 1.62, 0.42, 1.62), line(0, 1.1, 0, 1.62, 0.03)]
+  const has = role(main, help)
+  const reach = mix(0.62, 0.07, t)
+  for (const s of [-1, 1])
+    out.push(line(0.24 * s, 1.6, reach * s, 1.5, 0.018), line(reach * s, 1.5, reach * s, 0.84, 0.018))
+  seated(out, 0.15)
+  if (has('chest'))
+    for (const s of [-1, 1])
+      out.push([has('chest'), limb(P(0.05 * s, 0.93), P(0.12 * s, 0.95), 0.05, 0.044)])
+  for (const s of [-1, 1]) {
+    const shoulder = P(0.185 * s, 1.02)
+    const hand = P(reach * s, 0.95)
+    // In the middle the arms point at the viewer, so they look shorter.
+    const elbow = P(mix(0.44, 0.27, t) * s, mix(0.93, 0.86, t))
+    out.push(['body', limb(shoulder, elbow, 0.064, 0.046)], ['body', limb(elbow, hand, 0.046, 0.034)])
+    out.push([has('deltoids') ?? 'body', circle(shoulder, 0.06)])
+    out.push(['body', circle(hand, 0.042)])
+  }
+  return out
+}
+
+function abduction(t, main, help) {
+  const out = []
+  const has = role(main, help)
+  const knees = mix(0.09, 0.36, t)
+  seated(out, knees)
+  for (const s of [-1, 1]) {
+    if (has('gluteal'))
+      out.push([has('gluteal'), limb(P(0.13 * s, 0.6), P(0.16 * s, 0.53), 0.05, 0.044)])
+    out.push(pad((knees + 0.1) * s, 0.42, (knees + 0.1) * s, 0.56, 0.036))
+    const elbow = P(0.29 * s, 0.76)
+    const hand = P(0.24 * s, 0.52)
+    out.push(['body', limb(P(0.185 * s, 1.02), elbow, 0.064, 0.046)])
+    out.push(['body', limb(elbow, hand, 0.046, 0.034)], ['body', circle(hand, 0.042)])
+  }
+  return out
+}
+
+// Sitting on the floor and facing the viewer. The shoulders turn and carry the weight from side to side.
+function twist(t, main, help) {
+  const out = [['pad', 'M-.7 0H.7V.02H-.7Z']]
+  const add = (key, d) => out.push([key, d])
+  const has = role(main, help)
+  const turned = mix(-1, 1, t)
+  const wide = 0.185 - 0.05 * Math.abs(turned)
+  const middle = P(0.03 * turned, 0.7)
+  add('body', limb(P(middle.x - wide * 0.6, 0.68), P(-0.075, 0.18), 0.09))
+  add('body', limb(P(middle.x + wide * 0.6, 0.68), P(0.075, 0.18), 0.09))
+  add('body', limb(middle, P(0, 0.18), 0.11, 0.1))
+  if (has('abs')) add(has('abs'), limb(P(0.02 * turned, 0.56), P(0, 0.34), 0.046, 0.042))
+  if (has('obliques'))
+    for (const s of [-1, 1])
+      add(has('obliques'), limb(P(0.13 * s + 0.018 * turned, 0.55), P(0.118 * s, 0.38), 0.034, 0.038))
+  add('body', limb(P(middle.x, 0.76), P(middle.x, 0.9), 0.055, 0.05))
+  add('body', circle(P(middle.x + 0.02 * turned, 0.98), 0.104))
+  for (const s of [-1, 1]) {
+    const ankle = P(0.13 * s, 0.1)
+    const knee = P(0.15 * s, 0.28)
+    add('body', limb(P(0.09 * s, 0.15), knee, 0.088, 0.064))
+    add('body', limb(knee, ankle, 0.06, 0.038))
+    add('body', limb(ankle, P(0.15 * s, 0.045), 0.04, 0.034))
+  }
+  const hand = P(0.46 * turned, 0.36 + 0.14 * (1 - turned * turned))
+  for (const s of [-1, 1]) {
+    const shoulder = P(middle.x + wide * s, 0.7)
+    const elbow = joint(shoulder, hand, 0.27, 0.25, s)
+    add('body', limb(shoulder, elbow, 0.06, 0.044))
+    add('body', limb(elbow, hand, 0.044, 0.034))
+  }
+  out.push(...dumbbell(hand))
+  return out
+}
+
 export const shapes = (id, t, main = [], help = []) =>
-  id === 'lateral' ? frontShapes(t, main, help) : sideShapes(motions[id], t, main, help)
+  (motions[id].draw ?? ((...all) => sideShapes(motions[id], ...all)))(t, main, help)
 
 // The box that holds the whole movement, so the picture never jumps or cuts a plate.
 export function box(id) {
