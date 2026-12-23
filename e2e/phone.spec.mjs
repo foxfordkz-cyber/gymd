@@ -514,9 +514,9 @@ test('protein is closed with the cheapest product and its price lands in the wee
   await expect(dialog(page).getByRole('button', { name: 'Удалить запись' })).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Добавить' }).click()
   await expect(card.getByText('Норма набрана')).toBeVisible()
+  await expect.poll(async () => Number((await week.textContent()).replace(/\D/g, ''))).toBe(before + 325)
   await tab(page, 'Еда')
   await expect(page.locator('.meals')).toContainText('Яйца')
-  await expect.poll(async () => Number((await week.textContent()).replace(/\D/g, ''))).toBe(before + 325)
 })
 
 test('a new product shows what its protein costs, can be changed and removed', async ({ page }) => {
