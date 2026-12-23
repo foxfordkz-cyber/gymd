@@ -1,15 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  CalendarDays,
   CalendarRange,
   Camera,
-  ChartNoAxesColumn,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
-  Dumbbell,
   ImagePlus,
   KeyRound,
   LockKeyhole,
@@ -17,7 +14,6 @@ import {
   MessageCircle,
   Moon,
   Pencil,
-  PersonStanding,
   Play,
   Plus,
   Scale,
@@ -46,6 +42,8 @@ import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
+import { Menu, PageHead } from './Menu'
+import Month from './Month'
 import Progress from './Progress'
 import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
@@ -54,7 +52,7 @@ import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
-import { AddMenu, Assistant, Calendar, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { AddMenu, Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
@@ -78,6 +76,7 @@ import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry } from './nutrition'
 import { PartForm } from './Part'
 import { exercises, namesOf, partOfEntry } from './parts'
+import { openSections, pageIn } from './sections'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
 
 const names = {
@@ -87,14 +86,6 @@ const names = {
   sleep: 'Сон',
   tasks: 'Дело',
 }
-const tabs = [
-  ['day', 'День', CalendarDays],
-  ['plan', 'План', CalendarRange],
-  ['gym', 'Зал', Dumbbell],
-  ['food', 'Еда', Utensils],
-  ['body', 'Тело', PersonStanding],
-  ['progress', 'Прогресс', ChartNoAxesColumn],
-]
 const isLift = (kind) => kind === 'lift'
 
 function Week({ date, items, goals, pick }) {
@@ -430,8 +421,7 @@ function Dashboard({ session, exit }) {
     enqueue({ date: now, names: namesOf(day), name: day.name, lifts: day.lifts })
     guard.current = null
     close()
-    turn('day')
-    window.scrollTo(0, 0)
+    go('day')
   }
   // Water is one number per day. Quick taps add up before the first answer comes back.
   const cup = useRef({}),
@@ -652,14 +642,25 @@ function Dashboard({ session, exit }) {
         : date === shift(iso(), 1)
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
-  const needs = {
-    plan: [],
-    gym: ['workouts'],
-    food: ['meals'],
-    body: ['weight', 'sleep', 'meals', 'steps'],
+  const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
+  const page = pageIn(menu, tab)
+  // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
+  const daily = ['day', 'gym', 'food', 'body'].includes(page)
+  const calendar = {
+    api,
+    owner,
+    own,
+    date,
+    today: now,
+    items: history,
+    // Until the diary is loaded `history` holds only what waits on this phone.
+    known: !loaded
+      ? []
+      : [[data.from, data.to], ...(year?.mark === yearKey ? [[shift(now, -364), now]] : [])],
+    rows: own ? rows : [],
+    goals,
+    types,
   }
-  const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
-  const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
   const workouts = list('workouts')
   const moves = workouts.filter((e) => !partOf(e))
   const goal = (own && goals.perWeek) || 3
@@ -762,14 +763,7 @@ function Dashboard({ session, exit }) {
       <header className="top">
         <div className="wrap">
           <Logo />
-          <nav aria-label="Разделы">
-            {shownTabs.map(([id, name, Icon]) => (
-              <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
-                <Icon />
-                {name}
-              </button>
-            ))}
-          </nav>
+          <Menu menu={menu} page={page} go={go} />
           <button className="date" onClick={() => open('calendar')}>
             <strong>{dayTitle}</strong>
             <span>{fmt(date)}</span>
@@ -834,6 +828,12 @@ function Dashboard({ session, exit }) {
             </span>
           </div>
         )}
+        <PageHead
+          menu={menu}
+          page={page}
+          go={go}
+          note={['gym', 'body'].includes(page) && date !== now && fmt(date)}
+        />
         {['day', 'food', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
@@ -954,38 +954,31 @@ function Dashboard({ session, exit }) {
           </div>
         )}
         {ready && page === 'plan' && own && (
-          <>
-            <h1>План недели</h1>
-            <WeekPage
-              goals={goals}
-              items={history}
-              today={now}
-              openDay={(index) => show({ kind: 'planDay', index })}
-              make={() => open('maker')}
-              bring={() => open('import')}
-              editHabit={editHabit}
-            />
-          </>
+          <WeekPage
+            goals={goals}
+            items={history}
+            today={now}
+            openDay={(index) => show({ kind: 'planDay', index })}
+            make={() => open('maker')}
+            bring={() => open('import')}
+            editHabit={editHabit}
+          />
         )}
         {ready && page === 'body' && (
-          <>
-            <h1>{date === now ? 'Тело' : 'Тело, ' + fmt(date)}</h1>
-            <Shape
-              key={owner}
-              items={history}
-              date={date}
-              own={own}
-              goals={goals}
-              types={types}
-              record={record}
-              drink={drink}
-              open={open}
-            />
-          </>
+          <Shape
+            key={owner}
+            items={history}
+            date={date}
+            own={own}
+            goals={goals}
+            types={types}
+            record={record}
+            drink={drink}
+            open={open}
+          />
         )}
         {ready && page === 'gym' && (
           <>
-            <h1>{date === iso() ? 'Зал' : 'Зал, ' + fmt(date)}</h1>
             <div className="columns">
               <div className="col">
                 <Session {...sessionProps} />
@@ -1082,10 +1075,17 @@ function Dashboard({ session, exit }) {
           </>
         )}
         {ready && page === 'progress' && (
-          <>
-            <h1>Прогресс</h1>
-            <Progress key={owner} items={history} date={date} today={iso()} types={types} />
-          </>
+          <Progress key={owner} items={history} date={date} today={iso()} types={types} />
+        )}
+        {ready && page === 'calendar' && (
+          <Month
+            key={owner}
+            {...calendar}
+            open={(d) => {
+              pick(d)
+              go('day')
+            }}
+          />
         )}
       </main>
       {rest.active && !modal && (
@@ -1117,6 +1117,7 @@ function Dashboard({ session, exit }) {
             'setup',
             'maker',
             'import',
+            'calendar',
           ].includes(modal.kind)}
           above={
             isLift(modal.kind) && queued >= 0 && steps.length > 1
@@ -1311,13 +1312,13 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'calendar' && (
-            <Calendar
-              date={date}
-              items={history}
-              goals={own ? goals : {}}
-              pick={(d) => {
+            <Month
+              {...calendar}
+              jump
+              open={(d) => {
                 pick(d)
                 close()
+                if (!daily) go('day')
               }}
             />
           )}

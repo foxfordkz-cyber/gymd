@@ -6,6 +6,26 @@ import { Pending } from './OutboxView'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
+// Protein, fat and carbohydrates of a day against the goal. `sum` tells the grams of each.
+export const Macros = ({ sum, goals }) => (
+  <div className="macro-line">
+    {Object.entries(macros).map(([k, name]) => (
+      <div key={k}>
+        <small>{name}</small>
+        <strong>
+          {num(sum(k))}
+          <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
+        </strong>
+        {goals[k] > 0 && (
+          <div className="meter">
+            <i style={{ transform: `scaleX(${share(sum(k), goals[k])})` }} />
+          </div>
+        )}
+      </div>
+    ))}
+  </div>
+)
+
 export function Summary({ meals, goals, edit }) {
   const kcal = total(meals, 'kcal')
   const left = Math.round(goals.kcal - kcal)
@@ -34,25 +54,7 @@ export function Summary({ meals, goals, edit }) {
           <i style={{ transform: `scaleX(${share(kcal, goals.kcal)})` }} />
         </div>
       )}
-      <div className="macro-line">
-        {Object.entries(macros).map(([k, name]) => {
-          const v = total(meals, k)
-          return (
-            <div key={k}>
-              <small>{name}</small>
-              <strong>
-                {num(v)}
-                <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
-              </strong>
-              {goals[k] > 0 && (
-                <div className="meter">
-                  <i style={{ transform: `scaleX(${share(v, goals[k])})` }} />
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+      <Macros sum={(k) => total(meals, k)} goals={goals} />
       {edit && !goals.kcal && !young(goals.about) && (
         <button onClick={edit} className="text-btn">
           Задать дневную цель <ArrowRight />

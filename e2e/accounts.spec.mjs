@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { tab } from './menu.mjs'
 import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
-const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click()
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 async function register(page, { name, username, code }) {
@@ -288,7 +288,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(owner).getByRole('button', { name: 'Сохранить доступ' }).click()
   await expect(dialog(owner).getByText('Аня → Борис')).toHaveCount(0)
   await guest.reload()
-  await expect(guest.getByRole('button', { name: 'Зал' })).toBeVisible()
+  await expect(guest.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
   await expect(guest.getByLabel('Чей дневник')).toHaveCount(0)
 
   // The guest forgets the password. The owner's code works once and signs the old session out.

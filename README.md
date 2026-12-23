@@ -17,8 +17,11 @@ Choose **Попробовать демо без входа** for an in-memory pr
   <img src="docs/screens/muscles.png" width="260" alt="Muscle map that shows which muscles are still resting" />
 </p>
 <p>
+  <img src="docs/screens/calendar.png" width="260" alt="A month as squares: trained days filled, planned ones outlined, missed ones dashed with a cross, two bars for calories and protein" />
   <img src="docs/screens/food.png" width="260" alt="Three products compared by the price of 100 g of protein, with the portion that closes the gap of the day" />
   <img src="docs/screens/body.png" width="260" alt="Body weight with its chart, measurements, water and sleep" />
+</p>
+<p>
   <img src="docs/screens/progress.png" width="260" alt="Weeks in a row, the strength chart of one exercise and personal records" />
 </p>
 
@@ -29,15 +32,16 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Without a plan the day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
 - The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
 - Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 44 exercises have this, your own names work without it.
-- The muscle map in **Зал** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
+- The muscle map in **Тренировки**, **Упражнения** shows what worked today, two or three days ago, and what has rested. Tap a muscle to see its exercises.
+- See the whole month as squares. Each one shows a training that was done, planned or missed, and two bars for the share of the calorie and protein goal. A training made up on another day of the week does not count as missed. A tap on a day opens its summary. The line above counts only recorded days.
 - Pick a date from the calendar. Enter nutrition per serving or per 100 g, reuse a meal, or enter label calories. The app sums the stored portions.
 - Close the protein gap for less. **Чем добрать белок** compares the products you buy by the price of 100 g of protein, says how much to eat for the rest of the day and logs the portion with its cost. Prices and a weekly food budget are optional and stay private.
 - Log strength work set by set while you train. Each set shows the previous result and a target. One tap on the tick saves the target, or type your own weight and reps first. A rest timer starts after each set.
 - The target repeats your last completed set. It adds one rep only after two identical completed sessions and never raises the weight by itself.
 - Repeat the last workout or start from a ready set of exercises. The list marks what is already done today. Nothing is saved until you tick a set.
 - A set that beats everything before it opens a record screen. After the training, **Итог** adds up sets, weight and records and turns them into a picture to share. The picture holds no name, food or body weight.
-- Follow one exercise over the past year. **Прогресс** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
-- **Тело** keeps body weight, six measurements, water, [steps from a phone](docs/steps.md) and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
+- Follow one exercise over the past year. **Прогресс**, **Графики** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, marks records and counts weeks in a row with a training.
+- **Прогресс**, **Тело** keeps body weight, six measurements, water, [steps from a phone](docs/steps.md) and sleep with their history. A daily norm for adults is worked out from height, weight, age and training days (Mifflin–St Jeor).
 - Things to do can repeat on chosen weekdays, for example stretching on Tuesday and Thursday.
 - The 14-day view distinguishes missing data from zero.
 - Paste a list of things to do, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.

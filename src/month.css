@@ -1,0 +1,232 @@
+/* Calendar */
+.calendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 480px;
+}
+.month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month-head b {
+  font: 800 32px/32px var(--plate);
+}
+.month-head b::first-letter {
+  text-transform: uppercase;
+}
+.month-line,
+.month-hint {
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--mute);
+}
+.month-line {
+  min-height: 40px;
+  color: var(--ink);
+}
+
+/* A sideways swipe changes the month, up and down scroll the page. */
+.squares {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.squares > div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.squares [role='columnheader'] {
+  font-size: 14px;
+  line-height: 24px;
+  text-align: center;
+  color: var(--mute);
+}
+.squares > div > div {
+  aspect-ratio: 1;
+  padding: 2px;
+}
+.square {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 2px solid var(--card);
+  border-radius: 10px;
+  background: var(--card);
+}
+button.square {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+/* The finger may also land on the gap between two squares. */
+button.square::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.square b {
+  min-width: 24px;
+  border-radius: 6px;
+  font: 700 20px/20px var(--plate);
+  text-align: center;
+}
+.square.is-done {
+  color: #fff;
+  border-color: var(--red);
+  background: var(--red);
+}
+.square.is-ahead {
+  border-color: var(--red);
+}
+.square.is-missed {
+  border: 2px dashed #8b9098;
+  color: var(--mute);
+}
+.square.is-missed .lucide {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
+}
+.square[aria-current] b {
+  color: #fff;
+  background: var(--ink);
+}
+[aria-selected='true'] > .square {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.bars {
+  display: grid;
+  gap: 2px;
+  width: 24px;
+}
+.bars i {
+  height: 4px;
+  border-radius: 2px;
+  background: #d5d9de;
+  overflow: hidden;
+}
+.bars i::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+}
+.is-done > .bars i {
+  background: #8a121c;
+}
+.is-done > .bars i::after {
+  background: #fff;
+}
+.noted {
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--mute);
+}
+.squares[aria-busy='true'] {
+  opacity: 0.5;
+}
+.month-legend {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--mute);
+}
+.month-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.month-legend .square {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.month-legend .is-missed .lucide {
+  position: static;
+  width: 8px;
+  height: 8px;
+}
+.month-legend .bars {
+  width: 16px;
+}
+
+/* One day under the month */
+.day-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  scroll-margin: 16px 0 calc(88px + env(safe-area-inset-bottom));
+}
+dialog .day-summary {
+  scroll-margin-bottom: 20px;
+}
+.day-lifts {
+  overflow-wrap: anywhere;
+}
+.day-lifts b {
+  font-weight: 600;
+}
+.day-food strong {
+  font: 700 32px/32px var(--plate);
+}
+.day-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.day-facts dt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.day-facts dd {
+  font: 700 24px/28px var(--plate);
+}
+
+@media (max-width: 379px) {
+  /* The legend keeps its one line only in the narrow font. */
+  .month-legend {
+    font: 500 16px/16px var(--plate);
+  }
+}
+@media (max-width: 359px) {
+  /* Seven squares of 44 px need a little more than the page leaves. */
+  .squares {
+    margin-inline: -8px;
+  }
+  .month-legend {
+    gap: 8px;
+  }
+  .day-summary {
+    padding-inline: 12px;
+  }
+  .day-food .macro-line {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .squares[aria-busy='true'] {
+    animation: wait 1s ease-in-out infinite alternate;
+  }
+  @keyframes wait {
+    to {
+      opacity: 0.25;
+    }
+  }
+}

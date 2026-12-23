@@ -7,8 +7,6 @@ import {
   ArrowLeftRight,
   CalendarPlus,
   CalendarRange,
-  ChevronLeft,
-  ChevronRight,
   Droplet,
   Dumbbell,
   KeyRound,
@@ -20,11 +18,9 @@ import {
   Target,
   Utensils,
 } from 'lucide-react'
-import { fmt, iso, labels, fields, days, shift, monday, month, local, num } from './day'
-import { trainingDays } from './gym'
+import { fmt, labels, fields, shift, num } from './day'
 import { number } from './nutrition'
 import { young } from './norms'
-import { plannedOn } from './schedule'
 import { readWeek } from './weekText'
 
 // `full` takes the whole phone screen, the rest rise from the bottom edge.
@@ -85,57 +81,6 @@ export const AddMenu = ({ pick }) => (
   </div>
 )
 
-export function Calendar({ date, items, goals, pick }) {
-  const [start, setStart] = useState(month(date))
-  const trained = trainingDays(items)
-  const planned = (d) => d >= iso() && plannedOn(goals, d)
-  return (
-    <>
-      <div className="month-head">
-        <button
-          aria-label="Предыдущий месяц"
-          className="icon"
-          onClick={() => setStart(month(start, -1))}
-        >
-          <ChevronLeft />
-        </button>
-        <b>{fmt(start, { month: 'long', year: 'numeric' })}</b>
-        <button aria-label="Следующий месяц" className="icon" onClick={() => setStart(month(start, 1))}>
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="month">
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
-          <span key={d}>{d}</span>
-        ))}
-        {days(monday(start), 42).map((d) => (
-          <button
-            aria-label={fmt(d) + (planned(d) && !trained.has(d) ? ', по плану ' + planned(d).name : '')}
-            aria-pressed={date === d}
-            key={d}
-            className={
-              (month(d) === start ? '' : 'off ') +
-              (trained.has(d)
-                ? 'trained'
-                : planned(d)
-                  ? 'planned'
-                  : items.some((e) => e.date === d)
-                    ? 'dot'
-                    : '')
-            }
-            onClick={() => pick(d)}
-          >
-            {local(d).getDate()}
-            <i />
-          </button>
-        ))}
-      </div>
-      <button className="secondary full" onClick={() => pick(iso())}>
-        Сегодня
-      </button>
-    </>
-  )
-}
 export function Goals({ goals, kg, norm, save }) {
   const adult = goals.about?.born && !young(goals.about)
   const [error, err] = useState(''),

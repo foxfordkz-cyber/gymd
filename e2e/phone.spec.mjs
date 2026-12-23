@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { tab } from './menu.mjs'
 
 test.beforeEach(async ({ page }) => {
   const problems = []
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   page.problems = problems
   await page.goto('/')
   await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
-  await expect(page.getByRole('button', { name: 'Зал' })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
 })
 
 test.afterEach(async ({ page }) => {
@@ -19,7 +20,6 @@ test.afterEach(async ({ page }) => {
 })
 
 const dialog = (page) => page.getByRole('dialog')
-const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click()
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
 // Opens the bench press from the gym tab. The demo has trained it twice with the same result.
@@ -572,7 +572,7 @@ test('every sheet fits the width of the phone', async ({ page }) => {
 
 test('pages and the set screen fit a phone 320 px wide', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  for (const name of ['День', 'План', 'Зал', 'Еда', 'Тело', 'Прогресс']) {
+  for (const name of ['День', 'План', 'Зал', 'Еда', 'Тело', 'Прогресс', 'Календарь']) {
     await tab(page, name)
     await expect(page.locator('main h1')).toBeVisible()
     expect(await extra(page), name).toBeLessThanOrEqual(0)
