@@ -435,11 +435,27 @@ export default function Editor({
 
   function update(key, value) {
     // Another dish is made of other foods.
+    if (isMeal && key === 'name' && items.length) setTitle(value)
     setValues((v) => ({ ...v, [key]: value, ...(isMeal && key === 'name' ? { parts: undefined } : {}) }))
     setError('')
   }
 
   function switchMode(next) {
+    if (mode === 'plate' && next === 'manual') {
+      const made = mealOf(items)
+      if (made.parts.length) {
+        setBasis(made.grams)
+        setValues((v) => ({
+          ...v,
+          ...made,
+          name: title?.trim() || nameOf(made.parts),
+          originalGrams: made.grams,
+        }))
+      } else if (values.parts?.length) {
+        setBasis(0)
+        setValues({ meal: values.meal })
+      }
+    }
     setMode(next)
     setError('')
   }
@@ -577,14 +593,18 @@ export default function Editor({
                 <Builder
                   items={items}
                   change={(next) => {
-                    putItems(next)
+                    const rows = typeof next === 'function' ? next(items) : next
+                    putItems(rows)
+                    if (!rows.length) setTitle(null)
                     setError('')
                   }}
                   recent={recent}
                   day={day}
                   byHand={(name) => {
-                    if (name && !values.name) update('name', name)
-                    switchMode('manual')
+                    setValues({ meal: values.meal, name })
+                    setBasis(0)
+                    setMode('manual')
+                    setError('')
                   }}
                 />
                 {items.length > 0 && (

@@ -28,7 +28,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return
   // The page itself comes from the network first, so a deploy shows up on the next launch.
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/', { cacheName: CACHE })))
+    const fallback = () => caches.match('/', { cacheName: CACHE })
+    event.respondWith(
+      fetch(request).then(
+        async (response) => (response.status >= 500 ? (await fallback()) || response : response),
+        fallback,
+      ),
+    )
     return
   }
   if (FILES.includes(url.pathname))

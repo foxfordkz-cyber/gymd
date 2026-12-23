@@ -12,13 +12,18 @@ const hours = (value) => spell(value).trim().replaceAll(' ', '\u00a0')
 
 // "7,5" and "7.5", anything unfinished counts as nothing.
 export const read = (value) => {
-  const n = parseFloat(String(value ?? '').replace(',', '.'))
+  const text = String(value ?? '')
+    .trim()
+    .replace(',', '.')
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(text)) return null
+  const n = Number(text)
   return Number.isFinite(n) ? n : null
 }
 const between = (n, min, max) => Math.min(max, Math.max(min, n))
 
 function Slide({ label, says, value, min, max, step, jump = step, set }) {
-  const put = (n) => set(Math.round(between(n, min, max) / step) * step)
+  const put = (n) => set(between(n, min, max))
+  const thumb = between(min + Math.round((value - min) / step) * step, min, max)
   return (
     <div className="drag-slide">
       <button type="button" aria-label={label + ': меньше'} onClick={() => put(value - jump)}>
@@ -31,8 +36,8 @@ function Slide({ label, says, value, min, max, step, jump = step, set }) {
         min={min}
         max={max}
         step={step}
-        value={between(value, min, max)}
-        style={{ '--at': (between(value, min, max) - min) / (max - min) }}
+        value={thumb}
+        style={{ '--at': (thumb - min) / (max - min) }}
         onChange={(e) => put(Number(e.target.value))}
       />
       <button type="button" aria-label={label + ': больше'} onClick={() => put(value + jump)}>
@@ -57,6 +62,7 @@ export function SleepDrag({ h, m, goal = 8, usual, set }) {
   const aim = Math.round(goal * 60)
   const put = (all) => set({ h: Math.floor(all / 60), m: all % 60 })
   const left = aim - minutes
+  const value = known ? minutes : (usual ?? aim)
   return (
     <div className="drag drag-sleep">
       <Moon part={minutes / aim} />
@@ -70,10 +76,10 @@ export function SleepDrag({ h, m, goal = 8, usual, set }) {
       </p>
       <Slide
         label="Длина ночи"
-        says={hours(minutes / 60)}
-        value={known ? minutes : (usual ?? aim)}
+        says={hours(value / 60)}
+        value={value}
         min={0}
-        max={14 * 60}
+        max={value > 14 * 60 ? 24 * 60 : 14 * 60}
         step={5}
         jump={15}
         set={put}
@@ -91,6 +97,7 @@ export function SleepDrag({ h, m, goal = 8, usual, set }) {
 export function WeightDrag({ kg, last, goal, set }) {
   const now = read(kg)
   const base = last?.kg
+  const value = Math.round((now ?? base) * 10)
   const diff = now && base ? Math.round((now - base) * 10) / 10 : 0
   return (
     <div className="drag drag-weight">
@@ -109,9 +116,9 @@ export function WeightDrag({ kg, last, goal, set }) {
         <Slide
           label="Стрелка весов"
           says={num(now ?? base) + ' кг'}
-          value={Math.round((now ?? base) * 10)}
-          min={Math.round((base - 5) * 10)}
-          max={Math.round((base + 5) * 10)}
+          value={value}
+          min={between(Math.min(Math.round(base * 10) - 50, value - 1), 1, 9999)}
+          max={between(Math.max(Math.round(base * 10) + 50, value + 1), 2, 10000)}
           step={1}
           set={(n) => set(n / 10)}
         />
@@ -133,7 +140,7 @@ export function StepsDrag({ count, goal = 8000, set }) {
         says={num(now ?? 0)}
         value={now ?? 0}
         min={0}
-        max={Math.max(20000, goal * 1.5)}
+        max={Math.min(200000, Math.ceil(Math.max(20000, goal * 1.5, now + 500) / 100) * 100)}
         step={100}
         jump={500}
         set={set}

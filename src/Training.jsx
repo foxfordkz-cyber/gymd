@@ -10,7 +10,7 @@ import { fmt, num } from './day'
 import { joinNames, plural, recovery, trainedGroups } from './gym'
 import { PartLine, PartThumb } from './Part'
 import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
-import { amount } from './schedule'
+import { amount, inSeconds } from './schedule'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
 
@@ -108,7 +108,9 @@ export function Session({
                 <span className="set-tags">
                   {e.setsData.map((s, i) => (
                     <span className={s.done ? 'finished' : ''} key={i}>
-                      {s.done ? label(s) : 'подход ' + (i + 1)}
+                      {s.done
+                        ? label(s, inSeconds(aim?.(e.name), findExercise(e.name)))
+                        : 'подход ' + (i + 1)}
                     </span>
                   ))}
                 </span>
@@ -271,7 +273,9 @@ export function Again({ items, date, repeat, start }) {
             <span>
               <b>{name}</b>
               <small>
-                {done ? `Сегодня · ${done} подх.` : prior && 'Первый подход ' + label(prior)}
+                {done
+                  ? `Сегодня · ${done} подх.`
+                  : prior && 'Первый подход ' + label(prior, inSeconds(null, findExercise(name)))}
               </small>
             </span>
             {done ? <Check className="all-done" /> : <ChevronRight />}
@@ -387,7 +391,9 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
                   <b>{name}</b>
                   <small>
                     {prior
-                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) + ' · ' + label(prior)
+                      ? fmt(prior.date, { day: 'numeric', month: 'short' }) +
+                        ' · ' +
+                        label(prior, inSeconds(null, item))
                       : item && joinNames(trainedGroups([{ name }]).map((id) => groups[id][0]))}
                   </small>
                 </span>

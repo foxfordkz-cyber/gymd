@@ -41,8 +41,8 @@ export const pieceOf = (id) => pieces[id] ?? null
 // "2 яйца", "3 ломтика": only while the grams are whole pieces.
 export function piecesOf({ id, grams }) {
   const piece = pieceOf(id)
-  const count = piece && Math.round((Number(grams) / piece[0]) * 10) / 10
-  if (!count || !Number.isInteger(count)) return ''
+  const count = piece && (Number(grams) * 10) / (piece[0] * 10)
+  if (!(count > 0) || !Number.isInteger(count)) return ''
   return count + '\u00a0' + plural(count, ...piece[1])
 }
 
@@ -216,7 +216,7 @@ export const rowOf = ({ id, grams }) => {
 }
 
 export const nameOf = (items) => {
-  const names = [...new Set(items.map(({ id }) => shortName(id)))]
+  const names = [...new Set(items.filter(({ grams }) => grams > 0).map(({ id }) => shortName(id)))]
   const text = names.map((name, i) => (i ? name[0].toLowerCase() + name.slice(1) : name))
   while (text.join(', ').length > 120) text.pop()
   return text.join(', ')
@@ -241,5 +241,11 @@ export function mealOf(items) {
 // A meal opens as a plate only while its numbers are those of its foods. Numbers typed from a label stay.
 export function fromPlate(meal) {
   if (!meal?.parts?.length || !meal.parts.every(({ id }) => known.has(id))) return false
-  return Math.abs(mealOf(meal.parts).kcal - Number(meal.kcal)) <= 1 + Number(meal.kcal) / 100
+  const made = mealOf(meal.parts)
+  // The rounding of half a portion moves a number a little, a correction by hand moves it more.
+  const near = (key, most) => Math.abs(made[key] - Number(meal[key])) <= most
+  return (
+    near('kcal', 1 + Number(meal.kcal) / 100) &&
+    ['grams', 'protein', 'fat', 'carbs'].every((key) => near(key, 0.5))
+  )
 }

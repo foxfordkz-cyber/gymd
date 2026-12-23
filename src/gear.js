@@ -1,20 +1,33 @@
 import { findExercise } from './catalog.js'
 import { shift } from './day.js'
 import { exercises, kindOf } from './parts.js'
+import { suggest } from './schedule.js'
+
+// Lunges and bridges in the home routine share names with the gym versions.
+const home = suggest('home').days
+export const homeLift = (day, name) =>
+  home.some((preset) => preset.name === day?.name && preset.lifts.some((l) => l.name === name))
+
+export const unloaded = (name) =>
+  /на одной ноге|single.?leg|без веса|без отягощения|со своим весом/i.test(name)
 
 // Does this person train with weights? The plan answers first, without one the last four weeks do.
 // A stray dumbbell in a plan of push-ups does not turn it into a barbell plan.
 export function withWeights(goals, items, date) {
-  const planned = exercises((goals?.week ?? []).flatMap((day) => day?.lifts ?? []))
+  const planned = (goals?.week ?? []).flatMap((day) =>
+    exercises(day?.lifts ?? []).map(({ name }) => {
+      const load = findExercise(name)?.load
+      return !homeLift(day, name) && !unloaded(name) && !!load && load !== 'body'
+    }),
+  )
   const done = items.filter(
     (e) => e.type === 'workouts' && e.date <= date && e.date > shift(date, -28) && !kindOf(e.name),
   )
   const heavy = planned.length
-    ? planned.map(({ name }) => {
-        const load = findExercise(name)?.load
-        return !!load && load !== 'body'
-      })
-    : done.map((e) => e.kg > 0 || !!e.setsData?.some((set) => set.kg > 0))
+    ? planned
+    : done
+        .filter((e) => !e.setsData || e.setsData.some((set) => set.done))
+        .map((e) => (e.setsData ? e.setsData.some((set) => set.done && set.kg > 0) : e.kg > 0))
   // Nothing is known about a new diary, the barbell is the mark of the site.
   return !heavy.length || heavy.filter(Boolean).length * 3 >= heavy.length
 }

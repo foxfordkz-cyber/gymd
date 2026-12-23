@@ -103,7 +103,8 @@ export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
   if (!(goals.kcal > 0) || left.kcal < FULL) return null
   const { kind, share } = nextMeal(meal, meals)
   const aim = goals.about?.aim
-  const wanted = Math.min(LARGEST[kind], Math.max(FULL, left.kcal * share))
+  const limit = Math.min(LARGEST[kind], left.kcal)
+  const wanted = Math.min(limit, Math.max(FULL, left.kcal * share))
   const protein = Math.min(60, left.protein * share)
 
   const today = count(meals)
@@ -156,6 +157,7 @@ export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
           }
           return
         }
+        if (Math.round(kcal * 10) / 10 > limit) return
         const over = kcal > wanted
         const miss =
           (Math.abs(kcal - wanted) / wanted) * (over && aim === 'lose' ? 2.5 : 1) +
@@ -164,8 +166,9 @@ export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
         if (!best || miss < best.miss) best = { miss, grams }
       }
       walk(0, [], 0, 0, 0)
+      if (!best) return null
       const parts = ids.map((id, j) => ({ id, grams: best.grams[j] })).filter(({ grams }) => grams > 0)
-      return { parts, miss: best.miss, order: i * PLATES[kind].length + order }
+      return { parts, name: nameOf(parts), miss: best.miss, order: i * PLATES[kind].length + order }
     })
   })
   return {
@@ -173,16 +176,25 @@ export function suggest({ meals, history = [], goals, meal, year, many = 6 }) {
     left,
     wanted,
     ideas: ideas
-      .filter(({ miss }) => miss < 0.75)
+      .filter((idea) => idea && idea.miss < 0.75)
+      .filter(
+        ({ parts }) =>
+          !meals.some(
+            (m) =>
+              m.parts?.length === parts.length &&
+              parts.every(({ id, grams }) => m.parts.some((p) => p.id === id && p.grams === grams)),
+          ),
+      )
       // A clearly better fit goes first, otherwise the order of what the person knows.
       .sort((a, b) => Math.round(a.miss * 4) - Math.round(b.miss * 4) || a.order - b.order)
+      .filter(({ name }, i, all) => all.findIndex((idea) => idea.name === name) === i)
       .slice(0, many)
-      .map(({ parts }) => {
+      .map(({ parts, name }) => {
         const made = mealOf(parts)
         const { sum } = count([made])
         return {
           ...made,
-          name: nameOf(parts),
+          name,
           gives: closes(sum)
             .filter(({ part }) => part >= 0.2)
             .sort((a, b) => b.part - a.part)

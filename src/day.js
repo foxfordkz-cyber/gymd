@@ -30,7 +30,7 @@ export const total = (items, key) =>
   items.reduce((v, item) => v + Math.round((item[key] ?? 0) * 1e9), 0) / 1e9
 const decimal = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
 export const num = (n) => decimal.format(Number(n))
-export const money = (n) => Math.round(n).toLocaleString('ru-RU') + '\u00a0₸'
+export const money = (n) => num(n) + '\u00a0₸'
 export const labels = {
   meals: 'Питание и вода',
   workouts: 'Тренировки',

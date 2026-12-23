@@ -36,7 +36,7 @@ export function energy(protein, fat, carbs) {
 // correction. Calories from a label stay as they were typed.
 export function mealDraft(meal) {
   const { kcal, protein, fat, carbs } = meal
-  const counted = Math.abs(kcal - energy(protein, fat, carbs)) <= 0.5
+  const counted = !meal.parts?.length && Math.abs(kcal - energy(protein, fat, carbs)) <= 0.5
   return { ...meal, kcal: counted ? '' : kcal }
 }
 
@@ -90,7 +90,7 @@ export function mealTotals(values, basis = 0) {
 export function mealPrice(v, basis = 0) {
   const price = number(v.price, 'Цена', 0, 10_000_000, { optional: true })
   if (price == null || !basis || basis !== v.originalGrams) return price
-  return Math.round((price * number(v.grams, 'Вес порции', 0.001, 10000)) / basis)
+  return round((price * number(v.grams, 'Вес порции', 0.001, 10000)) / basis)
 }
 
 export function makeEntry(type, date, v, basis = 0) {
@@ -121,12 +121,26 @@ export function makeEntry(type, date, v, basis = 0) {
     const price = mealPrice(v, basis)
     const meal = { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
     // Half of the portion is half of every food in it.
-    const share = v.originalGrams && meal.grams ? meal.grams / v.originalGrams : 1
-    const parts = v.parts?.map(({ id, grams }) => ({ id, grams: Math.round(grams * share * 10) / 10 }))
+    let parts = v.parts
+    if (parts?.length && v.originalGrams && meal.grams && meal.grams !== v.originalGrams) {
+      // Round cumulative weights so a rounding error cannot grow with the number of foods.
+      const weight = parts.reduce((sum, part) => sum + part.grams, 0)
+      let used = 0,
+        assigned = 0
+      parts = parts
+        .map(({ id, grams }) => {
+          used += grams
+          const next = round((meal.grams * used) / weight)
+          const part = { id, grams: round(next - assigned) }
+          assigned = next
+          return part
+        })
+        .filter(({ grams }) => grams > 0)
+    }
     return {
       ...meal,
       ...(price == null ? {} : { price }),
-      ...(parts?.length ? { parts: parts.filter(({ grams }) => grams > 0) } : {}),
+      ...(parts?.length ? { parts } : {}),
     }
   }
   if (type !== 'workouts') throw new Error('Неизвестный тип записи.')

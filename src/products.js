@@ -1,4 +1,5 @@
 import { energy } from './nutrition.js'
+import { total } from './day.js'
 
 // A product keeps the price and the weight of the pack from the shop. Nutrition is for 100 g.
 // `piece` is the weight of one egg: nobody measures eggs in grams.
@@ -42,7 +43,7 @@ export function portion(food, need) {
     fat: part('fat'),
     carbs: part('carbs'),
     kcal: Math.round((energy(food.protein, food.fat, food.carbs) * grams) / 100),
-    price: known(food) ? Math.round((food.price * grams) / food.grams) : null,
+    price: known(food) ? rounded((food.price * grams) / food.grams) : null,
   }
 }
 
@@ -67,8 +68,12 @@ export function putFood(foods = [], index, food) {
   return rest
 }
 
+const rounded = (n) => Math.round(n * 1e9) / 1e9
 export const spent = (entries) =>
-  entries.reduce((sum, e) => sum + (e.type === 'meals' ? (e.price ?? 0) : 0), 0)
+  total(
+    entries.filter((e) => e.type === 'meals'),
+    'price',
+  )
 
 const LINES = 4
 export const COINS = 10
@@ -79,20 +84,20 @@ export function receipt(entries, { dates, today, budget = 0 }) {
   const rows = new Map()
   for (const e of bought) {
     const row = rows.get(key(e)) ?? { count: 0, price: 0 }
-    rows.set(key(e), { name: e.name.trim(), count: row.count + 1, price: row.price + e.price })
+    rows.set(key(e), { name: e.name.trim(), count: row.count + 1, price: rounded(row.price + e.price) })
   }
   const all = [...rows.values()].sort((a, b) => b.price - a.price || a.name.localeCompare(b.name))
   // "One more" takes the same room as the food itself.
   const lines = all.length > LINES + 1 ? all.slice(0, LINES) : all
   const rest = all.slice(lines.length)
-  const sum = spent(bought)
-  const protein = bought.reduce((n, e) => n + (e.protein ?? 0), 0)
+  const sum = total(bought, 'price')
+  const protein = total(bought, 'protein')
   const ahead = dates.includes(today) ? dates.filter((date) => date > today).length : 0
-  const left = budget > 0 ? budget - sum : null
+  const left = budget > 0 ? rounded(budget - sum) : null
   const share = budget > 0 ? Math.min(1, sum / budget) : 0
   return {
     lines,
-    more: rest.length ? { count: rest.length, price: rest.reduce((n, row) => n + row.price, 0) } : null,
+    more: rest.length ? { count: rest.length, price: total(rest, 'price') } : null,
     sum,
     left,
     // What is left for each of the days to come, in round tens.

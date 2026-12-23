@@ -59,6 +59,7 @@ export function useAwake(active) {
 }
 
 // The timer belongs to the whole app: it keeps going while the next exercise is chosen.
+// It counts by the clock of the phone: performance.now() may stand still while an Android phone sleeps.
 export function useRest() {
   const [state, set] = useState(null),
     [now, tick] = useState(Date.now),
@@ -68,11 +69,14 @@ export function useRest() {
   useEffect(() => {
     if (!until) return
     const step = () => {
-      tick(Date.now())
-      if (Date.now() < until || rung.current === until) return
+      const now = Date.now()
+      tick(now)
+      // The clock was set back: a rest never gets longer than it was.
+      if (until - now > state.total) return set((s) => s && { ...s, until: now + s.total })
+      if (now < until || rung.current === until) return
       rung.current = until
       // Coming back to the app long after the rest is over should stay silent.
-      if (Date.now() - until < 3000) ring()
+      if (now - until < 3000) ring()
     }
     step()
     const id = setInterval(step, 250)
