@@ -69,3 +69,40 @@ export function putFood(foods = [], index, food) {
 
 export const spent = (entries) =>
   entries.reduce((sum, e) => sum + (e.type === 'meals' ? (e.price ?? 0) : 0), 0)
+
+const LINES = 4
+export const COINS = 10
+
+// The shop receipt of a week: the same food in one line, the dearest first.
+export function receipt(entries, { dates, today, budget = 0 }) {
+  const bought = entries.filter((e) => e.type === 'meals' && e.price > 0 && dates.includes(e.date))
+  const rows = new Map()
+  for (const e of bought) {
+    const row = rows.get(key(e)) ?? { count: 0, price: 0 }
+    rows.set(key(e), { name: e.name.trim(), count: row.count + 1, price: row.price + e.price })
+  }
+  const all = [...rows.values()].sort((a, b) => b.price - a.price || a.name.localeCompare(b.name))
+  // "One more" takes the same room as the food itself.
+  const lines = all.length > LINES + 1 ? all.slice(0, LINES) : all
+  const rest = all.slice(lines.length)
+  const sum = spent(bought)
+  const protein = bought.reduce((n, e) => n + (e.protein ?? 0), 0)
+  const ahead = dates.includes(today) ? dates.filter((date) => date > today).length : 0
+  const left = budget > 0 ? budget - sum : null
+  const share = budget > 0 ? Math.min(1, sum / budget) : 0
+  return {
+    lines,
+    more: rest.length ? { count: rest.length, price: rest.reduce((n, row) => n + row.price, 0) } : null,
+    sum,
+    left,
+    // What is left for each of the days to come, in round tens.
+    ahead,
+    perDay: left > 0 && ahead ? Math.floor(left / ahead / 10) * 10 : null,
+    // The first money takes a coin, the last coin stays until everything is spent.
+    coins:
+      share === 0 || share === 1
+        ? share * COINS
+        : Math.min(COINS - 1, Math.max(1, Math.round(share * COINS))),
+    proteinPrice: protein >= 10 ? (sum * 100) / protein : null,
+  }
+}

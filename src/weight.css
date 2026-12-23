@@ -96,12 +96,10 @@
 .weight-plots .nights-dates {
   margin-left: 15%;
 }
-.summary .energy,
-.money .energy {
+.summary .energy {
   flex-wrap: wrap;
 }
-.summary .energy b,
-.money .energy b {
+.summary .energy b {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -115,8 +113,7 @@
   .weight-goal .measure {
     padding: 10px;
   }
-  .summary .energy b,
-  .money .energy b {
+  .summary .energy b {
     font-size: 68px;
     line-height: 60px;
   }
