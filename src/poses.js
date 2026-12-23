@@ -489,9 +489,9 @@ function bottleCurl(t, main, help) {
     if (has('forearm'))
       add(has('forearm'), limb(mixed(elbow, hand, 0.1), mixed(elbow, hand, 0.6), 0.036, 0.028))
     const x = (d) => P(hand.x + d * s, hand.y)
-    add('steel', limb(x(-0.12), x(0.1), 0.06))
-    add('steel', limb(x(0.12), x(0.2), 0.036, 0.022))
-    add('rim', limb(x(0.205), x(0.222), 0.027))
+    add('rim', limb(x(0.09), x(0.2), 0.062, 0.03))
+    add('rim', limb(x(-0.13), x(0.1), 0.066))
+    add('steel', limb(x(0.215), x(0.235), 0.034))
     add('body', limb(x(-0.035), x(0.03), 0.052))
   }
   return out
