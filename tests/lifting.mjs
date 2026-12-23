@@ -9,7 +9,7 @@ import {
   nextInSeconds,
 } from '../src/lifting.js'
 import { newRecord } from '../src/gym.js'
-import { inSeconds, isTimed, plannedInSeconds, wasInReps } from '../src/catalog.js'
+import { inSeconds, isTimed, plannedInSeconds, underPlan, wasInReps } from '../src/catalog.js'
 import { clock, lasting, seconds, stretch } from '../src/day.js'
 
 const today = '2026-12-23'
@@ -307,4 +307,28 @@ test('a walk with dumbbells is judged by their weight and gives no lifted volume
       [28, 0, true],
     ],
   )
+})
+
+test('sets of the days before the countdown follow the plan they were made with', () => {
+  const on = (date, name, more) => ({ date, type: 'workouts', name, setsData: [set(0, 10)], ...more })
+  const week = [
+    null,
+    {
+      name: 'Баланс',
+      lifts: [
+        { name: 'Поза ворона', sets: 3, reps: 10, sec: true },
+        { name: 'Приседания', sets: 3, reps: 8 },
+      ],
+    },
+  ]
+  const seconds = (row, plan = week) => underPlan([row], plan).map(inSeconds)[0]
+  assert.equal(seconds(on('2026-12-24', 'Поза ворона')), true)
+  assert.equal(seconds(on('2026-12-24', 'Поза ворона'), null), false)
+  assert.equal(seconds(on('2026-12-24', 'Приседания')), false)
+  // Before the first plans in seconds, and what says itself how it was counted.
+  assert.equal(seconds(on('2026-11-24', 'Поза ворона')), false)
+  assert.equal(seconds(on('2026-12-24', 'Поза ворона', { sec: false })), false)
+  // The rest of the diary stays the same object.
+  const rows = [on('2026-12-24', 'Приседания')]
+  assert.equal(underPlan(rows, [null]), rows)
 })
