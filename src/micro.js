@@ -2,6 +2,7 @@
 // person only says which foods a meal is made of.
 import { shift, total } from './day.js'
 import { keys, table } from './foodTable.js'
+import { inRussian } from './kazakhFoods.js'
 import { ageOf } from './norms.js'
 
 const MACROS = ['kcal', 'protein', 'fat', 'carbs']
@@ -183,8 +184,10 @@ export function onPlate(id) {
 }
 
 // The foods whose words are in a query: "курица" finds the fillet and the thigh.
-export const foodsNamed = (query) =>
-  foods.filter((food) => food.id && food.words.test(query)).map(({ id }) => id)
+export function foodsNamed(query) {
+  const said = inRussian(query)
+  return foods.filter((food) => food.id && food.words.test(said)).map(({ id }) => id)
+}
 
 // The foods behind what was put on the plate: a dish is what it is usually made of.
 function unfold(parts) {
@@ -201,11 +204,10 @@ function unfold(parts) {
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
 const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
-const plain = (name) => name.toLowerCase().replaceAll('ё', 'е')
 
-// The foods in the name of a meal. Every place holds the forms of one food, dry and cooked.
-function named(name) {
-  let rest = plain(name)
+// The foods in a name read by inRussian. Every place holds the forms of one food, dry and cooked.
+function named(said) {
+  let rest = said
   // A fillet alone is chicken, but not when the fish or the turkey is named.
   if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
   const places = []
@@ -219,7 +221,7 @@ function named(name) {
     rest = rest.replace(new RegExp(food.words, 'g'), '$1')
   }
   // "Борщ со сметаной": the dish and a little of what comes with it. A soup is mostly water.
-  const base = dish ? 0.85 : SOUP.test(plain(name)) ? 0.6 : 0
+  const base = dish ? 0.85 : SOUP.test(said) ? 0.6 : 0
   const own = dish?.parts ?? (base && places.length ? [{ id: 0, share: 1 }] : [])
   const taken = places.length ? base : own.length ? 1 : 0
   return [
@@ -262,7 +264,8 @@ const combine = (places) =>
 // { parts: [{ id, grams }], sure } or null when the name says nothing. `parts` of the meal go first.
 export function partsOf(meal) {
   if (meal.parts?.length) return { parts: unfold(meal.parts), sure: true }
-  const places = named(meal.name)
+  const said = inRussian(meal.name)
+  const places = named(said)
   if (!places.length || !(meal.kcal > 0)) return null
   const usual = places.map((p) => p.share)
   let found = null
@@ -273,7 +276,7 @@ export function partsOf(meal) {
     const balanced = balance(list, usual, per100)
     const { shares } = balanced
     // People weigh what is on the plate, unless they say otherwise.
-    const raw = !UNCOOKED.test(plain(meal.name)) && list.some((food) => UNCOOKED.test(food.name))
+    const raw = !UNCOOKED.test(said) && list.some((food) => UNCOOKED.test(food.name))
     const miss = balanced.miss + (raw ? 0.05 : 0)
     if (!found || miss < found.miss) found = { list, shares, miss, grams, per100 }
   }
