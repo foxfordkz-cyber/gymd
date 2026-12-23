@@ -1,4 +1,4 @@
-const exercise = (name) =>
+export const exercise = (name) =>
   typeof name === 'string'
     ? name.normalize('NFC').toLowerCase().replaceAll('ё', 'е').trim().replace(/\s+/g, ' ')
     : ''
@@ -70,7 +70,7 @@ export function targets(items, date, name, count = 3) {
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
 
-function completedSets(row) {
+export function completedSets(row) {
   const { count, at } = session(row)
   return Array.from({ length: Math.min(count, 100) }, (_, i) => at(i)).filter(completed)
 }
