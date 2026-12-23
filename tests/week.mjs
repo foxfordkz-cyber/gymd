@@ -12,6 +12,7 @@ import {
   habitKey,
   habitsOn,
   plannedDays,
+  repsBySet,
   routines,
   suggest,
   weekPatch,
@@ -1013,4 +1014,42 @@ test('an easy run is a training and keeps its distance and time', () => {
     things.map((t) => t.days),
     [[2]],
   )
+})
+
+test('a ladder gives every set its own repetitions', () => {
+  const each = (text) => repsBySet(readWeek('Вт: Грудь\n' + text).days[0].lifts[0])
+  assert.deepEqual(each('Жим лёжа 12-10-8'), [12, 10, 8])
+  assert.deepEqual(each('Жим лёжа 4x12/10/8/6'), [12, 10, 8, 6])
+  for (const text of ['Жим лёжа 3x8-10', 'Жим лёжа 2x8-10', 'Жим лёжа 3x8', 'Планка 3x40 сек'])
+    assert.deepEqual(each(text), [], text)
+})
+
+test('every day, working days and a span of days', () => {
+  const said = (text) => readWeek(text).days.map((d) => [d.days.join(''), d.name])
+  const core = '\nПланка 3x40 сек'
+  for (const every of ['Каждый день: Кор', 'Ежедневно — кор', 'Пн-вс: Кор', 'Every day: Кор'])
+    assert.deepEqual(said(every + core), [['0123456', 'Кор']], every)
+  for (const work of ['По будням: Кор', 'Пн–Пт: Кор'])
+    assert.deepEqual(said(work + core), [['01234', 'Кор']], work)
+  // Two trainings with two days each, and a day between that belongs to another training.
+  const two = (a, b) => said(a + '\nЖим лёжа 3x8\n' + b + '\nПриседания 3x8')
+  assert.deepEqual(two('Пн-Чт: Верх', 'Вт-Пт: Низ'), [
+    ['03', 'Верх'],
+    ['14', 'Низ'],
+  ])
+  assert.deepEqual(two('Пн-Пт: Верх', 'Ср: Низ'), [
+    ['04', 'Верх'],
+    ['2', 'Низ'],
+  ])
+  assert.deepEqual(two('Вт: Верх', 'Каждый день: Ноги'), [
+    ['1', 'Верх'],
+    ['023456', 'Ноги'],
+  ])
+  // Advice for every day is no training.
+  const { days, things, skipped } = readWeek(
+    'Вт: Ноги\nПриседания 3x8\nКаждый день: прогулка 30 минут\nЕжедневно: пей больше воды',
+  )
+  assert.equal(days.length, 1)
+  assert.deepEqual(things, [{ name: 'Прогулка 30 минут', days: [0, 1, 2, 3, 4, 5, 6] }])
+  assert.deepEqual(skipped, ['пей больше воды'])
 })

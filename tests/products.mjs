@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makeEntry, mealPrice } from '../src/nutrition.js'
-import { basics, packProtein, portion, proteinPrice, shelf, spent } from '../src/products.js'
+import { basics, packProtein, portion, proteinPrice, putFood, shelf, spent } from '../src/products.js'
 
 const curd = { name: 'Творог 5%', price: 1000, grams: 400, protein: 17, fat: 5, carbs: 3 }
 const eggs = { name: 'Яйца', price: 650, grams: 500, piece: 50, protein: 12.6, fat: 9.5, carbs: 0.7 }
@@ -85,4 +85,20 @@ test('spending counts meals with a price only', () => {
   ]
   assert.equal(spent(rows), 825)
   assert.equal(spent([]), 0)
+})
+
+test('a product saved again gets the new price and is listed once', () => {
+  const curd = { name: 'Творог 5%', price: 1000 },
+    eggs = { name: 'Яйца', price: 700 }
+  const both = putFood(putFood([], undefined, curd), undefined, eggs)
+  assert.deepEqual(both, [curd, eggs])
+  assert.deepEqual(putFood(both, undefined, { name: ' творог 5% ', price: 1100 }), [
+    { name: ' творог 5% ', price: 1100 },
+    eggs,
+  ])
+  assert.deepEqual(putFood(both, 1, { ...eggs, price: 800 }), [curd, { ...eggs, price: 800 }])
+  // Renamed to a name that is already there: one stays.
+  assert.deepEqual(putFood(both, 1, { ...eggs, name: 'Творог 5%' }), [{ ...eggs, name: 'Творог 5%' }])
+  assert.deepEqual(putFood(both, 0), [eggs])
+  assert.deepEqual(putFood(undefined, undefined, eggs), [eggs])
 })

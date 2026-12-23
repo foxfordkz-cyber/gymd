@@ -454,7 +454,14 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
     await dialog(page).getByLabel(label).pressSequentially(value)
   await expect(dialog(page).getByText('150 ккал')).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Добавить', exact: true }).click()
-  await expect(page.locator('.record', { hasText: 'Омлет' })).toContainText('Б 12,5 · Ж 10 · У 2,5')
+  const omelette = page.locator('.record', { hasText: 'Омлет' })
+  await expect(omelette).toContainText('Б 12,5 · Ж 10 · У 2,5')
+  // Calories counted from the macros follow a correction.
+  await expect(omelette).toContainText('150 ккал')
+  await omelette.getByRole('button', { name: /^Изменить/ }).click()
+  await dialog(page).getByLabel('Белки, г').fill('20')
+  await dialog(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(omelette).toContainText('180 ккал')
 
   await page.getByRole('button', { name: 'Профиль и доступ' }).click()
   await dialog(page).getByRole('button', { name: 'Мои цели' }).click()
@@ -658,4 +665,34 @@ test('incomplete meals leave too little evidence for a proposal', async ({ page 
   await dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click()
   await expect(page.locator('.weight-goal')).toContainText('Пока мало данных')
   await expect(page.locator('.proposal')).toHaveCount(0)
+})
+
+test('a ready plan pasted into the first field is read, every set keeps its own number', async ({
+  page,
+}) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  const wish = dialog(page).getByLabel('Пожелания, если есть')
+  const paste = (text) =>
+    wish.evaluate((field, text) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', text)
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: data })
+      field.dispatchEvent(event)
+    }, text)
+  await paste('Упор на спину, до часа')
+  await expect(wish).toBeVisible()
+  await paste('Каждый день: Кор\nПодъём ног 12-10-8\nПланка 2x40 сек')
+  await dialog(page)
+    .getByRole('button', { name: /^Поставить в неделю/ })
+    .click()
+  await tab(page, 'День')
+  await page.getByRole('button', { name: /^Подъём ног/ }).click()
+  const reps = dialog(page).getByLabel(/^Повторы · подход/)
+  await expect(reps).toHaveCount(3)
+  for (const [i, n] of ['12', '10', '8'].entries())
+    await expect(reps.nth(i)).toHaveAttribute('placeholder', n)
+  await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
+  await expect(page.locator('.rest-screen')).toContainText('10 повт.')
 })

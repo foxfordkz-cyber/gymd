@@ -37,6 +37,15 @@ const WEEKDAYS = [
   'суббота|сб|saturday|sat|сенб[іи]',
   'воскресенье|вс|sunday|sun|жексенб[іи]|жс',
 ].map((names) => new RegExp(`^(?:${names})(?!\\p{L})\\.?(?:\\s+к[үуұ]н[іи](?!\\p{L}))?`, 'iu'))
+// "Каждый день: Кор", "По будням". They take the days that no other training asks for.
+const MANY = [
+  [
+    /^(?:каждый день|ежедневно|every ?day|daily|к[үуұ]н сайын)(?=\s*(?:[:–—-]|$))/iu,
+    [0, 1, 2, 3, 4, 5, 6],
+  ],
+  [/^(?:(?:по\s+)?будн(?:и|ям|ие дни)|weekdays?)(?=\s*(?:[:–—-]|$))/iu, [0, 1, 2, 3, 4]],
+  [/^(?:(?:по\s+)?выходны[ем]|weekends?)(?=\s*(?:[:–—-]|$))/iu, [5, 6]],
+]
 const NUMBERED = /^(?:день|тренировка|day|workout|training)\s*(?:№\s*)?(?:\d+|[a-zа-я])(?![a-zа-яё])/i
 const REST = /^(?:полный |активный )?(?:отдых|выходной|восстановление|демалыс|rest|off|recovery)/i
 // "Полная тренировка (все 21 упражнение)" in a timetable owns the exercises listed below it.
@@ -237,19 +246,34 @@ function readHeading(line) {
     .replace(/^(?:в|во|on)\s+/i, '')
   const numbered = NUMBERED.exec(rest)
   if (numbered) rest = rest.slice(numbered[0].length)
+  const many = numbered ? null : MANY.find(([words]) => words.test(rest))
+  if (many) {
+    rest = rest.replace(many[0], '')
+    // "Каждый день: 8000 шагов" or "прогулка 30 минут" is advice.
+    if (/ккал|kcal/i.test(rest) || (!readLift(rest) && /\d/.test(rest)) || REST.test(trimmed(rest)))
+      return null
+    return { list: many[1], many: true, rest: trimmed(rest), full: trimmed(rest) }
+  }
   const list = []
+  let dashes = 0
   for (;;) {
     const next = rest.replace(/^(?:[\s,/+&(\-–—:.]|и\s|and\s)+/i, '')
     const day = WEEKDAYS.findIndex((names) => names.test(next))
     if (day < 0) break
+    if (list.length && /^\s*[-–—]\s*$/.test(rest.slice(0, rest.length - next.length))) dashes++
     if (!list.includes(day)) list.push(day)
     rest = next.replace(WEEKDAYS[day], '')
   }
+  // "Пн-Пт" is five days. "Пн-Чт: Верх" next to "Вт-Пт: Низ" are two days each.
+  const [from, to] = list
+  const range = dashes === 1 && list.length === 2 && to - from >= 4
+  if (range) list.splice(0, 2, ...Array.from({ length: to - from + 1 }, (_, i) => from + i))
   if (!numbered && !list.length) return null
   // A sentence that merely begins with a weekday is not a heading.
   if (list.length && /^\s+[a-zа-яё]/i.test(rest) && rest.length > 40 && !SETS.test(rest)) return null
   return {
     list,
+    range,
     label: numbered?.[0],
     rest: trimmed(rest.replace(/\([^()]*(?:мин|min|час|hour)[^()]*\)/gi, '')),
     full: trimmed(rest),
@@ -395,7 +419,7 @@ export function readWeek(text) {
     last = null
     return true
   }
-  const open = ({ list, label, rest, full }) => {
+  const open = ({ list, label, rest, full, many, range }) => {
     reading.end()
     byName = false
     // "Тренировка: ноги" and "Четверг" below it.
@@ -414,6 +438,7 @@ export function readWeek(text) {
     if (known.length) merge(known)
     else days.push((current = { days: list, name: '', lifts: [] }))
     if (!run.includes(current)) run.push(current)
+    if (many || range) Object.assign(current, { many, range })
     rounds = 0
     for (const part of early.splice(0)) skipped.push(partText(part))
     if (!rest) return
@@ -555,8 +580,10 @@ export function readWeek(text) {
     if (lone || chapter) continue
     const advice = last?.marked && !marked
     if (line.length <= 60 && LENGTH.test(line)) {
-      const day = isGeneral(line) ? null : (current ?? awaited())
-      if (day) things.push({ name: line, day })
+      // "Каждый день: прогулка 30 минут"
+      const [words, list] = MANY.find(([words]) => words.test(line)) ?? []
+      const day = isGeneral(line) ? null : list ? { days: list } : (current ?? awaited())
+      if (day) things.push({ name: list ? trimmed(line.replace(words, '')) : line, day })
       else skipped.push(line)
       last = null
     } else if (!advice && line.length <= 60 && !/[:.]$/.test(line) && findExercise(line)) {
@@ -569,6 +596,19 @@ export function readWeek(text) {
     else if (current) skipped.push(line)
   }
   reading.settle(days)
+  // "Ежедневно: пей больше воды" is no training.
+  for (const day of days.filter((d) => d.many && !d.lifts.length && !d.extra)) {
+    skipped.push(day.full ?? '')
+    days.splice(days.indexOf(day), 1)
+  }
+  for (const day of days.filter((d) => d.many || d.range)) {
+    const others = new Set(days.flatMap((d) => (d === day || d.many ? [] : d.days)))
+    const free = day.days.filter((d) => !others.has(d))
+    // "Пн-Пт: Верх" and "Ср: Низ": Monday and Friday were meant.
+    if (free.length < day.days.length) day.days = day.range ? [day.days[0], day.days.at(-1)] : free
+    delete day.many
+    delete day.range
+  }
   for (const day of days) {
     for (const part of day.extra ?? []) day.lifts = addPart(day.lifts, part)
     delete day.extra

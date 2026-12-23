@@ -9,7 +9,7 @@ import { findExercise } from './catalog'
 import { fmt, iso, num, recall, remember as keep } from './day'
 import { newRecord, plates, plural, warmup } from './gym'
 import { strengthSummary, targets } from './lifting'
-import { inSeconds } from './schedule'
+import { inSeconds, repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
 export const label = (s) => display(s.kg) + ' × ' + s.reps
@@ -142,9 +142,10 @@ export function Lift({
   }, [rows, items, date, name])
 
   // An empty field stands for the target, for the set before it or for the plan of the week.
-  const planned = []
+  const planned = [],
+    ladder = aim ? repsBySet(aim) : []
   rows.forEach((row, i) => {
-    const hint = guide[i].suggestion ?? planned[i - 1]
+    const hint = guide[i].suggestion ?? { ...planned[i - 1], ...(ladder[i] && { reps: ladder[i] }) }
     planned.push({
       kg: row.kg !== '' ? row.kg : display(hint?.kg ?? (kind === 'body' ? 0 : null)),
       reps: row.reps !== '' ? row.reps : display(hint?.reps || aim?.reps),
@@ -192,7 +193,10 @@ export function Lift({
     celebrate(newRecord(items, date, name, parsed, i))
     const after = all.findIndex((r) => !r.done)
     if (date !== iso() || after < 0) return
-    const target = guide[after].suggestion ?? parsed[i]
+    const target = guide[after].suggestion ?? {
+      ...parsed[i],
+      ...(ladder[after] && { reps: ladder[after] }),
+    }
     const was = guide[after].prior
     rest.start({
       label: `Дальше подход ${after + 1} из ${all.length}`,

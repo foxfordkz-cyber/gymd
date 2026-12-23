@@ -58,5 +58,14 @@ export function shelf(foods = []) {
   return [...own, ...usual.slice(0, Math.max(0, 3 - own.length))]
 }
 
+// Without a number the product is new, without a product the numbered one goes away. A product
+// with a known name replaces the old one, so a new price does not list it twice.
+export function putFood(foods = [], index, food) {
+  const at = index ?? (food ? foods.findIndex((f) => key(f) === key(food)) : -1)
+  const rest = foods.filter((f, i) => i !== at && !(food && key(f) === key(food)))
+  if (food) rest.splice(at < 0 ? rest.length : at, 0, food)
+  return rest
+}
+
 export const spent = (entries) =>
   entries.reduce((sum, e) => sum + (e.type === 'meals' ? (e.price ?? 0) : 0), 0)

@@ -432,6 +432,9 @@
 .ge-actions .primary {
   flex: 1;
 }
+.gymd-editor + .danger {
+  margin-top: 12px;
+}
 @media (max-width: 470px) {
   .ge-tabs button {
     flex-direction: column;

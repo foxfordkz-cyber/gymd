@@ -74,6 +74,7 @@ import {
 } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry } from './nutrition'
+import { putFood } from './products'
 import { PartForm } from './Part'
 import { exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
@@ -588,12 +589,7 @@ function Dashboard({ session, exit }) {
     }
   }
   const record = (type, more) => show({ kind: 'edit', type, initial: list(type)[0], ...more })
-  // Without a number the product is new, without a product the numbered one goes away.
-  const saveFood = (index, food) => {
-    const foods = (goals.foods ?? []).filter((_, i) => i !== index)
-    if (food) foods.splice(index ?? foods.length, 0, food)
-    return saveGoals({ foods })
-  }
+  const saveFood = (index, food) => saveGoals({ foods: putFood(goals.foods, index, food) })
   function go(id) {
     turn(id)
     window.scrollTo(0, 0)

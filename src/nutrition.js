@@ -30,6 +30,14 @@ export function energy(protein, fat, carbs) {
   return round(4 * protein + 9 * fat + 4 * carbs)
 }
 
+// Calories that were counted from the macros go back into the form empty, so they follow a
+// correction. Calories from a label stay as they were typed.
+export function mealDraft(meal) {
+  const { kcal, protein, fat, carbs } = meal
+  const counted = Math.abs(kcal - energy(protein, fat, carbs)) <= 0.5
+  return { ...meal, kcal: counted ? '' : kcal }
+}
+
 // A typed weight is more reliable than a photo. Keep it separate from the
 // serving inferred by the model, which remains the basis of subsequent edits.
 export function mealRequest({ configured, date, text, image, weight }) {
