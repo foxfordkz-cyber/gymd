@@ -5,6 +5,7 @@ import { norm } from '../src/norms.js'
 import {
   agenda,
   aimOf,
+  amount,
   assign,
   balance,
   dayList,
@@ -26,8 +27,11 @@ const done = (date, name = 'Приседания') => ({
   name,
   setsData: [{ kg: 60, reps: 8, done: true }],
 })
-const short = (found) =>
-  found.days.map((d) => [d.days.join('+'), d.name, d.lifts.map((l) => `${l.name} ${l.sets}×${l.reps}`)])
+const said = (l) =>
+  l.part
+    ? `${l.part}: ` + [l.name, amount(l), l.note].filter(Boolean).join(', ')
+    : `${l.name} ${l.sets}×${l.reps}`
+const short = (found) => found.days.map((d) => [d.days.join('+'), d.name, d.lifts.map(said)])
 
 test('a program lands on the chosen weekdays, whatever they are', () => {
   const week = assign(routine('full'), [5, 1, 3])
@@ -142,15 +146,18 @@ Lat pulldown – 3 sets of 12 reps
     [
       '1',
       'Ноги и ягодицы',
-      ['Приседания со штангой 4×8', 'Румынская тяга 3×10', 'Жим ногами 3×12', 'Планка 3×40'],
+      [
+        'Приседания со штангой 4×8',
+        'Румынская тяга 3×10',
+        'Жим ногами 3×12',
+        'Планка 3×40',
+        'cardio: Кардио, 20 мин',
+      ],
     ],
-    ['3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×10']],
-    ['5', 'Всё тело', ['Жим лёжа 3×8', 'Тяга верхнего блока 3×12']],
+    ['3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×10', 'cool: Растяжка, 10 мин']],
+    ['5', 'Всё тело', ['Жим лёжа 3×8', 'Тяга верхнего блока 3×12', 'cool: Растяжка, 10 мин']],
   ])
-  assert.deepEqual(found.things, [
-    { name: 'Кардио 20 минут', days: [1] },
-    { name: 'Растяжка 10 минут', days: [3, 5] },
-  ])
+  assert.deepEqual(found.things, [])
   assert.deepEqual(found.norm, { kcal: 2600, protein: 140, fat: 80, carbs: 330 })
   assert.deepEqual(found.skipped, ['Если что-то болит, пропусти упражнение.'])
 })
@@ -239,6 +246,15 @@ test('a timetable first and one list of exercises below it make one training', (
       name: 'Полная тренировка',
       lifts: [
         {
+          name: 'Разминка',
+          sets: 1,
+          reps: 1,
+          part: 'warm',
+          minutes: 5,
+          volume: '5–7 мин',
+          note: 'Суставная разминка',
+        },
+        {
           name: 'Поза ворона',
           sets: 3,
           reps: 10,
@@ -267,7 +283,6 @@ test('a timetable first and one list of exercises below it make one training', (
     },
   ])
   assert.deepEqual(found.things, [
-    { name: 'Суставная разминка — 5–7 мин', days: [1, 3, 5] },
     { name: 'Лёгкий день (10 минут — мобильность и баланс)', days: [2, 4] },
   ])
   assert.deepEqual(found.skipped, [])
@@ -333,10 +348,12 @@ test('a plan that was read replaces the week, or only its own days', () => {
   assert.deepEqual(plannedDays(all), [1])
   assert.equal(all.week[1].name, 'Ноги')
   assert.equal(all.kcal, 2500)
-  assert.deepEqual(all.habits, [
-    { id: 'old', name: 'Растяжка 10 минут', days: [0, 1], since: monday },
-    { id: 'new', name: 'Кардио 15 минут', days: [1], since: '2026-12-23' },
+  assert.deepEqual(all.week[1].lifts.map(said), [
+    'Приседания 3×8',
+    'cool: Растяжка, 10 мин',
+    'cardio: Кардио, 15 мин',
   ])
+  assert.equal('habits' in all, false)
   const some = weekFrom(goals, { ...found, things: [], norm: null }, true, '2026-12-23')
   assert.deepEqual(plannedDays(some), [1, 3, 5])
   assert.equal(some.week[3].name, 'Всё тело Б')
@@ -384,4 +401,513 @@ test('the request for another AI holds the diary, and its own example can be rea
   // An empty diary still gives a usable request without gaps.
   const empty = askWeek({ goals: {}, items: [], date: monday, days: [], place: 'gym', wish: '' })
   assert.doesNotMatch(empty, /undefined|null|NaN/)
+})
+
+const chats = [
+  [
+    'one training with everything on its own line',
+    `Четверг: Ноги и ягодицы
+Разминка: 5–10 минут на дорожке
+1. Приседания 4x12
+2. Ягодичный мост 4x15
+Кардио: 20 минут ходьбы в гору
+Заминка: растяжка 5 минут`,
+    [
+      [
+        '3',
+        'Ноги и ягодицы',
+        [
+          'warm: Разминка, 5–10 мин, На дорожке',
+          'Приседания 4×12',
+          'Ягодичный мост 4×15',
+          'cardio: Кардио, 20 мин, Ходьбы в гору',
+          'cool: Заминка, 5 мин, Растяжка',
+        ],
+      ],
+    ],
+  ],
+  [
+    'bold headings with lists below them',
+    `**Четверг — Ноги и ягодицы**
+
+**Разминка (5–7 минут):**
+- Ходьба на дорожке — 5 минут
+- Вращения тазом, круги коленями
+
+**Основная часть:**
+- Приседания 4×12
+- Ягодичный мост 4×15
+
+**Кардио:**
+- Эллипс — 20 минут
+
+**Заминка:**
+- Растяжка ног и ягодиц`,
+    [
+      [
+        '3',
+        'Ноги и ягодицы',
+        [
+          'warm: Разминка, 5–7 мин, Ходьба на дорожке — 5 минут. Вращения тазом, круги коленями',
+          'Приседания 4×12',
+          'Ягодичный мост 4×15',
+          'cardio: Эллипс, 20 мин',
+          'cool: Заминка, Растяжка ног и ягодиц',
+        ],
+      ],
+    ],
+  ],
+  [
+    'no weekday at all',
+    `Тренировка: ноги и ягодицы
+Разминка 10 минут
+Приседания 3x12
+Ягодичный мост 3x15
+Кардио 20 минут`,
+    [
+      [
+        '',
+        'Ноги и ягодицы',
+        ['warm: Разминка, 10 мин', 'Приседания 3×12', 'Ягодичный мост 3×15', 'cardio: Кардио, 20 мин'],
+      ],
+    ],
+  ],
+  [
+    'bare words, and cardio under its own name',
+    `Вторник: Ноги
+Разминка
+Приседания 3x8
+Кардио
+
+Четверг: Верх
+Разминка
+Жим лёжа 4x8
+Бег 30 мин`,
+    [
+      ['1', 'Ноги', ['warm: Разминка', 'Приседания 3×8', 'cardio: Кардио']],
+      ['3', 'Верх', ['warm: Разминка', 'Жим лёжа 4×8', 'cardio: Бег, 30 мин']],
+    ],
+  ],
+  [
+    'machines with one set of minutes',
+    `Понедельник: Ноги
+Велотренажёр 1x10 мин
+Приседания 3x8
+Бег на дорожке 1 подход 25 минут`,
+    [
+      [
+        '0',
+        'Ноги',
+        ['cardio: Велотренажёр, 10 мин', 'Приседания 3×8', 'cardio: Бег на дорожке, 25 мин'],
+      ],
+    ],
+  ],
+  [
+    'the squats after a blank line are not a part of the warm-up',
+    `Вт: Ноги
+Разминка:
+- Ходьба 5 минут
+
+Приседания 4x12
+Жим ногами 3x10`,
+    [['1', 'Ноги', ['warm: Разминка, 5 мин, Ходьба', 'Приседания 4×12', 'Жим ногами 3×10']]],
+  ],
+  [
+    'not even without the blank line',
+    `Вт: Ноги
+Разминка:
+- Ходьба 5 минут
+- Приседания 4x12
+- Жим ногами 3x10`,
+    [['1', 'Ноги', ['warm: Разминка, 5 мин, Ходьба', 'Приседания 4×12', 'Жим ногами 3×10']]],
+  ],
+  [
+    'warm-up sets stay in the note, the main part follows',
+    `### Пятница: Верх
+
+**Разминка (5–10 минут)**
+
+- Велотренажёр — 5 минут
+- Вращения плечами — 2×15
+- Отжимания без веса 1×10
+
+**Основная часть (40 минут)**
+
+1. Жим лёжа — 4×8
+2. Тяга верхнего блока — 3×10
+
+**Кардио (15–20 минут)**
+
+- Гребной тренажёр или эллипс
+
+**Заминка**
+
+- Растяжка груди 2×30 сек
+- Растяжка спины 2×30 сек
+
+Пей воду во время тренировки.`,
+    [
+      [
+        '4',
+        'Верх',
+        [
+          'warm: Разминка, 5–10 мин, Велотренажёр — 5 минут. Вращения плечами — 2×15. Отжимания без веса 1×10',
+          'Жим лёжа 4×8',
+          'Тяга верхнего блока 3×10',
+          'cardio: Гребной тренажёр или эллипс, 15–20 мин',
+          'cool: Заминка, Растяжка груди 2×30 сек. Растяжка спины 2×30 сек',
+        ],
+      ],
+    ],
+    { skipped: ['Пей воду во время тренировки.'] },
+  ],
+  [
+    'a light day and steps are things',
+    `Вт: Ноги
+Приседания 3x8
+Ср: лёгкий день, 10 минут мобильности
+Пт: Верх
+Жим лёжа 3x8
+10 000 шагов`,
+    [
+      ['1', 'Ноги', ['Приседания 3×8']],
+      ['4', 'Верх', ['Жим лёжа 3×8']],
+    ],
+    { things: ['4 10 000 шагов', '2 Лёгкий день, 10 минут мобильности'] },
+  ],
+  [
+    'a rest day keeps its walk as a thing',
+    `Вторник: Ноги
+Приседания 3x8
+Среда — отдых
+Прогулка 30 минут
+Растяжка 10 минут`,
+    [['1', 'Ноги', ['Приседания 3×8']]],
+    { things: ['2 Прогулка 30 минут', '2 Растяжка 10 минут'] },
+  ],
+  [
+    'the time of a training and a pause are neither',
+    `Вторник: Ноги
+Время: 40 минут
+Приседания 3x8
+Отдых 2 минуты
+Жим ногами 3x10
+Длительность: 1 час`,
+    [['1', 'Ноги', ['Приседания 3×8', 'Жим ногами 3×10']]],
+    { skipped: ['Время: 40 минут', 'Длительность: 1 час'] },
+  ],
+  [
+    'rows of a table',
+    `| День | Упражнение | Подходы | Повторы |
+|---|---|---|---|
+| Вт | Разминка | 10 мин |
+| | Приседания | 4 | 12 |
+| | Кардио | 1 | 20 мин |
+| Чт | Верх | Разминка | суставная гимнастика | 5 мин |
+| | Жим лёжа | 4 | 8 |
+| | Заминка | растяжка груди |`,
+    [
+      ['1', 'Ноги и ягодицы', ['warm: Разминка, 10 мин', 'Приседания 4×12', 'cardio: Кардио, 20 мин']],
+      [
+        '3',
+        'Верх',
+        ['warm: Разминка, 5 мин, Суставная гимнастика', 'Жим лёжа 4×8', 'cool: Заминка, Растяжка груди'],
+      ],
+    ],
+  ],
+  [
+    'columns of a table',
+    `| День | Разминка | Тренировка | Кардио |
+|---|---|---|---|
+| Вт | 10 мин | Ноги | 20 мин |
+| Чт | 5–7 мин | Приседания 4x8, жим лёжа 3x10 | 15 мин |
+| Ср | — | Отдых | — |`,
+    [
+      ['1', 'Ноги', ['warm: Разминка, 10 мин', 'cardio: Кардио, 20 мин']],
+      [
+        '3',
+        'Ноги, ягодицы и грудь',
+        ['warm: Разминка, 5–7 мин', 'Приседания 4×8', 'Жим лёжа 3×10', 'cardio: Кардио, 15 мин'],
+      ],
+    ],
+  ],
+  [
+    'a cell with line breaks',
+    `День	Группа	Упражнения
+Вт	Ноги	Разминка 10 мин, Приседания 4x8, Выпады 3x12, Кардио 20 мин
+Чт	Верх	Жим лёжа 4x8<br>Подтягивания 3x6<br>Кардио 15 мин`,
+    [
+      [
+        '1',
+        'Ноги',
+        ['warm: Разминка, 10 мин', 'Приседания 4×8', 'Выпады 3×12', 'cardio: Кардио, 20 мин'],
+      ],
+      ['3', 'Верх', ['Жим лёжа 4×8', 'Подтягивания 3×6', 'cardio: Кардио, 15 мин']],
+    ],
+  ],
+  [
+    'one line for a day',
+    `Вт: Разминка 10 мин, приседания 4x12, жим ногами 3x12, кардио 20 мин
+Чт: Верх + кардио 15 минут
+Жим лёжа 4x8
+Сб: Кардио 40 минут (бег или велосипед)`,
+    [
+      [
+        '1',
+        'Ноги и ягодицы',
+        ['warm: Разминка, 10 мин', 'Приседания 4×12', 'Жим ногами 3×12', 'cardio: Кардио, 20 мин'],
+      ],
+      ['3', 'Верх', ['Жим лёжа 4×8', 'cardio: Кардио, 15 мин']],
+      ['5', 'Кардио', ['cardio: Кардио, 40 мин, Бег или велосипед']],
+    ],
+  ],
+  [
+    'English',
+    `Tuesday: Legs
+Warm-up: 5-10 min treadmill walk
+Squats 4x12
+Hip thrust 3x15
+Cardio: 20 min incline walk
+Cool-down: stretching 5 min
+
+Thursday - Upper
+Warm-up
+- 5 min rowing
+- Arm circles
+Main workout:
+- Bench press 4x8
+Cool-down
+- Chest stretch`,
+    [
+      [
+        '1',
+        'Legs',
+        [
+          'warm: Разминка, 5–10 мин, Treadmill walk',
+          'Приседания 4×12',
+          'Ягодичный мост 3×15',
+          'cardio: Кардио, 20 мин, Incline walk',
+          'cool: Заминка, 5 мин, Stretching',
+        ],
+      ],
+      [
+        '3',
+        'Upper',
+        [
+          'warm: Разминка, 5 мин, 5 min rowing. Arm circles',
+          'Жим лёжа 4×8',
+          'cool: Заминка, Chest stretch',
+        ],
+      ],
+    ],
+  ],
+  [
+    'Kazakh',
+    `Сейсенбі
+Вторник: Аяқ
+Бой жазу 10 минут
+Отырып-тұру 3x12
+Жүгіру 20 минут
+Созылу 5 минут`,
+    [
+      [
+        '1',
+        'Аяқ',
+        ['warm: Бой жазу, 10 мин', 'Отырып-тұру 3×12', 'cardio: Жүгіру, 20 мин', 'cool: Созылу, 5 мин'],
+      ],
+    ],
+  ],
+  [
+    'a long answer with headings',
+    `Вот тренировка на ноги и ягодицы 🍑
+
+## Разминка (5–10 минут)
+1. Ходьба на беговой дорожке — 5 минут
+2. Круговые движения тазом — 10 раз в каждую сторону
+3. Приседания без веса — 15 повторений
+
+## Основная тренировка
+1. **Приседания со штангой** — 4 × 10–12
+Отдых: 90 секунд
+2. **Румынская тяга** — 3 × 12
+3. **Выпады с гантелями** — 3 × 12 на каждую ногу
+
+## Кардио (по желанию)
+- 15–20 минут на эллипсе, пульс 120–130 уд/мин
+
+## Заминка (5 минут)
+- Растяжка квадрицепсов
+- Растяжка ягодиц
+
+💧 Не забывай пить воду!`,
+    [
+      [
+        '',
+        'Ноги и ягодицы',
+        [
+          'warm: Разминка, 5–10 мин, Ходьба на беговой дорожке — 5 минут. Круговые движения тазом — 10 раз в каждую сторону. Приседания без веса — 15 повторений',
+          'Приседания со штангой 4×10',
+          'Румынская тяга 3×12',
+          'Выпады с гантелями 3×12',
+          'cardio: Кардио, 15–20 мин, По желанию. На эллипсе, пульс 120–130 уд/мин',
+          'cool: Заминка, 5 мин, Растяжка квадрицепсов. Растяжка ягодиц',
+        ],
+      ],
+    ],
+    { skipped: ['Не забывай пить воду!'] },
+  ],
+  [
+    'a numbered list',
+    `Четверг: Ягодицы
+1. Разминка: 10 минут беговая дорожка (темп 5–6 км/ч)
+2. Ягодичный мост: 4 подхода по 12 повторений
+3. Отведение ноги: 3 подхода по 15
+4. Кардио: 25 минут, наклон 10%, скорость 5
+5. Заминка: 5–7 минут растяжки`,
+    [
+      [
+        '3',
+        'Ягодицы',
+        [
+          'warm: Разминка, 10 мин, Беговая дорожка (темп 5–6 км/ч)',
+          'Ягодичный мост 4×12',
+          'Отведение ноги 3×15',
+          'cardio: Кардио, 25 мин, Наклон 10%, скорость 5',
+          'cool: Заминка, 5–7 мин, Растяжки',
+        ],
+      ],
+    ],
+  ],
+  [
+    'numbered days and a rule for all of them',
+    `День 1 — Ноги
+Разминка — 5 мин
+Присед 4х10
+Кардио — 15 мин
+
+День 2 — Верх
+Разминка — 5 мин
+Жим 4х10
+Кардио — 15 мин
+
+Разминка перед каждой тренировкой обязательна.`,
+    [
+      ['', 'Ноги', ['warm: Разминка, 5 мин', 'Присед 4×10', 'cardio: Кардио, 15 мин']],
+      ['', 'Верх', ['warm: Разминка, 5 мин', 'Жим 4×10', 'cardio: Кардио, 15 мин']],
+    ],
+    { skipped: ['Разминка перед каждой тренировкой обязательна.'] },
+  ],
+  [
+    'details on the lines below',
+    `Среда: Спина
+Разминка 10 минут
+Суставная гимнастика
+Тяга 3x10
+Кардио
+20 минут в гору
+пульс 130`,
+    [
+      [
+        '2',
+        'Спина',
+        [
+          'warm: Разминка, 10 мин, Суставная гимнастика',
+          'Тяга 3×10',
+          'cardio: Кардио, 20 мин, В гору. Пульс 130',
+        ],
+      ],
+    ],
+  ],
+  [
+    'a timetable first',
+    `График:
+- Вт: Ноги
+- Чт: Кардио
+- Сб: Верх
+
+**Ноги**
+Разминка 5 минут
+Приседания 4x8
+Кардио 10 минут
+
+**Кардио**
+- Бег 30 минут
+
+**Верх**
+Разминка 5 минут
+Жим лёжа 4x8`,
+    [
+      ['1', 'Ноги', ['warm: Разминка, 5 мин', 'Приседания 4×8', 'cardio: Кардио, 10 мин']],
+      ['3', 'Кардио', ['cardio: Бег, 30 мин']],
+      ['5', 'Верх', ['warm: Разминка, 5 мин', 'Жим лёжа 4×8']],
+    ],
+  ],
+  [
+    'capital letters',
+    `ВТОРНИК
+РАЗМИНКА 10 МИНУТ
+ПРИСЕДАНИЯ 3Х8
+КАРДИО 20 МИНУТ`,
+    [['1', 'Ноги и ягодицы', ['warm: Разминка, 10 мин', 'Приседания 3×8', 'cardio: Кардио, 20 мин']]],
+  ],
+]
+for (const [title, text, days, { things = [], skipped = [] } = {}] of chats)
+  test('warm-up and cardio from a chat: ' + title, () => {
+    const found = readWeek(text)
+    assert.deepEqual(short(found), days)
+    assert.deepEqual(
+      found.things.map((t) => t.days.join('+') + ' ' + t.name),
+      things,
+    )
+    assert.deepEqual(found.skipped, skipped)
+  })
+
+test('a machine in minutes is not cut to a thousand seconds', () => {
+  const [day] = readWeek('Пн: Ноги\nБег на дорожке 1 подход 25 минут\nПриседания 3x8').days
+  assert.deepEqual(day.lifts[0], {
+    name: 'Бег на дорожке',
+    sets: 1,
+    reps: 1,
+    part: 'cardio',
+    minutes: 25,
+    volume: '25 мин',
+  })
+})
+
+test('a thing of a rest day joins the same thing of the diary', () => {
+  const goals = {
+    week: assign(routine('full'), [1, 3, 5]),
+    weekSince: monday,
+    habits: [{ id: 'old', name: 'Растяжка 10 минут', days: [0], since: monday }],
+  }
+  const found = readWeek('Вт: Ноги\nПриседания 3x8\nСр: отдых\nРастяжка 10 минут\nПрогулка 30 минут')
+  assert.deepEqual(weekFrom(goals, found, true, '2026-12-23', () => 'new').habits, [
+    { id: 'old', name: 'Растяжка 10 минут', days: [0, 2], since: monday },
+    { id: 'new', name: 'Прогулка 30 минут', days: [2], since: '2026-12-23' },
+  ])
+})
+
+test('one training without a weekday joins the others instead of taking their day', () => {
+  const read = (text) => readWeek(text).days
+  const legs = read('Тренировка: ноги\nРазминка 10 минут\nПриседания 3x12')
+  const back = read('Тренировка: спина\nТяга 3x10\nКардио 20 минут')
+  const on = (days, goals) => spread(days, goals).map((d) => d.days)
+  assert.deepEqual(on(legs, {}), [[0]])
+  const first = weekFrom({}, { days: spread(legs, {}), things: [] }, true, monday)
+  // The free day that is farthest from Monday.
+  const [day] = on(back, first)
+  assert.deepEqual(day, [3])
+  const both = weekFrom(first, { days: spread(back, first), things: [] }, true, monday)
+  assert.deepEqual(plannedDays(both), [0, 3])
+  // The same training again takes its own days, a full week leaves the choice to the person.
+  assert.deepEqual(on(legs, both), [[0]])
+  assert.deepEqual(on(back, { week: Array(7).fill({ name: 'Йога', lifts: [] }) }), [[]])
+})
+
+test('the request for another AI asks for warm-up and cardio with minutes', () => {
+  const text = askWeek({ goals: {}, items: [], date: monday, days: [], place: 'gym', wish: '' })
+  const example = text.slice(text.indexOf('Вторник: '), text.indexOf('В строке упражнения'))
+  const kinds = readWeek(example).days.flatMap((d) => d.lifts.map((l) => l.part))
+  assert.ok(kinds.includes('warm') && kinds.includes('cardio'))
+  assert.match(text, /отдельными строками с минутами/)
 })

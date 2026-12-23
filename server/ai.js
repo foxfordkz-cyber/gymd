@@ -114,7 +114,7 @@ function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSi
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l, findExercise(l.name))}`).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l, findExercise(l.name))}`.trim()).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),

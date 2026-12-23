@@ -1,6 +1,7 @@
 import { byId, findExercise, groups } from './catalog.js'
 import { days, local, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
+import { exercises, partAmount } from './parts.js'
 
 export const dayNames = [
   'Понедельник',
@@ -35,7 +36,9 @@ export const MAX_LIFTS = 30
 // A plan says itself when an exercise is held for seconds. Without a plan it is known of the plank.
 export const inSeconds = (lift, item) => !!lift?.sec || item?.id === 'plank'
 export const amount = (lift, item) =>
-  lift.volume || `${lift.sets} × ${lift.reps}${inSeconds(lift, item) ? ' сек' : ''}`
+  lift.part
+    ? partAmount(lift)
+    : lift.volume || `${lift.sets} × ${lift.reps}${inSeconds(lift, item) ? ' сек' : ''}`
 
 // Monday is 0.
 export const weekday = (date) => (local(date).getDay() + 6) % 7
@@ -213,6 +216,19 @@ export function assign(routine, chosen) {
 
 const taken = (week) => (week ?? []).flatMap((day, i) => (day ? [i] : []))
 export const plannedDays = (goals) => taken(goals.week)
+// "вт «Ноги», чт «Верх»": the trainings that stand on these days.
+export const trainingsOn = (week, days) =>
+  days
+    .filter((d) => week?.[d])
+    .map((d) => `${shortDays[d].toLowerCase()} «${week[d].name}»`)
+    .join(', ')
+
+// The free weekday with the longest rest before and after it. The week goes round.
+export function farFrom(busy) {
+  const rest = (day) => Math.min(...busy.map((d) => Math.min((d - day + 7) % 7, (day - d + 7) % 7)))
+  const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => !busy.includes(d))
+  return free.reduce((best, d) => (best === undefined || rest(d) > rest(best) ? d : best), undefined)
+}
 
 // The part of the goals that a new week changes. Moving trainings to other weekdays starts the
 // count again, otherwise a day added today would look like one missed on Monday.
@@ -258,7 +274,7 @@ export function aimOf(goals, date, same) {
 export function balance(week) {
   const muscles = {}
   const rows = Object.entries(groups).map(([id, [name]]) => ({ id, name, sets: 0, help: false }))
-  for (const lift of taken(week).flatMap((i) => week[i].lifts)) {
+  for (const lift of exercises(taken(week).flatMap((i) => week[i].lifts))) {
     const item = findExercise(lift.name)
     if (!item) continue
     for (const m of item.main) muscles[m] = 'main'

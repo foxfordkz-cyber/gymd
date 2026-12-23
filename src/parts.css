@@ -1,0 +1,42 @@
+/* Warm-up, cardio and cool-down */
+.part-thumb .lucide {
+  width: 28px;
+  height: 28px;
+  color: var(--mute);
+}
+.part-about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.session-line .go:has(.part-thumb):disabled {
+  opacity: 1;
+}
+.session-line > .tick {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--ink);
+}
+.steppers.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.part-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.part-keys button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 72px;
+  padding: 8px 4px;
+  text-align: center;
+}
+.other-days p {
+  margin-top: 8px;
+}

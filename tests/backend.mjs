@@ -583,6 +583,37 @@ test('the week plan and weekly habits are kept, checked and changed part by part
   assert.equal((await a.call('goals', 'PUT', { week: null, weekSince: null })).goals.week, null)
 })
 
+test('a plan keeps its warm-up, cardio and cool-down in minutes', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const warm = {
+    name: 'Разминка',
+    sets: 1,
+    reps: 1,
+    volume: '5–7 мин',
+    note: 'Суставная. '.repeat(40).trim(),
+    part: 'warm',
+    minutes: 5,
+  }
+  const squats = { name: 'Приседания', sets: 3, reps: 8 }
+  const week = (...lifts) => ({ week: [{ name: 'Ноги', lifts }, ...Array(6).fill(null)] })
+  const plan = week(warm, squats, { name: 'Кардио', sets: 1, reps: 1, part: 'cardio' })
+  assert.deepEqual((await a.call('goals', 'PUT', plan)).goals.week, plan.week)
+  for (const lift of [
+    { ...warm, part: 'rest' },
+    { ...warm, part: 'toString' },
+    { ...warm, minutes: 0 },
+    { ...warm, minutes: 1441 },
+    { ...warm, minutes: 'долго' },
+    { ...warm, note: 'x'.repeat(501) },
+  ])
+    await a.call('goals', 'PUT', week(lift), 400)
+  // Parts do not take the place of exercises, but their number has a limit too.
+  await a.call('goals', 'PUT', week(...Array(30).fill(squats), ...Array(10).fill(warm)))
+  await a.call('goals', 'PUT', week(...Array(31).fill(squats), warm), 400)
+  await a.call('goals', 'PUT', week(...Array(41).fill(warm)), 400)
+})
+
 test('water is one number per day and follows the access to meals', async (t) => {
   const { client } = fixture(t)
   const a = client(),
