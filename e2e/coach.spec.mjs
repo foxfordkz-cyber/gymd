@@ -86,9 +86,7 @@ test('on Monday one line on the day opens the week, its page before the last has
   // The dish with protein opens as a filled form, nothing is saved by itself.
   await story.getByRole('button', { name: 'Записать в дневник' }).click()
   await expect(story).toHaveCount(0)
-  await expect(page.getByRole('dialog').getByLabel('Название', { exact: true })).toHaveValue(
-    'Гречка с курицей',
-  )
+  await expect(page.getByRole('dialog').getByLabel('Блюдо')).toHaveValue('Гречка с курицей')
 })
 
 test('a loss that is too fast is never praised, all of it fits a small phone', async ({ page }) => {
@@ -115,7 +113,7 @@ test('the way to summer shows the plan, the weight and an honest range', async (
 test('one training of three: the step opens the day of the next one', async ({ page }) => {
   await signIn(page, { own: he, entries: diary(he, last(steady, { train: [1] })) })
   await tab(page, 'Прогресс')
-  await expect(card(page).locator('.coach-verdict')).toHaveText(/^Отмечено 1 из 3 тренировок/)
+  await expect(card(page).locator('.coach-verdict')).toHaveText(/^Отмечено 1 из 3\sтренировок/)
   await expect(card(page).locator('.coach-sign').first()).toContainText('1 из 3')
   await card(page).getByRole('button').click()
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Прогресс')

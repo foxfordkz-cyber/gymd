@@ -728,7 +728,20 @@ function Dashboard({ session, exit }) {
     goals,
     today: now,
     id: me.demo ? null : user.id,
-    hands: { saveWeek, saveGoals, write, train, open, pick, go, build, edit, record, habits },
+    hands: {
+      saveWeek,
+      saveGoals,
+      write,
+      train,
+      open,
+      pick,
+      go,
+      build,
+      edit,
+      record,
+      habits,
+      aim: () => setAim(),
+    },
   })
   const calendar = {
     api,
@@ -1111,9 +1124,7 @@ function Dashboard({ session, exit }) {
             drink={drink}
             open={open}
             road={
-              stories?.whole && (
-                <Summer items={history} goals={goals} today={now} aim={() => open('norm')} />
-              )
+              stories?.whole && <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
             }
           />
         )}

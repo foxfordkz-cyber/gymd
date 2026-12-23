@@ -30,7 +30,7 @@ async function follow(step, today, hands) {
       await hands.write({ type: 'tasks', done: false, ...task }, null, crypto.randomUUID())
     return
   }
-  if (kind === 'about') return hands.open('norm')
+  if (kind === 'about') return hands.aim()
   if (kind === 'plan') return hands.open('maker')
   if (kind === 'train' && step.date === today) return hands.train(step.day)
   hands.pick(step.date ?? today)
