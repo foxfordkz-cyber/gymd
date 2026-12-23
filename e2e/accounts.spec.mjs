@@ -263,3 +263,37 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(phone).getByRole('button', { name: 'Сохранить пароль' }).click()
   await expect(phone.getByText('Пароль обновлён')).toBeVisible()
 })
+
+test('repetitions from before the countdown are still shown as repetitions', async ({ browser }) => {
+  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+  // The server marks such records by their age, which a test cannot change here.
+  await page.route(/\/api\/(day|me|history)/, async (route) => {
+    const response = await route.fetch()
+    const text = (await response.text()).replaceAll(
+      '"name":"Скалолаз"',
+      '"name":"Скалолаз","inReps":true',
+    )
+    await route.fulfill({ response, body: text })
+  })
+  await page.goto('/')
+  await login(page, 'anya', password)
+  await expect(page.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
+  await page.evaluate(async () => {
+    const date = new Date().toLocaleDateString('sv')
+    const done = { kg: 0, reps: 20, done: true }
+    const setsData = [done, { ...done, reps: null, kg: null, done: false }]
+    await fetch('/api/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'workouts', date, name: 'Скалолаз', setsData }),
+    })
+  })
+  await page.reload()
+  const line = page.locator('.session-line', { hasText: 'Скалолаз' })
+  await expect(line).toContainText('0 × 20')
+  await expect(line).not.toContainText('сек')
+  await line.click()
+  await expect(dialog(page).getByLabel('Повторы · подход 1')).toHaveValue('20')
+  await expect(dialog(page).getByText('Эта запись сделана в повторах')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toHaveCount(0)
+})

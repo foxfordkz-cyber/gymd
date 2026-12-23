@@ -248,6 +248,139 @@ test('the rest timer gets more time, folds and ends', async ({ page }) => {
   await expect(page.locator('.rest-dock')).toHaveCount(0)
 })
 
+// Opens an exercise of the catalogue and stops the clock, so that every second is given by the test.
+async function openTimed(page, name) {
+  await tab(page, 'Зал')
+  await page
+    .getByRole('button', { name: new RegExp('^' + name) })
+    .last()
+    .click()
+  await expect(dialog(page).getByRole('heading', { name, exact: true })).toBeVisible()
+  await page.evaluate(() => {
+    window.rings = 0
+    navigator.vibrate = () => ++window.rings
+  })
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 5000)
+}
+const stopwatch = (page) => dialog(page).getByRole('region', { name: 'Засечь время' })
+
+test('a plank is counted down to the end and logged', async ({ page }) => {
+  await openTimed(page, 'Планка')
+  const time = dialog(page).getByLabel('Время · подход 1')
+  await time.fill('90')
+  await time.blur()
+  await expect(time).toHaveValue('1:30')
+  await dialog(page).getByRole('button', { name: 'Больше времени' }).click()
+  await expect(time).toHaveValue('1:35')
+  await dialog(page).getByRole('button', { name: 'Меньше времени' }).click()
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+
+  const screen = stopwatch(page)
+  await expect(screen).toContainText('Цель 1:30 мин')
+  await expect(screen).toContainText('Подход 1 из 3')
+  await expect(screen.getByRole('timer')).toContainText('1:30')
+  await page.clock.runFor(31000)
+  await expect(screen.getByRole('timer')).toContainText('0:59')
+  await page.clock.runFor(58000)
+  await expect(screen.getByRole('timer')).toContainText('0:01')
+  expect(await page.evaluate(() => window.rings)).toBe(0)
+  await page.clock.runFor(2000)
+  await expect(screen).toContainText('Время вышло')
+  await expect(screen.getByRole('timer')).toContainText('1:30')
+  await page.clock.runFor(5000)
+  expect(await page.evaluate(() => window.rings)).toBe(1)
+
+  await screen.getByRole('button', { name: 'Записать подход' }).click()
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('Дальше подход 2 из 3')
+  await expect(rest).toContainText('1:30 мин')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await expect(time).toHaveValue('1:30')
+  await expect(dialog(page).getByRole('button', { name: 'Снять отметку · подход 1' })).toBeVisible()
+  await close(page)
+  await expect(page.locator('.session-line', { hasText: 'Планка' })).toContainText('1:30 мин')
+})
+
+test('a set stopped earlier keeps the seconds that were held, also after a locked screen', async ({
+  page,
+}) => {
+  await openTimed(page, 'Боковая планка')
+  const time = (n) => dialog(page).getByLabel('Время · подход ' + n)
+  await time(1).fill('60')
+  const start = dialog(page).getByRole('button', { name: 'Засечь' })
+  const screen = stopwatch(page)
+  await start.click()
+  // A phone stops the timers behind a locked screen: the clock jumps and they fire once.
+  await page.clock.fastForward(25000)
+  await expect(screen.getByRole('timer')).toContainText('0:35')
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await expect(screen).toContainText('Твоё время')
+  await expect(screen.getByRole('timer')).toContainText('0:25')
+  await screen.getByRole('button', { name: 'Записать подход' }).click()
+  // The next set still aims at a minute.
+  const rest = dialog(page).getByRole('region', { name: 'Отдых' })
+  await expect(rest).toContainText('1 мин')
+  await rest.getByRole('button', { name: 'К подходам' }).click()
+  await expect(time(1)).toHaveValue('25')
+
+  // Ten minutes later the set is over, it did not last ten minutes and nothing rings any more.
+  await start.click()
+  await expect(screen).toContainText('Цель 1 мин')
+  await page.clock.fastForward(600000)
+  await expect(screen).toContainText('Время вышло')
+  await expect(screen.getByRole('timer')).toContainText('1:00')
+  expect(await page.evaluate(() => window.rings)).toBe(0)
+  await screen.getByRole('button', { name: 'Ещё раз' }).click()
+  await page.clock.fastForward(20000)
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await screen.getByRole('button', { name: 'К подходам' }).click()
+  await expect(time(2)).toHaveValue('20')
+  // A tap by mistake changes nothing.
+  await start.click()
+  await screen.getByRole('button', { name: 'Стоп' }).click()
+  await expect(screen).toHaveCount(0)
+  await expect(time(2)).toHaveValue('20')
+})
+
+test('a walk with dumbbells keeps its weight next to the time', async ({ page }) => {
+  await openTimed(page, 'Прогулка фермера')
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('24')
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await page.clock.runFor(41000)
+  await stopwatch(page).getByRole('button', { name: 'Записать подход' }).click()
+  await expect(dialog(page).getByRole('region', { name: 'Отдых' })).toContainText('24 кг × 40 сек')
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await close(page)
+  await expect(page.locator('.session-line', { hasText: 'Прогулка фермера' })).toContainText(
+    '24 × 40 сек',
+  )
+})
+
+test('a plan with seconds and minutes sets a time, and says where it could not', async ({ page }) => {
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page)
+    .getByLabel('Или любой план текстом')
+    .fill(
+      'Вторник: Пресс\nMountain climbers 3x40 sec\nБёрпи 3x40 сек\n20 минут на дорожке\nРастяжка 10 минут',
+    )
+  await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  const line = (name) => dialog(page).locator('.import-day li', { hasText: name })
+  await expect(line('Скалолаз')).toContainText('3 × 40 сек')
+  await expect(line('Беговая дорожка')).toContainText('1 × 20 мин')
+  await expect(line('Бёрпи')).toContainText('3 × 10')
+  await expect(line('Бёрпи')).toContainText(/В плане 40.сек, а здесь повторы/)
+  await expect(dialog(page).locator('.import-day small')).toHaveCount(1)
+  await expect(dialog(page).getByRole('checkbox', { name: /^Растяжка 10 минут/ })).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
+  await page.locator('.plan-day.busy').first().click()
+  await expect(dialog(page)).toContainText('20:00')
+  await dialog(page).getByRole('button', { name: 'Больше · время · Беговая дорожка' }).click()
+  await expect(dialog(page)).toContainText('21:00')
+})
+
 test('the summary shows the record and saves a picture', async ({ page }) => {
   await openBench(page)
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
@@ -423,6 +556,23 @@ test('pages and the set screen fit a phone 320 px wide', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Выполнить подход 1' }).click()
   await expect(dialog(page).getByRole('region', { name: 'Отдых' })).toBeVisible()
   expect(await extra(page), 'rest').toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await close(page)
+  // The longest time on the smallest screen.
+  await openTimed(page, 'Беговая дорожка')
+  expect(await extra(page), 'timed sets').toBeLessThanOrEqual(0)
+  await dialog(page).getByRole('button', { name: 'Засечь' }).click()
+  await expect(stopwatch(page).getByRole('timer')).toContainText('20:00')
+  expect(await extra(page), 'countdown').toBeLessThanOrEqual(0)
+  await page.clock.fastForward(700000)
+  await stopwatch(page).getByRole('button', { name: 'Стоп' }).click()
+  await expect(stopwatch(page).getByRole('timer')).toContainText('11:40')
+  for (const name of ['К подходам', 'Ещё раз', 'Записать подход']) {
+    const key = stopwatch(page).getByRole('button', { name })
+    await expect(key).toBeInViewport({ ratio: 1 })
+    expect((await key.boundingBox()).height, name).toBeGreaterThanOrEqual(44)
+  }
+  expect(await extra(page), 'time held').toBeLessThanOrEqual(0)
 })
 
 test('strength progress shows the estimate and reacts to a tap on the chart', async ({ page }) => {
