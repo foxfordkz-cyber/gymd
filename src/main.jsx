@@ -40,6 +40,9 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
+import WeightGoal, { FoodMark } from './WeightGoal'
+import { formula, visibleGoals } from './norms'
+import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
@@ -193,7 +196,7 @@ function Dashboard({ session, exit }) {
   const [date, pick] = useState(iso()),
     [tab, turn] = useState('day'),
     [owner, view] = useState(user.id),
-    [goals, setGoals] = useState(me.goals || {}),
+    [savedGoals, setGoals] = useState(me.goals || {}),
     [claude, setClaude] = useState(me.aiConfigured)
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
@@ -280,7 +283,7 @@ function Dashboard({ session, exit }) {
     let active = true
     err('')
     const start = month(date)
-    const from = shift(start, -45),
+    const from = shift(start, -62),
       to = shift(month(start, 1), 13)
     Promise.all([api('people'), api('history?from=' + from + '&to=' + to + '&owner=' + owner)])
       .then(([users, h]) => {
@@ -366,6 +369,8 @@ function Dashboard({ session, exit }) {
   // The plan of the week fills the day by itself. A choice made for this date comes first, even an
   // empty one.
   const now = iso()
+  const lastKg = latestWeight(history, now)?.kg
+  const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   const schedule = useMemo(
     () => (own && ready ? agenda(goals, history, date, now) : null),
     [own, ready, goals, history, date, now],
@@ -589,7 +594,6 @@ function Dashboard({ session, exit }) {
   const shownTabs = tabs.filter(([id]) => own || !ready || !needs[id] || needs[id].some(visible))
   const page = shownTabs.some(([id]) => id === tab) ? tab : 'day'
   const workouts = list('workouts')
-  const lastKg = history.findLast((e) => e.type === 'weight' && e.kg != null && e.date <= now)?.kg
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
@@ -960,6 +964,17 @@ function Dashboard({ session, exit }) {
                     </button>
                   </div>
                 )}
+                {own && date === now && (
+                  <WeightGoal
+                    items={history}
+                    goals={goals}
+                    today={now}
+                    save={saveGoals}
+                    edit={() => open('norm')}
+                    api={api}
+                    claude={claude}
+                  />
+                )}
                 {own && date === iso() && (
                   <Protein
                     meals={list('meals')}
@@ -972,6 +987,16 @@ function Dashboard({ session, exit }) {
               </div>
               <div className="col">
                 <Meals entries={list('meals')} own={own} edit={edit} />
+                {own && date <= now && (
+                  <FoodMark
+                    key={date}
+                    date={date}
+                    goals={goals}
+                    meals={list('meals')}
+                    save={saveGoals}
+                    rest={formula(goals, lastKg, now).rest}
+                  />
+                )}
                 {own && <Money items={items} date={date} budget={goals.budget} />}
               </div>
             </div>

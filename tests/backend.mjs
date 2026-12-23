@@ -1079,3 +1079,74 @@ test('revocation between authentication and upload stops a device write', async 
   await send({ date: day, count: 43 }, 401)
   assert.equal(db.prepare('SELECT count(*) AS n FROM steps').get().n, 0)
 })
+
+test('weight targets, age changes and food coverage are checked and kept private', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('owner', seed)
+  await b.join('guest', await a.invite())
+  const about = { sex: 'm', born: 2001, height: 180, aim: 'lose' }
+  await a.record('weight', { kg: 80 })
+  const set = (body, status) => a.call('goals', 'PUT', body, status)
+  await set({ weight: 70 }, 400)
+  await set({ about, weight: 55, pace: 0.5 }, 400)
+  await set({ about, weight: 70, pace: 1 }, 400)
+  await set({ about, weight: 70, pace: 0.5, kcal: 1300 }, 400)
+  await set({ about, weight: 70, pace: 0.5, kcal: 2200 })
+  await set({ foodDay: { date: day, complete: false } })
+  await set({ foodDay: { date: 'bad', complete: true } }, 400)
+  await set({ foodDay: { date: day, complete: 'yes' } }, 400)
+  await set({ review: { date: day }, foodDays: {}, weightSince: '2000-01-01' })
+  const { goals } = await a.call('me')
+  assert.equal(goals.weightSince, day)
+  assert.equal(goals.pace, 0.5)
+  assert.equal(goals.foodDays[day], false)
+  assert.equal(goals.review, null)
+  assert.equal((await b.call('me')).goals.foodDays, undefined)
+  await set({ foodDay: { date: day, complete: null } })
+  assert.deepEqual((await a.call('me')).goals.foodDays, {})
+  const minor = { ...about, aim: 'keep', born: 2011 }
+  await set({ about: minor })
+  const young = (await a.call('me')).goals
+  assert.equal(young.kcal, null)
+  assert.equal(young.weight, null)
+  await set({ kcal: 2100 }, 400)
+  await set({ weight: 72 }, 400)
+  await set({ about: null, kcal: 2100 }, 400)
+  await b.record('weight', { kg: 50 })
+  await b.call('goals', 'PUT', { about, kcal: 1800 }, 400)
+})
+
+test('server recomputes a weekly proposal, rejects a forged step and stale decisions', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { db, client } = fixture(t)
+  const a = client()
+  await a.join('owner', seed)
+  const insert = db.prepare('INSERT INTO entries (id,owner,date,type,data,created) VALUES (?,?,?,?,?,0)')
+  for (let i = 1; i <= 56; i++) {
+    const date = new Date(Date.parse(day) - 86400000 * i).toISOString().slice(0, 10)
+    insert.run(crypto.randomUUID(), a.id, date, 'weight', JSON.stringify({ kg: 80 }))
+    for (let j = 0; j < 3; j++)
+      insert.run(crypto.randomUUID(), a.id, date, 'meals', JSON.stringify({ kcal: 850 }))
+  }
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({
+      about: { sex: 'm', born: 1996, height: 180, aim: 'lose' },
+      weightSince: '2026-10-28',
+      weight: 70,
+      pace: 0.5,
+      kcal: 2500,
+    }),
+    a.id,
+  )
+  const decide = (kcal, status) =>
+    a.call('goals', 'PUT', { decision: { end: day, kcal, accept: true } }, status)
+  await decide(1900, 409)
+  const { goals } = await decide(2350)
+  assert.equal(goals.kcal, 2350)
+  assert.equal(goals.review.accepted, true)
+  assert.equal(goals.protein, 145)
+  await decide(2350, 409)
+})

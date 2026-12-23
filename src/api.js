@@ -1,5 +1,6 @@
-import { iso, shift } from './day'
-import { routines, weekday } from './schedule'
+import { iso, shift } from './day.js'
+import { routines, weekday } from './schedule.js'
+import { changeGoals } from './goalChanges.js'
 export async function request(path, body, method = body ? 'POST' : 'GET') {
   let response
   try {
@@ -61,6 +62,8 @@ export function sandbox() {
       carbs: 265,
       sleep: 8,
       weight: 70,
+      pace: 0.5,
+      weightSince: shift(date, -56),
       perWeek: 3,
       budget: 8000,
       foods: [
@@ -94,14 +97,15 @@ export function sandbox() {
     items.push(item)
     return item
   }
-  for (let i = 13; i >= 0; i--) {
+  for (let i = 56; i >= 0; i--) {
     const day = shift(date, -i)
     add({
       type: 'weight',
       date: day,
-      kg: 71.5 + i / 10 + Math.sin(i) * 0.35,
+      kg: Math.round((71.5 + i * 0.007 + Math.sin(i) * 0.35) * 10) / 10,
       ...(i === 13 ? { waist: 84, chest: 98, arm: 33.5 } : i === 1 ? { waist: 82.5, arm: 34 } : {}),
     })
+    if (i > 13) continue
     if (i < 7)
       add({
         id: 'steps-' + day,
@@ -148,8 +152,7 @@ export function sandbox() {
   add({ type: 'tasks', name: 'Силовая тренировка', done: false })
   add({ type: 'tasks', name: 'Прогулка после ужина', done: false })
   add({ id: 'water-' + date, type: 'water', ml: 1000 })
-  for (let week = 9; week > 1; week--)
-    add({ type: 'weight', date: shift(date, -week * 7), kg: 72.4 + week * 0.25 })
+  add({ type: 'weight', date: shift(date, -63), kg: 72.4 })
   add({ type: 'workouts', date: shift(date, -4), name: 'Велотренажёр', minutes: 20 })
   const dishes = [
     ['Завтрак', 'Овсянка с бананом', 320, 410, 13, 9, 70],
@@ -157,9 +160,10 @@ export function sandbox() {
     ['Обед', 'Плов', 350, 720, 30, 30, 82],
     ['Ужин', 'Рыба с картофелем', 400, 540, 38, 18, 55],
     ['Ужин', 'Омлет с сыром', 220, 430, 28, 33, 5],
+    ['Перекус', 'Йогурт с орехами', 300, 480, 18, 28, 39],
   ]
-  for (let ago = 13; ago > 0; ago--)
-    for (const n of [0, 1 + (ago % 2), 3 + (ago % 3 ? 0 : 1)]) {
+  for (let ago = 56; ago > 0; ago--)
+    for (const n of [0, 1 + (ago % 2), 3 + (ago % 3 ? 0 : 1), 5]) {
       const [meal, name, grams, kcal, protein, fat, carbs] = dishes[n]
       add({ type: 'meals', date: shift(date, -ago), meal, name, grams, kcal, protein, fat, carbs })
     }
@@ -206,12 +210,24 @@ export function sandbox() {
       body = entry
     }
     if (path === 'people') return { people: [{ ...user, types }], shares: [] }
-    if (path.startsWith('history?')) return { entries: [...items], types }
+    if (path.startsWith('history?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      return {
+        entries: items
+          .filter((e) => e.date >= query.get('from') && e.date <= query.get('to'))
+          .sort((a, b) => a.date.localeCompare(b.date)),
+        types,
+      }
+    }
     if (path === 'plan') {
       body.tasks.forEach((t) => add({ ...t, type: 'tasks', done: false }))
       return { ok: true }
     }
-    if (path === 'goals') return { goals: Object.assign(me.goals, body) && { ...me.goals } }
+    if (path === 'goals') {
+      const { decision, foodDay, ...patch } = body
+      me.goals = changeGoals(me.goals, { ...me.goals, ...patch }, body, items, date)
+      return { goals: me.goals }
+    }
     if (path === 'water' || path === 'steps') {
       const id = path + '-' + body.date
       items = items.filter((e) => e.id !== id)

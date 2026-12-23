@@ -1,4 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { assemble, explanation } from './normCoach.js'
+import { young, visibleGoals } from '../src/norms.js'
+import { currentDay } from './weight.js'
 import { catalog, findExercise } from '../src/catalog.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
@@ -105,7 +108,7 @@ function workoutHistory({ date, data }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals({ week, weekSince, habits, about, ...goals }) {
+function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, ...goals }) {
   return {
     ...goals,
     aim: about?.aim,
@@ -128,7 +131,13 @@ async function diary(db, owner, date) {
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
   const [users, daily, exercises, plans, water, steps] = await db.batch([
-    db.prepare('SELECT goals FROM users WHERE id = ?').bind(owner),
+    db
+      .prepare(
+        `SELECT goals, (SELECT json_extract(data,'$.kg') FROM entries
+      WHERE owner=? AND type='weight' AND date<=? AND json_extract(data,'$.kg') IS NOT NULL
+      ORDER BY date DESC LIMIT 1) kg FROM users WHERE id = ?`,
+      )
+      .bind(owner, currentDay(), owner),
     db
       .prepare(
         `SELECT date,
@@ -162,10 +171,13 @@ async function diary(db, owner, date) {
     const { name, done } = JSON.parse(data)
     return { date, name: name.slice(0, 80), done }
   })
+  const saved = JSON.parse(users.results[0].goals)
+  const { kg } = users.results[0]
   return {
     start,
     date,
-    goals: shortGoals(JSON.parse(users.results[0].goals)),
+    minor: young(saved.about, Number(currentDay().slice(0, 4))),
+    goals: shortGoals(visibleGoals(saved, kg, currentDay())),
     days: daily.results,
     water: water.results,
     steps: steps.results,
@@ -250,6 +262,9 @@ const schema = {
     note: str,
   }),
   coach: asObject({ answer: str }),
+  norm: asObject({
+    lines: { type: 'array', items: asObject({ key: str, index: { type: 'integer' } }) },
+  }),
   week: asObject({
     days: {
       type: 'array',
@@ -283,6 +298,7 @@ const known =
   '.'
 
 const prompts = {
+  norm: 'Составь объяснение нормы из готовых фраз facts. Начни с самого важного изменения. Выбери понятные фразы и пример продукта с удобной порцией. Для каждого ключа верни ровно один key и index варианта с нуля. Не добавляй текст.',
   meal:
     'Оцени съедобную часть одной описанной или видимой порции. Учитывай уточнение о массе. ' +
     'Дай короткое название, массу и БЖУ в граммах на всю порцию. В note укажи возможные источники погрешности и допущения. ' +
@@ -292,6 +308,7 @@ const prompts = {
     'offset — число дней от указанной даты, целое от 0 до 6. Без даты ставь 0. Не додумывай задачи. ' +
     'Не включай даты вне недели, пропуски объясни в note. Верни пустой список, если нет задач.',
   coach:
+    'Не хвали за малое количество еды, не предлагай компенсировать вчерашнее или менять норму. За расчётом нормы направляй в раздел Еда. ' +
     'Отвечай по-русски на вопрос о привычках, опираясь только на записи пользователя за 14 дней и его цели. ' +
     'Если вопрос пустой, дай короткую сводку на выбранный день. Еда указана как дневная сумма. ' +
     'Пустые даты и null — нет записи, а не ноль. Привязка дат к выбранному дню, последняя дата может быть неполной. ' +
@@ -365,7 +382,8 @@ function plannedWeek({ days, things, note }) {
   }
 }
 
-function validated(mode, value) {
+function validated(mode, value, facts) {
+  if (mode === 'norm') return assemble(value, facts)
   if (mode === 'coach') return { mode: 'claude', answer: text(value.answer, 3000) }
   if (mode === 'week') return { mode: 'claude', ...plannedWeek(value) }
   if (mode === 'plan') {
@@ -434,7 +452,7 @@ export async function checkKey(apiKey) {
   }
 }
 
-async function respond(mode, content, apiKey) {
+async function respond(mode, content, apiKey, facts) {
   const client = connect(apiKey)
   const { max_tokens = 1600, timeout } = LIMITS[mode] ?? {}
   let response
@@ -476,7 +494,7 @@ async function respond(mode, content, apiKey) {
   )
   try {
     const block = response.content.find((b) => b.type === 'text')
-    return validated(mode, JSON.parse(block.text))
+    return validated(mode, JSON.parse(block.text), facts)
   } catch {
     throw new UserError(
       mode === 'meal'
@@ -503,9 +521,15 @@ export async function handleAI(request, env, user, apiKey) {
       requireValue(input || body.image, 'Добавьте описание или фото блюда.')
       requireValue(key, 'Claude пока не подключён. Укажите данные с упаковки вручную.', 503)
       if (body.image) content.push(jpeg(body.image))
+    } else if (mode === 'norm') {
+      const { facts, local } = await explanation(env.DB, user.id)
+      if (!key || facts.setup || facts.health) return json(local)
+      delete payload.text
+      payload.facts = facts
     } else if (mode === 'coach') {
       payload.diary = await diary(env.DB, user.id, date)
-      if (!key) return json(localCoach(payload.diary))
+      if (!key || payload.diary.minor) return json(localCoach(payload.diary))
+      delete payload.diary.minor
     } else if (mode === 'week') {
       const { days, place } = body
       requireValue(
@@ -517,6 +541,7 @@ export async function handleAI(request, env, user, apiKey) {
       requireValue(['gym', 'home'].includes(place), 'Выберите зал или дом.')
       requireValue(key, 'Claude пока не подключён. Вставьте готовый план текстом.', 503)
       Object.assign(payload, { days, place, diary: await diary(env.DB, user.id, date) })
+      delete payload.diary.minor
     } else if (!key) return json(localPlan(input))
 
     let prompt = JSON.stringify(payload)
@@ -539,7 +564,7 @@ export async function handleAI(request, env, user, apiKey) {
     )
     content.push({ type: 'text', text: prompt })
     await reserve(env.DB, user.id)
-    return json(await respond(mode, content, key))
+    return json(await respond(mode, content, key, payload.facts))
   } catch (e) {
     // Never expose prompts, headers, raw upstream errors, or diary fields.
     if (e instanceof UserError) return json({ error: e.message }, e.status)

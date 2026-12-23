@@ -520,3 +520,57 @@ test('text fields never trigger the iOS zoom', async ({ page }) => {
   expect(sizes.length).toBeGreaterThan(3)
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
 })
+
+test('food sets a moderate weight goal and shows a time range', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Изменить цель' }).click()
+  await dialog(page).getByLabel('Вес, кг', { exact: true }).fill('72')
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  const wanted = dialog(page).getByLabel('Желаемый вес, кг')
+  await wanted.fill('52')
+  await expect(dialog(page)).toContainText('ниже ИМТ')
+  await wanted.fill('76')
+  await dialog(page).getByRole('button', { name: '0,25%', exact: true }).click()
+  await expect(dialog(page)).toContainText('+180 г/нед.')
+  expect(await extra(page)).toBe(0)
+  await dialog(page).getByRole('button', { name: 'Готово' }).click()
+  const card = page.locator('.weight-goal')
+  await expect(card).toContainText('76 кг')
+  await expect(card).toContainText('По плану +180 г/нед.')
+  await expect(card).toContainText(/Примерно .* – /)
+  await expect(card).toContainText('Сверим новую цель')
+  await page.locator('.weight-plots > summary').click()
+  await expect(page.locator('.mini-plot svg[role=img]')).toHaveCount(3)
+  expect(await extra(page)).toBe(0)
+})
+
+for (const accept of [true, false])
+  test('weekly norm is ' + (accept ? 'accepted' : 'refused'), async ({ page }) => {
+    await tab(page, 'Еда')
+    const change = page.getByRole('button', { name: /Поменять на 2.050 ккал/ })
+    await expect(change).toBeVisible()
+    await (accept ? change : page.getByRole('button', { name: 'Оставить норму' })).click()
+    await expect(page.locator('.weight-goal')).toContainText(
+      accept ? 'Новая норма' : 'Норма без изменений',
+    )
+    await tab(page, 'День')
+    await tab(page, 'Еда')
+    await expect(change).toHaveCount(0)
+    await expect(page.locator('.summary')).toContainText(accept ? /из 2.050/ : /из 2.200/)
+  })
+
+test('incomplete meals leave too little evidence for a proposal', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Предыдущая неделя' }).click()
+  for (let i = 0; i < 5; i++) {
+    await page.locator('.week button[aria-pressed]').nth(i).click()
+    const part = page.getByRole('button', { name: 'Часть', exact: true })
+    await part.click()
+    await expect(part).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.locator('button.date').click()
+  await dialog(page).getByRole('button', { name: 'Сегодня', exact: true }).click()
+  await expect(page.locator('.weight-goal')).toContainText('Пока мало данных')
+  await expect(page.locator('.proposal')).toHaveCount(0)
+})
