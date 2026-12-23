@@ -871,8 +871,8 @@ dialog::backdrop {
     gap: 14px;
   }
   .switch select {
-    max-width: 150px;
-    padding-inline: 10px;
+    max-width: 140px;
+    font-size: 14px;
   }
   .switch > .lucide {
     display: none;

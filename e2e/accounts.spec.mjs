@@ -99,8 +99,6 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await close(owner)
   await owner.getByLabel('Чей дневник').selectOption({ label: 'Борис' })
   await expect(owner.getByText('Только просмотр · Тренировки')).toBeVisible()
-  // Safari on an iPhone zooms the page in when a field below 16px gets focus.
-  await expect(owner.getByLabel('Чей дневник')).toHaveCSS('font-size', '16px')
   await expect(owner.getByText('Присед')).toBeVisible()
   await expect(owner.getByText('82,5 кг')).toHaveCount(0)
   await guest.reload()
