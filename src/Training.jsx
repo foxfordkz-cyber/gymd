@@ -7,6 +7,7 @@ import { byId, catalog, findExercise, groupOf, groups, programs } from './catalo
 import { fmt, num } from './day'
 import { joinNames, plural, recovery, trainedGroups } from './gym'
 import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
+import { amount } from './schedule'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
 const Thumb = ({ item }) => (
@@ -118,12 +119,7 @@ export function Session({
               <Thumb item={findExercise(name)} />
               <span>
                 <b>{name}</b>
-                {aim?.(name) && (
-                  <small>
-                    {aim(name).sets} {plural(aim(name).sets, 'подход', 'подхода', 'подходов')} по{' '}
-                    {aim(name).reps}
-                  </small>
-                )}
+                {aim?.(name) && <small>{amount(aim(name), findExercise(name))}</small>}
               </span>
             </button>
             {!replan && (
