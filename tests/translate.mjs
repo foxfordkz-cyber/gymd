@@ -64,3 +64,12 @@ test('the words of the person stay whole', () => {
   assert.equal(say('Обед · Мамин суп'), 'Түскі ас · Мамин суп')
   assert.equal(say('Отозвать ключ «Телефон Саши»?'), '«Телефон Саши» кілтін қайтарып алу керек пе?')
 })
+
+test('lines keep their breaks, a pattern may start with a capital letter', () => {
+  assert.equal(say('Обед\n\n- Ноги\n- 3 тренировки'), 'Түскі ас\n\n- Аяқ\n- 3 жаттығу')
+  assert.equal(say('вопрос за 23 декабря'), '23 желтоқсан күнгі сұрақ')
+  assert.deepEqual(
+    missed(() => assert.equal(say('С'), 'С')),
+    [],
+  )
+})

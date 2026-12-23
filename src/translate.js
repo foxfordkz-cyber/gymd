@@ -11,6 +11,13 @@ const glue = (text) =>
   )
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const letters = (text) => text.match(/[а-яё]/gi)?.length ?? 0
+const lower = (text) => text[0] === text[0].toLowerCase()
+const alike = (text, like) =>
+  (lower(like) ? text[0].toLowerCase() : text[0].toUpperCase()) + text.slice(1)
+const either = (key) =>
+  russian.test(key[0])
+    ? `[${key[0].toLowerCase()}${key[0].toUpperCase()}]${escape(key.slice(1))}`
+    : escape(key)
 
 // «{2} / {1}» takes the values by number, «{}» in their order.
 function fill(text, values) {
@@ -28,12 +35,21 @@ export function translator(words) {
     .filter(([key]) => key.includes('{}') && letters(key) > 1)
     .map(([key, value]) => ({
       value,
+      small: russian.test(key[0]) ? lower(key) : null,
       // A pattern with a real phrase may hold a name nobody can translate.
-      loose: letters(key) > 7,
+      loose: letters(key) > 6,
       size: key.length,
       // «Записать {}, {}» with a comma inside the name needs both ways of reading.
       tests: (key.split('{}').length > 2 ? ['(.*?)', '(.*)'] : ['(.*)']).map((slot) =>
-        RegExp('^' + key.split('{}').map(escape).join(slot) + '$', 's'),
+        RegExp(
+          '^' +
+            key
+              .split('{}')
+              .map((part, i) => (i || !part ? escape(part) : either(part)))
+              .join(slot) +
+            '$',
+          's',
+        ),
       ),
     }))
     .sort((a, b) => b.size - a.size)
@@ -42,13 +58,9 @@ export function translator(words) {
   function word(text) {
     if (known.has(text)) return known.get(text)
     // «творог» in the middle of a line is the «Творог» of the list.
-    const other = text[0] === text[0].toLowerCase() ? text[0].toUpperCase() : text[0].toLowerCase()
+    const other = lower(text) ? text[0].toUpperCase() : text[0].toLowerCase()
     const found = known.get(other + text.slice(1))
-    if (found == null) return null
-    return (
-      (text[0] === text[0].toLowerCase() ? found[0].toLowerCase() : found[0].toUpperCase()) +
-      found.slice(1)
-    )
+    return found == null ? null : alike(found, text)
   }
 
   // Cuts a line at its signs. All pieces must be known, or, at a strong sign, at least one.
@@ -75,7 +87,7 @@ export function translator(words) {
       if (shape != null) return { text: fill(shape, values), whole: true }
     }
     let partly = null
-    for (const { tests, value, loose } of patterns)
+    for (const { tests, value, small, loose } of patterns)
       for (const test of tests) {
         const match = test.exec(text)
         if (!match) break
@@ -83,7 +95,7 @@ export function translator(words) {
         const whole = slots.every((slot) => slot.whole)
         const read = {
           text: fill(
-            value,
+            small == null || small === lower(text) ? value : alike(value, text),
             slots.map((slot) => slot.text),
           ),
           whole,
@@ -98,15 +110,20 @@ export function translator(words) {
       cut(text, /(\s*[«»()]\s*)/, null, true) ??
       cut(text, /( и )/, ' және ') ??
       cut(text, /(\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)? ?)/) ??
-      cut(text, /(\.$)/) ?? { text, whole: false }
+      cut(text, /([.:]$)/) ??
+      cut(text, /(^[-•] )/) ?? { text, whole: false }
     )
   }
 
   // Spaces around a text belong to the line it stands in.
   function look(text) {
     if (!russian.test(text)) return { text, whole: true }
+    // One letter stands for a name nobody has a picture of.
+    if (letters(text) < 2 && !known.has(tidy(text.trim()))) return { text, whole: true }
     const [, before, core, after] = /^(\s*)(.*?)(\s*)$/s.exec(text)
     const key = tidy(core)
+    if (core.includes('\n') && !known.has(key))
+      return cut(text, /(\s*\n\s*)/, null, true) ?? { text, whole: false }
     if (!done.has(key)) done.set(key, find(key))
     const read = done.get(key)
     return { text: before + glue(read.text) + after, whole: read.whole }

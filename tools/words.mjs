@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { parseSync, Visitor } from 'rolldown/utils'
 
 const russian = /[А-Яа-яЁё]/
+const kazakh = /[әғқңөұүһі]/i
 const tidy = (text) => text.replace(/[\s\u00a0]+/g, ' ').trim()
 
 // A chain of 'text ' + value + ' text' and a template literal read the same.
@@ -32,7 +33,7 @@ const jsxText = (raw) =>
 export function wordsOf(file, source) {
   const found = new Set()
   const inside = new Set()
-  const add = (text) => russian.test(text) && found.add(text)
+  const add = (text) => russian.test(text) && !kazakh.test(text) && found.add(text)
   const chain = (node) => {
     if (inside.has(node)) return
     add(joined(flat(node)))
@@ -76,7 +77,16 @@ export function wordsOf(file, source) {
 }
 
 // Texts that only the program reads: patterns of pasted plans, instructions for Claude, food data.
-const unseen = new Set(['weekText.js', 'outline.js', 'foodTable.js', 'sw.js', 'ai.js', 'kk.js'])
+const unseen = new Set([
+  'weekText.js',
+  'outline.js',
+  'foodTable.js',
+  'sw.js',
+  'ai.js',
+  'kk.js',
+  'kkDates.js',
+  'translate.js',
+])
 export function allWords(root = new URL('..', import.meta.url)) {
   const files = ['src/', 'server/'].flatMap((dir) =>
     readdirSync(new URL(dir, root))
@@ -91,7 +101,11 @@ export function allWords(root = new URL('..', import.meta.url)) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  for (const [file, list] of Object.entries(allWords())) {
+  const { default: known } = await import('../src/kk.js')
+  const missing = process.argv.includes('--missing')
+  for (const [file, all] of Object.entries(allWords())) {
+    const list = missing ? all.filter((text) => !(text in known)) : all
+    if (!list.length) continue
     console.log('\n' + file + ' ' + list.length)
     if (!process.argv.includes('--count')) for (const text of list) console.log('  ' + text)
   }
