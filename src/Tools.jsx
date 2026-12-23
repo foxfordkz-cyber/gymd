@@ -23,6 +23,7 @@ import {
 import { fmt, iso, labels, fields, days, shift, monday, month, local, num } from './day'
 import { trainingDays } from './gym'
 import { number } from './nutrition'
+import { young } from './norms'
 import { plannedOn } from './schedule'
 import { readWeek } from './weekText'
 
@@ -136,6 +137,7 @@ export function Calendar({ date, items, goals, pick }) {
   )
 }
 export function Goals({ goals, kg, norm, save }) {
+  const adult = goals.about?.born && !young(goals.about)
   const [error, err] = useState(''),
     [busy, set] = useState(false)
   async function submit(e) {
@@ -144,7 +146,8 @@ export function Goals({ goals, kg, norm, save }) {
     err('')
     const data = Object.fromEntries(new FormData(e.target))
     try {
-      for (const k in fields) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
+      for (const k in fields)
+        if (k in data) data[k] = number(data[k], fields[k], 0, 30000, { optional: true })
       data.water = number(data.water, 'Вода', 100, 20000, { optional: true, integer: true })
       data.steps = number(data.steps, 'Шаги', 1, 200000, { optional: true, integer: true })
       if (data.perWeek) data.perWeek = Number(data.perWeek)
@@ -180,23 +183,29 @@ export function Goals({ goals, kg, norm, save }) {
       )}
       <button type="button" className="secondary" onClick={norm}>
         <Target />
-        Посчитать калории и БЖУ за меня
+        {young(goals.about) ? 'Данные обо мне' : 'Посчитать калории и БЖУ за меня'}
       </button>
-      <p>Поля можно заполнить самому или оставить пустыми.</p>
-      <div className="two">
-        {Object.entries(fields).map(([k, name]) => (
-          <label key={k}>
-            {name}
-            {/* Chromium reads "68,5" in a number field as 685. */}
-            <input
-              name={k}
-              inputMode="decimal"
-              maxLength={14}
-              autoComplete="off"
-              defaultValue={String(goals[k] ?? '').replace('.', ',')}
-            />
-          </label>
-        ))}
+      <p>
+        {goals.about?.born
+          ? 'Поля можно заполнить самому или оставить пустыми.'
+          : 'Калории и БЖУ появятся здесь, когда укажешь возраст.'}
+      </p>
+      <div className="two manual-goals">
+        {Object.entries(fields)
+          .filter(([k]) => adult || k === 'sleep')
+          .map(([k, name]) => (
+            <label key={k}>
+              {name}
+              {/* Chromium reads "68,5" in a number field as 685. */}
+              <input
+                name={k}
+                inputMode="decimal"
+                maxLength={14}
+                autoComplete="off"
+                defaultValue={String(goals[k] ?? '').replace('.', ',')}
+              />
+            </label>
+          ))}
         <label>
           Вода, мл
           <input
@@ -219,10 +228,12 @@ export function Goals({ goals, kg, norm, save }) {
           />
         </label>
       </div>
-      <p>
-        При силовых тренировках обычно хватает 1,4–2 г белка на кг веса
-        {kg > 0 && `, при ${num(kg)} кг это ${Math.round(kg * 1.4)}–${Math.round(kg * 2)} г`}.
-      </p>
+      {adult && (
+        <p>
+          При силовых тренировках обычно хватает 1,4–2 г белка на кг веса
+          {kg > 0 && `, при ${num(kg)} кг это ${Math.round(kg * 1.4)}–${Math.round(kg * 2)} г`}.
+        </p>
+      )}
       <label>
         Бюджет на еду в неделю, ₸
         <input

@@ -5,6 +5,8 @@ import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
 import { findExercise } from './catalog'
 import { num } from './day'
+import { visibleGoals } from './norms'
+import { latestWeight } from './weight'
 import { plural } from './gym'
 import { amount, dayList, plannedDays } from './schedule'
 import { askWeek, readWeek, spread, weekFrom } from './weekText'
@@ -17,14 +19,18 @@ const Tick = ({ on, change, children }) => (
 )
 
 // What was understood. Every training can go to any weekday before it is saved.
-function Preview({ goals, found, today, save, back, again }) {
+function Preview({ goals, found, today, kg, save, back, again }) {
   const [rows, setRows] = useState(() => spread(found.days, goals)),
     [things, pickThings] = useState(found.things),
     [withNorm, takeNorm] = useState(true),
     [keep, setKeep] = useState(false),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
-  const { norm, skipped = [], note } = found
+  const { skipped = [], note } = found
+  const norm =
+    found.norm && goals.about?.born && visibleGoals({ ...goals, ...found.norm }, kg, today).kcal
+      ? found.norm
+      : null
   const change = (i, values) => setRows(rows.map((r, j) => (i === j ? { ...r, ...values } : r)))
   // One weekday holds one training, so a chosen day leaves the training that had it.
   const move = (i, chosen) =>
@@ -237,6 +243,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
         key={found.claude ? 'claude' : 'text'}
         goals={goals}
         found={found}
+        kg={latestWeight(items, today)?.kg}
         today={today}
         save={save}
         back={() => {

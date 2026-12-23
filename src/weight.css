@@ -1,0 +1,123 @@
+.card.weight-goal,
+.food-mark,
+.proposal,
+.weekly-spend,
+.forecast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.stack.setup .three input {
+  padding-inline: 8px;
+}
+.stack.setup .three label {
+  font-size: 14px;
+}
+.manual-goals > label:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.weight-goal .card-head {
+  margin: 0;
+  gap: 6px;
+}
+.weight-goal .text-btn {
+  font-size: 14px;
+  gap: 4px;
+}
+.weight-goal .measure {
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.weight-goal .measure > span .lucide:last-child {
+  margin: 0;
+}
+.weight-goal .measure strong {
+  margin-top: 4px;
+}
+.weight-goal p,
+.food-mark,
+.explain p {
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.forecast {
+  gap: 0;
+}
+.weekly-spend {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  gap: 4px;
+}
+.weekly-spend .meter {
+  margin: 0 0 4px;
+}
+.weekly-spend small,
+.mini-plot small,
+.food-mark > small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.food-mark button {
+  font-size: 15px;
+}
+.proposal .primary {
+  padding-inline: 8px;
+}
+.explain,
+.weight-plots {
+  margin: 0;
+}
+.explain[open],
+.weight-plots[open] {
+  padding-bottom: 16px;
+}
+.explain p + p,
+.explain button,
+.mini-plot {
+  margin-top: 8px;
+}
+.mini-plot svg:not(.lucide) {
+  width: 100%;
+  fill: var(--ink);
+}
+.mini-plot text {
+  fill: var(--mute);
+  font-size: 12px;
+}
+.week-readings {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.weight-plots .nights-dates {
+  margin-left: 15%;
+}
+.summary .energy,
+.money .energy {
+  flex-wrap: wrap;
+}
+.summary .energy b,
+.money .energy b {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.summary .macro-line strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  .weight-goal .card-head h2 {
+    font-size: 16px;
+  }
+  .weight-goal .measure {
+    padding: 10px;
+  }
+  .summary .energy b,
+  .money .energy b {
+    font-size: 68px;
+    line-height: 60px;
+  }
+}

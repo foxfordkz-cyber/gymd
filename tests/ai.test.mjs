@@ -503,3 +503,62 @@ test('A full week in the goals still leaves room for a question', async (t) => {
   assert.equal(goals.kcal, 2100)
   assert.equal('plan' in goals, false)
 })
+
+function normProfile(db, add, born = 2000) {
+  db.prepare('UPDATE users SET goals=? WHERE id=?').run(
+    JSON.stringify({
+      kcal: 2400,
+      protein: 140,
+      fat: 70,
+      carbs: 300,
+      about: { sex: 'm', born, height: 180, aim: 'keep' },
+      foods: [{ name: 'Творог', protein: 17, fat: 5, carbs: 2 }],
+      goal: 'secret',
+    }),
+    'alice',
+  )
+  add('weight', { kg: 78 })
+  add('weight', { kg: 145 }, 'bob')
+}
+
+test('norm uses only code sentences from this account with or without Claude', async (t) => {
+  const { db, run, add, log, mock } = setup(t)
+  normProfile(db, add)
+  const keys = ['product', 'energy', 'spend', 'balance', 'basis', 'protein', 'fat', 'carbs']
+  const lines = keys.map((key) => ({ key, index: 0 }))
+  mock.output = { lines }
+  const { body } = await run({ mode: 'norm', text: '1800 ккал', owner: 'bob' })
+  assert.equal(body.mode, 'claude')
+  assert.match(body.answer, /^Творог · 150 г дают 25,5 г/)
+  assert.match(body.answer, /2.400 ккал/)
+  assert.doesNotMatch(log[0].messages[0].content[0].text, /secret|height|born|1800|bob/)
+  for (const bad of [
+    { lines, answer: 'Две тысячи ккал' },
+    { lines: [...lines, { key: '1200', index: 0 }] },
+    { lines: lines.slice(1) },
+  ]) {
+    mock.output = bad
+    assert.equal((await run({ mode: 'norm' })).status, 422)
+  }
+})
+
+test('norm without a key explains the same daily target and a measured portion locally', async (t) => {
+  const { db, run, add, log } = setup(t, false)
+  normProfile(db, add)
+  const { body } = await run({ mode: 'norm' })
+  assert.equal(body.mode, 'local')
+  assert.match(body.answer, /2.400 ккал/)
+  assert.match(body.answer, /Творог · 150 г дают 25,5 г/)
+  assert.equal(log.length, 0)
+})
+
+test('old targets saved before an age correction do not reach the norm coach', async (t) => {
+  const { db, run, add, log } = setup(t)
+  normProfile(db, add, 2012)
+  for (const mode of ['norm', 'coach']) {
+    const { body } = await run({ mode })
+    assert.equal(body.mode, 'local')
+    assert.doesNotMatch(body.answer, /ккал|2400|140 г/)
+  }
+  assert.equal(log.length, 0)
+})

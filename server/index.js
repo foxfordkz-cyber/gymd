@@ -8,7 +8,6 @@ import {
   json,
   text,
   dateKey,
-  goals,
   waterData,
   entryData,
   readBody,
@@ -16,6 +15,7 @@ import {
 import { digest, random, throttle, toHex } from './limits.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { exportData } from './export.js'
+import { checkedGoals, safeAccountGoals } from './weight.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
@@ -86,6 +86,7 @@ async function extendSession(db, session, headers) {
 }
 
 async function accountResponse(env, user, accountGoals, headers) {
+  accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
   return json({ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)) }, 200, headers)
 }
 
@@ -411,12 +412,12 @@ async function saveGoals(db, user, patch) {
       .prepare('SELECT goals FROM users WHERE id=?')
       .bind(user.id)
       .first()
-    const updated = goals({ ...JSON.parse(stored), ...patch })
+    const updated = await checkedGoals(db, user.id, JSON.parse(stored), patch)
     const saved = await db
       .prepare('UPDATE users SET goals=? WHERE id=? AND goals=? RETURNING id')
       .bind(JSON.stringify(updated), user.id, stored)
       .first()
-    if (saved) return json({ goals: updated })
+    if (saved) return json({ goals: await safeAccountGoals(db, user.id, updated) })
   }
   throw new UserError('Цели сейчас меняются на другом устройстве. Повторите ещё раз.', 409)
 }

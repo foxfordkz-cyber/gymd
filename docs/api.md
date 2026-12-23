@@ -46,7 +46,13 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | POST steps/keys | `{name?}` → `{device:{id,name,created},key}`. Name up to 40 characters, five active keys per member, 12 creation attempts per hour |
 | DELETE steps/keys | `{id}` → `{ok:true}`. Only the creator can revoke a key |
 | GET export | `{app,exportedAt,profile,goals,water,steps,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
-| POST ai | Authenticated assistant, `mode` is `meal`, `plan`, `coach` or `week`. Uses only the current member's diary for coaching. `week` takes `{date,text,days,place}` and returns `{days:[{days,name,lifts}],things,note}` without saving anything |
+| POST ai | Authenticated assistant, `mode` is `meal`, `plan`, `coach`, `norm` or `week`. Uses only the current member's diary for coaching. `week` takes `{date,text,days,place}` and returns `{days:[{days,name,lifts}],things,note}` without saving anything |
+
+### Weight and weekly review
+
+`PUT goals` accepts optional `pace` in percent per week alongside `weight` in kilograms. The server derives the direction from the latest weight. Loss allows 0.25, 0.5 or 0.7 and gain allows 0.1, 0.25 or 0.4. An unchanged weight uses zero. Send `{foodDay:{date,complete}}` with true, false or null to mark one day or restore automatic detection. The private goal fields `foodDays`, `weightSince` and `review` are managed by the server.
+
+Send `{decision:{end,kcal,accept}}` as a separate goals patch. The server recalculates the proposal for the signed-in account and checks the exclusive end date and energy before recording the decision. A stale or invalid decision returns 409. Weekly boundaries on the server use UTC+5. `POST ai` with `{mode:"norm",date}` returns `{mode,answer}` for the current review. The server calculates the facts. See [calculation and limitations](weight.md).
 
 Reads accept an optional `owner` query parameter. Session writes always target the signed-in account. `types` lists the visible shareable categories. The member's own entries also include private tasks. Weight and sleep are single daily values, so posting a second reading updates the existing one. Moving an existing reading onto an occupied day via PUT returns 409.
 

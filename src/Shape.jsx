@@ -4,6 +4,7 @@ import Steps from './Steps'
 import Chart, { short } from './Chart'
 import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
+import { young } from './norms'
 
 export const GLASS = 250
 export const waterGoal = (goals) => goals.water || 2000
@@ -325,7 +326,7 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
             <Tape rows={body} own={own} edit={record} />
           </>
         )}
-        {own && <Norm goals={goals} open={open} />}
+        {own && !young(goals.about) && <Norm goals={goals} open={open} />}
       </div>
       <div className="col">
         {types.includes('meals') && (

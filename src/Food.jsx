@@ -1,6 +1,7 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
 import { macros, money, num, total } from './day'
+import { young } from './norms'
 
 const share = (n, target) => (target ? Math.min(1, n / target) : 0)
 
@@ -51,7 +52,7 @@ export function Summary({ meals, goals, edit }) {
           )
         })}
       </div>
-      {edit && !goals.kcal && (
+      {edit && !goals.kcal && !young(goals.about) && (
         <button onClick={edit} className="text-btn">
           Задать дневную цель <ArrowRight />
         </button>

@@ -3,15 +3,11 @@ import { ArrowRight, Check } from 'lucide-react'
 import { ErrorMsg } from './Tools'
 import { WeekChoice, firstChoice, weekOf } from './WeekPlan'
 import { num } from './day'
-import { norm } from './norms'
+import { minimumWeight, norm, paces } from './norms'
+import Forecast, { percent } from './Forecast'
 import { number } from './nutrition'
 import { plannedDays, weekPatch } from './schedule'
 
-const aims = [
-  ['lose', 'Похудеть', 'Примерно на 15% меньше, чем тратишь'],
-  ['keep', 'Держать вес', 'Столько же, сколько тратишь'],
-  ['gain', 'Набрать', 'Примерно на 10% больше, чем тратишь'],
-]
 const comma = (v) => String(v ?? '').replace('.', ',')
 
 function Pills({ list, value, change, label }) {
@@ -64,8 +60,8 @@ function Result({ result, ask }) {
         {result.thin && result.aim === 'keep'
           ? 'Вес ниже нормы для роста, поэтому дефицит не предлагаю. '
           : ''}
-        Формула Миффлина и Сан-Жеора, ошибается в среднем на 10%. Через две недели сверь с весом и
-        поправь в целях. При болезни, беременности и приёме лекарств норму подбирает врач.
+        Это расчёт по формуле Миффлина и Сан-Жеора. Через две недели сверим с дневником. При болезни,
+        беременности и приёме лекарств норму подбирает врач.
       </p>
     </div>
   )
@@ -82,7 +78,8 @@ export default function Setup({ goals, kg, today, only, save }) {
       age: about.born ? String(year - about.born) : '',
       height: comma(about.height),
       kg: comma(kg),
-      aim: about.aim ?? 'keep',
+      wanted: comma(goals.weight),
+      pace: goals.pace,
     }),
     [choice, change] = useState(() => firstChoice(goals)),
     [error, err] = useState(''),
@@ -102,7 +99,12 @@ export default function Setup({ goals, kg, today, only, save }) {
   const trainings =
     only === 'norm' ? plannedDays(goals).length || goals.perWeek || 0 : choice.days.length
   // The numbers were checked when the first step was left.
-  const result = name === 'aim' ? norm({ ...read(), aim: values.aim, trainings }) : null
+  const body = name === 'aim' ? read() : {}
+  const wanted = Number(values.wanted.replace(',', '.'))
+  const aim = !wanted || wanted === body.kg ? 'keep' : wanted < body.kg ? 'lose' : 'gain'
+  const pace = paces[aim].includes(values.pace) ? values.pace : (paces[aim][1] ?? 0)
+  const result = norm({ ...body, aim, pace, trainings })
+  const tooLow = wanted > 0 && wanted < minimumWeight(body.height)
 
   async function submit(e) {
     e.preventDefault()
@@ -110,12 +112,20 @@ export default function Setup({ goals, kg, today, only, save }) {
     try {
       const { age, height, kg: weight } = read()
       if (step < steps.length - 1) return go(step + 1)
+      const target = result.reason
+        ? null
+        : number(values.wanted, 'Желаемый вес', 25, 400, { optional: true })
+      if (target && tooLow) throw Error('Цель ниже ИМТ 18,5.')
       lock(true)
       const { kcal, protein, fat, carbs } = result
       await save({
         goals: {
-          about: { sex: values.sex, born: age && year - age, height, aim: values.aim },
-          ...(result.reason ? {} : { kcal, protein, fat, carbs }),
+          about: { sex: values.sex, born: age && year - age, height, aim: result.aim ?? 'keep' },
+          weight: target,
+          pace: target ? pace : null,
+          ...(result.reason
+            ? { kcal: null, protein: null, fat: null, carbs: null }
+            : { kcal, protein, fat, carbs }),
           ...(only === 'norm' || !choice.days.length ? {} : weekPatch(goals, weekOf(choice), today)),
         },
         kg: weight !== kg ? weight : null,
@@ -149,7 +159,7 @@ export default function Setup({ goals, kg, today, only, save }) {
         <>
           <div>
             <h3>О тебе</h3>
-            <p>По этим числам посчитаю норму калорий. Их видишь только ты.</p>
+            <p>Новый вес запишу за сегодня. Рост, возраст и пол видишь только ты.</p>
           </div>
           <Pills
             label="Пол"
@@ -170,24 +180,31 @@ export default function Setup({ goals, kg, today, only, save }) {
       {name === 'week' && <WeekChoice choice={choice} change={change} />}
       {name === 'aim' && (
         <>
-          <div>
-            <h3>Чего хочешь</h3>
-          </div>
-          <div className="routines" role="group" aria-label="Цель">
-            {aims.map(([id, title, note]) => (
-              <button
-                key={id}
-                type="button"
-                className="routine"
-                aria-pressed={values.aim === id}
-                onClick={() => put({ aim: id })}
-              >
-                <b>{title}</b>
-                {!result.reason && <small>{note}</small>}
-              </button>
-            ))}
-          </div>
-          <Result result={result} ask={() => go(0)} />
+          {!result.reason && (
+            <>
+              <h3>Сейчас {num(body.kg)} кг</h3>
+              {input('wanted', 'Желаемый вес, кг', 'Оставь пустым для поддержки')}
+              {tooLow ? (
+                <p className="tip">
+                  Цель ниже ИМТ 18,5. Минимум {num(Math.ceil(minimumWeight(body.height) * 10) / 10)} кг.
+                </p>
+              ) : aim === 'keep' ? (
+                <p>Держать текущий вес</p>
+              ) : (
+                <>
+                  <h3>{aim === 'lose' ? 'Снижение' : 'Набор'} за неделю</h3>
+                  <Pills
+                    label="Темп"
+                    list={paces[aim].map((v) => [v, percent(v)])}
+                    value={pace}
+                    change={(pace) => put({ pace })}
+                  />
+                  <Forecast kg={body.kg} weight={wanted} aim={aim} pace={pace} today={today} />
+                </>
+              )}
+            </>
+          )}
+          {(result.reason || !tooLow) && <Result result={result} ask={() => go(0)} />}
         </>
       )}
       <ErrorMsg value={error} />
