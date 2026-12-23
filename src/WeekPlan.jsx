@@ -535,7 +535,7 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
           }}
         >
           <option value="" disabled>
-            {own.length ? 'Выбрать из своих или из программ' : 'Выбрать из программ'}
+            {own.length ? 'Из своих или из программ' : 'Выбрать из программ'}
           </option>
           {own.length > 0 && (
             <optgroup label="Мои тренировки">
