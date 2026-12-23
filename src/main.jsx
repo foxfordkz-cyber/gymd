@@ -34,7 +34,7 @@ import './week.css'
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
 import Ground from './Ground'
-import { shown, withWeights } from './gear.js'
+import { homeLift, shown, withWeights } from './gear.js'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
 import ExportData from './Export'
@@ -365,7 +365,13 @@ function Dashboard({ session, exit }) {
       reload()
     }
     document.addEventListener('visibilitychange', fn)
-    return () => document.removeEventListener('visibilitychange', fn)
+    const timer = setInterval(() => {
+      if (!windowOpen.current && today.current !== iso()) fn()
+    }, 60000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', fn)
+    }
   }, [])
   // A year of records for streaks, personal bests and the muscle map. The recent part above is
   // read again after every change, this one only once a day.
@@ -424,7 +430,13 @@ function Dashboard({ session, exit }) {
   // A training moved to another day brings its own numbers along.
   const aim = (name) => {
     const same = (n) => sameExercise(n, name)
-    return own ? (picked?.lifts?.find((l) => same(l.name)) ?? aimOf(goals, date, same)) : null
+    if (!own) return null
+    const lift = picked?.lifts?.find((l) => same(l.name)) ?? aimOf(goals, date, same)
+    if (!lift) return null
+    const source = picked?.lifts?.includes(lift)
+      ? picked
+      : goals.week?.find((day) => day?.lifts.includes(lift))
+    return homeLift(source, lift.name) ? { ...lift, home: true } : lift
   }
   // A warm-up, cardio or a cool-down opens a short form instead of sets.
   const partIn = (name, lifts) => {

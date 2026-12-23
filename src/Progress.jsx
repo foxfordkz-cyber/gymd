@@ -9,9 +9,11 @@ import Thumb from './Thumb'
 import { findExercise } from './catalog'
 import { days, fields, fmt, monday, num, shift, total } from './day'
 import { plural, records, streak, trainingDays } from './gym'
-import { strengthNames, strengthProgress } from './lifting'
+import { strengthNames, strengthProgress, sameExercise } from './lifting'
+import { aimOf, inSeconds } from './schedule'
 
-const setLabel = ({ kg, reps }) => (kg ? num(kg) + ' кг × ' + reps : reps + ' повт.')
+const setLabel = ({ kg, reps }, timed) =>
+  (kg ? num(kg) + ' кг × ' : '') + reps + (timed ? ' сек' : kg ? '' : ' повт.')
 
 const FOOD = { protein: 'chicken', fat: 'cheese', carbs: 'bread' }
 const ICON = { minutes: Dumbbell, price: Wallet }
@@ -75,7 +77,7 @@ function Daily({ items, date, types, goals }) {
   const now = known.find((d) => d.day === picked) ?? known.at(-1)
   // Tenths tell something about kilograms and hours, not about 2094 kcal.
   const mean = nums.reduce((a, b) => a + b, 0) / nums.length
-  const average = num(mean < 100 ? mean : Math.round(mean))
+  const average = num(key === 'weight' || mean < 100 ? mean : Math.round(mean))
   return (
     <section className="card daily">
       <label>
@@ -143,14 +145,14 @@ function Daily({ items, date, types, goals }) {
   )
 }
 
-function Strength({ items, name, choose }) {
+function Strength({ items, name, choose, timed }) {
   const [point, select] = useState(null),
     [all, show] = useState(false)
   const names = strengthNames(items)
   const { loaded, sessions, unloaded } = strengthProgress(items, name)
-  const index = point ?? sessions.length - 1
+  const index = sessions[point] ? point : sessions.length - 1
   const current = sessions[index]
-  const unit = loaded ? 'кг' : 'повт.'
+  const unit = loaded ? 'кг' : timed ? 'сек' : 'повт.'
   return (
     <section className="card strength">
       <label>
@@ -176,7 +178,7 @@ function Strength({ items, name, choose }) {
         </div>
         <div>
           <small>{fmt(current.date)}</small>
-          <b>{setLabel(current.best)}</b>
+          <b>{setLabel(current.best, timed)}</b>
         </div>
       </div>
       {sessions.length > 1 ? (
@@ -190,7 +192,7 @@ function Strength({ items, name, choose }) {
             <li key={s.date} className={i === index ? 'current' : ''}>
               <span>{short(s.date)}</span>
               <b>
-                <span>{setLabel(s.best)}</span>
+                <span>{setLabel(s.best, timed)}</span>
                 {s.record && <em>рекорд</em>}
               </b>
               <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
@@ -263,7 +265,7 @@ function Weeks({ items, today }) {
   )
 }
 
-function Records({ items, open }) {
+function Records({ items, open, timed }) {
   const [all, show] = useState(false)
   const wall = records(items)
   if (!wall.length) return null
@@ -284,9 +286,7 @@ function Records({ items, open }) {
                 {r.name}
                 <small>{fmt(r.date)}</small>
               </span>
-              <strong>
-                {r.best.kg ? num(r.best.kg) + ' × ' + r.best.reps : r.best.reps + ' повт.'}
-              </strong>
+              <strong>{setLabel(r.best, timed(r.name, r.date))}</strong>
             </button>
           </li>
         ))}
@@ -304,6 +304,11 @@ export default function Progress({ items, date, today, types, goals }) {
   const [chosen, choose] = useState(null)
   const names = types.includes('workouts') ? strengthNames(items) : []
   const name = names.includes(chosen) ? chosen : names[0]
+  const timed = (name, on) =>
+    inSeconds(
+      aimOf(goals, on, (n) => sameExercise(n, name)),
+      findExercise(name),
+    )
   return (
     <div className="columns">
       {types.includes('workouts') && (
@@ -311,6 +316,7 @@ export default function Progress({ items, date, today, types, goals }) {
           <Weeks items={items} today={today} />
           {name && (
             <Records
+              timed={timed}
               items={items}
               open={(next) => {
                 choose(next)
@@ -321,7 +327,9 @@ export default function Progress({ items, date, today, types, goals }) {
         </div>
       )}
       <div className="col">
-        {name && <Strength key={name} items={items} name={name} choose={choose} />}
+        {name && (
+          <Strength key={name} items={items} name={name} choose={choose} timed={timed(name, date)} />
+        )}
         {types.includes('workouts') && !name && (
           <section className="card">
             <p className="empty">Отметь хотя бы один подход, и здесь появятся рекорды и график.</p>

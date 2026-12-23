@@ -1,6 +1,6 @@
 // Vitamins and minerals of a day. The amounts come from the USDA table, never from a model: Claude or a
 // person only says which foods a meal is made of.
-import { shift } from './day.js'
+import { shift, total } from './day.js'
 import { keys, table } from './foodTable.js'
 import { ageOf } from './norms.js'
 
@@ -296,17 +296,14 @@ export function count(meals) {
   const eaten = new Map()
   const unknown = [],
     rough = []
-  let kcal = 0,
-    known = 0
+  const kcal = total(meals, 'kcal')
   for (const meal of meals) {
-    kcal += meal.kcal ?? 0
     const found = partsOf(meal)
     if (!found?.parts.length) {
       if (meal.kcal > 0) unknown.push(meal)
       continue
     }
     if (!found.sure) rough.push(meal)
-    known += meal.kcal ?? 0
     for (const { id, grams } of found.parts) {
       const food = byId.get(id)
       eaten.set(id, (eaten.get(id) ?? 0) + grams)
@@ -315,6 +312,7 @@ export function count(meals) {
         else sum[key] += (food[key] * grams) / 100
     }
   }
+  const known = Math.round((kcal - total(unknown, 'kcal')) * 1e9) / 1e9
   return { sum, gaps, eaten, unknown, rough, share: kcal ? known / kcal : 0 }
 }
 
@@ -356,7 +354,7 @@ export const givers = (nutrient, eaten, many = 3) =>
     .map(([id, grams]) => ({
       name: byId.get(id).name,
       grams: Math.round(grams),
-      amount: ((byId.get(id)[nutrient.of ?? nutrient.key] ?? 0) * grams) / 100,
+      amount: ((byId.get(id)[nutrient.key] ?? 0) * grams) / 100,
     }))
     .filter(({ amount }) => amount > 0)
     .sort((a, b) => b.amount - a.amount)
@@ -395,7 +393,7 @@ const PRICE = { lose: 250, keep: 600, gain: 2500 }
 // the calories and the protein still open today: while losing weight a food has to fit into them.
 export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
   const aim = PRICE[about?.aim] ? about.aim : 'keep'
-  let room = aim === 'lose' && left.kcal != null ? Math.max(100, left.kcal) : Infinity
+  let room = aim === 'lose' && left.kcal != null ? Math.max(0, left.kcal) : Infinity
   let protein = Math.max(0, left.protein ?? 0)
   const aims = nutrients
     .map((n) => ({ n, ref: reference(n, about, year) }))
@@ -410,7 +408,11 @@ export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
       // Nothing may cross an upper level, and what is already over it gets no real addition.
       const over = ({ n, ref }) => {
         const key = n.of ?? n.key
-        return ref.most && have[key] + gives(key) > ref.most && gives(key) > ref.most * 0.02
+        return (
+          ref.most &&
+          have[key] + gives(key) > ref.most &&
+          (have[key] <= ref.most || gives(key) > ref.most * 0.02)
+        )
       }
       if (aims.some(over)) continue
       const closed = aims

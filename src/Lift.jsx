@@ -6,6 +6,7 @@ import { RestBar, RestScreen, clock, prepareSound, useAwake } from './Rest'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
 import { findExercise } from './catalog'
+import { unloaded } from './gear'
 import { fmt, iso, num, recall, remember as keep } from './day'
 import { newRecord, plates, plural, warmup } from './gym'
 import { strengthSummary, targets } from './lifting'
@@ -13,7 +14,8 @@ import { inSeconds, repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
 // Without a weight there is nothing to multiply: "20 повт.", not "0 × 20".
-export const label = (s) => (s.kg > 0 ? display(s.kg) + ' × ' + s.reps : s.reps + ' повт.')
+export const label = (s, timed = false) =>
+  (s.kg > 0 ? display(s.kg) + ' × ' : '') + s.reps + (timed ? ' сек' : s.kg > 0 ? '' : ' повт.')
 const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
 
@@ -23,7 +25,7 @@ function equipment(name, item, planned) {
   if (/гантел|гир/.test(key)) return 'dumbbell'
   if (/тренаж|блок|смит|кроссовер/.test(key)) return 'machine'
   if (/штанг/.test(key)) return 'barbell'
-  if (/на одной ноге|single.?leg/.test(key)) return 'body'
+  if (planned?.home || unloaded(key)) return 'body'
   // A planned exercise that names no equipment is done with the own weight.
   return item?.load ?? (planned && !/тяг|(^| )жим/.test(key) ? 'body' : 'machine')
 }
@@ -47,17 +49,21 @@ const quietly = (row) => {
   }
 }
 
-function RecordScreen({ win, name, bar, rest, close }) {
+function RecordScreen({ win, name, bar, rest, close, timed }) {
   return (
     <section className="record-screen" aria-label="Новый рекорд">
       <p>{name}</p>
       <h3>Новый рекорд</h3>
       {bar && win.now.kg >= bar ? <Barbell kg={win.now.kg} bar={bar} /> : <div className="record-gap" />}
       <strong>
-        {win.now.kg > 0 ? display(win.now.kg) + ' кг × ' + win.now.reps : win.now.reps + ' повт.'}
+        {timed
+          ? label(win.now, true)
+          : win.now.kg > 0
+            ? display(win.now.kg) + ' кг × ' + win.now.reps
+            : label(win.now)}
       </strong>
       <p>
-        Было {label(win.was)}, {fmt(win.date)}
+        Было {label(win.was, timed)}, {fmt(win.date)}
       </p>
       <button className="primary" onClick={close}>
         {rest.active && rest.big && rest.left > 0 ? 'К отдыху · ' + clock(rest.left) : 'Дальше'}
@@ -184,7 +190,7 @@ export function Lift({
   async function toggle(i) {
     const row = rows[i]
     // The second half of a double tap must not undo the set.
-    if (row.done && Date.now() - ticked.current < 600) return
+    if (row.done && Math.abs(Date.now() - ticked.current) < 600) return
     prepareSound()
     const next = row.done ? { ...row, done: false } : { ...planned[i], done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
@@ -203,9 +209,9 @@ export function Lift({
       label: `Дальше подход ${after + 1} из ${all.length}`,
       text:
         target.kg > 0
-          ? display(target.kg) + ' кг × ' + target.reps
+          ? display(target.kg) + ' кг × ' + target.reps + (timed ? ' сек' : '')
           : target.reps + (timed ? ' сек' : ' повт.'),
-      was: was && 'В прошлый раз ' + label(was),
+      was: was && 'В прошлый раз ' + label(was, timed),
     })
   }
   function patch(i, vals) {
@@ -362,14 +368,20 @@ export function Lift({
           </div>
         )}
         <div className="dial reps">
-          <button aria-label="Меньше повторов" onClick={() => step('reps', -1)}>
+          <button
+            aria-label={timed ? 'Меньше секунд' : 'Меньше повторов'}
+            onClick={() => step('reps', -1)}
+          >
             <Minus />
           </button>
           <span>
             <strong>{planned[active].reps || '—'}</strong>{' '}
             {timed ? 'сек' : plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')}
           </span>
-          <button aria-label="Больше повторов" onClick={() => step('reps', 1)}>
+          <button
+            aria-label={timed ? 'Больше секунд' : 'Больше повторов'}
+            onClick={() => step('reps', 1)}
+          >
             <Plus />
           </button>
         </div>
@@ -392,7 +404,9 @@ export function Lift({
                 {suggestion ? (
                   <button
                     className="hint"
-                    aria-label={'Подставить ориентир ' + label(suggestion) + ' для подхода ' + (i + 1)}
+                    aria-label={
+                      'Подставить ориентир ' + label(suggestion, timed) + ' для подхода ' + (i + 1)
+                    }
                     onClick={() =>
                       patch(i, {
                         kg: display(suggestion.kg),
@@ -401,7 +415,7 @@ export function Lift({
                       })
                     }
                   >
-                    {label(prior)}
+                    {label(prior, timed)}
                     {!s.done && suggestion.reps > prior.reps && <ArrowUpRight />}
                     {best[i] && <em>рекорд</em>}
                   </button>
@@ -411,7 +425,9 @@ export function Lift({
                 {['kg', 'reps'].map((k) => (
                   <input
                     key={k}
-                    aria-label={(k === 'kg' ? 'Вес, кг' : 'Повторы') + ' · подход ' + (i + 1)}
+                    aria-label={
+                      (k === 'kg' ? 'Вес, кг' : timed ? 'Секунды' : 'Повторы') + ' · подход ' + (i + 1)
+                    }
                     value={s[k]}
                     inputMode={k === 'kg' ? 'decimal' : 'numeric'}
                     maxLength={9}
@@ -467,8 +483,10 @@ export function Lift({
           !aim.volume &&
           `По плану ${aim.sets} ${plural(aim.sets, 'подход', 'подхода', 'подходов')} по ${aim.reps}${timed ? ' сек' : ''}. `}
         {guide.some((g) => g.prior)
-          ? 'Серые цифры записываются сами. Сделал иначе, впиши свои.' +
-            (canStep ? ' Стрелка предлагает ещё один повтор, если прошлые два раза было легко.' : '')
+          ? 'Серые цифры записываются сами. Если результат другой, впиши свои.' +
+            (canStep
+              ? ` Стрелка предлагает ещё ${timed ? 'одну секунду' : 'один повтор'}, если прошлые два раза было легко.`
+              : '')
           : 'Начни со своих значений. Без отягощения введи 0 кг.'}
       </p>
       {kind === 'barbell' && <Warmup kg={kg} bar={bar} />}
@@ -500,7 +518,7 @@ export function Lift({
         {current >= 0 && (
           <button className="done" disabled={busy} onClick={() => toggle(current)}>
             <Check />
-            Сделал подход {current + 1}
+            Подход {current + 1} готов
           </button>
         )}
         {dirty && (
@@ -523,6 +541,7 @@ export function Lift({
       {win ? (
         <RecordScreen
           win={win}
+          timed={timed}
           name={name}
           bar={kind === 'barbell' && bar}
           rest={rest}

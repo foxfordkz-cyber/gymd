@@ -10,30 +10,43 @@
     // Without a memory of the attempts the page must not reload for ever.
   }
   let lost = false
+  let loaded = false
   addEventListener(
     'error',
     (event) => {
       if (
+        loaded ||
         lost ||
         !(event.target instanceof Element) ||
         !event.target.matches('script, link[rel~=stylesheet]')
       )
         return
       lost = true
+      let message = 'Нет связи. Жду подключения…'
       const show = () => {
         const text = document.getElementById('start')
-        if (text)
-          text.textContent = tries < MOST ? 'Обновляю сайт…' : 'Сайт не загрузился. Обнови страницу.'
+        if (text) text.textContent = message
       }
-      show()
+      const retry = () => {
+        try {
+          if (tries < MOST) sessionStorage.setItem(KEY, tries + 1)
+        } catch {
+          tries = MOST
+        }
+        message = tries < MOST ? 'Обновляю сайт…' : 'Сайт не загрузился. Обнови страницу.'
+        show()
+        if (tries < MOST) setTimeout(() => location.reload(), 1500 + tries * 1500)
+      }
       addEventListener('DOMContentLoaded', show)
-      if (tries >= MOST) return
-      sessionStorage.setItem(KEY, tries + 1)
-      setTimeout(() => location.reload(), 1500 + tries * 1500)
+      if (navigator.onLine === false) {
+        show()
+        addEventListener('online', retry, { once: true })
+      } else retry()
     },
     true,
   )
   addEventListener('load', () => {
+    loaded = true
     if (lost) return
     try {
       sessionStorage.removeItem(KEY)

@@ -39,23 +39,30 @@ export default function Together({ me, people, items, goal, planned, today, api,
   const [weeks, put] = useState(null)
   useEffect(() => {
     if (!who) return put(null)
-    let active = true
-    const load = () =>
-      Promise.all(
-        who
-          .split(',')
-          .map((id) =>
-            api(`history?from=${monday(today)}&to=${today}&owner=${id}`).then((h) => [id, h.entries]),
-          ),
-      )
-        .then((all) => active && put(Object.fromEntries(all)))
-        // Without a connection or after the diary was closed the card is simply not there.
-        .catch(() => active && put(null))
+    let latest = 0
+    const load = async () => {
+      const request = ++latest
+      try {
+        const all = await Promise.all(
+          who
+            .split(',')
+            .map((id) =>
+              api(`history?from=${monday(today)}&to=${today}&owner=${id}`).then((h) => [
+                id,
+                h.types.includes('workouts') ? h.entries : null,
+              ]),
+            ),
+        )
+        if (request === latest) put(Object.fromEntries(all))
+      } catch {
+        if (request === latest) put(null)
+      }
+    }
     const back = () => document.hidden || load()
     load()
     document.addEventListener('visibilitychange', back)
     return () => {
-      active = false
+      latest++
       document.removeEventListener('visibilitychange', back)
     }
   }, [who, today])

@@ -77,7 +77,7 @@ export function Protein({ meals, goals, eat, edit, aim }) {
                   <i className={'price-tag' + (priced > 1 && i === 0 ? ' best' : '')}>
                     {money(one.price)}
                   </i>
-                  100&nbsp;г белка за&nbsp;{money(cost)}
+                  100&nbsp;г белка за&nbsp;{money(Math.round(cost))}
                 </small>
               )}
             </button>
@@ -165,12 +165,12 @@ export function Money({ items, date, today, budget, aim }) {
         <p className="receipt-sum">
           <span>Итого</span>
           <b>
-            {num(Math.round(sum))}&nbsp;<small>₸</small>
+            {num(sum)}&nbsp;<small>₸</small>
           </b>
         </p>
         <small>
           {budget > 0 && `Из ${money(budget)}. `}
-          {proteinPrice != null && `100\u00a0г белка вышли в ${money(proteinPrice)}. `}
+          {proteinPrice != null && `100\u00a0г белка вышли в ${money(Math.round(proteinPrice))}. `}
           Учтена еда с ценой.
         </small>
         <svg className="receipt-edge" viewBox="0 0 240 6" preserveAspectRatio="none" aria-hidden="true">

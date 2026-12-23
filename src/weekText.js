@@ -193,7 +193,7 @@ function readLift(line) {
     sets: within(sets, 20),
     reps: within(reps, 1000),
     ...((minutes || SECONDS.test(after)) && { sec: true }),
-    ...((loaded || SPECIAL.test(volume)) && { volume }),
+    ...((loaded || SPECIAL.test(volume) || /\d+,\d+,\d+/.test(volume)) && { volume }),
     ...(note && { note }),
   }
 }
@@ -250,7 +250,11 @@ function readHeading(line) {
   if (many) {
     rest = rest.replace(many[0], '')
     // "Каждый день: 8000 шагов" or "прогулка 30 минут" is advice.
-    if (/ккал|kcal/i.test(rest) || (!readLift(rest) && /\d/.test(rest)) || REST.test(trimmed(rest)))
+    if (
+      /ккал|kcal/i.test(rest) ||
+      (!readLift(rest) && !readOnce(trimmed(rest)) && /\d/.test(rest)) ||
+      REST.test(trimmed(rest))
+    )
       return null
     return { list: many[1], many: true, rest: trimmed(rest), full: trimmed(rest) }
   }
@@ -443,6 +447,8 @@ export function readWeek(text) {
     for (const part of early.splice(0)) skipped.push(partText(part))
     if (!rest) return
     current.full ??= full
+    const singleLift = many && !readLift(rest) && readOnce(rest)
+    if (singleLift) return add(singleLift)
     const laps = readLift(rest) ? null : ROUNDS.exec(rest)
     if (laps && !laps[1] && /^\s*:/.test(rest.slice(laps[0].length))) return circuit(rest)
     if (laps) rounds = within(laps[2] ?? laps[4], 20)
@@ -601,7 +607,9 @@ export function readWeek(text) {
     skipped.push(day.full ?? '')
     days.splice(days.indexOf(day), 1)
   }
-  for (const day of days.filter((d) => d.many || d.range)) {
+  for (const day of days
+    .filter((d) => d.many || d.range)
+    .sort((a, b) => a.days.length - b.days.length)) {
     const others = new Set(days.flatMap((d) => (d === day || d.many ? [] : d.days)))
     const free = day.days.filter((d) => !others.has(d))
     // "Пн-Пт: Верх" and "Ср: Низ": Monday and Friday were meant.
@@ -616,6 +624,8 @@ export function readWeek(text) {
   for (const part of early) skipped.push(partText(part))
   // Without a training there is nothing to warm up for.
   for (const day of days) {
+    if (!day.name && !exercises(day.lifts).length && day.lifts.some((lift) => lift.part === 'cardio'))
+      day.name = 'Кардио'
     const off = !day.name || REST.test(day.name) || isLight(day.name)
     if (!off || exercises(day.lifts).length) continue
     for (const part of day.lifts.splice(0)) things.push({ name: partText(part), day })
@@ -661,9 +671,14 @@ export function spread(list, goals) {
   })
   const own = plannedDays(goals)
   const order = [...(own.length >= list.length ? own : (SPREAD[list.length] ?? [])), 0, 1, 2, 3, 4, 5, 6]
-  for (const row of rows.filter((r) => !r.days.length)) {
+  const waiting = rows.filter((r) => !r.days.length)
+  for (const [i, row] of waiting.entries()) {
     // The same training again takes the days it already has.
-    const same = own.filter((d) => !taken.has(d) && exercise(goals.week[d].name) === exercise(row.name))
+    // Reserve one free day for each remaining training before repeating this one.
+    const room = Math.max(1, 7 - taken.size - (waiting.length - i - 1))
+    const same = own
+      .filter((d) => !taken.has(d) && exercise(goals.week[d].name) === exercise(row.name))
+      .slice(0, room)
     if (same.length) {
       same.forEach((d) => taken.add(d))
       row.days = same
@@ -731,17 +746,26 @@ export function askWeek({ goals, items, date, days, place, wish }) {
     body.length > 0 && 'Обо мне: ' + body.join(', '),
     goals.kcal &&
       `Норма в день: ${goals.kcal} ккал` +
-        (goals.protein ? `, белки ${goals.protein}, жиры ${goals.fat}, углеводы ${goals.carbs} г` : ''),
+        [
+          ['protein', 'белки'],
+          ['fat', 'жиры'],
+          ['carbs', 'углеводы'],
+        ]
+          .map(([key, label]) => (goals[key] != null ? `, ${label} ${goals[key]} г` : ''))
+          .join(''),
     sleep && `Сплю в среднем ${number(sleep)} ч`,
     lifts.length > 0 && 'Лучшие подходы последних тренировок:\n  ' + lifts.join('\n  '),
     now.length > 0 && 'Нынешний план: ' + now.join('; '),
   ].filter(Boolean)
-  const [one, two] = days.length > 1 ? days : [1, 3]
+  const [one, two] = days.length ? days : [1, 3]
   return [
     'Составь мне план тренировок на неделю.' + (wish.trim() ? ' ' + wish.trim() : ''),
     facts.map((f) => '- ' + f).join('\n'),
     'Ответ я вставлю в дневник Gymd, поэтому пришли только план строго в таком виде, без таблиц и пояснений:',
-    `${dayNames[one]}: Ноги\nРазминка 10 минут\nПриседания 3x8\nПланка 3x40 сек\n\n${dayNames[two]}: Верх\nРазминка 5 минут\nЖим лёжа 4x8\nКардио 15 минут`,
+    `${dayNames[one]}: Ноги\nРазминка 10 минут\nПриседания 3x8\nПланка 3x40 сек` +
+      (two == null
+        ? '\nКардио 15 минут'
+        : `\n\n${dayNames[two]}: Верх\nРазминка 5 минут\nЖим лёжа 4x8\nКардио 15 минут`),
     'В строке упражнения одно название, подходы и повторы. Разминку, кардио и заминку пиши отдельными строками с минутами. До 8 упражнений в день, без рекордных нагрузок. ' +
       'Если упражнение есть в списке, пиши его точно так: ' +
       catalog.map((x) => x.name).join(', ') +

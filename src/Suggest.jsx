@@ -16,9 +16,9 @@ const small = (name) => name[0].toLowerCase() + name.slice(1).replace(' ', '\u00
 // What this plate does for the goal of the person, in one sentence.
 function outcome({ left, idea, goals }) {
   const kcal = Math.round(left.kcal - idea.kcal)
-  const fed = left.protein > 0 && idea.protein >= left.protein - 3
+  const fed = left.protein > 0 && Math.round(left.protein - idea.protein) <= 0
   const rest =
-    kcal > 60
+    kcal > 0
       ? goals.about?.aim === 'lose'
         ? `в запасе останется ${num(kcal)}\u00a0ккал`
         : `до нормы останется ${num(kcal)}\u00a0ккал`

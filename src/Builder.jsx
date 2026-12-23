@@ -156,7 +156,7 @@ export default function Builder({ items, change, recent, day, byHand }) {
   return (
     <div className="builder">
       <div className="builder-top" aria-live="polite" aria-atomic="true">
-        <DayPlate meals={items.map(rowOf)} goal={goal} bare />
+        <DayPlate meals={sum.parts.map(rowOf)} goal={goal} bare />
         <div>
           <strong>
             {whole(sum.kcal)}
