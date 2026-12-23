@@ -209,7 +209,7 @@ export function Dial({ kg, goal }) {
   const turn = (n) => Math.max(-1, Math.min(1, (n - middle) / 10)) * 80
   const mark = goal > 0 && kg ? turn(goal) : null
   return (
-    <svg className="dial" viewBox="0 0 96 96" aria-hidden="true">
+    <svg className="scales" viewBox="0 0 96 96" aria-hidden="true">
       <rect x="6" y="14" width="84" height="78" rx="16" fill="#8ea9d2" />
       <rect x="6" y="14" width="84" height="70" rx="16" fill="#b9cbe6" />
       <path d="M18 60a30 30 0 0 1 60 0z" fill="#fff" />

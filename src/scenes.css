@@ -87,14 +87,14 @@
   width: 100%;
   height: 100%;
 }
-.measure {
+.card.measure {
   position: relative;
   overflow: hidden;
 }
-.measure > :not(.moon, .dial) {
+.card.measure > :not(.moon):not(.scales) {
   position: relative;
 }
-.dial {
+.scales {
   position: absolute;
   right: -6px;
   bottom: -16px;
@@ -248,7 +248,7 @@
 }
 @media (max-width: 419px) {
   /* The moon and the scales stand under the text. */
-  .measure {
+  .card.measure {
     padding-bottom: 72px;
   }
 }
