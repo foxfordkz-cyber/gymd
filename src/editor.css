@@ -142,6 +142,79 @@
 .ge-food fieldset {
   gap: 13px;
 }
+.pack-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.ge-food .pack-line :is(button, input) {
+  min-height: 52px;
+}
+.pack-line > button {
+  padding-inline: 14px;
+}
+.pack-line .pack-open {
+  width: 52px;
+  padding: 0;
+}
+.pack-open svg {
+  width: 24px;
+  height: 24px;
+}
+.pack-view {
+  position: relative;
+  background: var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.pack-view video {
+  display: block;
+  width: 100%;
+  height: clamp(176px, 32dvh, 300px);
+  object-fit: cover;
+}
+.pack-view::after {
+  content: '';
+  position: absolute;
+  inset: 30% 10%;
+  border: 2px solid white;
+  border-radius: 10px;
+  box-shadow: 0 0 0 400px #0005;
+  pointer-events: none;
+}
+.pack-view button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 46px;
+  background: white;
+}
+.pack-view [aria-pressed='true'] {
+  background: var(--yellow);
+}
+.pack-view svg {
+  width: 22px;
+}
+.pack-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.pack-card small {
+  display: block;
+}
+.pack-card p {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 20px;
+}
 .ge-food :is(input, textarea, select, button, summary) {
   min-height: 46px;
   scroll-margin-block: 20px 108px;

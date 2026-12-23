@@ -44,6 +44,7 @@ The interface is in Russian. **Попробовать демо без входа
 **Food**
 
 - A meal is put together by tapping foods, typed by hand, read from a photo or repeated with one tap from the meals eaten often.
+- The barcode of a package fills in its calories, protein, fat and carbohydrates from Open Food Facts. A label typed once is found by its code from then on, offline too.
 - **Что съесть** offers a plate for what is left of the day in calories, protein and vitamins.
 - 18 vitamins and minerals for a day or a week against the reference intake for sex and age, what is over the upper level and which foods close the gaps. Food values come from USDA FoodData Central, reference intakes from Health Canada. The foods in a meal are guessed from its name, and the app shows that guess.
 - **Чем добрать белок** compares products by the price of 100 g of protein. A weekly food budget is optional and stays private.
@@ -66,7 +67,7 @@ The first account needs a private bootstrap code and becomes administrator. Each
 
 The request for another AI is shown in full before it is copied. It can hold age, height and weight, and it leaves the diary only if you paste it somewhere.
 
-The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
+The optional assistant sends the user's question and recent summary, plan text, or selected photo and description to Anthropic upon submission. Images are resized in the browser. Looking up a barcode sends only its digits to Open Food Facts, from the server. Gymd stores confirmed meal values. It does not persist image files or assistant chats.
 
 Calories calculated with the approximate 4/9/4 factors can differ from food labels. A photo cannot reliably reveal exact weight, cooking oil or every ingredient. Check estimates before saving. This tracker does not provide medical advice.
 

@@ -1,6 +1,7 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
+import { maxPacks, validPack } from '../src/barcode.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -97,6 +98,20 @@ function foods(rows) {
   })
 }
 
+export function checkedPack(row) {
+  requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
+  const { code, name, kcal, protein, fat, carbs, grams } = row
+  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+}
+
+function packs(rows) {
+  if (rows == null) return []
+  requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
+  const list = rows.map(checkedPack)
+  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  return list
+}
+
 function part(lift) {
   requireValue(Object.hasOwn(PARTS, lift.part), 'Проверьте часть тренировки.')
   const minutes = number(lift.minutes, 1440, { optional: true, positive: true })
@@ -186,6 +201,7 @@ export function goals(v) {
     // Money for food a week, in tenge.
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
+    packs: packs(v.packs),
     water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
     steps: number(v.steps, 200000, { optional: true, positive: true, integer: true }),
     week: week(v.week),

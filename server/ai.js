@@ -108,7 +108,7 @@ function workoutHistory({ date, data }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, ...goals }) {
+function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, packs, ...goals }) {
   return {
     ...goals,
     aim: about?.aim,
