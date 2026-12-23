@@ -275,8 +275,8 @@ dialog.story-coach {
 }
 @media (min-height: 741px) {
   .story-coach .coach-sign:first-child > :is(svg, .filling, .night-disc, .coach-ring) {
-    width: 140px;
-    height: 140px;
+    width: min(140px, 36vw);
+    height: min(140px, 36vw);
   }
   .story-coach .coach-sign:first-child > .body-map {
     height: 190px;
