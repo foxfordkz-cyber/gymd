@@ -507,7 +507,7 @@ test('protein is closed with the cheapest product and its price lands in the wee
   const first = card.locator('.record').first()
   await expect(first).toContainText('Яйца')
   await expect(first).toContainText('5 шт')
-  const week = page.locator('.money .energy b')
+  const week = page.locator('.receipt-sum b')
   const before = Number((await week.textContent()).replace(/\D/g, ''))
   await first.getByRole('button', { name: /^Записать Яйца/ }).click()
   await expect(dialog(page).getByLabel('Цена за 250 г, ₸')).toHaveValue('325')
@@ -570,6 +570,19 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
   await rows.getByRole('button', { name: 'Меньше: Яйцо' }).click()
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
   await expect(row).toContainText('338 ккал')
+})
+
+test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
+  await tab(page, 'Еда')
+  const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
+  const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])
+  await expect(eggs.locator('.pieces svg')).toHaveCount(count)
+  await expect(eggs.locator('.price-tag.best')).toBeVisible()
+  const card = page.locator('.money')
+  await expect(card.locator('.coins svg')).toHaveCount(10)
+  await expect(card.locator('.receipt li').first()).toContainText('Творог 5%')
+  await expect(card.locator('.receipt-sum')).toContainText(/1\s450/)
+  await expect(card).toContainText(/Осталось 6\s550\s₸/)
 })
 
 test('the sleep, the weight and the steps follow a slider and stay exact', async ({ page }) => {

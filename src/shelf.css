@@ -1,0 +1,137 @@
+/* Products for the protein: the portion, and a price tag from the shelf of a shop. */
+.pieces {
+  grid-template-columns: repeat(var(--side), minmax(0, 1fr));
+  align-content: center;
+}
+/* The drawings have air around them, several stand closer. */
+.pieces svg:not(:only-child) {
+  width: 136%;
+  height: auto;
+  margin: -14% -18%;
+}
+.worth-line {
+  display: grid !important;
+  justify-items: start;
+  gap: 4px;
+  margin-top: 4px;
+}
+.price-tag {
+  padding: 0 8px 0 18px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--ink);
+  background: radial-gradient(circle at 11px 50%, var(--card) 2.5px, transparent 3px) var(--soft);
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%);
+  white-space: nowrap;
+}
+.price-tag.best {
+  background-color: #f7bc3b;
+}
+
+/* Money: ten coins are the budget of the week, the receipt says where they went. */
+.card.money {
+  color: #fff;
+  background: var(--blue);
+}
+.money .card-head small,
+.money .text-btn {
+  color: #fff;
+}
+.coins {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+  max-width: 360px;
+}
+.coins svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.coins circle {
+  fill: #f7bc3b;
+  stroke: #d68f12;
+  stroke-width: 1.5;
+}
+.coins path {
+  fill: none;
+  stroke: #8a5600;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.coins .gone circle {
+  fill: none;
+  stroke: #ffffff80;
+  stroke-dasharray: 3 2.5;
+}
+.coins .gone circle + circle,
+.coins .gone path {
+  display: none;
+}
+.money-left {
+  margin-top: 12px;
+}
+.receipt {
+  position: relative;
+  margin: 16px 0 8px;
+  padding: 12px 16px 12px;
+  border-radius: 4px 4px 0 0;
+  color: var(--ink);
+  background: #fff;
+}
+.receipt ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+.receipt li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.receipt li svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.receipt li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}
+.receipt li small {
+  color: var(--mute);
+}
+.receipt b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.receipt-sum {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0 4px;
+  border-top: 2px dashed var(--line);
+}
+.receipt-sum b {
+  font: 800 40px/40px var(--plate);
+}
+.receipt-sum small {
+  font: 600 20px/24px 'Onest Variable';
+}
+.receipt > small {
+  display: block;
+  color: var(--mute);
+}
+.receipt-edge {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  width: 100%;
+  height: 8px;
+}
