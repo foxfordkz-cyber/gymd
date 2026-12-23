@@ -25,8 +25,9 @@ function Preview({ goals, found, today, kg, save, back, again }) {
   const [rows, setRows] = useState(() => spread(found.days, goals)),
     [things, pickThings] = useState(found.things),
     [withNorm, takeNorm] = useState(true),
-    // One pasted training joins the others, a whole program takes their place.
-    [keep, setKeep] = useState(found.days.length === 1),
+    // One pasted training joins the others. A text that names several days is a whole program and
+    // takes their place.
+    [keep, setKeep] = useState(found.days.length === 1 && found.days[0].days.length < 2),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const { skipped = [], note } = found

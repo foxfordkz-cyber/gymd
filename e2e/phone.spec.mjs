@@ -137,10 +137,12 @@ ${list.join('\n')}`
   )
   await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
   await expect(dialog(page).locator('.import-day')).toHaveCount(1)
-  await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
-  await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  // The warm-up is the first row, the 20 exercises follow.
+  await expect(dialog(page).locator('.import-day li')).toHaveCount(21)
+  await expect(dialog(page).locator('.import-day li').first()).toContainText('Разминка5–7 мин')
+  await expect(dialog(page).locator('.import-day li').nth(1)).toContainText('3 × 6–10 сек')
   // No picture, so the first letter stands there and not a dumbbell.
-  await expect(dialog(page).locator('.import-day li').first().locator('.thumb')).toHaveText('П')
+  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb')).toHaveText('П')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()
