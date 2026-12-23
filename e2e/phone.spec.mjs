@@ -141,8 +141,9 @@ ${list.join('\n')}`
   await expect(dialog(page).locator('.import-day li')).toHaveCount(21)
   await expect(dialog(page).locator('.import-day li').first()).toContainText('Разминка5–7 мин')
   await expect(dialog(page).locator('.import-day li').nth(1)).toContainText('3 × 6–10 сек')
-  // No picture, so the first letter stands there and not a dumbbell.
-  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb')).toHaveText('П')
+  // The crow pose has its figure. Without a picture the first letter stands there, not a dumbbell.
+  await expect(dialog(page).locator('.import-day li').nth(1).locator('.thumb .figure')).toBeVisible()
+  await expect(dialog(page).locator('.import-day li').nth(5).locator('.thumb')).toHaveText('У')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()

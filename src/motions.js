@@ -1,48 +1,29 @@
+import {
+  FORE,
+  P,
+  SHIN,
+  THIGH,
+  TORSO,
+  UPPER,
+  along,
+  circle,
+  dir,
+  ease,
+  joint,
+  limb,
+  line,
+  mix,
+  mixed,
+  pad,
+  rad,
+  role,
+  turn,
+} from './limbs.js'
+import poses from './poses.js'
+
 // A small articulated figure seen from the side. Metres, y points up, the figure faces right.
 // Every exercise is a start pose and an end pose. Knees and elbows follow from the bone lengths,
 // so a limb never stretches between the two.
-const SHIN = 0.43,
-  THIGH = 0.43,
-  TORSO = 0.5,
-  UPPER = 0.3,
-  FORE = 0.27
-
-const P = (x, y) => ({ x, y })
-const rad = (deg) => (deg * Math.PI) / 180
-export const ease = (t) => (1 - Math.cos(Math.PI * t)) / 2
-const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t)
-const along = (from, dir, d, side = 0) =>
-  P(from.x + dir.x * d + dir.y * side, from.y + dir.y * d - dir.x * side)
-// 0 points down, 90 to the front, 180 up.
-const turn = (deg) => P(Math.sin(rad(deg)), -Math.cos(rad(deg)))
-
-function joint(a, b, l1, l2, side) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y
-  const real = Math.hypot(dx, dy) || 1e-6
-  const d = Math.min(real, l1 + l2 - 1e-4)
-  const m = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
-  const k = Math.sqrt(Math.max(0, l1 * l1 - m * m)) * side
-  const ux = dx / real,
-    uy = dy / real
-  return P(a.x + ux * m - uy * k, a.y + uy * m + ux * k)
-}
-
-const n = (v) => v.toFixed(3)
-// Outline of two circles joined together: a limb that gets thinner towards its end.
-function limb(a, b, r1, r2 = r1) {
-  const d = Math.hypot(b.x - a.x, b.y - a.y)
-  if (d < Math.abs(r1 - r2) + 1e-4) return circle(a, Math.max(r1, r2))
-  const th = Math.atan2(b.y - a.y, b.x - a.x),
-    ph = Math.acos((r1 - r2) / d)
-  const q = (c, r, k) => n(c.x + r * Math.cos(k)) + ' ' + n(c.y + r * Math.sin(k))
-  return `M${q(a, r1, th + ph)}A${r1} ${r1} 0 1 1 ${q(a, r1, th - ph)}L${q(b, r2, th - ph)}A${r2} ${r2} 0 0 1 ${q(b, r2, th + ph)}Z`
-}
-const circle = (c, r) =>
-  `M${n(c.x - r)} ${n(c.y)}A${r} ${r} 0 1 1 ${n(c.x + r)} ${n(c.y)}A${r} ${r} 0 1 1 ${n(c.x - r)} ${n(c.y)}Z`
-const line = (x1, y1, x2, y2, r = 0.022) => ['frame', limb(P(x1, y1), P(x2, y2), r)]
-const pad = (x1, y1, x2, y2, r = 0.04) => ['pad', limb(P(x1, y1), P(x2, y2), r)]
-
 const plate = (c) => [
   ['plate', circle(c, 0.225)],
   ['rim', circle(c, 0.165)],
@@ -108,6 +89,7 @@ const stand = { hip: [-0.02, 0.94], lean: 2, foot: [-0.05, 0.09] }
 // rhythm: the seconds of the four parts, if they are not the usual ones. still: the moment for lists.
 // loop: poses that follow each other in a circle, `pace` is the length of the whole circle in seconds.
 // hold: the hand stays at the chest and turns with the body. draw: the exercise is seen from the front.
+// neck: where the head goes if it does not follow the back. 0 is up, 90 to the front.
 export const motions = {
   bench: {
     a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.5, 1.16], upper: 0.3 },
@@ -600,10 +582,12 @@ export const motions = {
   pecdeck: { draw: pecDeck },
   abduction: { draw: abduction },
   twist: { draw: twist },
+  ...poses,
 }
 
 // Where a muscle lies on the figure. A muscle that is not listed is not visible from the side.
 const paint = {
+  neck: (p) => limb(along(p.shoulder, dir(p.shoulder, p.head), 0.09), p.head, 0.042, 0.036),
   chest: (p) =>
     limb(along(p.shoulder, p.spine, -0.06, 0.06), along(p.shoulder, p.spine, -0.24, 0.062), 0.05, 0.036),
   abs: (p) => limb(along(p.hip, p.spine, 0.07, 0.056), along(p.hip, p.spine, 0.25, 0.062), 0.034, 0.036),
@@ -647,11 +631,6 @@ const paintArm = {
   forearm: (p) => limb(p.elbow, along(p.elbow, p.fore, 0.18), 0.036, 0.026),
 }
 
-const dir = (a, b) => {
-  const d = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6
-  return P((b.x - a.x) / d, (b.y - a.y) / d)
-}
-
 // The pose at a moment between 0 and 1.
 function poseAt(m, t) {
   if (typeof m.loop === 'function') return m.loop(t)
@@ -674,14 +653,17 @@ function solve(m, t) {
     knee = along(hip, turn(v.leg[0]), THIGH)
     ankle = along(knee, turn(v.leg[1]), SHIN)
     const s = turn(v.leg[1])
-    toe = P(ankle.x - s.y * 0.15 + s.x * 0.05, ankle.y + s.x * 0.15 + s.y * 0.05)
+    toe = v.sole
+      ? P(ankle.x + v.sole[0], ankle.y + v.sole[1])
+      : P(ankle.x - s.y * 0.15 + s.x * 0.05, ankle.y + s.x * 0.15 + s.y * 0.05)
   } else {
     ankle = P(...v.foot)
     knee = joint(hip, ankle, THIGH, SHIN, 1)
     const [x, y] = v.sole ?? m.toe ?? [0.17, -0.045]
     toe = P(ankle.x + x, ankle.y + y)
   }
-  const head = along(shoulder, spine, 0.245, 0.03)
+  const head =
+    v.neck == null ? along(shoulder, spine, 0.245, 0.03) : along(shoulder, turn(180 - v.neck), 0.25)
   const bar = along(shoulder, spine, 0.045, -0.095)
   let elbow, hand
   if (v.arm) {
@@ -765,9 +747,6 @@ function sideShapes(m, t, main, help) {
   push(m.front?.(p))
   return out
 }
-
-const role = (main, help) => (muscle) =>
-  main.includes(muscle) ? 'main' : help.includes(muscle) ? 'help' : null
 
 // Raising the arms to the sides is only visible from the front. A shrug lifts the shoulders instead.
 function frontShapes(t, main, help, shrug) {
@@ -1064,7 +1043,6 @@ function ropeJump(t, main, help) {
   add('cable', behind ? circle(hands[0], 0.011) : thread)
   return out
 }
-const mixed = (a, b, t) => P(mix(a.x, b.x, t), mix(a.y, b.y, t))
 
 export const shapes = (id, t, main = [], help = []) =>
   (motions[id].draw ?? ((...all) => sideShapes(motions[id], ...all)))(t, main, help)

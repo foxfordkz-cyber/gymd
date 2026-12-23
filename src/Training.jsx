@@ -5,7 +5,7 @@ import Figure from './Figure'
 import { display, label } from './Lift'
 import Thumb from './Thumb'
 import { Pending } from './OutboxView'
-import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs } from './catalog'
+import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs, tires } from './catalog'
 import { fmt, lasting, num } from './day'
 import { groupNames, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
@@ -338,16 +338,24 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
   const place = (n) => (' ' + plain(n)).indexOf(' ' + plain(text)) < 0
   const shown = text
     ? names.filter((n) => plain(n).includes(plain(text))).sort((a, b) => place(a) - place(b))
-    : names.filter((n) => !group || findExercise(n)?.main.some((m) => groupOf(m) === group))
+    : names.filter((n) => {
+        const item = findExercise(n)
+        return !group || (!item?.light && item?.main.some((m) => groupOf(m) === group))
+      })
   // Without a search every group has its own row, an exercise stands in the row of its first muscle.
+  // Light exercises have a row of their own: a wrist curl is no exercise for the biceps.
   const own = shown.filter((n) => known.includes(n))
   const rest = shown.filter((n) => !known.includes(n))
   const rows = [
     ['Из дневника', own],
     ...Object.entries(groups).map(([id, [title]]) => [
       title,
-      rest.filter((n) => !findExercise(n)?.cardio && groupOf(findExercise(n)?.main[0]) === id),
+      rest.filter((n) => {
+        const item = findExercise(n)
+        return item && tires(item) && groupOf(item.main[0]) === id
+      }),
     ]),
+    ['Кисти, шея и баланс', rest.filter((n) => findExercise(n)?.light)],
     ['Кардио', rest.filter((n) => findExercise(n)?.cardio)],
   ].filter(([, list]) => list.length)
   const tile = (name) => {

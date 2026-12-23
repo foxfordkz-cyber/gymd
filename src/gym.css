@@ -45,6 +45,10 @@
   stroke: var(--stage, #fff);
   stroke-width: 0.012;
 }
+/* A part of the body that melts into the next one, without the thin line between them. */
+.f-skin {
+  fill: #2a2c31;
+}
 .f-far {
   fill: #6b7078;
 }
@@ -253,13 +257,16 @@
 }
 .session-keys .primary {
   flex: 1 1 100%;
+  min-width: 0;
 }
+/* A long name takes a second line instead of making the page wider. */
 .session-keys .primary small {
   flex: 1;
-  overflow: hidden;
+  min-width: 0;
+  hyphens: auto;
+  line-height: 18px;
+  overflow-wrap: anywhere;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .offer small {
   display: block;
