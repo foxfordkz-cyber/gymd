@@ -3,6 +3,7 @@ import { Minus, Plus, Search, X } from 'lucide-react'
 import { macros, num } from './day'
 import { Food } from './foodArt'
 import { DayPlate } from './Plate'
+import { ScanButton } from './PackScanner'
 import {
   MOST,
   findFoods,
@@ -23,7 +24,7 @@ import './builder.css'
 const OWN = 'Мои'
 const whole = (n) => num(Math.round(n))
 
-function Shelf({ items, tap, recent, byHand }) {
+function Shelf({ items, tap, recent, byHand, scan }) {
   const own = useMemo(() => ownFoods(recent), [recent])
   const names = own.length > 2 ? [OWN, ...groupNames] : groupNames
   const [group, open] = useState(names[0])
@@ -32,27 +33,30 @@ function Shelf({ items, tap, recent, byHand }) {
   const ids = found ? findFoods(query) : offer(group, own)
   return (
     <div className="shelf">
-      <label className="shelf-find">
-        <Search aria-hidden="true" />
-        <input
-          type="text"
-          inputMode="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          maxLength={40}
-          aria-label="Найти продукт"
-          placeholder="Найти продукт"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          // The keyboard says "Search", not "Save the meal".
-          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-        />
-        {query && (
-          <button type="button" aria-label="Очистить поиск" onClick={() => search('')}>
-            <X />
-          </button>
-        )}
-      </label>
+      <div className="pack-line">
+        <label className="shelf-find">
+          <Search aria-hidden="true" />
+          <input
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={40}
+            aria-label="Найти продукт"
+            placeholder="Найти продукт"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            // The keyboard says "Search", not "Save the meal".
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+          />
+          {query && (
+            <button type="button" aria-label="Очистить поиск" onClick={() => search('')}>
+              <X />
+            </button>
+          )}
+        </label>
+        <ScanButton open={scan} compact />
+      </div>
       {!found && (
         <div className="shelf-groups" role="group" aria-label="Виды продуктов">
           {names.map((name) => (
@@ -149,7 +153,7 @@ function Row({ item, change }) {
 }
 
 // The plate of one meal. The rim shows how much of the day's calories lies on it.
-export default function Builder({ items, change, recent, day, byHand }) {
+export default function Builder({ items, change, recent, day, byHand, scan }) {
   const sum = mealOf(items)
   const goal = day?.goals.kcal
   const left = goal ? Math.round(goal - day.kcal - sum.kcal) : null
@@ -182,6 +186,7 @@ export default function Builder({ items, change, recent, day, byHand }) {
         </p>
       </div>
       <Shelf
+        scan={scan}
         items={items}
         tap={(id) => change((rows) => putOn(rows, id))}
         recent={recent}

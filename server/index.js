@@ -1,4 +1,6 @@
 import { handleAI } from './ai.js'
+import { lookup } from './lookup.js'
+import { validCode, putPack } from '../src/barcode.js'
 import { claudeKey, handleKey } from './key.js'
 import {
   DAY,
@@ -9,6 +11,7 @@ import {
   text,
   dateKey,
   waterData,
+  checkedPack,
   entryData,
   readBody,
 } from './shared.js'
@@ -407,19 +410,24 @@ async function createOnce(db, owner, clientId, type, date, data) {
 // Only the given fields change, so a phone with old data cannot wipe a plan made on a computer.
 async function saveGoals(db, user, patch) {
   requireValue(patch && typeof patch === 'object' && !Array.isArray(patch), 'Проверьте цели.')
+  const updated = await updateGoals(db, user, (old) => checkedGoals(db, user.id, old, patch))
+  return json({ goals: await safeAccountGoals(db, user.id, updated) })
+}
+
+async function updateGoals(db, user, change, conflict = 409) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { goals: stored } = await db
       .prepare('SELECT goals FROM users WHERE id=?')
       .bind(user.id)
       .first()
-    const updated = await checkedGoals(db, user.id, JSON.parse(stored), patch)
+    const updated = await change(JSON.parse(stored))
     const saved = await db
       .prepare('UPDATE users SET goals=? WHERE id=? AND goals=? RETURNING id')
       .bind(JSON.stringify(updated), user.id, stored)
       .first()
-    if (saved) return json({ goals: await safeAccountGoals(db, user.id, updated) })
+    if (saved) return updated
   }
-  throw new UserError('Цели сейчас меняются на другом устройстве. Повторите ещё раз.', 409)
+  throw new UserError('Цели сейчас меняются на другом устройстве. Повтори ещё раз.', conflict)
 }
 
 const waterEntry = ({ date, ml }) => ({ id: 'water-' + date, type: 'water', date, ml })
@@ -442,6 +450,7 @@ async function saveEntry(db, user, request, id) {
   const { type } = body
   const date = dateKey(body.date)
   const data = JSON.stringify(entryData(body))
+  const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
   let row
   if (id) {
     const compare = repeated.includes(type) && body.previous !== undefined
@@ -487,6 +496,11 @@ async function saveEntry(db, user, request, id) {
       )
       .bind(crypto.randomUUID(), user.id, date, type, data, Date.now())
       .first()
+  }
+  // Only merge a label after the meal was accepted. A busy profile is retryable
+  // with the same clientId or previous entry, just like a lost acknowledgement.
+  if (pack) {
+    await updateGoals(db, user, (old) => ({ ...old, packs: putPack(old.packs, pack) }), 503)
   }
   return json({ entry: entry(row) })
 }
@@ -583,6 +597,12 @@ async function route(request, env, url, headers) {
   requireValue(session, 'Войдите в аккаунт.', 401)
   const user = session.user
   switch (routeKey) {
+    case 'GET barcode': {
+      const codes = url.searchParams.getAll('code')
+      requireValue(codes.length === 1 && validCode(codes[0]), 'Проверь цифры штрихкода.')
+      await throttle(db, [[`barcode:${user.id}`, 60]], 15 * 60000)
+      return lookup(codes[0])
+    }
     case 'POST plan':
       return applyPlan(db, user, request)
     case 'POST ai':

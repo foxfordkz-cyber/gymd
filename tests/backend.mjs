@@ -557,6 +557,115 @@ test('prices, the budget and products are optional and private', async (t) => {
   for (const budget of [0, -1, '8000']) await b.call('goals', 'PUT', { budget }, 400)
 })
 
+test('barcode lookup checks the session and GTIN before fetching, with a separate limit per person', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  const path = 'barcode?code=036000291452'
+  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json({ status: 0 }))
+  await a.call(path, 'GET', undefined, 401)
+  await a.join('Owner', seed)
+  await b.join('Guest', await a.invite())
+  for (const query of [
+    '',
+    '?code=',
+    '?code=12345678',
+    '?code=96385074&code=96385074',
+    '?code=96385074%0a',
+    '?code=abc',
+  ]) {
+    await a.call('barcode' + query, 'GET', undefined, 400)
+  }
+  assert.equal(upstream.mock.callCount(), 0)
+  t.mock.method(Date, 'now', () => now)
+  let now = new Date().getTime()
+  for (let i = 0; i < 60; i++) {
+    assert.deepEqual(await a.call(path, 'GET', undefined, 404), { status: 0 })
+  }
+  await a.call('barcode?code=96385074', 'GET', undefined, 429)
+  assert.equal(upstream.mock.callCount(), 60)
+  const [url, options] = upstream.mock.calls[0].arguments
+  assert.equal(
+    url,
+    'https://world.openfoodfacts.org/api/v2/product/036000291452.json?fields=code,product_name,product_name_ru,product_name_kk,brands,serving_quantity,product_quantity,nutriments',
+  )
+  assert.deepEqual(options.headers, { 'User-Agent': 'food-diary/1.0' })
+  assert.equal(options.redirect, 'manual')
+  assert.equal(options.cf.cacheTtlByStatus[200], 86400)
+  assert.equal(options.body, undefined)
+  assert.ok(options.signal instanceof AbortSignal)
+  upstream.mock.mockImplementation(async () =>
+    Response.json({ status: 1, product: { product_name_ru: 'Молоко' } }),
+  )
+  assert.equal((await b.call(path)).product.name, 'Молоко')
+  now += 15 * 60000
+  assert.equal((await a.call(path)).incomplete, true)
+})
+
+test('private pack labels survive goals patches and replay, never appearing in shared meals', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Guest', await a.invite())
+  const pack = {
+    code: '96385074',
+    name: 'Мой товар',
+    kcal: 98,
+    protein: 0,
+    fat: 10,
+    carbs: 2,
+    grams: 50,
+  }
+  await b.call('goals', 'PUT', { packs: [{ ...pack, extra: 'discard' }] })
+  assert.deepEqual((await b.call('me')).goals.packs, [pack])
+  assert.deepEqual((await b.call('goals', 'PUT', { water: 1200 })).goals.packs, [pack])
+  for (const bad of [
+    null,
+    { code: '96385075' },
+    { name: '' },
+    { name: 'a'.repeat(121) },
+    { name: '<b>x' },
+    { kcal: 951 },
+    { kcal: -1 },
+    { protein: '0' },
+    { fat: 101 },
+    { carbs: -1 },
+    { protein: 94 },
+    { grams: 0 },
+    { grams: 10001 },
+  ])
+    await b.call('goals', 'PUT', { packs: [bad && { ...pack, ...bad }] }, 400)
+  for (const packs of ['x', [pack, pack], Array(201).fill(pack)])
+    await b.call('goals', 'PUT', { packs }, 400)
+  const meal = {
+    type: 'meals',
+    date: day,
+    name: 'Десерт',
+    grams: 25,
+    kcal: 24.5,
+    protein: 0,
+    fat: 2.5,
+    carbs: 0.5,
+    clientId: crypto.randomUUID(),
+    pack: { ...pack, grams: 25 },
+  }
+  await b.call('entries', 'POST', { ...meal, pack: { ...pack, code: 'x' } }, 400)
+  assert.deepEqual((await b.call('day?date=' + day)).entries, [])
+  const { entry } = await b.call('entries', 'POST', meal)
+  assert.deepEqual((await b.call('entries', 'POST', meal)).entry, entry)
+  assert.equal('pack' in entry, false)
+  assert.deepEqual((await b.call('me')).goals.packs, [meal.pack])
+  const next = { ...pack, code: '036000291452' }
+  await b.call('entries/' + entry.id, 'PUT', { ...entry, previous: entry, pack: next })
+  assert.deepEqual((await b.call('me')).goals.packs, [next, meal.pack])
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  const shared = await a.call('day?date=' + day + '&owner=' + b.id)
+  assert.deepEqual(shared.entries, [entry])
+  for (const data of [shared, await a.call('people'), await a.call('me'), await a.call('export')])
+    assert.doesNotMatch(JSON.stringify(data), /96385074|036000291452|Мой товар/)
+})
+
 test('the week plan and weekly habits are kept, checked and changed part by part', async (t) => {
   const { client } = fixture(t)
   const a = client()

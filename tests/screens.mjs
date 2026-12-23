@@ -420,6 +420,36 @@ test('switching from the plate to manual editing keeps the actual ingredients', 
   assert.equal(saved.name, initial.name)
 })
 
+test('a scan from the builder gives the manual form a label and saves separate portion totals', async (t) => {
+  let saved
+  const view = await mount(t, () =>
+    Editor({ type: 'meals', date, plate: true, onSave: (e) => (saved = e) }),
+  )
+  const product = {
+    code: '96385074',
+    name: 'Йогурт',
+    kcal: 94,
+    protein: 5,
+    fat: 2,
+    carbs: 14,
+    grams: 150,
+  }
+  await React.act(async () => find(view(), (p) => p.byHand).props.scan())
+  await React.act(async () =>
+    view().props.pick(product, { code: product.code, source: 'Open Food Facts' }),
+  )
+  assert.match(renderToStaticMarkup(view()), /Open Food Facts/)
+  const portion = () => find(view(), (p) => p.fieldWeight).props
+  assert.equal(portion().basis, 100)
+  await React.act(async () => portion().fieldWeight('125,5'))
+  await React.act(async () => view().props.onSubmit({ preventDefault() {} }))
+  assert.deepEqual(saved.pack, { ...product, grams: 125.5 })
+  assert.equal(saved.grams, 125.5)
+  assert.equal(saved.kcal, 117.97)
+  assert.equal(saved.protein, 6.275)
+  assert.equal(saved.code, undefined)
+})
+
 test('the manual fallback takes the unknown food name even after choosing a food', async (t) => {
   const view = await mount(t, () => Editor({ type: 'meals', date, plate: true }))
   const builder = () => find(view(), (p) => p.byHand)

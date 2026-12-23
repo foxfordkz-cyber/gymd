@@ -23,6 +23,8 @@ import {
 } from './nutrition.js'
 import { SleepDrag, WeightDrag, usualNight } from './Drag'
 import Builder from './Builder'
+import PackScanner, { PackCard, ScanButton } from './PackScanner'
+import { validPack } from './barcode'
 import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
 import './editor.css'
@@ -282,7 +284,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
     </div>
   )
   const energyField = field('kcal', basis ? 'ккал на ' + fmt(basis) + ' г' : 'Калории, ккал', {
-    placeholder: 'Авто по БЖУ',
+    placeholder: values.label ? 'С упаковки' : 'Авто по БЖУ',
   })
   const gramsField = field('grams', 'Вес порции, г', {
     placeholder: basis ? 'Обязательно' : 'По желанию',
@@ -351,22 +353,31 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
         </>
       ) : (
         <>
-          <div className="ge-portion">
-            <span>Пищевая ценность</span>
-            <div className="ge-pills" role="group" aria-label="База расчёта">
-              {options.map(({ id, label }) => (
-                <button type="button" aria-pressed={basis === id} key={id} onClick={() => setBasis(id)}>
-                  {label}
-                </button>
-              ))}
+          {values.label ? (
+            <strong>Пищевая ценность на 100 г</strong>
+          ) : (
+            <div className="ge-portion">
+              <span>Пищевая ценность</span>
+              <div className="ge-pills" role="group" aria-label="База расчёта">
+                {options.map(({ id, label }) => (
+                  <button
+                    type="button"
+                    aria-pressed={basis === id}
+                    key={id}
+                    onClick={() => setBasis(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
           <div className="ge-row">
             {gramsField}
             {energyField}
           </div>
           {macros}
-          {energyHelp}
+          {!values.label && energyHelp}
           {priceField}
           {summary}
         </>
@@ -425,6 +436,11 @@ export default function Editor({
   const [basis, setBasis] = useState(isMeal ? initial?.grams || 0 : 0)
   const [draft, change] = useState(() => ({ file: photoFile, text: '', weight: '' }))
   const [estimate, setEstimate] = useState('')
+  const [scanning, scan] = useState(false)
+  function openScanner() {
+    setError('')
+    scan(true)
+  }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const choices = isMeal ? frequentMeals(recent) : []
@@ -444,10 +460,12 @@ export default function Editor({
     if (mode === 'plate' && next === 'manual') {
       const made = mealOf(items)
       if (made.parts.length) {
+        setEstimate('')
         setBasis(made.grams)
         setValues((v) => ({
           ...v,
           ...made,
+          label: undefined,
           name: title?.trim() || nameOf(made.parts),
           originalGrams: made.grams,
         }))
@@ -517,6 +535,19 @@ export default function Editor({
         : makeEntry(type, date, values, basis)
       if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
       setBusy('save')
+      if (!onPlate && isMeal && values.label) {
+        if (!String(values.kcal ?? '').trim()) throw Error('Впиши калории на 100 г с упаковки.')
+        const pack = {
+          ...mealTotals(values),
+          code: values.label.code,
+          name: entry.name,
+        }
+        if (!validPack(pack))
+          throw Error(
+            'Проверь название и данные на 100 г. До 950 ккал, каждого нутриента до 100 г, вместе до 105 г.',
+          )
+        entry.pack = pack
+      }
       await onSave(entry, repeat)
     } catch (err) {
       setError(err.message || 'Запись не сохранилась. Попробуйте ещё раз.')
@@ -524,6 +555,22 @@ export default function Editor({
       setBusy('')
     }
   }
+
+  if (scanning)
+    return (
+      <PackScanner
+        api={api}
+        packs={day?.packs ?? []}
+        back={() => scan(false)}
+        pick={({ name, kcal, protein, fat, carbs, grams }, label) => {
+          setValues({ meal: values.meal, name, kcal, protein, fat, carbs, grams, label })
+          setBasis(100)
+          setEstimate('')
+          setMode('manual')
+          scan(false)
+        }}
+      />
+    )
 
   const mealField = isMeal && (
     <label className="ge-label">
@@ -591,6 +638,7 @@ export default function Editor({
             {mode === 'plate' && (
               <>
                 <Builder
+                  scan={openScanner}
                   items={items}
                   change={(next) => {
                     const rows = typeof next === 'function' ? next(items) : next
@@ -601,6 +649,7 @@ export default function Editor({
                   recent={recent}
                   day={day}
                   byHand={(name) => {
+                    setEstimate('')
                     setValues({ meal: values.meal, name })
                     setBasis(0)
                     setMode('manual')
@@ -629,6 +678,8 @@ export default function Editor({
             )}
             {mode === 'manual' && (
               <>
+                <ScanButton open={openScanner} />
+                {values.label && <PackCard values={values} />}
                 {estimate && (
                   <div role="status" className="ge-review">
                     <Sparkles size={18} />

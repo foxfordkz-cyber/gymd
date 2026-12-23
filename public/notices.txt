@@ -137,3 +137,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------
+Open Food Facts (names and nutrition of packaged foods found by a barcode)
+https://world.openfoodfacts.org
+
+The database is made available under the Open Database License:
+https://opendatacommons.org/licenses/odbl/1.0/
+Individual contents of the database are available under the Database Contents License:
+https://opendatacommons.org/licenses/dbcl/1.0/

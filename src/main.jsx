@@ -67,7 +67,8 @@ import { Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
-import { useSession } from './offlineSession'
+import { useSession, cachePacks } from './offlineSession'
+import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
 import { OutboxLine, Pending } from './OutboxView'
@@ -306,9 +307,13 @@ function Dashboard({ session, exit }) {
     place(entry, gone)
     reload()
   }
+  useEffect(() => {
+    if (!me.demo) cachePacks(user.id, savedGoals.packs)
+  }, [me.demo, user.id, savedGoals.packs])
   const pending = useOutbox(session, {
     place,
     reload,
+    rememberPack: (pack) => setGoals((old) => ({ ...old, packs: putPack(old.packs, pack) })),
     restore: (next) => {
       profile(next)
       setGoals(next.goals)
@@ -316,6 +321,14 @@ function Dashboard({ session, exit }) {
     },
   })
   const { api, online, rows } = pending
+  const packs = useMemo(
+    () =>
+      rows.reduce(
+        (list, row) => (!row.deleted && row.body.pack ? putPack(list, row.body.pack) : list),
+        savedGoals.packs ?? [],
+      ),
+    [rows, savedGoals.packs],
+  )
   const [unreachable, failed] = useState(false)
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
@@ -1459,6 +1472,7 @@ function Dashboard({ session, exit }) {
                   modal.type === 'meals'
                     ? {
                         goals,
+                        packs,
                         kcal: total(
                           list('meals').filter((e) => e.id !== modal.initial?.id),
                           'kcal',

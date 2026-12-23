@@ -3,14 +3,14 @@ import { request } from './api.js'
 import { activeAccount, limit, signOut } from './offlineSession.js'
 import { outbox, storageError } from './outbox.js'
 
-export function useOutbox(session, { place, reload, restore }) {
+export function useOutbox(session, { place, reload, restore, rememberPack }) {
   const { me } = session
   const owner = me.user.id
   const [rows, change] = useState([])
   const [problem, warn] = useState('')
   const [online, connection] = useState(navigator.onLine)
   const actions = useRef(null)
-  actions.current = { place, reload, restore }
+  actions.current = { place, reload, restore, rememberPack }
   const channel = useRef(null)
   const box = useMemo(() => {
     if (me.demo) return null
@@ -27,7 +27,8 @@ export function useOutbox(session, { place, reload, restore }) {
       },
       send: (path, body, method) => request(path, body, method, owner, limit()),
       change,
-      saved: (id, entry, gone) => {
+      saved: (id, entry, gone, pack) => {
+        if (pack) actions.current.rememberPack(pack)
         actions.current.place(entry, gone)
         if (id !== entry.id) channel.current?.postMessage([id, entry.id])
       },
@@ -105,12 +106,19 @@ export function useOutbox(session, { place, reload, restore }) {
 
   const api = useCallback(
     async (path, body, method) => {
-      if (!box) return session.api(path, body, method)
+      if (!box) {
+        const result = await session.api(path, body, method)
+        if (body?.pack) actions.current.rememberPack(body.pack)
+        return result
+      }
       if (path === 'entries' || path.startsWith('entries/') || path === 'water') {
         const { previous, delta, ...data } = body
         const deleted = method === 'DELETE'
-        if (navigator.onLine && (!navigator.locks || activeAccount() === null) && !rows.length)
-          return request(path, body, method, owner)
+        if (navigator.onLine && (!navigator.locks || activeAccount() === null) && !rows.length) {
+          const result = await request(path, body, method, owner)
+          if (body.pack) actions.current.rememberPack(body.pack)
+          return result
+        }
         const result = await box.write(
           deleted ? previous : path === 'water' ? { ...data, type: 'water' } : data,
           previous,
@@ -120,7 +128,7 @@ export function useOutbox(session, { place, reload, restore }) {
         warn('')
         return result
       }
-      return request(path, body, method, owner)
+      return request(path, body, method, owner, path.startsWith('barcode?') ? limit() : undefined)
     },
     [session, box, owner, rows.length],
   )
