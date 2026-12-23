@@ -70,12 +70,27 @@ const LONG = TRAIL.reduce((all, [x, y], i) => {
   return all
 }, [])
 
-export function Road({ part }) {
-  const share = limit(part)
-  // The walker is always seen, a narrow phone cuts the left side of the picture off. He stops in
-  // front of the flag.
-  const way = (0.31 + share * 0.65) * LONG.at(-1)
+// The walker is always seen, a narrow phone cuts the left side of the picture off. He stops in front of
+// the flag.
+const walk = (part) => (0.31 + limit(part) * 0.65) * LONG.at(-1)
+const Walker = ({ way, coat = '#d9303c' }) => {
   const [x, y] = TRAIL[LONG.findIndex((n) => n >= way)]
+  return (
+    <g className="walker" style={{ transform: `translate(${x}px, ${y}px)` }}>
+      <ellipse cx="0" cy="1" rx="9" ry="3" fill="#8f5123" />
+      <path d="M-1-10l-4 10M1-10l5 9" stroke="#17181b" strokeWidth="4" strokeLinecap="round" />
+      <path d="M-5-22c0-3 2-5 5-5s5 2 5 5v12H-5z" fill={coat} />
+      <path d="M3-22l6 6M-4-21l-4 7" stroke={coat} strokeWidth="3.5" strokeLinecap="round" />
+      <circle cx="0" cy="-32" r="5" fill="#f0c39c" />
+      <path d="M-5-32c0-4 2-6 5-6s5 2 5 5z" fill="#17181b" />
+    </g>
+  )
+}
+
+// `others` walk the same road: [{ part, coat }]. Two at one place go one behind the other, at the
+// start one ahead of the other: there is no room behind.
+export function Road({ part, others = [] }) {
+  const way = walk(part)
   const line = ROAD.map(([a, b, ...rest], i) => (i ? '' : `M${a} ${b}`) + 'C' + rest.join(' ')).join('')
   return (
     <svg
@@ -103,14 +118,12 @@ export function Road({ part }) {
       />
       <path d="M322 72V36" stroke="#17181b" strokeWidth="3" strokeLinecap="round" />
       <path d="M323 36l20 7-20 8z" fill="#d9303c" />
-      <g className="walker" style={{ transform: `translate(${x}px, ${y}px)` }}>
-        <ellipse cx="0" cy="1" rx="9" ry="3" fill="#8f5123" />
-        <path d="M-1-10l-4 10M1-10l5 9" stroke="#17181b" strokeWidth="4" strokeLinecap="round" />
-        <path d="M-5-22c0-3 2-5 5-5s5 2 5 5v12H-5z" fill="#d9303c" />
-        <path d="M3-22l6 6M-4-21l-4 7" stroke="#d9303c" strokeWidth="3.5" strokeLinecap="round" />
-        <circle cx="0" cy="-32" r="5" fill="#f0c39c" />
-        <path d="M-5-32c0-4 2-6 5-6s5 2 5 5z" fill="#17181b" />
-      </g>
+      {others.map((other, i) => {
+        const near = Math.abs(walk(other.part) - way) < 18
+        const aside = near ? (part < 0.2 ? 18 : -18) * (i + 1) : 0
+        return <Walker key={i} way={walk(other.part) + aside} coat={other.coat} />
+      })}
+      <Walker way={way} />
     </svg>
   )
 }
