@@ -46,7 +46,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await guest.getByRole('button', { name: 'Зал' }).click()
   await dialog(guest).getByPlaceholder('Найти или ввести своё').fill('Присед')
   await dialog(guest)
-    .getByRole('button', { name: /Присед/ })
+    .getByRole('button', { name: 'Добавить «Присед»' })
     .click()
   await dialog(guest).getByLabel('Вес, кг · подход 1').fill('60')
   await dialog(guest).getByLabel('Повторы · подход 1').fill('8')

@@ -187,7 +187,7 @@ function Strength({ api, date, owner }) {
             <li key={s.date} className={i === index ? 'current' : ''}>
               <span>{short(s.date)}</span>
               <b>
-                {setLabel(s.best)}
+                <span>{setLabel(s.best)}</span>
                 {s.record && <em>рекорд</em>}
               </b>
               <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
