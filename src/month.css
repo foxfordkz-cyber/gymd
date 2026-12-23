@@ -208,7 +208,7 @@ dialog .day-summary {
 @media (max-width: 359px) {
   /* Seven squares of 44 px need a little more than the page leaves. */
   .squares {
-    margin-inline: -6px;
+    margin-inline: -8px;
   }
   .month-legend {
     gap: 8px;

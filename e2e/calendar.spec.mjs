@@ -39,8 +39,9 @@ async function swipe(page, dx, dy = 0) {
     return touch('touchEnd', [])
   }
   const grid = page.getByRole('grid')
-  await grid.dispatchEvent('pointerdown', { clientX: x, clientY: y, bubbles: true })
-  await grid.dispatchEvent('pointerup', { clientX: x + dx, clientY: y + dy, bubbles: true })
+  const finger = { isPrimary: true, bubbles: true }
+  await grid.dispatchEvent('pointerdown', { ...finger, clientX: x, clientY: y })
+  await grid.dispatchEvent('pointerup', { ...finger, clientX: x + dx, clientY: y + dy })
 }
 
 test('four buttons lead to every page and remember the one inside', async ({ page }) => {

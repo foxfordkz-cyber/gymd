@@ -246,8 +246,10 @@ export default function Month(props) {
     show(pages ? sameDay(cursor, pages) : shift(cursor, step), true)
   }
   // Up and down still scroll the page, see touch-action in month.css.
-  const onPointerDown = (e) => (finger.current = { x: e.clientX, y: e.clientY })
+  // A second finger is not a swipe.
+  const onPointerDown = (e) => e.isPrimary && (finger.current = { x: e.clientX, y: e.clientY })
   function onPointerUp(e) {
+    if (!e.isPrimary) return
     const { x, y } = finger.current ?? { x: e.clientX, y: e.clientY }
     const [dx, dy] = [e.clientX - x, e.clientY - y]
     if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return

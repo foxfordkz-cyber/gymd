@@ -1,7 +1,7 @@
 import React from 'react'
 import { CalendarDays, ChartNoAxesColumn, Dumbbell, Utensils } from 'lucide-react'
 import { recall, remember } from './day'
-import { sectionOf } from './sections'
+import { sectionOf, sections } from './sections'
 import './menu.css'
 
 const icons = {
@@ -20,12 +20,14 @@ export function Menu({ menu, page, go }) {
       {menu.map((section) => {
         const Icon = icons[section.id]
         const ids = section.pages.map(([id]) => id)
-        const last = chosen()[section.id]
         return (
           <button
             key={section.id}
             aria-current={section === now ? 'page' : undefined}
-            onClick={() => go(ids.includes(last) ? last : ids[0])}
+            onClick={() => {
+              const last = chosen()[section.id]
+              go(ids.includes(last) ? last : ids[0])
+            }}
           >
             <Icon />
             {section.name}
@@ -40,7 +42,8 @@ export function Menu({ menu, page, go }) {
 // the page shows another day than today.
 export function PageHead({ menu, page, go, note }) {
   const { id, name, pages } = sectionOf(menu, page)
-  if (['day', 'food'].includes(id)) return null
+  // «День» and «Еда» are single pages with a heading of their own.
+  if (sections.find((section) => section.id === id).pages.length < 2) return null
   return (
     <div className="page-head">
       <h1>
