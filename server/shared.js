@@ -1,0 +1,130 @@
+// API validation: entries contain totals for one serving, never per-100 g values.
+export const TYPES = ['meals', 'workouts', 'sleep', 'weight']
+export const DAY = 86400000
+
+export class UserError extends Error {
+  constructor(message, status = 400) {
+    super(message)
+    this.status = status
+  }
+}
+
+export function requireValue(ok, message, status) {
+  if (!ok) throw new UserError(message, status)
+}
+
+export const json = (value, status = 200, headers) => Response.json(value, { status, headers })
+
+export function text(value, max, required = true) {
+  if (!required && value == null) return ''
+  requireValue(
+    typeof value === 'string' &&
+      value.trim().length <= max &&
+      (!required || value.trim()) &&
+      !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value),
+    `Проверьте текстовое поле. Максимум ${max} символов.`,
+  )
+  return value.trim()
+}
+
+export function dateKey(value) {
+  const valid =
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  requireValue(valid, 'Проверьте дату.')
+  return value
+}
+
+function number(value, max, { optional = false, positive = false, integer = false } = {}) {
+  if (optional && (value == null || value === '')) return null
+  requireValue(
+    Number.isFinite(value) &&
+      value >= 0 &&
+      value <= max &&
+      (!positive || value > 0) &&
+      (!integer || Number.isInteger(value)),
+    `Проверьте число. Допустимый максимум — ${max}.`,
+  )
+  return value
+}
+
+function macros(v, optional) {
+  return {
+    kcal: number(v.kcal, 30000, { optional }),
+    protein: number(v.protein, 5000, { optional }),
+    fat: number(v.fat, 5000, { optional }),
+    carbs: number(v.carbs, 5000, { optional }),
+  }
+}
+
+export function goals(v) {
+  return {
+    ...macros(v, true),
+    sleep: number(v.sleep, 24, { optional: true, positive: true }),
+    weight: number(v.weight, 1000, { optional: true, positive: true }),
+    goal: text(v.goal, 500, false),
+  }
+}
+
+export function entryData(v) {
+  switch (v.type) {
+    case 'tasks':
+      requireValue(v.done === undefined || typeof v.done === 'boolean', 'Проверьте статус задачи.')
+      return { name: text(v.name, 240), done: v.done ?? false }
+    case 'meals':
+      return {
+        name: text(v.name, 120),
+        meal: text(v.meal, 40, false),
+        grams: number(v.grams, 10000, { optional: true, positive: true }),
+        ...macros(v, false),
+      }
+    case 'workouts':
+      return {
+        name: text(v.name, 120),
+        minutes: number(v.minutes, 1440, { optional: true, positive: true }),
+        sets: number(v.sets, 10000, { optional: true, positive: true, integer: true }),
+        reps: number(v.reps, 10000, { optional: true, positive: true, integer: true }),
+        kg: number(v.kg, 5000, { optional: true }),
+        note: text(v.note, 500, false),
+      }
+    case 'sleep':
+      return { hours: number(v.hours, 24, { positive: true }) }
+    case 'weight':
+      return { kg: number(v.kg, 1000, { positive: true }) }
+    default:
+      throw new UserError('Неизвестный тип записи.')
+  }
+}
+
+// Do not buffer arbitrary upload sizes before checking length. /ai handles its own body.
+export async function readBody(request, limit = 16384) {
+  const tooLong = 'Запрос слишком большой.'
+  requireValue(Number(request.headers.get('content-length')) <= limit, tooLong, 413)
+  const reader = request.body?.getReader()
+  if (!reader && request.method === 'DELETE') return {}
+  requireValue(reader, 'Ожидается JSON.')
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let content = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    bytes += value.byteLength
+    if (bytes > limit) {
+      await reader.cancel()
+      throw new UserError(tooLong, 413)
+    }
+    content += decoder.decode(value, { stream: true })
+  }
+  content += decoder.decode()
+  if (!content && request.method === 'DELETE') return {}
+  try {
+    const obj = JSON.parse(content)
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj
+  } catch {
+    // The raw body can contain credentials. Never echo malformed JSON.
+  }
+  throw new UserError('Ожидается объект JSON.')
+}

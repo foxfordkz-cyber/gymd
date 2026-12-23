@@ -1,0 +1,955 @@
+[
+  [
+    "per100g_01_baseline_100g",
+    [
+      {
+        "basis": 100,
+        "grams": "100",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null
+      }
+    ],
+    [
+      353.0,
+      12.5,
+      6.2,
+      61.8
+    ]
+  ],
+  [
+    "per100g_02_sub_100g_chicken",
+    [
+      {
+        "basis": 100,
+        "grams": "75",
+        "protein": "31.0",
+        "fat": "3.6",
+        "carbs": "0.0",
+        "kcal": null
+      }
+    ],
+    [
+      117.0,
+      23.3,
+      2.7,
+      0.0
+    ]
+  ],
+  [
+    "per100g_03_over_100g_buckwheat",
+    [
+      {
+        "basis": 100,
+        "grams": "235",
+        "protein": "4.2",
+        "fat": "1.1",
+        "carbs": "21.3",
+        "kcal": null
+      }
+    ],
+    [
+      263.0,
+      9.9,
+      2.6,
+      50.1
+    ]
+  ],
+  [
+    "per100g_04_small_grams_oil",
+    [
+      {
+        "basis": 100,
+        "grams": "3.5",
+        "protein": "0.0",
+        "fat": "99.8",
+        "carbs": "0.0",
+        "kcal": "884"
+      }
+    ],
+    [
+      31.0,
+      0.0,
+      3.5,
+      0.0
+    ]
+  ],
+  [
+    "per100g_05_zero_grams",
+    [
+      {
+        "basis": 100,
+        "grams": "0",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      }
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  [
+    "per100g_06_logged_as_servings",
+    [
+      {
+        "basis": 100,
+        "grams": "80",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null
+      }
+    ],
+    [
+      282.0,
+      10.0,
+      5.0,
+      49.4
+    ]
+  ],
+  [
+    "perserv_01_single_egg",
+    [
+      {
+        "basis": "55",
+        "grams": "55",
+        "protein": "6.3",
+        "fat": "5.2",
+        "carbs": "0.4",
+        "kcal": null
+      }
+    ],
+    [
+      74.0,
+      6.3,
+      5.2,
+      0.4
+    ]
+  ],
+  [
+    "perserv_02_half_banana",
+    [
+      {
+        "basis": "120",
+        "grams": "60",
+        "protein": "1.3",
+        "fat": "0.4",
+        "carbs": "27.0",
+        "kcal": "105"
+      }
+    ],
+    [
+      53.0,
+      0.7,
+      0.2,
+      13.5
+    ]
+  ],
+  [
+    "perserv_03_in_grams_exact",
+    [
+      {
+        "basis": "60",
+        "grams": "90",
+        "protein": "20.5",
+        "fat": "7.4",
+        "carbs": "18.2",
+        "kcal": "205"
+      }
+    ],
+    [
+      308.0,
+      30.8,
+      11.1,
+      27.3
+    ]
+  ],
+  [
+    "perserv_04_in_grams_repeating",
+    [
+      {
+        "basis": "30",
+        "grams": "10",
+        "protein": "1.15",
+        "fat": "0.35",
+        "carbs": "2.25",
+        "kcal": null
+      }
+    ],
+    [
+      6.0,
+      0.4,
+      0.1,
+      0.8
+    ]
+  ],
+  [
+    "perserv_05_unweighted_serving",
+    [
+      {
+        "basis": 0,
+        "grams": null,
+        "protein": "5.5",
+        "fat": "2.5",
+        "carbs": "10.5",
+        "kcal": null
+      },
+      {
+        "basis": 0,
+        "grams": null,
+        "protein": "5.5",
+        "fat": "2.5",
+        "carbs": "10.5",
+        "kcal": null
+      }
+    ],
+    [
+      173.0,
+      11.0,
+      5.0,
+      21.0
+    ]
+  ],
+  [
+    "perserv_06_zero_kcal_drink",
+    [
+      {
+        "basis": "330",
+        "grams": "660",
+        "protein": "0.0",
+        "fat": "0.0",
+        "carbs": "0.0",
+        "kcal": "0"
+      }
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  [
+    "scale_01_three_eggs",
+    [
+      {
+        "basis": "55",
+        "grams": "165",
+        "protein": "6.3",
+        "fat": "5.2",
+        "carbs": "0.4",
+        "kcal": null
+      }
+    ],
+    [
+      221.0,
+      18.9,
+      15.6,
+      1.2
+    ]
+  ],
+  [
+    "scale_02_fractional_servings_per100g",
+    [
+      {
+        "basis": 100,
+        "grams": "100",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null
+      }
+    ],
+    [
+      353.0,
+      12.5,
+      6.2,
+      61.8
+    ]
+  ],
+  [
+    "scale_03_three_and_quarter_bars",
+    [
+      {
+        "basis": "60",
+        "grams": "195",
+        "protein": "20.5",
+        "fat": "7.4",
+        "carbs": "18.2",
+        "kcal": "205"
+      }
+    ],
+    [
+      666.0,
+      66.6,
+      24.1,
+      59.2
+    ]
+  ],
+  [
+    "scale_04_small_eighth_serving",
+    [
+      {
+        "basis": 100,
+        "grams": "15.625",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      }
+    ],
+    [
+      12.0,
+      1.3,
+      0.4,
+      0.7
+    ]
+  ],
+  [
+    "scale_05_large_batch_12_servings",
+    [
+      {
+        "basis": "35",
+        "grams": "420",
+        "protein": "3.4",
+        "fat": "1.2",
+        "carbs": "14.8",
+        "kcal": null
+      }
+    ],
+    [
+      1003.0,
+      40.8,
+      14.4,
+      177.6
+    ]
+  ],
+  [
+    "comma_01_servings_with_comma",
+    [
+      {
+        "basis": "55",
+        "grams": "82.5",
+        "protein": "6.3",
+        "fat": "5.2",
+        "carbs": "0.4",
+        "kcal": null
+      }
+    ],
+    [
+      110.0,
+      9.5,
+      7.8,
+      0.6
+    ]
+  ],
+  [
+    "comma_02_grams_with_comma",
+    [
+      {
+        "basis": 100,
+        "grams": "137.5",
+        "protein": "31.0",
+        "fat": "3.6",
+        "carbs": "0.0",
+        "kcal": null
+      }
+    ],
+    [
+      215.0,
+      42.6,
+      5.0,
+      0.0
+    ]
+  ],
+  [
+    "comma_03_leading_comma_and_nbsp",
+    [
+      {
+        "basis": "35",
+        "grams": "26.25",
+        "protein": "3.4",
+        "fat": "1.2",
+        "carbs": "14.8",
+        "kcal": null
+      }
+    ],
+    [
+      63.0,
+      2.6,
+      0.9,
+      11.1
+    ]
+  ],
+  [
+    "comma_04_mixed_comma_and_dot_meal",
+    [
+      {
+        "basis": 100,
+        "grams": "62.5",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "150",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "85.5",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52",
+        "servingOverride": "44,5"
+      }
+    ],
+    [
+      377.0,
+      20.8,
+      7.9,
+      55.6
+    ]
+  ],
+  [
+    "round_01_probe_single_serving_ieee754",
+    [
+      {
+        "basis": "30",
+        "grams": "30",
+        "protein": "1.15",
+        "fat": "0.35",
+        "carbs": "2.25",
+        "kcal": null
+      }
+    ],
+    [
+      17.0,
+      1.2,
+      0.4,
+      2.3
+    ]
+  ],
+  [
+    "round_02_half_kcal_boundary",
+    [
+      {
+        "basis": 100,
+        "grams": "100",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      }
+    ],
+    [
+      75.0,
+      8.4,
+      2.5,
+      4.6
+    ]
+  ],
+  [
+    "round_03_exact_half_down_check",
+    [
+      {
+        "basis": 100,
+        "grams": "49.99",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      }
+    ],
+    [
+      37.0,
+      4.2,
+      1.2,
+      2.3
+    ]
+  ],
+  [
+    "round_04_probe_ten_servings_fiber_half",
+    [
+      {
+        "basis": "30",
+        "grams": "300",
+        "protein": "1.15",
+        "fat": "0.35",
+        "carbs": "2.25",
+        "kcal": null
+      }
+    ],
+    [
+      168.0,
+      11.5,
+      3.5,
+      22.5
+    ]
+  ],
+  [
+    "override_01_item_manual_scaled_grams",
+    [
+      {
+        "basis": 100,
+        "grams": "150",
+        "protein": "16.7",
+        "fat": "5.0",
+        "carbs": "2.3",
+        "kcal": "123.5"
+      }
+    ],
+    [
+      185.0,
+      25.1,
+      7.5,
+      3.5
+    ]
+  ],
+  [
+    "override_02_item_manual_scaled_servings",
+    [
+      {
+        "basis": "120",
+        "grams": "240",
+        "protein": "1.3",
+        "fat": "0.4",
+        "carbs": "27.0",
+        "kcal": "105"
+      }
+    ],
+    [
+      210.0,
+      2.6,
+      0.8,
+      54.0
+    ]
+  ],
+  [
+    "override_03_entry_override_over_atwater",
+    [
+      {
+        "basis": 100,
+        "grams": "150",
+        "protein": "31.0",
+        "fat": "3.6",
+        "carbs": "0.0",
+        "kcal": null,
+        "servingOverride": "250"
+      }
+    ],
+    [
+      250.0,
+      46.5,
+      5.4,
+      0.0
+    ]
+  ],
+  [
+    "override_04_entry_override_beats_item_manual",
+    [
+      {
+        "basis": "60",
+        "grams": "120",
+        "protein": "20.5",
+        "fat": "7.4",
+        "carbs": "18.2",
+        "kcal": "205",
+        "servingOverride": "395,5"
+      }
+    ],
+    [
+      396.0,
+      41.0,
+      14.8,
+      36.4
+    ]
+  ],
+  [
+    "override_05_entry_override_zero_not_falsy",
+    [
+      {
+        "basis": "55",
+        "grams": "55",
+        "protein": "6.3",
+        "fat": "5.2",
+        "carbs": "0.4",
+        "kcal": null,
+        "servingOverride": "0"
+      }
+    ],
+    [
+      0.0,
+      6.3,
+      5.2,
+      0.4
+    ]
+  ],
+  [
+    "override_06_quick_add_kcal_zero_qty",
+    [
+      {
+        "basis": 100,
+        "grams": "0",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null,
+        "servingOverride": "125,5"
+      }
+    ],
+    [
+      126.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  [
+    "agg_01_upward_drift_3_spices",
+    [
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      }
+    ],
+    [
+      49.0,
+      3.1,
+      1.3,
+      6.1
+    ]
+  ],
+  [
+    "agg_02_downward_drift_4_yogurts",
+    [
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      }
+    ],
+    [
+      30.0,
+      3.4,
+      1.0,
+      1.8
+    ]
+  ],
+  [
+    "agg_03_micro_portions_vanishing_fat",
+    [
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "1",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      }
+    ],
+    [
+      10.0,
+      0.6,
+      0.3,
+      1.2
+    ]
+  ],
+  [
+    "agg_04_manual_kcal_half_sum",
+    [
+      {
+        "basis": 100,
+        "grams": "20",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52",
+        "servingOverride": "10,4"
+      },
+      {
+        "basis": 100,
+        "grams": "20",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52",
+        "servingOverride": "10,4"
+      },
+      {
+        "basis": 100,
+        "grams": "20",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52",
+        "servingOverride": "10,4"
+      },
+      {
+        "basis": 100,
+        "grams": "20",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52",
+        "servingOverride": "10,4"
+      }
+    ],
+    [
+      42.0,
+      0.3,
+      0.2,
+      9.4
+    ]
+  ],
+  [
+    "agg_05_full_synthetic_day_multi_meal",
+    [
+      {
+        "basis": 100,
+        "grams": "55.5",
+        "protein": "12.5",
+        "fat": "6.2",
+        "carbs": "61.8",
+        "kcal": null
+      },
+      {
+        "basis": "55",
+        "grams": "110",
+        "protein": "6.3",
+        "fat": "5.2",
+        "carbs": "0.4",
+        "kcal": null
+      },
+      {
+        "basis": "120",
+        "grams": "60",
+        "protein": "1.3",
+        "fat": "0.4",
+        "carbs": "27.0",
+        "kcal": "105"
+      },
+      {
+        "basis": 100,
+        "grams": "142.5",
+        "protein": "31.0",
+        "fat": "3.6",
+        "carbs": "0.0",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "185",
+        "protein": "4.2",
+        "fat": "1.1",
+        "carbs": "21.3",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "7.5",
+        "protein": "0.0",
+        "fat": "99.8",
+        "carbs": "0.0",
+        "kcal": "884"
+      },
+      {
+        "basis": 100,
+        "grams": "4",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": "60",
+        "grams": "45",
+        "protein": "20.5",
+        "fat": "7.4",
+        "carbs": "18.2",
+        "kcal": "205"
+      },
+      {
+        "basis": 100,
+        "grams": "133.5",
+        "protein": "0.4",
+        "fat": "0.3",
+        "carbs": "11.8",
+        "kcal": "52"
+      },
+      {
+        "basis": "330",
+        "grams": "330",
+        "protein": "0.0",
+        "fat": "0.0",
+        "carbs": "0.0",
+        "kcal": "0"
+      },
+      {
+        "basis": 100,
+        "grams": "165",
+        "protein": "16.7",
+        "fat": "5.0",
+        "carbs": "2.3",
+        "kcal": "123.5"
+      },
+      {
+        "basis": 100,
+        "grams": "93.75",
+        "protein": "8.4",
+        "fat": "2.5",
+        "carbs": "4.6",
+        "kcal": null
+      },
+      {
+        "basis": "35",
+        "grams": "52.5",
+        "protein": "3.4",
+        "fat": "1.2",
+        "carbs": "14.8",
+        "kcal": null,
+        "servingOverride": "120,4"
+      }
+    ],
+    [
+      1516.0,
+      129.0,
+      47.2,
+      148.5
+    ]
+  ],
+  [
+    "agg_06_multi_meal_two_level_drift",
+    [
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      },
+      {
+        "basis": 100,
+        "grams": "10",
+        "protein": "10.4",
+        "fat": "4.4",
+        "carbs": "20.4",
+        "kcal": null
+      }
+    ],
+    [
+      49.0,
+      3.1,
+      1.3,
+      6.1
+    ]
+  ]
+]

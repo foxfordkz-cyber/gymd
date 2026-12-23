@@ -1,0 +1,242 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { handleAI } from '../server/ai.js'
+
+// The SDK is real. Only its network transport is replaced.
+function setup(t, withKey = true) {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-23T10:00:00Z'))
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
+  for (const name of ['alice', 'bob']) {
+    db.prepare(
+      'INSERT INTO users(id,username,name,salt,password_hash,goals,created) VALUES(?,?,?,?,?,?,0)',
+    ).run(name, name, name, 'unused', 'unused', JSON.stringify({ kcal: 2100, goal: 'goal-' + name }))
+  }
+  const DB = {
+    prepare(sql) {
+      return {
+        bind:
+          (...args) =>
+          () => {
+            const statement = db.prepare(sql)
+            if (sql.startsWith('SELECT')) return { results: statement.all(...args) }
+            return { meta: statement.run(...args) }
+          },
+      }
+    },
+    async batch(queries) {
+      db.exec('BEGIN')
+      try {
+        const result = queries.map((q) => q())
+        db.exec('COMMIT')
+        return result
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
+    },
+  }
+  const env = { DB, ANTHROPIC_API_KEY: withKey ? 'test-only' : '' }
+  const date = '2026-12-23'
+  async function run(body, id = 'alice') {
+    const req = new Request('https://example.invalid/api/ai', {
+      method: 'POST',
+      body: JSON.stringify({ date, ...body }),
+    })
+    const result = await handleAI(req, env, { id })
+    return { status: result.status, body: await result.json() }
+  }
+  const log = []
+  const mock = { output: { answer: 'Отдохните.' }, status: 200, stop: 'end_turn' }
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const req = new Request(url, options)
+    log.push(await req.json())
+    if (mock.status !== 200)
+      return Response.json(
+        { type: 'error', error: { message: 'private-error' } },
+        { status: mock.status },
+      )
+    return Response.json({
+      content: [{ type: 'text', text: JSON.stringify(mock.output) }],
+      stop_reason: mock.stop,
+    })
+  })
+  function add(type, data, owner = 'alice', day = date) {
+    db.prepare('INSERT INTO entries(id,owner,date,type,data,created) VALUES (?,?,?,?,?,0)').run(
+      crypto.randomUUID(),
+      owner,
+      day,
+      type,
+      JSON.stringify(data),
+    )
+  }
+  return { db, run, log, mock, add }
+}
+
+test('No key means local plans and summaries, no outbound calls or invented meal', async (t) => {
+  const { run, log, add } = setup(t, false)
+  add('meals', { kcal: 220, protein: 7, fat: 4, carbs: 39 })
+  add('meals', { kcal: 115, protein: 9, fat: 3, carbs: 13 })
+  add('tasks', { name: 'Прогулка', done: false })
+  add('tasks', { name: 'Сделано', done: true })
+  add('weight', { kg: 82 }, 'bob')
+  add('sleep', { hours: 6 })
+  const { body } = await run({ mode: 'coach' })
+  assert.equal(body.mode, 'local')
+  assert.match(body.answer, /335 из цели 2100/)
+  assert.match(body.answer, /16\/7\/52/)
+  assert.match(body.answer, /Прогулка/)
+  assert.doesNotMatch(body.answer, /Сделано|82 кг/)
+  const plan = await run({ mode: 'plan', text: '- Бег\n2. Растяжка' })
+  assert.deepEqual(plan.body.tasks, [
+    { name: 'Бег', offset: 0 },
+    { name: 'Растяжка', offset: 0 },
+  ])
+  assert.equal((await run({ mode: 'meal', text: 'Банан' })).status, 503)
+  assert.equal(log.length, 0)
+})
+
+test('Coach receives 14 days of own totals, workout details and checklist, no notes or other profile', async (t) => {
+  const { run, add, log } = setup(t)
+  add('meals', { name: 'private-meal', kcal: 150, protein: 10, fat: 4, carbs: 15 })
+  add(
+    'workouts',
+    { name: 'Squats', note: 'private-note', sets: 3, reps: 8, kg: 45 },
+    'alice',
+    '2026-12-10',
+  )
+  add('workouts', { name: 'expired' }, 'alice', '2026-12-09')
+  add('workouts', { name: 'future' }, 'alice', '2026-12-24')
+  add('tasks', { name: 'Walk', done: false })
+  add('tasks', { name: 'Stretch', done: true })
+  add('tasks', { name: 'secret' }, 'bob')
+  assert.deepEqual(await run({ mode: 'coach', text: 'План?', owner: 'bob' }), {
+    status: 200,
+    body: { mode: 'claude', answer: 'Отдохните.' },
+  })
+  const data = log[0].messages[0].content[0].text
+  assert.doesNotMatch(data, /private-|expired|future|secret|bob/)
+  const { diary } = JSON.parse(data)
+  assert.equal(diary.workouts[0].sets, 3)
+  assert.equal(diary.days.length, 2)
+  assert.equal(diary.days[0].kcal, null)
+  assert.equal(diary.days[1].kcal, 150)
+  assert.deepEqual(diary.tasks.map((x) => x.done).sort(), [false, true])
+  assert.equal(diary.goals.goal, 'goal-alice')
+})
+
+test('Meal mode sends only meal input and computes its own serving energy without autosaving', async (t) => {
+  const { run, log, mock, db } = setup(t)
+  mock.output = {
+    recognized: true,
+    name: 'Обед',
+    grams: 300,
+    kcal: 999,
+    protein: 21,
+    fat: 11,
+    carbs: 31,
+    note: 'Проверьте соус.',
+  }
+  // Synthetic header for exercising transport, not a decodable photo.
+  const image =
+    'data:image/jpeg;base64,' + btoa('\xff\xd8\xff\xc0\x00\x08\x08\x00\x20\x00\x20\x01\xff\xd9')
+  const reply = await run({ mode: 'meal', image })
+  assert.equal(reply.body.meal.kcal, 307)
+  assert.equal(log[0].messages[0].content[0].source.media_type, 'image/jpeg')
+  assert.doesNotMatch(JSON.stringify(log[0]), /goal-alice|test-only/)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM entries').get().n, 0)
+  mock.output.grams = 50
+  assert.equal((await run({ mode: 'meal', text: 'Обед' })).status, 422)
+  mock.output.recognized = false
+  assert.equal((await run({ mode: 'meal', text: '?' })).status, 422)
+})
+
+test('Validate mode, date, text, size and JPEG before reserving', async (t) => {
+  const { run, log, db } = setup(t)
+  for (const input of [
+    { mode: 'plan', text: ' ' },
+    { mode: 'toString' },
+    { mode: 'coach', date: '2026-02-29' },
+    { mode: 'coach', image: 's' },
+    { mode: 'meal', image: 'data:image/jpeg;base64,aGVsbG8=' },
+    { mode: 'meal', text: 'x'.repeat(601) },
+    { mode: 'meal', image: 'https://example.invalid/a.jpg' },
+  ])
+    assert.equal((await run(input)).status, 400)
+  assert.equal((await run({ mode: 'meal', image: 'x'.repeat(1400001) })).status, 413)
+  assert.equal(log.length, 0)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_usage').get().n, 0)
+})
+
+test('Plan offsets must fit seven days, malformed plans and truncated answers rejected', async (t) => {
+  const { run, mock } = setup(t)
+  mock.output = { tasks: [{ name: 'Прогулка', offset: 6 }], note: '' }
+  const input = { mode: 'plan', text: 'Прогулка' }
+  assert.deepEqual((await run(input)).body.tasks, mock.output.tasks)
+  mock.output.tasks[0].offset = 7
+  assert.equal((await run(input)).status, 422)
+  mock.output.tasks = Array(15).fill({ name: 'Бег', offset: 0 })
+  assert.equal((await run(input)).status, 422)
+  mock.stop = 'max_tokens'
+  assert.equal((await run(input)).status, 422)
+})
+
+test('Concurrent failures retain reservations, no retries or raw errors, all quotas atomic', async (t) => {
+  const { run, mock, log, db } = setup(t)
+  mock.status = 500
+  const results = await Promise.all(Array.from({ length: 7 }, () => run({ mode: 'coach' })))
+  assert.equal(log.length, 4)
+  assert.equal(results.filter((r) => r.status === 429).length, 3)
+  assert.doesNotMatch(JSON.stringify(results), /private-error|test-only/)
+  db.exec("UPDATE ai_usage SET count=800 WHERE bucket LIKE 'all:month:%'")
+  assert.equal((await run({ mode: 'coach' }, 'bob')).status, 429)
+  assert.equal(db.prepare("SELECT count FROM ai_usage WHERE bucket LIKE 'all:m:%'").get().count, 4)
+  assert.equal(db.prepare("SELECT count(*) n FROM ai_usage WHERE bucket LIKE 'user:bob:%'").get().n, 0)
+  assert.equal(log.length, 4)
+})
+
+test('UTC minute, day and month boundaries release only the matching quota', async (t) => {
+  const { run, db, log } = setup(t)
+  const ask = () => run({ mode: 'coach' })
+  const at = (iso) => Date.now.mock.mockImplementation(() => Date.parse(iso))
+  assert.equal((await ask()).status, 200)
+  db.exec("UPDATE ai_usage SET count=12 WHERE bucket LIKE 'all:m:%'")
+  assert.equal((await ask()).status, 429)
+  at('2026-12-23T10:01:01Z')
+  assert.equal((await ask()).status, 200)
+  db.exec("UPDATE ai_usage SET count=32 WHERE bucket LIKE 'user:alice:d:%'")
+  at('2026-12-23T23:59:59Z')
+  assert.equal((await ask()).status, 429)
+  at('2026-12-24T00:00:00Z')
+  assert.equal((await ask()).status, 200)
+  db.exec("UPDATE ai_usage SET count=800 WHERE bucket LIKE 'all:month:%'")
+  at('2026-12-31T23:59:59Z')
+  assert.equal((await ask()).status, 429)
+  at('2027-01-01T00:00:00Z')
+  assert.equal((await ask()).status, 200)
+  assert.equal(log.length, 4)
+})
+
+test('If the reservation database fails, the model is never contacted', async (t) => {
+  const { run, db, log } = setup(t)
+  db.exec('DROP TABLE ai_usage')
+  const reply = await run({ mode: 'plan', text: 'Бег' })
+  assert.equal(reply.status, 503)
+  assert.equal(log.length, 0)
+  assert.doesNotMatch(reply.body.error, /ai_usage/)
+})
+
+test('Local checklist preserves distances, clock times and dates', async (t) => {
+  const { run, add } = setup(t, false)
+  const lines = ['1.5 км бегом', '10.30 созвон', '23.12.2026 отдых']
+  const plan = await run({ mode: 'plan', text: lines.join('\n') })
+  assert.deepEqual(
+    plan.body.tasks.map((t) => t.name),
+    lines,
+  )
+  add('sleep', { hours: 7 + 1 / 6 })
+  assert.match((await run({ mode: 'coach' })).body.answer, /7 ч 10 мин/)
+})

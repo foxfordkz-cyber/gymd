@@ -1,0 +1,317 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { timingSafeEqual, createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+
+const origin = 'https://example.test'
+const seed = 'synthetic single use secret for the offline test only'
+const password = 'just-for-local-tests'
+const day = '2026-12-23'
+const sha = (text) => createHash('sha256').update(text).digest('hex')
+
+// The Workers runtime extends WebCrypto with constant-time comparison.
+if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
+
+// Keep route tests independent of the AI service and incapable of making paid calls.
+const stubs = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === './ai.js') {
+      const stub = `export async function handleAI(request,env,user){
+        return Response.json({id:user.id,body:await request.json()});
+      }`
+      return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
+    }
+    return next(specifier, context)
+  },
+})
+const { default: worker } = await import('../server/index.js')
+stubs.deregister()
+
+function fixture(t) {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec('PRAGMA foreign_keys = ON')
+  const sql = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')
+  db.exec(sql)
+  db.exec(sql)
+  const env = {
+    DB: {
+      prepare(sql) {
+        const stmt = db.prepare(sql)
+        return {
+          bind(...args) {
+            return {
+              first: () => stmt.get(...args) ?? null,
+              run: () => stmt.run(...args),
+              all: () => ({ results: stmt.all(...args) }),
+            }
+          },
+          all: () => ({ results: stmt.all() }),
+        }
+      },
+      batch(queries) {
+        db.exec('BEGIN')
+        try {
+          const ret = queries.map((q) => q.all())
+          db.exec('COMMIT')
+          return ret
+        } catch (e) {
+          db.exec('ROLLBACK')
+          throw e
+        }
+      },
+    },
+    ASSETS: {
+      fetch() {
+        return new Response('static')
+      },
+    },
+    OWNER_INVITE_HASH: sha(seed),
+  }
+
+  function client() {
+    return {
+      cookie: '',
+      async call(route, method = 'GET', data, status = 200, headers = {}) {
+        const request = new Request(origin + '/api/' + route, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: origin,
+            Cookie: this.cookie,
+            ...headers,
+          },
+          body: data === undefined ? null : JSON.stringify(data),
+        })
+        const response = await worker.fetch(request, env)
+        assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+        const body = await response.json()
+        assert.equal(response.status, status, `${route}: ${JSON.stringify(body)}`)
+        const cookie = response.headers.get('Set-Cookie')
+        if (cookie) {
+          assert.match(cookie, /^__Host-gymd=[a-f0-9]*; Path=\/; Secure; HttpOnly; SameSite=Strict;/)
+          this.cookie = cookie.split(';')[0]
+        }
+        return body
+      },
+      async join(username, invite) {
+        const { user } = await this.call('register', 'POST', {
+          username,
+          invite,
+          password,
+          name: username,
+        })
+        this.id = user.id
+        return user
+      },
+      async invite() {
+        return (await this.call('invites', 'POST', {})).invite
+      },
+      async record(type, data) {
+        return (await this.call('entries', 'POST', { type, date: day, ...data })).entry
+      },
+    }
+  }
+  return { db, env, client }
+}
+
+test('owner can register once, guest registration requires an unused invite', async (t) => {
+  const { db, env, client } = fixture(t)
+  const a = client(),
+    b = client()
+  assert.deepEqual(await a.call('me'), { user: null })
+  await a.call('register', 'POST', { username: 'test', password, invite: 'abcdef' }, 403)
+  assert.equal((await a.join('Owner', seed)).admin, true)
+  await b.call('register', 'POST', { username: 'other', password, invite: seed }, 409)
+  const invite = await a.invite()
+  await b.call('register', 'POST', { username: 'owner', password, invite }, 409)
+  const user = await b.join('Bob', invite)
+  assert.deepEqual(user, { username: 'bob', name: 'Bob', id: b.id, admin: false })
+  await b.call('register', 'POST', { username: 'test', password, invite }, 403)
+  const old = await a.invite()
+  db.exec('UPDATE invites SET expires=0')
+  await b.call('register', 'POST', { username: 'test', password, invite: old }, 403)
+  await b.call('invites', 'POST', {}, 403)
+  const serialized = ['sessions', 'users', 'invites']
+    .map((table) => JSON.stringify(db.prepare('SELECT * FROM ' + table).all()))
+    .join('')
+  for (const secret of [seed, password, invite, old, a.cookie.split('=')[1]]) {
+    assert.ok(!serialized.includes(secret))
+  }
+  env.ANTHROPIC_API_KEY = 'test'
+  assert.equal((await a.call('me')).aiConfigured, true)
+  assert.equal(await (await worker.fetch(new Request(origin), env)).text(), 'static')
+})
+
+test('session expiry, logout, CSRF, invalid password, throttling', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const auth = a.cookie
+  await a.call('logout', 'POST', {}, 403, { Origin: 'https://other.test' })
+  await a.call('logout', 'POST', {}, 415, { 'Content-Type': 'text/plain' })
+  assert.ok((await a.call('me')).user)
+  await a.call('logout', 'POST', {})
+  a.cookie = auth
+  assert.deepEqual(await a.call('me'), { user: null })
+  await a.call('day?date=' + day, 'GET', undefined, 401)
+  await a.call('login', 'POST', { username: 'owner', password: 'incorrect password' }, 401)
+  assert.equal((await a.call('login', 'POST', { username: 'owner', password })).user.id, a.id)
+  db.exec('UPDATE sessions SET expires=0')
+  await a.call('ai', 'POST', {}, 401)
+  for (let i = 0; i < 10; i++)
+    await a.call('login', 'POST', { username: 'owner', password: 'incorrect password' }, 401)
+  await a.call('login', 'POST', { username: 'owner', password }, 429)
+})
+
+test('two concurrent sign-ups never consume one invite twice', async (t) => {
+  const { db, env, client } = fixture(t)
+  const owner = client()
+  await owner.join('Owner', seed)
+  const invite = await owner.invite()
+  const register = (username) =>
+    worker.fetch(
+      new Request(origin + '/api/register', {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, invite }),
+      }),
+      env,
+    )
+  const replies = await Promise.all([register('first'), register('second')])
+  const accepted = replies.filter((r) => r.ok)
+  const rejected = replies.filter((r) => !r.ok)
+  assert.equal(accepted.length, 1)
+  assert.equal(rejected.length, 1)
+  assert.ok([403, 409].includes(rejected[0].status))
+  assert.equal(rejected[0].headers.get('Set-Cookie'), null)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 2)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM invites').get().n, 0)
+})
+
+test('no bootstrap credential means no first user', async (t) => {
+  const { db, env, client } = fixture(t)
+  delete env.OWNER_INVITE_HASH
+  await client().call('register', 'POST', { username: 'owner', invite: seed, password }, 403)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0)
+})
+
+test('permissions are one-way, read-only, revocable and never include tasks', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client(),
+    c = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  await c.join('Cat', await a.invite())
+  const weight = await b.record('weight', { kg: 71 })
+  await b.record('sleep', { hours: 7.75 })
+  await b.record('tasks', { name: 'personal' })
+  const own = 'day?date=' + day
+  const other = own + '&owner=' + b.id
+  await a.call(other, 'GET', undefined, 403)
+  assert.equal((await c.call('people')).people.length, 1)
+  const pair = { owner: b.id, viewer: a.id, types: ['weight'] }
+  await b.call('shares', 'POST', pair, 403)
+  await a.call('shares', 'POST', { ...pair, types: ['tasks'] }, 400)
+  await a.call('shares', 'POST', pair)
+  assert.deepEqual((await a.call('people')).shares, [pair])
+  assert.deepEqual(await a.call(other), { types: ['weight'], entries: [weight] })
+  await c.call(other, 'GET', undefined, 403)
+  await b.call(own + '&owner=' + a.id, 'GET', undefined, 403)
+  await a.call('entries/' + weight.id, 'PUT', { ...weight, kg: 1 }, 404)
+  await a.call('entries/' + weight.id, 'DELETE', undefined, 404)
+  await a.call('shares', 'POST', { ...pair, types: ['meals', 'weight', 'workouts', 'sleep'] })
+  const shared = (await a.call('history?from=' + day + '&to=' + day + '&owner=' + b.id)).entries
+  assert.equal(shared.length, 2)
+  assert.ok(!shared.some((v) => v.type === 'tasks'))
+  assert.equal((await b.call(own)).entries.length, 3)
+  await a.call('shares', 'POST', { ...pair, types: [] })
+  await a.call(other, 'GET', undefined, 403)
+  assert.deepEqual((await a.call('people')).shares, [])
+  const reply = await a.call('ai', 'POST', { question: 'demo' })
+  assert.deepEqual(reply, { id: a.id, body: { question: 'demo' } })
+})
+
+test('daily measurements upsert, task rescheduling, history, goals and deleting', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const tomorrow = '2026-12-24'
+  const later = 'day?date=' + tomorrow
+  const earlier = 'day?date=' + day
+  const prior = await a.record('weight', { kg: 80 })
+  assert.equal((await a.record('weight', { kg: 81 })).id, prior.id)
+  await a.record('weight', { kg: 81.25, date: tomorrow })
+  await a.call('entries/' + prior.id, 'PUT', { ...prior, date: tomorrow }, 409)
+  const task = await a.record('tasks', { name: 'Test' })
+  assert.equal(task.done, false)
+  await a.call('entries/' + task.id, 'PUT', { ...task, done: true, date: tomorrow, previous: task })
+  await a.call('entries/' + task.id, 'PUT', { ...task, previous: task }, 409)
+  const meal = { name: 'Sample', protein: 30, fat: 20, carbs: 50, kcal: 500, grams: 250 }
+  await a.record('meals', meal)
+  await a.record('meals', meal)
+  await a.record('workouts', { name: 'Run', minutes: 20 })
+  assert.equal((await a.call(earlier)).entries.length, 4)
+  assert.equal((await a.call(later)).entries.find((v) => v.type === 'tasks').done, true)
+  await a.call('entries/' + task.id, 'DELETE')
+  assert.equal((await a.call(later)).entries.length, 1)
+  assert.equal((await a.call('history?from=' + day + '&to=' + tomorrow)).entries.length, 5)
+  const { goals } = await a.call('goals', 'PUT', { kcal: 2200, goal: 'example' })
+  assert.deepEqual((await a.call('me')).goals, goals)
+})
+
+test('validation rejects invalid dates, malformed goals and out of range entries', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  await a.call('day?date=2025-02-29', 'GET', undefined, 400)
+  await a.call('history?from=2025-02-01&to=2026-12-01', 'GET', undefined, 400)
+  await a.call('history?from=2026-12-02&to=2026-12-01', 'GET', undefined, 400)
+  await a.call('goals', 'PUT', { weight: -1 }, 400)
+  await a.call('goals', 'PUT', { goal: 'a'.repeat(16500) }, 413)
+  await a.call('goals', 'PUT', [1], 400)
+  for (const data of [
+    { type: 'tasks', name: 'task', done: 1 },
+    { type: 'meals', name: 'food', grams: 1 },
+    { type: 'workouts', name: 'squats', reps: 1.5 },
+    { type: 'workouts', name: 'squats', kg: -1 },
+    { type: 'weight', kg: '123' },
+    { type: 'sleep', hours: 25 },
+    { type: 'sleep', hours: 0 },
+    { type: 'unknown' },
+  ])
+    await a.call('entries', 'POST', { date: day, ...data }, 400)
+  assert.equal((await a.call('day?date=' + day)).entries.length, 0)
+})
+
+test('a reviewed plan is atomic, private and retrying never duplicates or restores deleted tasks', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('owner', seed)
+  await b.join('guest', await a.invite())
+  const body = {
+    requestId: crypto.randomUUID(),
+    tasks: [
+      { date: day, name: 'One' },
+      { date: day, name: 'Two' },
+    ],
+  }
+  const get = async () => (await a.call('day?date=' + day)).entries
+  await a.call('plan', 'POST', { ...body, tasks: [...body.tasks, { date: day, name: '' }] }, 400)
+  assert.equal((await get()).length, 0)
+  await Promise.all([a.call('plan', 'POST', body), a.call('plan', 'POST', body)])
+  const entries = await get()
+  assert.deepEqual(
+    entries.map((e) => e.name),
+    ['One', 'Two'],
+  )
+  assert.equal((await b.call('day?date=' + day)).entries.length, 0)
+  await a.call('entries/' + entries[0].id, 'DELETE', {})
+  await a.call('plan', 'POST', body)
+  await a.call('plan', 'POST', { ...body, tasks: [body.tasks[0]] }, 409)
+  assert.equal((await get()).length, 1)
+})

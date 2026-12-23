@@ -1,0 +1,89 @@
+const clean = (value) => String(value ?? '').trim()
+// Keep nine decimal places through scaling. Only round to the displayed unit after summing.
+const round = (n) => Math.round((n + Number.EPSILON) * 1e9) / 1e9
+
+function number(input, label, min, max, { optional = false, integer = false } = {}) {
+  const value = clean(input).replace(',', '.')
+  if (optional && !value) return null
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) throw new Error(`Укажите число в поле «${label}».`)
+  const n = Number(value)
+  if (integer && !Number.isInteger(n)) throw new Error(`В поле «${label}» нужно целое число.`)
+  if (n < min || n > max) {
+    throw new Error(
+      `«${label}» должно быть от ${min.toLocaleString('ru')} до ${max.toLocaleString('ru')}.`,
+    )
+  }
+  return n
+}
+
+export function energy(protein, fat, carbs) {
+  return round(4 * protein + 9 * fat + 4 * carbs)
+}
+
+// basis = 0 for a single portion, 100 for a label, or the original
+// portion's grams when reusing a meal. Always persist portion totals.
+export function mealTotals(values, basis = 0) {
+  const grams = number(values.grams, 'Вес порции', 0.001, 10000, { optional: basis === 0 })
+  const ratio = basis ? grams / number(basis, 'Исходный вес', 0.001, 10000) : 1
+  const p = number(values.protein, 'Белки', 0, 5000)
+  const f = number(values.fat, 'Жиры', 0, 5000)
+  const c = number(values.carbs, 'Углеводы', 0, 5000)
+  const kcal = number(values.kcal, 'Калории', 0, 30000, { optional: true }) ?? energy(p, f, c)
+  const portion = {
+    grams,
+    kcal: round(kcal * ratio),
+    protein: round(p * ratio),
+    fat: round(f * ratio),
+    carbs: round(c * ratio),
+  }
+  if (portion.kcal > 30000 || Math.max(portion.protein, portion.fat, portion.carbs) > 5000)
+    throw new Error('Проверьте вес порции и единицы измерения.')
+  return portion
+}
+
+export function makeEntry(type, date, v, basis = 0) {
+  const entry = { type, date }
+  if (type === 'weight') return { ...entry, kg: number(v.kg, 'Вес', 0.001, 1000) }
+  if (type === 'sleep') {
+    const h = number(v.h, 'Часы', 0, 24, { integer: true, optional: true }) ?? 0
+    const m = number(v.m, 'Минуты', 0, 59, { integer: true, optional: true }) ?? 0
+    if (h + m === 0 || h * 60 + m > 1440)
+      throw new Error('Укажите длительность сна от минуты до 24 часов.')
+    return { ...entry, hours: (h * 60 + m) / 60 }
+  }
+  const name = clean(v.name)
+  if (type === 'tasks') {
+    if (!name || name.length > 240) throw new Error('Введите задачу длиной до 240 символов.')
+    return { ...entry, name, done: !!v.done }
+  }
+  if (!name || name.length > 120) throw new Error('Введите название длиной до 120 символов.')
+  if (type === 'meals') {
+    return { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
+  }
+  if (type !== 'workouts') throw new Error('Неизвестный тип записи.')
+  return {
+    ...entry,
+    name,
+    note: clean(v.note),
+    minutes: number(v.minutes, 'Длительность', 0.001, 1440, { optional: true }),
+    sets: number(v.sets, 'Подходы', 1, 10000, { integer: true, optional: true }),
+    reps: number(v.reps, 'Повторы', 1, 10000, { integer: true, optional: true }),
+    kg: number(v.kg, 'Нагрузка', 0, 5000, { optional: true }),
+  }
+}
+
+export function frequentMeals(entries) {
+  const meals = new Map()
+  for (const item of entries) {
+    if (item.type !== 'meals') continue
+    const key = item.name.trim().toLowerCase()
+    const record = meals.get(key) ?? { count: 0, item }
+    if (item.date > record.item.date) record.item = item
+    record.count++
+    meals.set(key, record)
+  }
+  return Array.from(meals.values())
+    .sort((a, b) => b.count - a.count || b.item.date.localeCompare(a.item.date))
+    .slice(0, 12)
+    .map((record) => record.item)
+}

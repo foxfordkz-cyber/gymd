@@ -1,0 +1,68 @@
+-- Apply with wrangler d1 execute ... --file schema.sql. Existing data survives re-application.
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  admin INTEGER NOT NULL DEFAULT 0 CHECK (admin IN (0, 1)),
+  salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  goals TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(goals)),
+  created INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS single_admin ON users(admin) WHERE admin = 1;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  hash TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+
+CREATE TABLE IF NOT EXISTS invites (
+  hash TEXT PRIMARY KEY,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invite_expiry ON invites(expires);
+
+CREATE TABLE IF NOT EXISTS shares (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewer TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  types TEXT NOT NULL CHECK (json_valid(types) AND json_type(types) = 'array'),
+  PRIMARY KEY (owner, viewer),
+  CHECK (owner <> viewer)
+);
+CREATE INDEX IF NOT EXISTS shares_by_viewer ON shares(viewer);
+
+CREATE TABLE IF NOT EXISTS entries (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('meals','workouts','sleep','weight','tasks')),
+  data TEXT NOT NULL CHECK (json_valid(data)),
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS entry_dates ON entries(owner, date, created);
+CREATE UNIQUE INDEX IF NOT EXISTS daily_measurements ON entries(owner, date, type)
+  WHERE type IN ('sleep','weight');
+
+CREATE TABLE IF NOT EXISTS request_limits (
+  bucket TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS request_expiry ON request_limits(expires);
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+  bucket TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_expiry ON ai_usage(expires);
+
+CREATE TABLE IF NOT EXISTS plans (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  attempt TEXT NOT NULL,
+  PRIMARY KEY (owner,request_id)
+);

@@ -1,0 +1,42 @@
+export function iso(d = new Date()) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+export const local = (s) => new Date(s + 'T12:00:00')
+export function shift(s, n) {
+  const d = local(s)
+  d.setDate(d.getDate() + n)
+  return iso(d)
+}
+export const fmt = (s, opts = { day: 'numeric', month: 'long' }) =>
+  local(s).toLocaleDateString('ru-RU', opts)
+export const monday = (s) => shift(s, -((local(s).getDay() + 6) % 7))
+export const days = (s, n) => Array.from({ length: n }, (_, i) => shift(s, i))
+export function month(s, delta = 0) {
+  const d = local(s)
+  d.setDate(1)
+  d.setMonth(d.getMonth() + delta)
+  return iso(d)
+}
+export const total = (items, key) =>
+  items.reduce((v, item) => v + Math.round((item[key] ?? 0) * 1e9), 0) / 1e9
+export const num = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+export const labels = {
+  meals: 'Питание',
+  workouts: 'Тренировки',
+  sleep: 'Сон',
+  weight: 'Вес',
+  tasks: 'План',
+}
+export const macros = { protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы' }
+export const fields = {
+  kcal: 'Энергия, ккал',
+  protein: 'Белки, г',
+  fat: 'Жиры, г',
+  carbs: 'Углеводы, г',
+  sleep: 'Сон, ч',
+  weight: 'Вес, кг',
+}

@@ -1,0 +1,450 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { X, Copy, UserPlus, ArrowRight, ArrowLeftRight, CalendarPlus } from 'lucide-react'
+import { fmt, iso, labels, fields, days, shift, monday, month, local } from './day'
+
+export function Modal({ title, close, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="heading"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <div className="inner">
+        <div className="row modal-heading">
+          <h2 id="heading">{title}</h2>
+          <button className="icon" aria-label="Закрыть" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+export function Calendar({ date, items, pick }) {
+  const [start, setStart] = useState(month(date))
+  return (
+    <>
+      <div className="row">
+        <button
+          aria-label="Предыдущий месяц"
+          className="secondary"
+          onClick={() => setStart(month(start, -1))}
+        >
+          ←
+        </button>
+        <b>{fmt(start, { month: 'long', year: 'numeric' })}</b>
+        <button
+          aria-label="Следующий месяц"
+          className="secondary"
+          onClick={() => setStart(month(start, 1))}
+        >
+          →
+        </button>
+      </div>
+      <div className="month">
+        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+        {days(monday(start), 42).map((d) => (
+          <button
+            aria-label={fmt(d)}
+            aria-pressed={date === d}
+            key={d}
+            className={
+              (month(d) === start ? '' : 'off ') + (items.some((e) => e.date === d) ? 'dot' : '')
+            }
+            onClick={() => pick(d)}
+          >
+            {local(d).getDate()}
+          </button>
+        ))}
+      </div>
+      <button className="secondary full" onClick={() => pick(iso())}>
+        Сегодня
+      </button>
+    </>
+  )
+}
+export function Goals({ goals, save }) {
+  const [error, err] = useState(''),
+    [busy, set] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    set(true)
+    const data = Object.fromEntries(new FormData(e.target))
+    for (const k in fields) data[k] = data[k] ? Number(data[k]) : null
+    try {
+      await save(data)
+    } catch (ex) {
+      err(ex.message)
+      set(false)
+    }
+  }
+  return (
+    <form className="stack" onSubmit={submit}>
+      <label>
+        Моя цель
+        <textarea
+          name="goal"
+          defaultValue={goals.goal}
+          maxLength="500"
+          placeholder="Например, ходить в зал трижды в неделю"
+        />
+      </label>
+      <p>Укажи свои ориентиры. Необязательные поля можно оставить пустыми.</p>
+      <div className="two">
+        {Object.entries(fields).map(([k, name]) => (
+          <label key={k}>
+            {name}
+            <input name={k} type="number" step="any" min="0" defaultValue={goals[k] ?? ''} />
+          </label>
+        ))}
+      </div>
+      <ErrorMsg value={error} />
+      <button disabled={busy} className="primary">
+        Сохранить цели
+      </button>
+    </form>
+  )
+}
+export const ErrorMsg = ({ value }) =>
+  value ? (
+    <div role="alert" className="error">
+      {value}
+    </div>
+  ) : null
+
+export function Privacy({ api, me, directory, reload }) {
+  const { people, shares } = directory
+  const [invite, setInvite] = useState(null),
+    [copy, setCopy] = useState(false)
+  const [owner, setOwner] = useState(me.user.id),
+    [selected, setViewer] = useState(null)
+  const viewer =
+    people.find((p) => p.id === selected && p.id !== owner)?.id ?? people.find((p) => p.id !== owner)?.id
+  const [busy, set] = useState(false),
+    [error, err] = useState(''),
+    [message, msg] = useState('')
+  const current = shares.find((p) => p.owner === owner && p.viewer === viewer)?.types || []
+  const [choices, choose] = useState(current)
+  const saved = JSON.stringify(current)
+  useEffect(() => {
+    choose(JSON.parse(saved))
+  }, [owner, viewer, saved])
+  useEffect(() => {
+    msg('')
+    err('')
+  }, [owner, viewer])
+  async function run(fn) {
+    set(true)
+    err('')
+    msg('')
+    try {
+      await fn()
+    } catch (e) {
+      err(e.message)
+    } finally {
+      set(false)
+    }
+  }
+  function options(except) {
+    return people
+      .filter((p) => p.id !== except)
+      .map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name} (@{p.username})
+        </option>
+      ))
+  }
+  return (
+    <div className="stack">
+      <p>
+        Доступ только для чтения. Каждый видит свой план и цели только в личном дневнике. Администратор
+        управляет доступом к остальным разделам за все дни.
+      </p>
+      {me.user.admin ? (
+        <>
+          <button
+            disabled={busy}
+            className="primary"
+            onClick={() =>
+              run(async () => {
+                setInvite(await api('invites', {}))
+                setCopy(false)
+              })
+            }
+          >
+            <UserPlus />
+            Создать приглашение
+          </button>
+          {invite && (
+            <div className="tip stack">
+              <p>Передай код лично. Он действует одни сутки для одной регистрации.</p>
+              <code>{invite.invite}</code>
+              <button
+                className="secondary"
+                onClick={() =>
+                  run(async () => {
+                    await navigator.clipboard.writeText(invite.invite)
+                    setCopy(true)
+                  })
+                }
+              >
+                <Copy />
+                {copy ? 'Код скопирован' : 'Копировать код'}
+              </button>
+            </div>
+          )}
+          {people.length > 1 ? (
+            <>
+              <h3>Кто что видит</h3>
+              <label>
+                Чей дневник
+                <select
+                  disabled={busy}
+                  value={owner}
+                  onChange={(e) => {
+                    if (e.target.value === viewer) setViewer(owner)
+                    setOwner(e.target.value)
+                  }}
+                >
+                  {options()}
+                </select>
+              </label>
+              <button
+                disabled={busy}
+                className="text-btn"
+                onClick={() => {
+                  setOwner(viewer)
+                  setViewer(owner)
+                }}
+              >
+                <ArrowLeftRight />
+                Поменять местами
+              </button>
+              <label>
+                Кому открыт
+                <select disabled={busy} value={viewer} onChange={(e) => setViewer(e.target.value)}>
+                  {options(owner)}
+                </select>
+              </label>
+              <div className="two">
+                {['meals', 'sleep', 'weight', 'workouts'].map((k) => (
+                  <label key={k} className="check">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={choices.includes(k)}
+                      onChange={(e) =>
+                        choose(e.target.checked ? [...choices, k] : choices.filter((x) => x !== k))
+                      }
+                    />
+                    {labels[k]}
+                  </label>
+                ))}
+              </div>
+              <p>
+                Согласуйте доступ друг с другом. Для взаимного просмотра настрой оба направления. Чтобы
+                закрыть доступ, сними все отметки.
+              </p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api('shares', { owner, viewer, types: choices })
+                    await reload()
+                    msg('Настройки обновлены')
+                  })
+                }
+              >
+                Сохранить доступ
+              </button>
+              {shares
+                .filter((p) => p.types.length)
+                .map((p) => (
+                  <div key={p.owner + p.viewer} className="tip">
+                    {people.find((x) => x.id === p.owner)?.name} →{' '}
+                    {people.find((x) => x.id === p.viewer)?.name} ·{' '}
+                    {p.types.map((k) => labels[k]).join(', ')}
+                  </div>
+                ))}
+            </>
+          ) : (
+            <p>После регистрации второго участника здесь появятся настройки доступа.</p>
+          )}
+        </>
+      ) : (
+        people
+          .filter((p) => p.id !== me.user.id)
+          .map((p) => (
+            <div className="tip" key={p.id}>
+              {p.name} · {p.types.map((k) => labels[k]).join(', ')}
+            </div>
+          ))
+      )}
+      <ErrorMsg value={error} />
+      {message && <p role="status">{message}</p>}
+    </div>
+  )
+}
+
+export function Assistant({ date, api, configured, plan, onAdded, close }) {
+  const [mode, setMode] = useState(plan ? 'plan' : 'coach'),
+    [text, input] = useState(''),
+    [answer, result] = useState(''),
+    [tasks, draft] = useState([]),
+    [busy, set] = useState(false),
+    [error, err] = useState('')
+  const requestId = useRef(null)
+  const planning = mode === 'plan'
+  function update(i, changes) {
+    draft(tasks.map((t, j) => (i === j ? { ...t, ...changes } : t)))
+  }
+  async function ask(e) {
+    e.preventDefault()
+    err('')
+    set(true)
+    result('')
+    draft([])
+    try {
+      const r = await api('ai', { mode, date, text })
+      result(r.answer || r.note || 'Проверь план перед сохранением.')
+      requestId.current = crypto.randomUUID()
+      draft((r.tasks || []).map((t) => ({ ...t, date: shift(date, t.offset) })))
+    } catch (ex) {
+      err(ex.message)
+    } finally {
+      set(false)
+    }
+  }
+  async function apply() {
+    set(true)
+    err('')
+    try {
+      await api('plan', {
+        requestId: requestId.current,
+        tasks: tasks.map((t) => ({ date: t.date, name: t.name.trim() })),
+      })
+      onAdded()
+      close()
+    } catch (e) {
+      err(e.message)
+    } finally {
+      set(false)
+    }
+  }
+  return (
+    <div className="stack">
+      <div className="tabs">
+        {[
+          ['coach', 'Разбор дня'],
+          ['plan', 'Составить план'],
+        ].map(([m, n]) => (
+          <button
+            key={m}
+            disabled={busy}
+            aria-pressed={mode === m}
+            onClick={() => {
+              setMode(m)
+              draft([])
+              result('')
+              err('')
+              input('')
+            }}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <form className="stack" onSubmit={ask}>
+        <label>
+          {planning ? 'План с ' + fmt(date) : 'Вопрос за ' + fmt(date)}
+          <textarea
+            value={text}
+            onChange={(e) => input(e.target.value)}
+            rows={planning ? 5 : 3}
+            maxLength={planning ? 2000 : 600}
+            required={planning}
+            placeholder={
+              planning
+                ? 'Разминка 10 минут\nТяга блока 3 × 12\nРастяжка'
+                : 'Что я успел сегодня и что лучше оставить на завтра?'
+            }
+          />
+        </label>
+        <p>
+          {configured
+            ? planning
+              ? 'Текст плана и выбранная дата отправятся в Claude. Изменения появятся после подтверждения.'
+              : 'В Claude отправятся вопрос, твои цели и сводка за 14 дней, включая личные задачи. Чужие дневники не используются.'
+            : planning
+              ? 'Локальный режим. Напиши по одному пункту на строку, до 14 строк. Даты можно поменять.'
+              : 'Claude не подключён. Доступна сводка по дневнику без отправки в ИИ.'}
+        </p>
+        <button className="primary" disabled={busy}>
+          {busy
+            ? 'Обрабатываю…'
+            : planning
+              ? 'Разобрать план'
+              : configured
+                ? 'Спросить Claude'
+                : 'Показать сводку'}
+          <ArrowRight />
+        </button>
+      </form>
+      {answer && (
+        <div className="tip answer" role="status">
+          {answer}
+        </div>
+      )}
+      {tasks.map((t, i) => (
+        <div className="draft" key={i}>
+          <input
+            aria-label={'Пункт ' + (i + 1)}
+            maxLength={240}
+            value={t.name}
+            onChange={(e) => update(i, { name: e.target.value })}
+          />
+          <input
+            type="date"
+            aria-label={'Дата ' + (i + 1)}
+            value={t.date}
+            onChange={(e) => update(i, { date: e.target.value })}
+          />
+          <button
+            className="icon"
+            aria-label="Убрать из плана"
+            onClick={() => draft(tasks.filter((_, j) => i !== j))}
+          >
+            <X />
+          </button>
+        </div>
+      ))}
+      <ErrorMsg value={error} />
+      {tasks.length > 0 && (
+        <button
+          className="primary"
+          disabled={busy || tasks.some((t) => !t.name.trim() || !t.date)}
+          onClick={apply}
+        >
+          <CalendarPlus />
+          Добавить в календарь · {tasks.length}
+        </button>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,442 @@
+import { handleAI } from './ai.js'
+import {
+  DAY,
+  TYPES,
+  UserError,
+  requireValue,
+  json,
+  text,
+  dateKey,
+  goals,
+  entryData,
+  readBody,
+} from './shared.js'
+
+const encoder = new TextEncoder()
+const SESSION_MS = 14 * DAY
+const invalidInvite = 'Приглашение недействительно или истекло.'
+const notFound = 'Запись не найдена.'
+const denied = 'Нет доступа.'
+const toHex = (bytes) =>
+  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+const random = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
+const digest = async (input) => toHex(await crypto.subtle.digest('SHA-256', encoder.encode(input)))
+const profile = (row) => ({
+  id: row.id,
+  username: row.username,
+  name: row.name,
+  admin: Boolean(row.admin),
+})
+const entry = (row) => ({ id: row.id, type: row.type, date: row.date, ...JSON.parse(row.data) })
+
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
+    'deriveBits',
+  ])
+  const hash = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      hash: 'SHA-256',
+      salt: encoder.encode(salt),
+      iterations: 100000,
+    },
+    key,
+    256,
+  )
+  return toHex(hash)
+}
+
+function equalHash(left, right) {
+  return (
+    typeof right === 'string' &&
+    /^[a-f0-9]{64}$/.test(right) &&
+    crypto.subtle.timingSafeEqual(encoder.encode(left), encoder.encode(right))
+  )
+}
+
+function sessionCookie(token) {
+  return `__Host-gymd=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${token ? SESSION_MS / 1000 : 0}`
+}
+
+async function currentSession(request, db) {
+  const cookie = request.headers.get('Cookie') || ''
+  const token = /(?:^|;\s*)__Host-gymd=([a-f0-9]{64})(?:;|$)/.exec(cookie)?.[1]
+  if (!token) return null
+  const hash = await digest(token)
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.username, u.name, u.admin, u.goals
+    FROM sessions s JOIN users u ON u.id=s.owner WHERE s.hash=? AND s.expires>?`,
+    )
+    .bind(hash, Date.now())
+    .first()
+  return row && { hash, user: profile(row), goals: JSON.parse(row.goals) }
+}
+
+// Fixed windows, short retention. Only digests of account names and client IPs enter the limiter.
+async function throttle(db, identities, intervalMS) {
+  const now = Date.now()
+  const end = (Math.floor(now / intervalMS) + 1) * intervalMS
+  const increments = await Promise.all(
+    identities.map(async ([identity]) => {
+      const key = await digest(`${end}:${identity}`)
+      return db
+        .prepare(
+          `INSERT INTO request_limits (bucket,count,expires) VALUES (?,1,?)
+      ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count`,
+        )
+        .bind(key, end)
+    }),
+  )
+  const counts = await db.batch([
+    ...increments,
+    db.prepare('DELETE FROM request_limits WHERE expires<=?').bind(now),
+  ])
+  requireValue(
+    identities.every(([, max], i) => counts[i].results[0].count <= max),
+    'Слишком много запросов. Попробуйте позже.',
+    429,
+  )
+}
+
+function accountResponse(env, user, accountGoals, headers) {
+  return json({ user, goals: accountGoals, aiConfigured: Boolean(env.ANTHROPIC_API_KEY) }, 200, headers)
+}
+
+async function auth(request, env, register) {
+  const db = env.DB
+  const body = await readBody(request)
+  const username = text(body.username, 32).toLowerCase()
+  requireValue(
+    /^[a-z0-9_.-]{3,32}$/.test(username),
+    'Логин от 3 до 32 знаков. Используйте латиницу, цифры, точку, дефис или подчёркивание.',
+  )
+  const password = body.password
+  requireValue(
+    typeof password === 'string' && password.length >= 10 && password.length <= 128,
+    'Длина пароля от 10 до 128 символов.',
+  )
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  const limits = [[`auth-ip:${ip}`, 35]]
+  if (!register) limits.push([`login:${username}`, 12])
+  await throttle(db, limits, 15 * 60000)
+
+  let account
+  if (register) {
+    const name = text(body.name, 48, false) || username
+    const inviteHash = await digest(text(body.invite, 256))
+    const admin = equalHash(inviteHash, env.OWNER_INVITE_HASH)
+    if (!admin) {
+      const valid = await db
+        .prepare('SELECT 1 FROM invites WHERE hash=? AND expires>?')
+        .bind(inviteHash, Date.now())
+        .first()
+      requireValue(valid, invalidInvite, 403)
+    }
+    const salt = random()
+    const hash = await passwordHash(password, salt)
+    const id = crypto.randomUUID()
+    const now = Date.now()
+    // D1 batch is transactional. Recheck eligibility inside the INSERT. Consume a
+    // regular invite only when this exact new account ID was assigned.
+    const [created] = await db.batch([
+      db
+        .prepare(
+          `INSERT INTO users (id,username,name,admin,salt,password_hash,created)
+        SELECT ?,?,?,?,?,?,?
+        WHERE (?=1 AND NOT EXISTS (SELECT 1 FROM users))
+           OR (?=0 AND EXISTS (SELECT 1 FROM invites WHERE hash=? AND expires>?))
+        ON CONFLICT(username) DO NOTHING RETURNING id`,
+        )
+        .bind(id, username, name, +admin, salt, hash, now, +admin, +admin, inviteHash, now),
+      db
+        .prepare('DELETE FROM invites WHERE hash=? AND EXISTS (SELECT 1 FROM users WHERE id=?)')
+        .bind(inviteHash, id),
+    ])
+    requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
+    account = { id, username, name, admin, goals: '{}' }
+  } else {
+    account = await db
+      .prepare('SELECT id,username,name,admin,salt,password_hash,goals FROM users WHERE username=?')
+      .bind(username)
+      .first()
+    // Always run the password derivation, even for an unknown username.
+    const candidate = await passwordHash(password, account?.salt || random())
+    const matches = equalHash(candidate, account?.password_hash || random())
+    requireValue(matches && account, 'Неверный логин или пароль.', 401)
+  }
+
+  const token = random()
+  const now = Date.now()
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
+    db
+      .prepare('INSERT INTO sessions (hash, owner, expires) VALUES (?,?,?)')
+      .bind(await digest(token), account.id, now + SESSION_MS),
+  ])
+  return accountResponse(env, profile(account), JSON.parse(account.goals), {
+    'Set-Cookie': sessionCookie(token),
+  })
+}
+
+async function people(db, user) {
+  const rows = await db
+    .prepare(
+      `SELECT u.id,u.username,u.name,u.admin,s.types FROM users u
+    LEFT JOIN shares s ON s.owner=u.id AND s.viewer=?
+    WHERE u.id=? OR ?=1 OR s.types IS NOT NULL
+    ORDER BY u.id=? DESC, u.created, u.id`,
+    )
+    .bind(user.id, user.id, +user.admin, user.id)
+    .all()
+  const people = rows.results.map((row) => ({
+    ...profile(row),
+    types: row.id === user.id ? TYPES : JSON.parse(row.types || '[]'),
+  }))
+  const permissions = user.admin
+    ? (await db.prepare('SELECT owner,viewer,types FROM shares').all()).results
+    : []
+  return json({ people, shares: permissions.map((s) => ({ ...s, types: JSON.parse(s.types) })) })
+}
+
+async function administrator(path, request, db, user) {
+  requireValue(user.admin, denied, 403)
+  const body = await readBody(request)
+  if (path === 'invites') {
+    await throttle(db, [[`invites:${user.id}`, 30]], 3600000)
+    const invite = random()
+    const now = Date.now()
+    const expiry = now + DAY
+    await db.batch([
+      db.prepare('DELETE FROM invites WHERE expires<=?').bind(now),
+      db.prepare('INSERT INTO invites(hash, expires) VALUES (?, ?)').bind(await digest(invite), expiry),
+    ])
+    return json({ invite, expiresAt: new Date(expiry).toISOString() })
+  }
+  const owner = text(body.owner, 36)
+  const viewer = text(body.viewer, 36)
+  const types = body.types
+  requireValue(
+    Array.isArray(types) && types.every((t) => TYPES.includes(t)) && owner !== viewer,
+    'Проверьте участников и категории доступа.',
+  )
+  const users = await db.prepare('SELECT id FROM users WHERE id IN (?,?)').bind(owner, viewer).all()
+  requireValue(users.results.length === 2, 'Участник не найден.', 404)
+  if (types.length) {
+    await db
+      .prepare(
+        `INSERT INTO shares(owner,viewer,types) VALUES (?,?,?)
+      ON CONFLICT(owner,viewer) DO UPDATE SET types=excluded.types`,
+      )
+      .bind(owner, viewer, JSON.stringify([...new Set(types)]))
+      .run()
+  } else {
+    await db.prepare('DELETE FROM shares WHERE owner=? AND viewer=?').bind(owner, viewer).run()
+  }
+  return json({ ok: true })
+}
+
+async function history(db, user, path, query) {
+  const owner = query.get('owner') || user.id
+  const from = dateKey(query.get(path === 'day' ? 'date' : 'from'))
+  const to = path === 'day' ? from : dateKey(query.get('to'))
+  requireValue(
+    to >= from && Date.parse(to) - Date.parse(from) <= 365 * DAY,
+    'Укажите период до 366 дней.',
+  )
+
+  // Fetch permissions and data in one snapshot. Even admins only read shared categories.
+  const [permissions, records] = await db.batch([
+    db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
+    db
+      .prepare(
+        `SELECT id,date,type,data FROM entries
+      WHERE owner=? AND date BETWEEN ? AND ?
+        AND (owner=? OR (type<>'tasks' AND type IN (
+          SELECT j.value FROM shares s, json_each(s.types) j WHERE s.owner=? AND s.viewer=?
+        )))
+      ORDER BY date,created,id`,
+      )
+      .bind(owner, from, to, user.id, owner, user.id),
+  ])
+  const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
+  requireValue(types.length, denied, 403)
+  return json({ types, entries: records.results.map(entry) })
+}
+
+async function saveEntry(db, user, request, id) {
+  const body = await readBody(request)
+  const { type } = body
+  const date = dateKey(body.date)
+  const data = JSON.stringify(entryData(body))
+  let row
+  if (id) {
+    const compare = type === 'tasks' && body.previous
+    const original = compare
+      ? [dateKey(compare.date), JSON.stringify(entryData({ ...compare, type }))]
+      : []
+    row = await db
+      .prepare(
+        `UPDATE OR IGNORE entries SET date=?,data=?
+      WHERE id=? AND owner=? AND type=? ${compare ? 'AND date=? AND data=?' : ''} RETURNING id,type,date,data`,
+      )
+      .bind(date, data, id, user.id, type, ...original)
+      .first()
+    if (!row) {
+      const existing = await db
+        .prepare('SELECT id FROM entries WHERE id=? AND owner=? AND type=?')
+        .bind(id, user.id, type)
+        .first()
+      requireValue(existing, notFound, 404)
+      if (compare) throw new UserError('Задача изменилась. Обновите дневник и повторите действие.', 409)
+      throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
+    }
+  } else {
+    row = await db
+      .prepare(
+        `INSERT INTO entries (id,owner,date,type,data,created)
+      VALUES (?,?,?,?,?,?)
+      ON CONFLICT(owner,date,type) WHERE type IN ('sleep','weight')
+      DO UPDATE SET data=excluded.data RETURNING id,type,date,data`,
+      )
+      .bind(crypto.randomUUID(), user.id, date, type, data, Date.now())
+      .first()
+  }
+  return json({ entry: entry(row) })
+}
+
+// An atomic, retriable checklist. A replay can't resurrect moved or deleted tasks.
+async function applyPlan(db, user, request) {
+  const { requestId, tasks } = await readBody(request)
+  requireValue(
+    typeof requestId === 'string' && /^[a-f0-9-]{36}$/.test(requestId),
+    'Создайте новый план.',
+  )
+  requireValue(
+    Array.isArray(tasks) && tasks.length > 0 && tasks.length <= 14,
+    'Допускается от 1 до 14 пунктов.',
+  )
+  const rows = tasks.map((t) => {
+    requireValue(t && typeof t === 'object', 'Проверьте пункт плана.')
+    return { date: dateKey(t.date), name: text(t.name, 240) }
+  })
+  const hash = await digest(JSON.stringify(rows))
+  const attempt = crypto.randomUUID()
+  const now = Date.now()
+  const [receipt, stored] = await db.batch([
+    db
+      .prepare('INSERT OR IGNORE INTO plans(owner,request_id,hash,attempt) VALUES (?,?,?,?)')
+      .bind(user.id, requestId, hash, attempt),
+    db.prepare('SELECT hash FROM plans WHERE owner=? AND request_id=?').bind(user.id, requestId),
+    ...rows.map((t, i) =>
+      db
+        .prepare(
+          `INSERT INTO entries (id,owner,date,type,data,created)
+        SELECT ?,?,?,'tasks',?,? WHERE EXISTS
+        (SELECT 1 FROM plans WHERE owner=? AND request_id=? AND attempt=?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          user.id,
+          t.date,
+          JSON.stringify({ name: t.name, done: false }),
+          now + i,
+          user.id,
+          requestId,
+          attempt,
+        ),
+    ),
+  ])
+  requireValue(
+    stored.results[0]?.hash === hash,
+    'Эта версия плана уже сохранена. Обновите дневник и проверьте список.',
+    409,
+  )
+  return json({ ok: true, created: receipt.meta?.changes === 1 })
+}
+
+async function route(request, env, url) {
+  const { method } = request
+  const path = url.pathname.slice('/api/'.length)
+  const routeKey = `${method} ${path}`
+  const db = env.DB
+
+  if (method !== 'GET') {
+    requireValue(request.headers.get('Origin') === url.origin, 'Недопустимый источник запроса.', 403)
+    const mime = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+    requireValue(mime === 'application/json', 'Ожидается JSON.', 415)
+  }
+
+  if (routeKey === 'POST login' || routeKey === 'POST register') {
+    return auth(request, env, path === 'register')
+  }
+  const session = await currentSession(request, db)
+  if (routeKey === 'GET me') {
+    return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
+  }
+  if (routeKey === 'POST logout') {
+    if (session) await db.prepare('DELETE FROM sessions WHERE hash=?').bind(session.hash).run()
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('') })
+  }
+
+  requireValue(session, 'Войдите в аккаунт.', 401)
+  const user = session.user
+  switch (routeKey) {
+    case 'POST plan':
+      return applyPlan(db, user, request)
+    case 'POST ai':
+      return handleAI(request, env, user)
+    case 'GET people':
+      return people(db, user)
+    case 'POST invites':
+    case 'POST shares':
+      return administrator(path, request, db, user)
+    case 'GET history':
+    case 'GET day':
+      return history(db, user, path, url.searchParams)
+    case 'PUT goals': {
+      const updated = goals(await readBody(request))
+      await db
+        .prepare('UPDATE users SET goals=? WHERE id=?')
+        .bind(JSON.stringify(updated), user.id)
+        .run()
+      return json({ goals: updated })
+    }
+    case 'POST entries':
+      return saveEntry(db, user, request)
+  }
+
+  const id = /^entries\/([a-f0-9-]{36})$/.exec(path)?.[1]
+  if (method === 'PUT' && id) return saveEntry(db, user, request, id)
+  if (method === 'DELETE' && id) {
+    const deleted = await db
+      .prepare('DELETE FROM entries WHERE id=? AND owner=? RETURNING id')
+      .bind(id, user.id)
+      .first()
+    requireValue(deleted, notFound, 404)
+    return json({ ok: true })
+  }
+  throw new UserError('Неизвестный запрос.', 404)
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url)
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    let response
+    try {
+      response = await route(request, env, url)
+    } catch (err) {
+      response =
+        err instanceof UserError
+          ? json({ error: err.message }, err.status)
+          : json({ error: 'Не удалось выполнить запрос. Попробуйте ещё раз.' }, 500)
+    }
+    const result = new Response(response.body, response)
+    result.headers.set('Cache-Control', 'private, no-store')
+    result.headers.set('X-Content-Type-Options', 'nosniff')
+    result.headers.set('Cross-Origin-Resource-Policy', 'same-origin')
+    return result
+  },
+}

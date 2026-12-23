@@ -1,0 +1,887 @@
+import React, { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Dumbbell,
+  Utensils,
+  Flame,
+  Users,
+  Target,
+  Sparkles,
+  LogOut,
+  Moon,
+  Scale,
+  Check,
+  Trash2,
+  ClipboardList,
+  ArrowRightCircle,
+  ChartNoAxesCombined,
+  Pencil,
+  LockKeyhole,
+  ChevronDown,
+  BookOpen,
+} from 'lucide-react'
+import '@fontsource-variable/manrope/index.css'
+
+import './style.css'
+import Editor from './Editor'
+import { Goals, Modal, Calendar, Assistant, Privacy, ErrorMsg } from './Tools'
+import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month, fields } from './day'
+import { request, sandbox } from './api'
+import Artwork from './Artwork'
+
+function Logo() {
+  return (
+    <div className="logo">
+      <img src="/icon.svg" width="36" height="36" alt="" />
+      gymd
+    </div>
+  )
+}
+function Auth({ enter, warning }) {
+  const [register, mode] = useState(false),
+    [error, err] = useState(warning),
+    [busy, set] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    set(true)
+    err('')
+    try {
+      const me = await request(
+        register ? 'register' : 'login',
+        Object.fromEntries(new FormData(e.target)),
+      )
+      enter({ me, api: request })
+    } catch (e) {
+      err(e.message)
+      set(false)
+    }
+  }
+  return (
+    <main className="auth">
+      <section className="poster">
+        <Artwork />
+        <div className="headline">
+          <Logo />
+          <h1>
+            В своём ритме.
+            <br />
+            Вместе.
+          </h1>
+        </div>
+      </section>
+      <section className="auth-side">
+        <div className="sign">
+          <Logo />
+          <h2>{register ? 'Новый дневник' : 'Вход в дневник'}</h2>
+          <p>
+            {register
+              ? 'Введи личный код, чтобы создать профиль.'
+              : 'Питание, тренировки, сон и вес в одном календаре.'}
+          </p>
+          <div className="tabs">
+            {['Войти', 'По приглашению'].map((v, i) => (
+              <button
+                key={v}
+                aria-pressed={register === !!i}
+                disabled={busy}
+                onClick={() => {
+                  mode(!!i)
+                  err('')
+                }}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <form className="stack" onSubmit={submit} key={String(register)}>
+            {register && (
+              <label>
+                Код приглашения
+                <input
+                  name="invite"
+                  required
+                  autoComplete="off"
+                  maxLength="256"
+                  placeholder="Вставь одноразовый код"
+                />
+              </label>
+            )}
+            {register && (
+              <label>
+                Имя
+                <input name="name" maxLength="48" placeholder="Как тебя называть?" />
+              </label>
+            )}
+            <label>
+              Логин
+              <input
+                name="username"
+                required
+                autoComplete="username"
+                placeholder={register ? 'Латинские буквы, цифры, . _ -' : 'Твой логин'}
+                autoCapitalize="none"
+                minLength="3"
+                maxLength="32"
+              />
+            </label>
+            <label>
+              Пароль
+              <input
+                type="password"
+                name="password"
+                required
+                minLength="10"
+                maxLength="128"
+                placeholder={register ? 'Не меньше 10 символов' : 'Введи пароль'}
+                autoComplete={register ? 'new-password' : 'current-password'}
+              />
+            </label>
+            {register && (
+              <p className="small">
+                Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
+                цели остаются личными. Сохрани пароль, автоматического восстановления пока нет.
+              </p>
+            )}
+            <ErrorMsg value={error} />
+            <button className="primary" disabled={busy}>
+              {busy ? 'Подождите…' : register ? 'Создать дневник' : 'Войти'}
+              <ArrowRight />
+            </button>
+          </form>
+          <button className="demo" disabled={busy} onClick={() => enter(sandbox())}>
+            <BookOpen />
+            Попробовать демо без входа
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+const icons = { workouts: Dumbbell, meals: Utensils, weight: Scale, sleep: Moon, tasks: ClipboardList }
+const names = {
+  workouts: 'Тренировка',
+  meals: 'Приём пищи',
+  weight: 'Вес',
+  sleep: 'Сон',
+  tasks: 'Пункт плана',
+}
+const goalPct = (n, target) => (target ? Math.min(100, (100 * n) / target) : 0)
+function Summary({ meals, goals, edit }) {
+  const kcal = total(meals, 'kcal')
+  return (
+    <section className="summary">
+      <div className="row">
+        <h2>
+          <Flame />
+          Энергия за день
+        </h2>
+        {edit && (
+          <button onClick={edit}>
+            <Target />
+            Цели
+          </button>
+        )}
+      </div>
+      <div className="fuel">
+        <div className="ring">
+          <svg viewBox="0 0 150 150" aria-hidden="true">
+            <circle cx="75" cy="75" r="66" />
+            <circle
+              cx="75"
+              cy="75"
+              r="66"
+              pathLength="100"
+              strokeDasharray={goalPct(kcal, goals.kcal) + ' 100'}
+              style={{ opacity: kcal && goals.kcal ? 1 : 0 }}
+            />
+          </svg>
+          <strong>{num(Math.round(kcal))}</strong>
+          <small>{goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
+        </div>
+        <div className="nutrients">
+          {Object.entries(macros).map(([k, name]) => {
+            const v = total(meals, k)
+            return (
+              <div key={k}>
+                <div className="row">
+                  <span>{name}</span>
+                  <b>
+                    {num(v)}
+                    {goals[k] ? ' / ' + num(goals[k]) : ''} г
+                  </b>
+                </div>
+                <div className="meter">
+                  <i style={{ width: goalPct(v, goals[k]) + '%' }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      {edit && !goals.kcal && (
+        <button onClick={edit} className="target-note">
+          Укажи свои ориентиры, чтобы видеть прогресс <ArrowRight />
+        </button>
+      )}
+    </section>
+  )
+}
+
+function EntryList({ type, entries, own, edit, photo }) {
+  const Icon = icons[type]
+  return (
+    <section className="paper">
+      <div className="row">
+        <h2>
+          <Icon />
+          {labels[type]}
+        </h2>
+        {own && (
+          <div className="actions">
+            {photo && (
+              <button
+                title="Добавить по фото"
+                aria-label="Добавить по фото"
+                onClick={photo}
+                className="icon"
+              >
+                <Camera />
+              </button>
+            )}
+            <button
+              aria-label={'Добавить · ' + labels[type]}
+              className="round"
+              onClick={() => edit(type)}
+            >
+              <Plus />
+            </button>
+          </div>
+        )}
+      </div>
+      {!entries.length && (
+        <p className="empty">
+          {own
+            ? type === 'meals'
+              ? 'Добавь блюдо и укажи размер порции.'
+              : 'Запиши упражнение, подходы или время.'
+            : 'Нет записей за этот день.'}
+        </p>
+      )}
+      {entries.map((e) => (
+        <div key={e.id} className="record">
+          <div>
+            <b>{e.name}</b>
+            <small>
+              {type === 'meals'
+                ? [
+                    e.meal,
+                    e.grams && num(e.grams) + ' г',
+                    'Б ' + num(e.protein) + ' · Ж ' + num(e.fat) + ' · У ' + num(e.carbs),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : [
+                    e.sets && e.sets + ' подх.',
+                    e.reps && e.reps + ' повт.',
+                    e.kg && num(e.kg) + ' кг',
+                    e.note,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </small>
+          </div>
+          <span>
+            {type === 'meals' ? num(Math.round(e.kcal)) + ' ккал' : e.minutes ? e.minutes + ' мин' : ''}
+          </span>
+          {own && (
+            <button className="icon" aria-label={'Изменить ' + e.name} onClick={() => edit(type, e)}>
+              <Pencil />
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+function Tasks({ tasks, overdue, date, edit, save, open, busy }) {
+  const done = tasks.filter((t) => t.done).length
+  return (
+    <section className="paper tasks">
+      <div className="row">
+        <h2>
+          <ClipboardList />
+          План на день{' '}
+          <small>
+            {done}/{tasks.length}
+          </small>
+        </h2>
+        <button className="round" aria-label="Новый пункт" onClick={() => edit('tasks')}>
+          <Plus />
+        </button>
+      </div>
+      {!tasks.length && (
+        <p className="empty">Добавь пункт или вставь готовый план. Выполненное можно отмечать здесь.</p>
+      )}
+      {tasks.map((t) => (
+        <div className="record" key={t.id}>
+          <button
+            className={'task ' + (t.done ? 'done' : '')}
+            role="checkbox"
+            aria-checked={t.done}
+            disabled={busy}
+            onClick={() => save(t, { done: !t.done })}
+          >
+            <span>{t.done && <Check />}</span>
+            {t.name}
+          </button>
+          {!t.done && (
+            <button
+              disabled={busy}
+              className="icon"
+              title="На следующий день"
+              aria-label={'На следующий день · ' + t.name}
+              onClick={() => save(t, { date: shift(date, 1) })}
+            >
+              <ArrowRightCircle />
+            </button>
+          )}
+          <button className="icon" aria-label={'Изменить ' + t.name} onClick={() => edit('tasks', t)}>
+            <Pencil />
+          </button>
+        </div>
+      ))}
+      {overdue.length > 0 && (
+        <details className="missed">
+          <summary>Осталось со вчера · {overdue.length}</summary>
+          <p>Перенеси на сегодня то, что ещё актуально.</p>
+          {overdue.map((t) => (
+            <div key={t.id} className="record">
+              <div>{t.name}</div>
+              <button className="text-btn" disabled={busy} onClick={() => save(t, { date })}>
+                Перенести <ArrowRight />
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
+      <button className="plan" onClick={() => open('plan')}>
+        <Sparkles />
+        Разобрать готовый план
+      </button>
+    </section>
+  )
+}
+function Trends({ items, date, types }) {
+  const metrics = Object.entries(fields).filter(([k]) =>
+    types.includes(['sleep', 'weight'].includes(k) ? k : 'meals'),
+  )
+  if (types.includes('workouts')) metrics.push(['minutes', 'Тренировки, мин'])
+  const [key, set] = useState(metrics[0]?.[0])
+  const data = days(shift(date, -13), 14).map((day) => {
+    const entries = items.filter((e) => e.date === day)
+    const value =
+      key === 'weight'
+        ? entries.find((e) => e.type === 'weight')?.kg
+        : key === 'sleep'
+          ? entries.find((e) => e.type === 'sleep')?.hours
+          : entries.some((e) => e[key] != null)
+            ? total(entries, key)
+            : null
+    return { day, value }
+  })
+  const nums = data.map((e) => e.value).filter((v) => v != null)
+  const max = Math.max(1, ...nums)
+  return (
+    <div className="stack">
+      <label>
+        Последние 14 дней
+        <select value={key} onChange={(e) => set(e.target.value)}>
+          {metrics.map(([k, name]) => (
+            <option value={k} key={k}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!nums.length ? (
+        <p>На эти даты ещё нет записей.</p>
+      ) : (
+        <>
+          <div className="tip">
+            Среднее по дням с записями · <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
+          </div>
+          {data.reverse().map(({ day, value }) => (
+            <div key={day} className="bar">
+              <span>{fmt(day, { day: 'numeric', month: 'short' })}</span>
+              <i>
+                <b style={{ width: ((value || 0) * 100) / max + '%' }} />
+              </i>
+              <b>{value == null ? '—' : num(value)}</b>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+function Dashboard({ session, exit }) {
+  const { me, api } = session,
+    { user } = me
+  const [date, pick] = useState(iso()),
+    [owner, view] = useState(user.id),
+    [goals, setGoals] = useState(me.goals || {})
+  const [directory, people] = useState({ people: [user], shares: [] }),
+    [data, setData] = useState(null),
+    [modal, show] = useState(null)
+  const [error, err] = useState(''),
+    [toast, say] = useState(''),
+    [busy, lock] = useState(false),
+    [rev, refresh] = useState(0)
+  const own = owner === user.id,
+    close = () => show((active) => (active === modal ? null : active)),
+    open = (kind) => show({ kind }),
+    edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
+  const reload = () => refresh((x) => x + 1)
+  const mark = month(date) + '/' + owner
+  // Refresh the selected member's permissions on each day change.
+  const fetchKey = own ? mark : date + '/' + owner
+  async function loadPeople() {
+    const d = await api('people')
+    people(d)
+    return d
+  }
+  useEffect(() => {
+    let active = true
+    err('')
+    const start = month(date)
+    Promise.all([
+      api('people'),
+      api('history?from=' + shift(start, -45) + '&to=' + shift(month(start, 1), 13) + '&owner=' + owner),
+    ])
+      .then(([users, h]) => {
+        if (active) {
+          people(users)
+          setData({ ...h, mark: fetchKey })
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          if (!own) setData(null)
+          err(e.message)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchKey, rev])
+  useEffect(() => {
+    const fn = () => {
+      if (!document.hidden) reload()
+    }
+    document.addEventListener('visibilitychange', fn)
+    return () => document.removeEventListener('visibilitychange', fn)
+  }, [])
+  useEffect(() => {
+    if (toast) {
+      const id = setTimeout(() => say(''), 3200)
+      return () => clearTimeout(id)
+    }
+  }, [toast])
+  const ready = data?.mark === fetchKey,
+    items = ready ? data.entries : [],
+    types = ready ? data.types : []
+  const visible = (t) => types.includes(t),
+    list = (t) => items.filter((e) => e.date === date && e.type === t)
+  async function write(entry, prior) {
+    const id = prior?.id
+    if (id && entry.type === 'tasks')
+      entry = { ...entry, previous: { date: prior.date, name: prior.name, done: prior.done } }
+    await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
+    reload()
+    close()
+    say('Запись сохранена')
+  }
+  async function change(t, patch) {
+    lock(true)
+    err('')
+    try {
+      await write({ ...t, ...patch }, t)
+      if (patch.date) say('В плане на ' + fmt(patch.date) + ' · ' + t.name)
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  const [confirm, ask] = useState(false)
+  useEffect(() => ask(false), [modal])
+  async function remove() {
+    if (!confirm) return ask(true)
+    lock(true)
+    try {
+      await api('entries/' + modal.initial.id, {}, 'DELETE')
+      reload()
+      say('Запись удалена')
+    } catch (e) {
+      err(e.message)
+    } finally {
+      close()
+      lock(false)
+    }
+  }
+  async function logout() {
+    try {
+      await api('logout', {})
+      exit()
+    } catch (e) {
+      err(e.message)
+      close()
+    }
+  }
+  const filtered = directory.people.filter((p) => p.id === user.id || p.types?.length)
+  const titles = {
+    plan: 'План на неделю',
+    coach: 'Помощник',
+    calendar: 'Календарь',
+    goals: 'Мои цели',
+    access: 'Участники и доступ',
+    stats: 'Динамика',
+    account: user.name,
+    edit: names[modal?.type],
+  }
+  const dayTitle =
+    date === iso()
+      ? 'Сегодня'
+      : date === shift(iso(), -1)
+        ? 'Вчера'
+        : date === shift(iso(), 1)
+          ? 'Завтра'
+          : fmt(date, { weekday: 'long' })
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <Logo />
+          <nav>
+            <button
+              className="navActive"
+              onClick={() => {
+                pick(iso())
+                view(user.id)
+              }}
+            >
+              <BookOpen />
+              Дневник
+            </button>
+            <button onClick={() => open('calendar')}>
+              <CalendarDays />
+              Календарь
+            </button>
+            <button disabled={!ready} onClick={() => open('stats')}>
+              <ChartNoAxesCombined />
+              Динамика
+            </button>
+          </nav>
+          <div className="actions">
+            {own && (
+              <button className="ai" onClick={() => open('coach')}>
+                <Sparkles />
+                Помощник
+              </button>
+            )}
+            <button className="avatar" aria-label="Профиль и доступ" onClick={() => open('account')}>
+              {user.name[0].toUpperCase()}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap desk">
+        {me.demo && (
+          <div className="demoNote row">
+            Демо · изменения временные
+            <button onClick={logout}>
+              Выйти <LogOut />
+            </button>
+          </div>
+        )}
+        <div className="row datebar">
+          <button className="date" onClick={() => open('calendar')}>
+            <strong>{dayTitle}</strong>
+            <span>
+              {fmt(date, { day: 'numeric', month: 'long', year: 'numeric' })}
+              <ChevronDown />
+            </span>
+          </button>
+          {filtered.length > 1 || !own ? (
+            <label className="switch">
+              <Users />
+              <select aria-label="Чей дневник" value={owner} onChange={(e) => view(e.target.value)}>
+                {filtered.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.id === user.id ? 'Мой дневник' : p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            !me.demo && (
+              <button className="secondary" onClick={() => open('access')}>
+                <Users />
+                Доступ
+              </button>
+            )
+          )}
+        </div>
+        <section className="week">
+          <button aria-label="Предыдущая неделя" onClick={() => pick(shift(date, -7))}>
+            <ChevronLeft />
+          </button>
+          {days(monday(date), 7).map((d) => (
+            <button
+              key={d}
+              aria-pressed={d === date}
+              className={(items.some((e) => e.date === d) ? 'dot ' : '') + (d === iso() ? 'today' : '')}
+              onClick={() => pick(d)}
+            >
+              <small>{fmt(d, { weekday: 'short' })}</small>
+              <b>{local(d).getDate()}</b>
+            </button>
+          ))}
+          <button aria-label="Следующая неделя" onClick={() => pick(shift(date, 7))}>
+            <ChevronRight />
+          </button>
+        </section>
+        <ErrorMsg value={error} />
+        {error && (
+          <button className="secondary" onClick={reload}>
+            Обновить
+          </button>
+        )}
+        {!own && !ready && error && (
+          <button className="secondary" onClick={() => view(user.id)}>
+            Вернуться в мой дневник
+          </button>
+        )}
+        {!own && ready && (
+          <div className="tip readonly">
+            <LockKeyhole /> Только просмотр · {types.map((t) => labels[t]).join(', ')}
+          </div>
+        )}
+        {!ready && !error && <p>Загружаю дневник…</p>}
+        {ready && (
+          <div className="layout">
+            <div className="col">
+              {visible('meals') && (
+                <Summary
+                  meals={list('meals')}
+                  goals={own ? goals : {}}
+                  edit={own ? () => open('goals') : null}
+                />
+              )}
+              {visible('meals') && (
+                <EntryList
+                  type="meals"
+                  entries={list('meals')}
+                  own={own}
+                  edit={edit}
+                  photo={me.aiConfigured ? () => edit('meals', null, true) : null}
+                />
+              )}
+            </div>
+            <div className="col">
+              {own && (
+                <Tasks
+                  overdue={items.filter(
+                    (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
+                  )}
+                  tasks={list('tasks')}
+                  date={date}
+                  edit={edit}
+                  open={open}
+                  save={change}
+                  busy={busy}
+                />
+              )}
+              {(visible('weight') || visible('sleep')) && (
+                <div className="two measures">
+                  {['sleep', 'weight'].filter(visible).map((type) => {
+                    const Icon = icons[type],
+                      e = list(type)[0],
+                      value = e
+                        ? type === 'sleep'
+                          ? Math.floor(Math.round(e.hours * 60) / 60) +
+                            ' ч ' +
+                            (Math.round(e.hours * 60) % 60) +
+                            ' мин'
+                          : num(e.kg) + ' кг'
+                        : 'Нет записи'
+                    return (
+                      <button
+                        key={type}
+                        className={'measure ' + type}
+                        disabled={!own}
+                        onClick={() => edit(type, e)}
+                      >
+                        <span className="row">
+                          <span>
+                            <Icon />
+                            {labels[type]}
+                          </span>
+                          {own && (e ? <Pencil /> : <Plus />)}
+                        </span>
+                        <strong>{value}</strong>
+                        {own && goals[type] > 0 && (
+                          <small>
+                            Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
+                          </small>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {visible('workouts') && (
+                <EntryList type="workouts" entries={list('workouts')} own={own} edit={edit} />
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+      {toast && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+      {modal && (
+        <Modal key={modal.kind} title={titles[modal.kind]} close={close}>
+          {modal.kind === 'account' && (
+            <div className="stack">
+              <p>
+                @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
+              </p>
+              <button className="secondary" onClick={() => open('goals')}>
+                <Target />
+                Мои цели
+              </button>
+              {!me.demo && (
+                <button className="secondary" onClick={() => open('access')}>
+                  <Users />
+                  Участники и доступ
+                </button>
+              )}
+              <button className="secondary" onClick={logout}>
+                <LogOut />
+                Выйти
+              </button>
+            </div>
+          )}
+          {modal.kind === 'access' && (
+            <Privacy
+              api={api}
+              directory={directory}
+              me={me}
+              reload={async () => {
+                await loadPeople()
+                reload()
+              }}
+            />
+          )}
+          {modal.kind === 'calendar' && (
+            <Calendar
+              date={date}
+              items={items}
+              pick={(d) => {
+                pick(d)
+                close()
+              }}
+            />
+          )}
+          {modal.kind === 'goals' && (
+            <Goals
+              goals={goals}
+              save={async (g) => {
+                setGoals((await api('goals', g, 'PUT')).goals)
+                close()
+              }}
+            />
+          )}
+          {modal.kind === 'stats' && ready && <Trends items={items} date={date} types={types} />}
+          {['coach', 'plan'].includes(modal.kind) && own && (
+            <Assistant
+              api={api}
+              date={date}
+              configured={me.aiConfigured}
+              plan={modal.kind === 'plan'}
+              onAdded={reload}
+              close={close}
+            />
+          )}
+          {modal.kind === 'edit' && own && (
+            <>
+              <Editor
+                {...modal}
+                date={date}
+                api={api}
+                configured={me.aiConfigured}
+                recent={items
+                  .filter((e) => e.type === modal.type && e.date <= date)
+                  .sort((a, b) => b.date.localeCompare(a.date))}
+                onCancel={close}
+                onSave={(v) => write(v, modal.initial)}
+              />
+              {modal.initial && (
+                <button className="danger" disabled={busy} onClick={remove}>
+                  <Trash2 />
+                  {confirm ? 'Подтвердить удаление' : 'Удалить запись'}
+                </button>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}
+function App() {
+  const [session, set] = useState(undefined),
+    [warning, warn] = useState('')
+  useEffect(() => {
+    const expired = () => {
+      set(null)
+      warn('Сессия истекла. Войди ещё раз.')
+    }
+    window.addEventListener('expired', expired)
+    request('me')
+      .then((me) => set(me.user ? { me, api: request } : null))
+      .catch((e) => {
+        warn(e.message)
+        set(null)
+      })
+    return () => window.removeEventListener('expired', expired)
+  }, [])
+  if (session === undefined)
+    return (
+      <div className="loading">
+        <Logo />
+      </div>
+    )
+  return session ? (
+    <Dashboard
+      session={session}
+      exit={() => {
+        set(null)
+        warn('')
+      }}
+    />
+  ) : (
+    <Auth warning={warning} enter={set} />
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)
