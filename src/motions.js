@@ -9,6 +9,7 @@ const SHIN = 0.43,
 
 const P = (x, y) => ({ x, y })
 const rad = (deg) => (deg * Math.PI) / 180
+export const ease = (t) => (1 - Math.cos(Math.PI * t)) / 2
 const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t)
 const along = (from, dir, d, side = 0) =>
   P(from.x + dir.x * d + dir.y * side, from.y + dir.y * d - dir.x * side)
@@ -64,10 +65,14 @@ const kettlebell = (c, dir) => [
 const cable = (a, b) => ['cable', limb(a, b, 0.008)]
 const grip = (c) => ['steel', circle(c, 0.032)]
 
+// Somebody who holds a position only breathes.
+const BREATH = [1.8, 0.2, 1.8, 0.2]
 const stand = { hip: [-0.02, 0.94], lean: 2, foot: [-0.05, 0.09] }
 
 // back: drawn behind the body, front: over the body, gear: between the body and the near arm.
 // via: a pose halfway, for a movement that is not a straight way from the start to the end.
+// rhythm: the seconds of the four parts, if they are not the usual ones. still: the moment for lists.
+// loop: poses that follow each other in a circle, `pace` is the length of the whole circle in seconds.
 // hold: the hand stays at the chest and turns with the body. draw: the exercise is seen from the front.
 export const motions = {
   bench: {
@@ -273,21 +278,27 @@ export const motions = {
     a: { hip: [0.2247, 0.262], lean: 81, foot: [-0.62, 0.12], arm: [-4, 88] },
     b: { hip: [0.2247, 0.276], lean: 81.6, foot: [-0.62, 0.12], arm: [-4, 88] },
     toe: [0.04, -0.09],
+    rhythm: BREATH,
+    still: 0,
     back: () => [['pad', 'M-.8 0H1.12V.02H-.8Z']],
   },
 
-  // Figure.jsx plays the movements below as one second there and two seconds back. So a press, a squat
-  // or a fly starts from its lowest point here, and the weight goes up for one second and down for two.
+  // Figure.jsx knows which movements begin by lowering the weight. Their first pose is the highest one.
   burpee: {
     a: { hip: [0, 0.94], lean: 0, foot: [-0.03, 0.09], sole: [0.17, -0.045], hand: [0.1, 1.98] },
     via: { hip: [-0.26, 0.37], lean: 62, foot: [-0.05, 0.09], sole: [0.17, -0.045], hand: [0.3, 0.05] },
     b: { hip: [-0.17, 0.4227], lean: 69.3, foot: [-0.97, 0.12], sole: [0.04, -0.09], hand: [0.3, 0.04] },
     elbow: -1,
   },
+  // One knee goes to the chest and back before the other one starts.
   climber: {
-    a: { hip: [0.16, 0.47], lean: 74, foot: [-0.62, 0.12], far: [0.1, 0.17], hand: [0.65, 0.04] },
-    via: { hip: [0.15, 0.58], lean: 84, foot: [-0.22, 0.22], far: [-0.18, 0.2], hand: [0.65, 0.04] },
-    b: { hip: [0.16, 0.47], lean: 74, foot: [0.1, 0.17], far: [-0.62, 0.12], hand: [0.65, 0.04] },
+    loop: [
+      { hip: [0.18, 0.44], lean: 71, foot: [-0.62, 0.12], far: [-0.6, 0.12], hand: [0.65, 0.04] },
+      { hip: [0.16, 0.47], lean: 74, foot: [0.12, 0.17], far: [-0.62, 0.12], hand: [0.65, 0.04] },
+      { hip: [0.18, 0.44], lean: 71, foot: [-0.62, 0.12], far: [-0.6, 0.12], hand: [0.65, 0.04] },
+      { hip: [0.16, 0.47], lean: 74, foot: [-0.62, 0.12], far: [0.12, 0.17], hand: [0.65, 0.04] },
+    ],
+    pace: 2.4,
     toe: [0.04, -0.09],
     farToe: [0.04, -0.09],
     elbow: -1,
@@ -300,14 +311,14 @@ export const motions = {
     front: (p) => [grip(p.hand)],
   },
   french: {
-    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [190, 292] },
-    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [186, 188] },
+    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [186, 188] },
+    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], arm: [190, 292] },
     back: () => [pad(0.16, 0.44, 1.08, 0.44), line(0.3, 0, 0.3, 0.41), line(0.94, 0, 0.94, 0.41)],
     gear: (p) => smallPlate(p.hand),
   },
   closegrip: {
-    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.73, 0.78], upper: 0.27 },
-    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.5, 1.16], upper: 0.3 },
+    a: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.5, 1.16], upper: 0.3 },
+    b: { hip: [1, 0.55], lean: -84, foot: [1.46, 0.09], hand: [0.73, 0.78], upper: 0.27 },
     elbow: -1,
     back: () => [pad(0.16, 0.44, 1.08, 0.44), line(0.3, 0, 0.3, 0.41), line(0.94, 0, 0.94, 0.41)],
     gear: (p) => plate(p.hand),
@@ -330,8 +341,8 @@ export const motions = {
     front: (p) => [grip(p.hand)],
   },
   hyper: {
-    a: { hip: [0.12, 0.86], lean: 138, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
-    b: { hip: [0.12, 0.86], lean: 42, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
+    a: { hip: [0.12, 0.86], lean: 42, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
+    b: { hip: [0.12, 0.86], lean: 138, foot: [-0.46, 0.26], hold: [0.17, 0.12] },
     toe: [0.1, -0.13],
     elbow: -1,
     back: () => [
@@ -364,8 +375,8 @@ export const motions = {
     under: (p) => kettlebell(p.hand, p.fore),
   },
   bulgarian: {
-    a: { hip: [-0.1, 0.52], lean: 14, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
-    b: { hip: [-0.02, 0.86], lean: 6, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
+    a: { hip: [-0.02, 0.86], lean: 6, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
+    b: { hip: [-0.1, 0.52], lean: 14, foot: [0.27, 0.09], far: [-0.62, 0.53], drop: 1 },
     farToe: [-0.15, -0.03],
     back: () => [
       pad(-0.95, 0.42, -0.56, 0.42),
@@ -375,14 +386,14 @@ export const motions = {
     front: (p) => dumbbell(P(p.hand.x, p.hand.y - 0.03)),
   },
   goblet: {
-    a: { hip: [-0.32, 0.45], lean: 24, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
-    b: { hip: [-0.03, 0.935], lean: 2, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
+    a: { hip: [-0.03, 0.935], lean: 2, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
+    b: { hip: [-0.32, 0.45], lean: 24, foot: [-0.05, 0.09], hold: [0.1, 0.2] },
     elbow: -1,
     gear: (p) => longDumbbell(along(p.hand, p.nose, 0.02), p.spine),
   },
   hack: {
-    a: { hip: [0.03, 0.53], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
-    b: { hip: [-0.2, 0.86], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
+    a: { hip: [-0.2, 0.86], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
+    b: { hip: [0.03, 0.53], lean: -35, foot: [0.34, 0.24], hold: [0.02, 0.1] },
     toe: [0.15, 0.06],
     elbow: -1,
     back: (p) => [
@@ -483,14 +494,19 @@ const dir = (a, b) => {
   return P((b.x - a.x) / d, (b.y - a.y) / d)
 }
 
-function solve(m, t) {
+// The pose at a moment between 0 and 1.
+function poseAt(m, t) {
+  if (typeof m.loop === 'function') return m.loop(t)
+  const way = m.loop ? [...m.loop, m.loop[0]] : m.via ? [m.a, m.via, m.b] : [m.a, m.b]
+  const at = Math.min(way.length - 2, Math.floor(t * (way.length - 1)))
+  const part = t * (way.length - 1) - at
   const v = {}
-  const [from, to, part] = !m.via
-    ? [m.a, m.b, t]
-    : t < 0.5
-      ? [m.a, m.via, t * 2]
-      : [m.via, m.b, t * 2 - 1]
-  for (const k in from) v[k] = mix(from[k], to[k], part)
+  for (const k in way[at]) v[k] = mix(way[at][k], way[at + 1][k], m.loop ? ease(part) : part)
+  return v
+}
+
+function solve(m, t) {
+  const v = poseAt(m, t)
   const hip = P(...v.hip)
   const spine = P(Math.sin(rad(v.lean)), Math.cos(rad(v.lean)))
   const nose = P(spine.y, -spine.x)
@@ -678,7 +694,7 @@ function lyingFly(t, main, help) {
       add(has('chest'), limb(P(0.045 * s, 0.685), P(0.13 * s, 0.655), 0.04, 0.036))
   for (const s of [-1, 1]) {
     const shoulder = P(0.2 * s, 0.59)
-    const { hand } = openArm(out, s, shoulder, mix(92, 173, t), mix(122, 205, t))
+    const { hand } = openArm(out, s, shoulder, mix(173, 92, t), mix(205, 122, t))
     add(has('deltoids') ?? 'body', circle(shoulder, 0.06))
     out.push(...dumbbell(hand))
   }
@@ -780,12 +796,14 @@ function twist(t, main, help) {
 export const shapes = (id, t, main = [], help = []) =>
   (motions[id].draw ?? ((...all) => sideShapes(motions[id], ...all)))(t, main, help)
 
+const CIRCLE = Array.from({ length: 16 }, (_, i) => i / 16)
+
 // The box that holds the whole movement, so the picture never jumps or cuts a plate.
 export function box(id) {
   let x1 = Infinity,
     x2 = -Infinity,
     y2 = -Infinity
-  for (const t of [0, 0.5, 1])
+  for (const t of motions[id].loop ? CIRCLE : [0, 0.5, 1])
     for (const [, d] of shapes(id, t)) {
       // Endpoints of the outlines are enough: every circle has them on its left and right.
       for (const [, x, y] of d.matchAll(/(-?\d*\.\d+) (-?\d*\.\d+)(?=[AZL]|$)/g)) {

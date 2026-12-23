@@ -355,7 +355,7 @@ export const catalog = [
   {
     id: 'curl',
     name: 'Сгибания на бицепс',
-    match: /бицепс|сгиб.*(рук|гантел|штанг)|молот|curl/,
+    match: /^(?!.*подтяг).*(бицепс|сгиб.*(рук|гантел|штанг))|curl/,
     main: ['biceps'],
     help: ['forearm'],
     load: 'dumbbell',
@@ -425,7 +425,7 @@ export const catalog = [
   {
     id: 'rdl',
     name: 'Румынская тяга',
-    match: /румын|мертв|rdl|romanian/,
+    match: /румын|мертв(?!\S* жук)|rdl|romanian/,
     main: ['hamstring', 'gluteal'],
     help: ['lower-back'],
     load: 'barbell',

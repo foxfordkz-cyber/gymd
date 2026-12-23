@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog, findExercise, groupOf, programs } from '../src/catalog.js'
 import { back, front } from '../src/outline.js'
-import { box, shapes } from '../src/motions.js'
+import { box, motions, shapes } from '../src/motions.js'
 import videos from '../src/videos.js'
 import {
   daySummary,
@@ -207,7 +207,15 @@ test('real spellings of a plan lead to the right exercise', () => {
     pushdown: ['Разгибания рук на верхнем блоке с канатом', 'Трицепс на блоке', 'Triceps pushdown'],
     legcurl: ['Сгибание ног сидя', 'Lying leg curl'],
     curl: ['Подъём штанги на бицепс', 'Сгибание рук с гантелями', 'Biceps curl', 'Barbell curl'],
-    pullup: ['Подтягивания широким хватом', 'Подтягивания узким хватом', 'Pull-ups', 'Chin-ups'],
+    pullup: [
+      'Подтягивания широким хватом',
+      'Подтягивания узким хватом',
+      'Подтягивания молотковым хватом',
+      'Подтягивания обратным хватом на бицепс',
+      'Pull-ups',
+      'Chin-ups',
+      'Hammer grip pull-ups',
+    ],
     facepull: [
       'Тяга каната к лицу',
       'Тяга верхнего блока к лицу',
@@ -215,7 +223,11 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Фейспул',
       'Face pull',
     ],
-    pulldown: ['Тяга верхнего блока узким хватом', 'Lat pulldown'],
+    pulldown: [
+      'Тяга верхнего блока узким хватом',
+      'Тяга верхнего блока молотковым хватом',
+      'Lat pulldown',
+    ],
     cablerow: ['Тяга нижнего блока к поясу', 'Тяга нижнего блока одной рукой', 'Seated cable row'],
     rdl: ['Мёртвая тяга', 'Румынская тяга с гантелью на одной ноге', 'Romanian deadlift'],
     deadlift: ['Становая тяга сумо', 'Deadlift'],
@@ -270,7 +282,13 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Standing calf raise',
     ],
     twist: ['Русские скручивания с блином', 'Русский твист', 'Russian twists'],
-    climber: ['Скалолаз', 'Альпинист', 'Бег в упоре лёжа', 'Mountain climbers'],
+    climber: [
+      'Скалолаз',
+      'Скалолаз с поворотом колена',
+      'Альпинист',
+      'Бег в упоре лёжа',
+      'Mountain climbers',
+    ],
     crunch: ['Скручивания на полу', 'Обратные скручивания', 'Crunches', 'Sit-ups'],
     plank: [
       'Боковая планка',
@@ -295,6 +313,8 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Подъём ног лёжа',
     'Прыжки на тумбу',
     'Stair climber',
+    'Мёртвый жук',
+    'Dead bug',
   ]
   for (const name of unknown) assert.equal(findExercise(name), null, name)
 })
@@ -325,6 +345,12 @@ test('every exercise has muscles on the map, a whole figure and a video that can
     assert.match(video.id, /^[\w-]{11}$/)
     assert.ok(video.author)
   }
+})
+
+test('the climber moves one knee at a time', () => {
+  for (const { foot, far } of motions.climber.loop) assert.ok(Math.min(foot[0], far[0]) < -0.5)
+  assert.ok(motions.climber.loop.some(({ foot }) => foot[0] > 0))
+  assert.ok(motions.climber.loop.some(({ far }) => far[0] > 0))
 })
 
 test('a week counts days, not records, and ignores a plan without finished sets', () => {
