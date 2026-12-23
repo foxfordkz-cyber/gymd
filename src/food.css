@@ -1,0 +1,127 @@
+.micro {
+  margin: 16px 0 -8px;
+  border-top: 1px solid var(--line);
+}
+.micro summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+.micro summary::-webkit-details-marker {
+  display: none;
+}
+.micro summary > .lucide:last-child,
+.micro-row > button > .lucide {
+  flex: none;
+  margin-left: auto;
+  color: var(--mute);
+  transition: rotate 0.2s var(--ease);
+}
+.micro[open] > summary > .lucide:last-child,
+.micro-row > [aria-expanded='true'] > .lucide {
+  rotate: 180deg;
+}
+.micro > .tabs {
+  margin-bottom: 12px;
+}
+.micro-note {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.micro-tip {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.micro-tip b {
+  font-weight: 600;
+}
+.micro-tip small {
+  display: block;
+}
+.micro-group h3 {
+  margin: 20px 0 4px;
+  font: 600 14px/20px 'Onest Variable', sans-serif;
+  color: var(--mute);
+}
+.micro-row {
+  border-top: 1px solid var(--line);
+}
+.micro-group h3 + .micro-row {
+  border-top: 0;
+}
+.micro-row > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 0;
+  text-align: left;
+}
+.micro-row > button b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.micro-row .meter {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.micro-row .meter i {
+  background: var(--blue);
+}
+.micro-row.high .meter i {
+  background: var(--red);
+}
+.micro-row.high > button b {
+  color: var(--red);
+}
+.micro-more {
+  padding: 4px 0 12px;
+}
+.micro-more p,
+.micro-how p {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.micro-more b {
+  font-weight: 600;
+}
+.micro-how {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.micro .micro-how summary {
+  font-size: 14px;
+}
+.micro .micro-how summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--mute);
+}
+.micro .micro-how[open] summary::after {
+  content: '−';
+}
+.usual .card-head small {
+  text-align: right;
+}
+.usual .record .icon {
+  margin: 0;
+}
+.usual .record .usual-add {
+  border-radius: 12px;
+  background: var(--ink);
+}
+.usual .record .usual-add .lucide {
+  color: var(--card);
+}

@@ -26,7 +26,7 @@ export const Macros = ({ sum, goals }) => (
   </div>
 )
 
-export function Summary({ meals, goals, edit }) {
+export function Summary({ meals, goals, edit, children }) {
   const kcal = total(meals, 'kcal')
   const left = Math.round(goals.kcal - kcal)
   return (
@@ -60,6 +60,7 @@ export function Summary({ meals, goals, edit }) {
           Задать дневную цель <ArrowRight />
         </button>
       )}
+      {children}
     </section>
   )
 }

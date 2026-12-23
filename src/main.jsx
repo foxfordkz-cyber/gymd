@@ -36,6 +36,8 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
+import Vitamins from './Vitamins'
+import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
 import { latestWeight } from './weight'
@@ -1013,7 +1015,18 @@ function Dashboard({ session, exit }) {
                   meals={list('meals')}
                   goals={own ? goals : {}}
                   edit={own ? () => open('goals') : null}
-                />
+                >
+                  {own && (
+                    <Vitamins
+                      key={date}
+                      items={history}
+                      date={date}
+                      today={now}
+                      goals={goals}
+                      ask={() => open('norm')}
+                    />
+                  )}
+                </Summary>
                 {own && (
                   <div className="food-keys">
                     <button className="primary" onClick={addMeal}>
@@ -1031,6 +1044,15 @@ function Dashboard({ session, exit }) {
                       Вручную
                     </button>
                   </div>
+                )}
+                {own && date <= now && (
+                  <Usual
+                    items={history}
+                    date={date}
+                    today={now}
+                    add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                    change={(meal) => edit('meals', meal)}
+                  />
                 )}
                 {own && date === now && (
                   <WeightGoal
@@ -1350,7 +1372,7 @@ function Dashboard({ session, exit }) {
                 api={api}
                 configured={claude}
                 connect={connect}
-                recent={items
+                recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
                 onCancel={close}

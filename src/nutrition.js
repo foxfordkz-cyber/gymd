@@ -1,3 +1,5 @@
+import { shift } from './day.js'
+
 const clean = (value) => String(value ?? '').trim()
 // Keep nine decimal places through scaling. Only round to the displayed unit after summing.
 const round = (n) => Math.round((n + Number.EPSILON) * 1e9) / 1e9
@@ -130,6 +132,38 @@ export function makeEntry(type, date, v, basis = 0) {
     reps: number(v.reps, 'Повторы', 1, 10000, { integer: true, optional: true }),
     kg: number(v.kg, 'Нагрузка', 0, 5000, { optional: true }),
   }
+}
+
+export const mealNow = (hour = new Date().getHours()) =>
+  hour < 11 ? 'Завтрак' : hour < 16 ? 'Обед' : hour < 21 ? 'Ужин' : 'Перекус'
+
+// Meals written at least twice in the last two months, ready to be written again with one tap. The portion
+// is the one eaten most often, and what is usual for this part of the day goes first.
+export function usualMeals(entries, date, meal, many = 4) {
+  const since = shift(date, -60)
+  const known = new Map()
+  for (const item of entries) {
+    if (item.type !== 'meals' || item.date < since || item.date > date) continue
+    const key = item.name.trim().toLowerCase()
+    known.set(key, [...(known.get(key) ?? []), item])
+  }
+  const portionOf = (item) => `${item.grams ?? ''} ${Math.round(item.kcal)}`
+  return [...known.values()]
+    .filter((items) => items.length > 1)
+    .map((items) => {
+      const latest = [...items].sort((a, b) => b.date.localeCompare(a.date))
+      const times = (item) => items.filter((other) => portionOf(other) === portionOf(item)).length
+      const item = latest.reduce((best, next) => (times(next) > times(best) ? next : best))
+      const { name, grams, kcal, protein, fat, carbs, price } = item
+      return {
+        meal: { name, grams, kcal, protein, fat, carbs, ...(price == null ? {} : { price }) },
+        count: items.length,
+        weight: items.length + 2 * items.filter((other) => other.meal === meal).length,
+        last: latest[0].date,
+      }
+    })
+    .sort((a, b) => b.weight - a.weight || b.last.localeCompare(a.last))
+    .slice(0, many)
 }
 
 export function frequentMeals(entries) {

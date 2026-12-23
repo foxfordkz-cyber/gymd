@@ -1,0 +1,374 @@
+// Vitamins and minerals of a day. The amounts come from the USDA table, never from a model: Claude or a
+// person only says which foods a meal is made of.
+import { shift } from './day.js'
+import { keys, table } from './foodTable.js'
+import { ageOf } from './norms.js'
+
+const MACROS = ['kcal', 'protein', 'fat', 'carbs']
+
+// Daily reference intakes for men and women of 14–18, 19–30, 31–50, 51–70 and over 70 years.
+// Health Canada, Dietary Reference Intakes tables, vitamins and elements of 19 November 2025, fibre of
+// 3 November 2026: https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables.html
+// `most` is the upper level for food. Vitamin E, folate and magnesium have one for supplements only,
+// so it is not used here. For vitamin A it counts retinol, not the carotene of carrots.
+const same = (n) => [n, n, n, n, n]
+export const nutrients = [
+  {
+    key: 'a',
+    name: 'Витамин A',
+    unit: 'мкг',
+    m: same(900),
+    f: same(700),
+    most: [2800, 3000, 3000, 3000, 3000],
+    of: 'retinol',
+  },
+  {
+    key: 'c',
+    name: 'Витамин C',
+    unit: 'мг',
+    m: [75, 90, 90, 90, 90],
+    f: [65, 75, 75, 75, 75],
+    most: [1800, 2000, 2000, 2000, 2000],
+  },
+  {
+    key: 'd',
+    name: 'Витамин D',
+    unit: 'мкг',
+    m: [15, 15, 15, 15, 20],
+    f: [15, 15, 15, 15, 20],
+    most: same(100),
+  },
+  { key: 'e', name: 'Витамин E', unit: 'мг', m: same(15), f: same(15) },
+  { key: 'k', name: 'Витамин K', unit: 'мкг', m: [75, 120, 120, 120, 120], f: [75, 90, 90, 90, 90] },
+  { key: 'b1', name: 'Витамин B1', unit: 'мг', m: same(1.2), f: [1, 1.1, 1.1, 1.1, 1.1] },
+  { key: 'b2', name: 'Витамин B2', unit: 'мг', m: same(1.3), f: [1, 1.1, 1.1, 1.1, 1.1] },
+  {
+    key: 'b6',
+    name: 'Витамин B6',
+    unit: 'мг',
+    m: [1.3, 1.3, 1.3, 1.7, 1.7],
+    f: [1.2, 1.3, 1.3, 1.5, 1.5],
+    most: [80, 100, 100, 100, 100],
+  },
+  { key: 'b9', name: 'Фолат (B9)', unit: 'мкг', m: same(400), f: same(400) },
+  { key: 'b12', name: 'Витамин B12', unit: 'мкг', m: same(2.4), f: same(2.4) },
+  {
+    key: 'ca',
+    name: 'Кальций',
+    unit: 'мг',
+    m: [1300, 1000, 1000, 1000, 1200],
+    f: [1300, 1000, 1000, 1200, 1200],
+    most: [3000, 2500, 2500, 2000, 2000],
+  },
+  { key: 'fe', name: 'Железо', unit: 'мг', m: [11, 8, 8, 8, 8], f: [15, 18, 18, 8, 8], most: same(45) },
+  { key: 'mg', name: 'Магний', unit: 'мг', m: [410, 400, 420, 420, 420], f: [360, 310, 320, 320, 320] },
+  { key: 'zn', name: 'Цинк', unit: 'мг', m: same(11), f: [9, 8, 8, 8, 8], most: [34, 40, 40, 40, 40] },
+  {
+    key: 'potassium',
+    name: 'Калий',
+    unit: 'мг',
+    m: [3000, 3400, 3400, 3400, 3400],
+    f: [2300, 2600, 2600, 2600, 2600],
+  },
+  { key: 'se', name: 'Селен', unit: 'мкг', m: same(55), f: same(55), most: same(400) },
+  { key: 'fiber', name: 'Клетчатка', unit: 'г', m: [38, 38, 38, 30, 30], f: [26, 25, 25, 21, 21] },
+  // Everybody gets enough sodium. Only the level above which less is better matters.
+  { key: 'na', name: 'Натрий (соль)', unit: 'мг', most: same(2300) },
+]
+
+const groupOf = (age) =>
+  age < 14 ? null : age < 19 ? 0 : age < 31 ? 1 : age < 51 ? 2 : age < 71 ? 3 : 4
+
+// { aim, most } for a person, null while sex or age are unknown or below 14.
+export function reference(nutrient, about, year) {
+  const age = ageOf(about, year)
+  const at = age == null || !about?.sex ? null : groupOf(age)
+  if (at == null) return null
+  return { aim: nutrient[about.sex]?.[at] ?? null, most: nutrient.most?.[at] ?? null }
+}
+
+const foods = table.map(([id, name, words, values]) => ({
+  id,
+  name,
+  words: new RegExp(`(^|[^а-я])(?:${words})[а-я]*`),
+  ...Object.fromEntries(keys.map((key, i) => [key, values[i]])),
+}))
+const byId = new Map(foods.map((food) => [food.id, food]))
+export const foodById = (id) => byId.get(id) ?? null
+export const foodNames = foods.map(({ id, name }) => ({ id, name }))
+
+// What a dish is usually made of, as shares of its weight. A first guess: the calories and the macros of
+// the meal correct it, and the person can change it.
+const dishes = [
+  ['плов', { 169757: 55, 174031: 18, 170393: 14, 170000: 6, 171025: 7 }],
+  ['борщ', { 0: 42, 169146: 12, 169975: 12, 170440: 14, 174031: 10, 170393: 4, 170000: 3, 170457: 3 }],
+  ['бешбармак|бесбармак', { 175087: 40, 169761: 20, 170000: 5, 0: 35 }],
+  ['куырдак|қуырдақ|куурдак', { 168626: 45, 170440: 38, 170000: 12, 171025: 5 }],
+  ['лагман', { 168928: 38, 174031: 15, 170108: 10, 170457: 10, 170000: 5, 171025: 4, 0: 18 }],
+  ['пельмен|мант(?:ы|ов|ами)|самс', { 169761: 34, 174030: 40, 170000: 9, 0: 17 }],
+  ['сырник', { 172182: 70, 169761: 12, 171287: 10, 171025: 4, 169655: 4 }],
+  ['омлет', { 171287: 80, 172217: 17, 173410: 3 }],
+  ['блин|оладь|оладий', { 172217: 50, 169761: 28, 171287: 14, 171025: 5, 169655: 3 }],
+  ['баурсак', { 169761: 57, 172217: 25, 171025: 15, 169655: 3 }],
+  ['шаурм|донер', { 174924: 25, 171477: 32, 169975: 16, 170457: 10, 168409: 8, 171009: 9 }],
+  ['бургер', { 174924: 30, 174031: 42, 171241: 8, 170457: 8, 169249: 6, 171009: 6 }],
+  ['пицц', { 169761: 42, 171241: 25, 170457: 18, 172968: 10, 171413: 5 }],
+  ['оливье', { 170440: 40, 171287: 15, 170420: 15, 172968: 12, 168409: 8, 171009: 10 }],
+  ['винегрет', { 169146: 32, 170440: 26, 169279: 16, 170393: 12, 170420: 8, 171025: 6 }],
+  ['котлет', { 174031: 78, 169761: 10, 170000: 8, 171287: 4 }],
+].map(([words, shares]) => ({
+  words: new RegExp(`(^|[^а-я])(?:${words})[а-я]*`),
+  parts: Object.entries(shares).map(([id, share]) => ({ id: Number(id), share: share / 100 })),
+}))
+
+const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
+const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
+const plain = (name) => name.toLowerCase().replaceAll('ё', 'е')
+
+// The foods in the name of a meal. Every place holds the forms of one food, dry and cooked.
+function named(name) {
+  let rest = plain(name)
+  const places = []
+  const dish = dishes.find((d) => d.words.test(rest))
+  if (dish) rest = rest.replace(dish.words, '$1')
+  while (places.length < 4) {
+    const food = foods.find((f) => f.id && f.words.test(rest))
+    if (!food) break
+    places.push({ forms: foods.filter((f) => f.words.source === food.words.source) })
+    // "Куриное филе" is one food said in two words.
+    rest = rest.replace(new RegExp(food.words, 'g'), '$1')
+  }
+  // "Борщ со сметаной": the dish and a little of what comes with it. A soup is mostly water.
+  const base = dish ? 0.85 : SOUP.test(plain(name)) ? 0.6 : 0
+  const own = dish?.parts ?? (base && places.length ? [{ id: 0, share: 1 }] : [])
+  const taken = places.length ? base : own.length ? 1 : 0
+  return [
+    ...own.map(({ id, share }) => ({ forms: [byId.get(id)], share: share * taken })),
+    ...places.map((place) => ({ ...place, share: (1 - taken) / places.length })),
+  ]
+}
+
+const mix = (list, shares, key) => list.reduce((sum, food, i) => sum + (food[key] ?? 0) * shares[i], 0)
+
+// Moves the shares until the mix has the macros of the meal, and no further from the usual ones than needed.
+function balance(list, usual, per100) {
+  const miss = (shares) =>
+    MACROS.reduce((sum, key) => {
+      const scale = key === 'kcal' ? Math.max(60, per100.kcal) : 12
+      return sum + ((mix(list, shares, key) - per100[key]) / scale) ** 2
+    }, 0) + shares.reduce((sum, share, i) => sum + 0.3 * (share - usual[i]) ** 2, 0)
+  let best = usual,
+    least = miss(usual)
+  for (const step of [0.1, 0.04, 0.01])
+    for (let moved = true; moved;) {
+      moved = false
+      for (let from = 0; from < list.length; from++)
+        for (let to = 0; to < list.length; to++) {
+          if (from === to || best[from] < step - 1e-9) continue
+          const next = best.map((s, i) => s + (i === to ? step : i === from ? -step : 0))
+          const now = miss(next)
+          if (now < least - 1e-9) [best, least, moved] = [next, now, true]
+        }
+    }
+  return { shares: best, miss: least }
+}
+
+const combine = (places) =>
+  places.reduce(
+    (lists, { forms }) => lists.flatMap((list) => forms.map((food) => [...list, food])),
+    [[]],
+  )
+
+// { parts: [{ id, grams }], sure } or null when the name says nothing. `parts` of the meal go first.
+export function partsOf(meal) {
+  if (meal.parts?.length) return { parts: meal.parts.filter((p) => byId.has(p.id)), sure: true }
+  const places = named(meal.name)
+  if (!places.length || !(meal.kcal > 0)) return null
+  const usual = places.map((p) => p.share)
+  let found = null
+  for (const list of combine(places)) {
+    // Without a weight the calories tell it.
+    const grams = meal.grams || (meal.kcal * 100) / Math.max(1, mix(list, usual, 'kcal'))
+    const per100 = Object.fromEntries(MACROS.map((key) => [key, ((meal[key] ?? 0) * 100) / grams]))
+    const balanced = balance(list, usual, per100)
+    const { shares } = balanced
+    // People weigh what is on the plate, unless they say otherwise.
+    const raw = !UNCOOKED.test(plain(meal.name)) && list.some((food) => UNCOOKED.test(food.name))
+    const miss = balanced.miss + (raw ? 0.05 : 0)
+    if (!found || miss < found.miss) found = { list, shares, miss, grams, per100 }
+  }
+  const { list, shares, grams, per100 } = found
+  // "Плов с говядиной" has beef twice: from the dish and from its name.
+  const weights = new Map()
+  list.forEach((food, i) => weights.set(food.id, (weights.get(food.id) ?? 0) + shares[i] * grams))
+  const parts = [...weights].map(([id, g]) => ({ id, grams: Math.round(g) })).filter((p) => p.grams > 0)
+  // "Творог" of 350 kcal in 100 g is something else.
+  const off = Math.abs(mix(list, shares, 'kcal') - per100.kcal) / Math.max(40, per100.kcal)
+  return { parts, sure: off < 0.35 }
+}
+
+// Adds up a list of meals. `unknown` are the meals whose foods were not recognised, `share` is the part of
+// the calories that was, `gaps` tells for which nutrients the table had no number, `eaten` holds the
+// grams of every food.
+export function count(meals) {
+  const sum = Object.fromEntries(keys.map((key) => [key, 0]))
+  const gaps = {}
+  const eaten = new Map()
+  const unknown = [],
+    rough = []
+  let kcal = 0,
+    known = 0
+  for (const meal of meals) {
+    kcal += meal.kcal ?? 0
+    const found = partsOf(meal)
+    if (!found?.parts.length) {
+      if (meal.kcal > 0) unknown.push(meal)
+      continue
+    }
+    if (!found.sure) rough.push(meal)
+    known += meal.kcal ?? 0
+    for (const { id, grams } of found.parts) {
+      const food = byId.get(id)
+      eaten.set(id, (eaten.get(id) ?? 0) + grams)
+      for (const key of keys)
+        if (food[key] == null) gaps[key] = (gaps[key] ?? 0) + 1
+        else sum[key] += (food[key] * grams) / 100
+    }
+  }
+  return { sum, gaps, eaten, unknown, rough, share: kcal ? known / kcal : 0 }
+}
+
+// 'high' above the upper level, 'low' below two thirds of the norm, 'near' below the norm, else 'enough'.
+export function state(nutrient, sum, ref) {
+  if (!ref) return null
+  if (ref.most != null && sum[nutrient.of ?? nutrient.key] > ref.most) return 'high'
+  if (ref.aim == null) return 'enough'
+  const part = sum[nutrient.key] / ref.aim
+  return part < 2 / 3 ? 'low' : part < 0.995 ? 'near' : 'enough'
+}
+
+// The mean of the last seven days with food. Reserves of most vitamins last longer than a day, so the
+// week says more. A day counts when most of its calories were recognised.
+export function week(items, date) {
+  const days = []
+  for (let ago = 0; ago < 7; ago++) {
+    const on = shift(date, -ago)
+    const meals = items.filter((e) => e.type === 'meals' && e.date === on)
+    const day = meals.length ? count(meals) : null
+    if (day?.share >= 0.7) days.push(day)
+  }
+  if (!days.length) return null
+  const sum = Object.fromEntries(
+    keys.map((key) => [key, days.reduce((all, day) => all + day.sum[key], 0) / days.length]),
+  )
+  const gaps = {},
+    eaten = new Map()
+  for (const day of days) {
+    for (const [key, n] of Object.entries(day.gaps)) gaps[key] = (gaps[key] ?? 0) + n
+    for (const [id, grams] of day.eaten) eaten.set(id, (eaten.get(id) ?? 0) + grams / days.length)
+  }
+  return { sum, gaps, eaten, days: days.length }
+}
+
+// The foods that gave the most of a nutrient.
+export const givers = (nutrient, eaten, many = 3) =>
+  [...eaten]
+    .map(([id, grams]) => ({
+      name: byId.get(id).name,
+      grams: Math.round(grams),
+      amount: ((byId.get(id)[nutrient.of ?? nutrient.key] ?? 0) * grams) / 100,
+    }))
+    .filter(({ amount }) => amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, many)
+
+// Foods for one sitting that close a gap: ready to eat, no spices, and never above the upper level.
+const ASIDE = /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин/
+const PORTIONS = [
+  [/орех|Миндаль|Кешью|Арахис|Семечки|Кунжут|Курага|Изюм|Финики|Шоколад|Мёд|Сыр/, 30],
+  [/Хлеб/, 60],
+  [/Сардины|Тунец/, 100],
+  [/Шпинат|Салат/, 50],
+  [/Молоко|Кефир/, 250],
+]
+const portionOf = (name) => PORTIONS.find(([words]) => words.test(name))?.[1] ?? 150
+const servings = foods
+  .filter((food) => !ASIDE.test(food.name))
+  .map((food) => ({ food, grams: portionOf(food.name) }))
+
+// How many calories may be paid for closing one whole gap. Who loses weight has few to spend, who builds
+// muscle needs them anyway.
+const PRICE = { lose: 250, keep: 600, gain: 2500 }
+
+// Up to `many` foods that together close the most gaps, none of them over an upper level. `left` holds
+// the calories and the protein still open today: while losing weight a food has to fit into them.
+export function advice(sum, about, year, { left = {}, many = 3 } = {}) {
+  const aim = PRICE[about?.aim] ? about.aim : 'keep'
+  let room = aim === 'lose' && left.kcal != null ? Math.max(100, left.kcal) : Infinity
+  let protein = Math.max(0, left.protein ?? 0)
+  const aims = nutrients
+    .map((n) => ({ n, ref: reference(n, about, year) }))
+    .filter(({ ref }) => ref && (ref.aim || ref.most))
+  const have = { ...sum }
+  const found = []
+  while (found.length < many) {
+    let best = null
+    for (const { food, grams } of servings) {
+      if (found.some((f) => f.name === food.name) || (food.kcal * grams) / 100 > room) continue
+      const gives = (key) => ((food[key] ?? 0) * grams) / 100
+      // Nothing may cross an upper level, and what is already over it gets no real addition.
+      const over = ({ n, ref }) => {
+        const key = n.of ?? n.key
+        return ref.most && have[key] + gives(key) > ref.most && gives(key) > ref.most * 0.02
+      }
+      if (aims.some(over)) continue
+      const closed = aims
+        .filter(({ ref }) => ref.aim)
+        .map(({ n, ref }) => ({
+          n,
+          part: Math.min(Math.max(0, ref.aim - have[n.key]), gives(n.key)) / ref.aim,
+        }))
+      // The same help for fewer calories is better.
+      const gain =
+        closed.reduce((all, { part }) => all + part, 0) +
+        (protein ? Math.min(protein, gives('protein')) / 30 : 0) -
+        (food.kcal * grams) / 100 / PRICE[aim]
+      if (gain > 0.25 && gain > (best?.gain ?? 0)) best = { food, grams, closed, gain }
+    }
+    if (!best) break
+    const { food, grams, closed } = best
+    const fed = Math.min(protein, (food.protein * grams) / 100)
+    room -= (food.kcal * grams) / 100
+    protein -= fed
+    for (const key of keys) have[key] += ((food[key] ?? 0) * grams) / 100
+    found.push({
+      name: food.name,
+      grams,
+      kcal: Math.round((food.kcal * grams) / 100),
+      gives: [
+        ...(fed >= 10 ? ['Белок'] : []),
+        ...closed
+          .filter(({ part }) => part >= 0.15)
+          .sort((a, b) => b.part - a.part)
+          .map(({ n }) => n.name),
+      ].slice(0, 3),
+    })
+  }
+  return found
+}
+
+export function sources(nutrient, ref, many = 4) {
+  return servings
+    .filter(
+      ({ food, grams }) =>
+        !ref?.most || ((food[nutrient.of ?? nutrient.key] ?? 0) * grams) / 100 <= ref.most / 2,
+    )
+    .map(({ food, grams }) => ({
+      name: food.name,
+      grams,
+      amount: ((food[nutrient.key] ?? 0) * grams) / 100,
+    }))
+    .filter(({ amount }) => amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, many)
+}

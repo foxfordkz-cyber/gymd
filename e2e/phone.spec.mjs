@@ -613,6 +613,42 @@ test('text fields never trigger the iOS zoom', async ({ page }) => {
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
 })
 
+test('vitamins open under the macros with percents, a week and the reason of a number', async ({
+  page,
+}) => {
+  await tab(page, 'Еда')
+  const panel = page.locator('.micro')
+  await expect(panel.locator('.micro-row')).toHaveCount(0)
+  await panel.getByText('Витамины и минералы').click()
+  await expect(panel.locator('.micro-row')).toHaveCount(18)
+  await panel.getByRole('button', { name: /^Кальций/ }).click()
+  await expect(panel.getByText(/из 1\s000 мг/)).toBeVisible()
+  await expect(panel.getByText(/верхний предел 2\s500 мг/)).toBeVisible()
+  await expect(panel.getByText('Что добавить')).toBeVisible()
+  await panel.getByRole('button', { name: 'За 7 дней' }).click()
+  await expect(panel.getByText(/В среднем за день/)).toBeVisible()
+  await panel.getByRole('button', { name: 'За день' }).click()
+  await panel.getByText('Как посчитан состав').click()
+  await expect(panel.getByText(/Health Canada/)).toBeVisible()
+})
+
+test('a meal that is eaten often is written with one tap', async ({ page }) => {
+  await tab(page, 'Еда')
+  const records = page.locator('.meals .record')
+  await expect(records.first()).toBeVisible()
+  const before = await records.count()
+  const first = page.locator('.usual .record').first()
+  const name = await first.locator('b').textContent()
+  await first.getByRole('button', { name: 'Записать ' + name }).click()
+  await expect(records).toHaveCount(before + 1)
+  await expect(records.filter({ hasText: name }).first()).toBeVisible()
+  // Another portion opens the form with the numbers of the usual one.
+  await first.getByRole('button', { name: 'Другая порция: ' + name }).click()
+  await expect(dialog(page).getByLabel('Блюдо')).toHaveValue(name)
+  await close(page)
+  await expect(records).toHaveCount(before + 1)
+})
+
 test('food sets a moderate weight goal and shows a time range', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await tab(page, 'Еда')
