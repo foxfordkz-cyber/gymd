@@ -1,5 +1,5 @@
 // Food words in Kazakh, read as the Russian words that the table, the drawings and the search know:
-// "тауық қосылған қарақұмық" is read as "курица гречка". Only for looking a food up, the diary keeps the
+// "тауық қосылған қарақұмық" is read as "гречка курица". Only for looking a food up, the diary keeps the
 // name that the person wrote.
 
 // What a word is read as, then the Kazakh words. `a|b` is one of them, `?` may be missing, `*` has to be
@@ -20,16 +20,16 @@ const WORDS = [
   ['лапша', 'кеспе'],
 
   ['индейка', 'күркетауық төс|сан? ет|фарш?, күрке тауық төс|сан? ет|фарш?'],
-  ['куриная печень', 'тауық бауыр'],
+  ['печень куриная', 'тауық бауыр'],
   ['бедро', 'тауық сан|сирақ|бұт|балтыр ет?'],
   ['куриное филе', 'тауық төс ет?'],
-  ['курица', 'тауық ет|фарш?'],
+  ['курица', 'тауық ет|фарш?, балапан ет'],
   ['грудка', 'төс ет?'],
   ['говядина', 'сиыр төс|сан|қабырға|жауырын? ет|фарш, сиыр төс|қабырға|жауырын|стейк|котлет'],
   ['говяжья печень', 'сиыр бауыр'],
-  ['баранина', 'қой|қозы төс|сан|қабырға|жауырын? ет|фарш, қой|қозы төс|қабырға|жауырын'],
+  ['баранина', 'қой|қозы|тоқты төс|сан|қабырға|жауырын? ет|фарш, қой|қозы төс|қабырға|жауырын'],
   ['баранина сорпа', 'қой|қозы сорпа'],
-  ['конина', 'жылқы ет?'],
+  ['конина', 'жылқы ет?, тай|құлын ет'],
   ['казы', 'қазы'],
   ['свинина', 'шошқа ет?'],
   ['печень', 'қой|қозы|жылқы? бауыр'],
@@ -44,6 +44,10 @@ const WORDS = [
 
   ['яйцо', 'тауық|бөдене? жұмыртқа'],
   ['творог', 'сүзбе'],
+  ['греческий йогурт', 'грек йогурт'],
+  ['сыр моцарелла', 'моцарелла ірімшік'],
+  ['сыр фета', 'фета ірімшік'],
+  ['брынза', 'брынза ірімшік'],
   ['сыр', 'ірімшік'],
   ['сметана', 'қаймақ'],
   ['молоко', 'сиыр? сүт'],
@@ -53,8 +57,7 @@ const WORDS = [
   ['гречка', 'қарақұмық жарма? ботқа?, қара құмық жарма? ботқа?'],
   ['овсянка', 'сұлы жарма|үлпек? ботқа?'],
   ['рис', 'күріш жарма? ботқа?'],
-  // "Без тары" is Russian and means the package, so millet needs its second word.
-  ['пшено', 'тары жарма|ботқа, тары жарма ботқа'],
+  ['пшено', 'тары жарма? ботқа?'],
   ['перловка', 'арпа жарма? ботқа?'],
   ['булгур', 'бұлғыр'],
   ['каша', 'ботқа'],
@@ -85,6 +88,7 @@ const WORDS = [
   ['кабачок', 'кәді'],
   ['баклажан', 'баялды'],
   ['грибы', 'саңырауқұлақ, қозықұйрық'],
+  ['салат листовой', 'жапырақты салат, салат жапырақ*'],
   ['кукуруза', 'жүгері'],
   ['редис', 'шалғам'],
   ['укроп', 'аскөк'],
@@ -117,8 +121,8 @@ const WORDS = [
   ['семечки тыквы', 'асқабақ дән|тұқым|шемішке'],
   ['семечки', 'күнбағыс дән|тұқым?, шемішке'],
   ['кунжут', 'күнжіт'],
-  ['оливковое масло', 'зәйтүн май'],
-  ['подсолнечное масло', 'күнбағыс|өсімдік май'],
+  ['масло оливковое', 'зәйтүн май'],
+  ['масло подсолнечное', 'күнбағыс|өсімдік май'],
   ['масло', 'май'],
 
   ['мед', 'бал'],
@@ -126,7 +130,7 @@ const WORDS = [
   ['соль', 'тұз'],
   ['варенье', 'тосап'],
   ['конфеты', 'кәмпит'],
-  ['чай', 'шай'],
+  ['чай', 'шай, шәй'],
   ['вода', 'су'],
   ['сок', 'сок, апельсин? шырын'],
 
@@ -138,10 +142,13 @@ const WORDS = [
 
   // Other food than its words say, or no food at all.
   ['', 'үйрек|қаз|қоян|түйе|ешкі|бұзау|бұғы|марал|киік|құс|бөдене ет|төс|бауыр|фарш|май*|сүт*'],
+  ['', 'соя|краб ет'],
   ['', 'қой|жылқы|ана|соя|кокос|бадам|сұлы|күріш|жаңғақ сүт*'],
   ['', 'қой|қозы|жылқы|шошқа|мал|құйрық|іш|балық|жүгері|зығыр|кокос|какао|жаңғақ май*'],
   ['', 'балық уылдырық*, мускат|кокос жаңғақ, қара|ащы|қызыл бұрыш, қызыл ірімшік'],
   ['', 'сірне, сырне, сырдария, майлы, майда, майдан, тұзды, балдар'],
+  // The water that food was cooked in. "Before", "outside": their Russian halves are "дын" and "сыр".
+  ['', 'суға, суда, судағы, алд, сырт'],
 ]
 
 const LETTERS = 'а-яәғқңөұүһі'
@@ -150,21 +157,31 @@ const WORD = new RegExp(`[${LETTERS}]+|[^${LETTERS}]+`, 'g')
 const LETTER = new RegExp(`[${LETTERS}]`)
 // "Алма-Ата" is no apple and "су-вид" is no water.
 const NAMES = /^(?:алма-ат|су-вид)/
+// "Без тары" is Russian and means the package, "тары" alone is millet.
+const PACKAGE = /^(?:без|вес|масс)/
 // "Қантсыз" is without sugar, "қант қосылмаған" says the same in two words.
 const WITHOUT = /с[ыі]з$/
 const NOT = /^(?:жоқ|емес|(?:қосылма|қоспа|салынба|салма)(?:й|ған))$/
 const AND = /^(?:мен|пен|бен|және)$/
+// "Сүт қосылған шай" is tea with milk: what is added stands before the food.
+const ADDED = /^(?:қосылған|салынған|жағылған|себілген|құйылған|қосып|салып)$/
 
 // The endings of a noun: with something, of something with its cases, the cases, and all of them after
 // the plural. They follow the last letter: алма-ны, май-ды, бал-ды, ет-ті.
-const OF = '(?:н|н[ыі]ң|н[ае]|нд[ае]|н[ае]н|мен(?:ен)?)?'
+const IN = '(?:ағы|егі)'
+const OF = `(?:н|н[ыі]ң|н[ае]|нд[ае]|нд${IN}|н[ае]н|мен(?:ен)?)?`
 const BY = '[мбп]ен(?:ен)?'
-const voiced = `[дн][ыі]ң|д[ыі]|[ғг][ае]|д[ае]|[дн][ае]н|${BY}`
+const voiced = `[дн][ыі]ң|д[ыі]|[ғг][ае]|д[ае]|д${IN}|[дн][ае]н|${BY}`
 const kinds = [
-  { after: /[аәеоөыіэ]/, plural: 'л[ае]р', own: 'с[ыі]', cases: `н[ыі]ң?|[ғг][ае]|д[ае]н?|${BY}|л[ыі]` },
+  {
+    after: /[аәеоөыіэ]/,
+    plural: 'л[ае]р',
+    own: 'с[ыі]',
+    cases: `н[ыі]ң?|[ғг][ае]|д[ае]н?|д${IN}|${BY}|л[ыі]`,
+  },
   { after: /[рйуию]/, plural: 'л[ае]р', own: '[ыі]', cases: `${voiced}|л[ыі]` },
   { after: /[бвгджзлмнң]/, plural: 'д[ае]р', own: '[ыі]', cases: voiced },
-  { after: /./, plural: 'т[ае]р', own: '[ыі]', cases: `т[ыі]ң?|[қк][ае]|т[ае]н?|${BY}` },
+  { after: /./, plural: 'т[ае]р', own: '[ыі]', cases: `т[ыі]ң?|[қк][ае]|т[ае]н?|т${IN}|${BY}` },
 ].map(({ after, plural, own, cases }) => ({
   after,
   own: new RegExp(`^${own}${OF}$`),
@@ -172,6 +189,8 @@ const kinds = [
 }))
 const endingsOf = (stem) => kinds.find(({ after }) => after.test(stem.at(-1)))
 const GENITIVE = /^[ндт][ыі]ң$/
+// With, in, from, to something, and "сүтті" of "сүтті ботқа": the food itself comes after it.
+const BESIDE = /(?:[мбп]ен(?:ен)?|[нғгқк][ае]|[дтн][ае]н|[дт][ае]|[дт](?:ағы|егі))$|^[лдт][ыі]$/
 // "Балық" becomes "балығы", "ірімшік" "ірімшігі" and "картоп" "картобы".
 const SOFT = { қ: 'ғ', к: 'г', п: 'б' }
 
@@ -224,7 +243,17 @@ function borrowed(word) {
 }
 
 // The name in small letters with every Kazakh food word replaced. A Russian name comes back as it was.
+// Every key in the search asks for all the drawings of the shelf, so names are read once.
+const readNames = new Map()
 export function inRussian(name) {
+  if (!readNames.has(name)) {
+    if (readNames.size > 2000) readNames.clear()
+    readNames.set(name, read(name))
+  }
+  return readNames.get(name)
+}
+
+function read(name) {
   // The Latin i looks the same and is often typed instead.
   const plain = name
     .toLowerCase()
@@ -233,11 +262,19 @@ export function inRussian(name) {
   const pieces = plain.match(WORD) ?? []
   const isText = (i) => i < pieces.length && LETTER.test(pieces[i])
   const out = []
+  // Places in `out` of what goes with a food, it is said after it.
+  const beside = new Set()
   let changed = false,
     raw = false
   const put = (text) => {
     out.push(text)
     changed = true
+  }
+  // The food before this word and what is joined to it: "сүт пен қант қосылмаған".
+  const before = () => {
+    const places = [out.length - 2]
+    while (AND.test(out[places[0] - 2] ?? '')) places.unshift(places[0] - 4)
+    return places.filter((at) => at >= 0)
   }
   for (let i = 0; i < pieces.length;) {
     const word = pieces[i]
@@ -249,19 +286,20 @@ export function inRussian(name) {
           (!n || /^(?:\s+|-)$/.test(pieces[i + 2 * n - 1])) &&
           isWord(pieces[i + 2 * n], own, n === words.length - 1),
       )
-    if (!isText(i) || NAMES.test(word + (pieces[i + 1] ?? '') + (pieces[i + 2] ?? ''))) {
+    if (
+      !isText(i) ||
+      AND.test(word) ||
+      NAMES.test(word + (pieces[i + 1] ?? '') + (pieces[i + 2] ?? '')) ||
+      (word === 'тары' && PACKAGE.test(pieces[i - 2] ?? ''))
+    ) {
       out.push(word)
       i++
       continue
     }
-    if (NOT.test(word)) {
-      // Takes back the food before it, and what is joined to that: "сүт пен қант қосылмаған".
-      let at = out.length - 2
-      if (at >= 0) out[at] = ''
-      while (at >= 4 && AND.test(out[at - 2])) {
-        out[at - 4] = ''
-        at -= 4
-      }
+    if (NOT.test(word) || ADDED.test(word)) {
+      for (const at of before())
+        if (NOT.test(word)) out[at] = ''
+        else beside.add(at)
       put('')
       i++
       continue
@@ -270,8 +308,10 @@ export function inRussian(name) {
     const beer = /^сыра(?:сы|ны|мен|ның)?$/.test(word) && (i === 0 || KAZAKH.test(pieces[i - 2] ?? ''))
     const phrase = !WITHOUT.test(word) && !beer && phrases.find(fits)
     if (phrase) {
+      i += phrase.words.length * 2 - 2
+      if (BESIDE.test(pieces[i].slice(phrase.words.at(-1).stem.length))) beside.add(out.length)
       put(phrase.russian)
-      i += phrase.words.length * 2 - 1
+      i++
       continue
     }
     if (word === 'шикі') raw = true
@@ -282,7 +322,9 @@ export function inRussian(name) {
     i++
   }
   if (!changed) return plain
-  return (out.join('') + (raw ? ' сырое' : '')).replace(/\s+/g, ' ').trim()
+  const first = out.filter((_, at) => !beside.has(at)).join('')
+  const then = [...beside].map((at) => ' ' + out[at]).join('')
+  return (first + then + (raw ? ' сырое' : '')).replace(/\s+/g, ' ').trim()
 }
 
 // What a half-typed Kazakh word may become: "сүз" is on its way to "сүзбе". The shortest word first.

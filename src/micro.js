@@ -204,9 +204,24 @@ function unfold(parts) {
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
 const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
+const plain = (name) => name.toLowerCase().replaceAll('ё', 'е')
+
+// The first food of the table in a text. In a Kazakh name the food that says more goes first: "зәйтүн майы"
+// is olive oil and not any oil. Russian names keep the order of the table, their days are counted already.
+function firstFood(text, exact) {
+  const found = foods.filter((f) => f.id && f.words.test(text))
+  if (!exact) return found[0]
+  const spans = found.map((f) => {
+    const { index, 0: words } = f.words.exec(text)
+    return [index, index + words.length]
+  })
+  const within = ([from, to]) =>
+    spans.some(([start, end]) => start <= from && to <= end && end - start > to - from)
+  return found.find((_, i) => !within(spans[i]))
+}
 
 // The foods in a name read by inRussian. Every place holds the forms of one food, dry and cooked.
-function named(said) {
+function named(said, exact) {
   let rest = said
   // A fillet alone is chicken, but not when the fish or the turkey is named.
   if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
@@ -214,7 +229,7 @@ function named(said) {
   const dish = dishes.find((d) => d.words.test(rest))
   if (dish) rest = rest.replace(dish.words, '$1')
   while (places.length < 4) {
-    const food = foods.find((f) => f.id && f.words.test(rest))
+    const food = firstFood(rest, exact)
     if (!food) break
     places.push({ forms: foods.filter((f) => f.words.source === food.words.source) })
     // "Куриное филе" is one food said in two words.
@@ -265,7 +280,7 @@ const combine = (places) =>
 export function partsOf(meal) {
   if (meal.parts?.length) return { parts: unfold(meal.parts), sure: true }
   const said = inRussian(meal.name)
-  const places = named(said)
+  const places = named(said, said !== plain(meal.name))
   if (!places.length || !(meal.kcal > 0)) return null
   const usual = places.map((p) => p.share)
   let found = null

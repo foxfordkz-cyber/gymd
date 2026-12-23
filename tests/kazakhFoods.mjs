@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { picturesOf } from '../src/foodPictures.js'
 import { inRussian } from '../src/kazakhFoods.js'
+import words from '../src/kk.js'
+import { calendar } from '../src/kkDates.js'
 import { dishNames, foodNames, foodsNamed, partsOf } from '../src/micro.js'
 import { findFoods, mealOf, shortName } from '../src/plateFoods.js'
+import { translator } from '../src/translate.js'
 
 // The foods of the table that a name has to give, 150 g of each, and what is drawn for it.
 const FOODS = {
@@ -12,7 +15,8 @@ const FOODS = {
   'Сүзбесі бар': [[172182], 'curd'],
   'Тауық еті': [[171477], 'chicken'],
   'Тауықтың төс еті': [[171477], 'chicken'],
-  // Not here: 'Тауық бауыры'. Like the Russian 'Куриная печень' it is counted as beef liver and chicken.
+  'Балапан еті': [[171477], 'chicken'],
+  'Тауық бауыры': [[171061], 'steak chicken'],
   'Тауық саны': [[172388], 'chicken'],
   Күркетауық: [[171496], 'chicken'],
   'Күркетауық төс еті': [[171496], 'chicken'],
@@ -20,6 +24,7 @@ const FOODS = {
   Етпен: [[174031], 'steak'],
   'Сиыр еті': [[174031], 'steak'],
   'Жылқы еті': [[175087], 'steak'],
+  'Тай еті': [[175087], 'steak'],
   Қазы: [[175087], 'steak'],
   'Қой еті': [[172544], 'steak'],
   'Қойдың еті': [[172544], 'steak'],
@@ -36,6 +41,7 @@ const FOODS = {
   Күрiш: [[169757], 'rice'],
   'Сұлы ботқасы': [[173905], 'oats'],
   'Тары ботқасы': [[168871], 'rice'],
+  Тары: [[168871], 'rice'],
   Кеспе: [[168928], 'pasta'],
   Нан: [[174924], 'bread'],
   Наны: [[174924], 'bread'],
@@ -46,11 +52,14 @@ const FOODS = {
   Айран: [[172225], 'milk'],
   Қатық: [[172225], 'milk'],
   Қаймақ: [[171257], 'yogurt'],
+  'Сары май': [[173410], 'butter'],
+  'Зәйтүн майы': [[171413], 'oil'],
   Ірімшік: [[171241], 'cheese'],
   Ірімшігі: [[171241], 'cheese'],
   Бал: [[169640], 'honey'],
   Балмен: [[169640], 'honey'],
   Шай: [[173227], 'coffee'],
+  Шәй: [[173227], 'coffee'],
   'Қантсыз шай': [[173227], 'coffee'],
   Картоп: [[170440], 'potato'],
   'Картоптың пюресі': [[170440], 'potato'],
@@ -68,8 +77,16 @@ const FOODS = {
   Қарбыз: [[167765], 'melon'],
   Жержаңғақ: [[172430], 'nuts'],
   Бадам: [[170567], 'nuts'],
-  'Тауық қосылған қарақұмық': [[171477, 170686], 'chicken buckwheat'],
-  'Сүт қосылған шай': [[172217, 173227], 'milk coffee'],
+  // What is added stands before the food in Kazakh and is drawn after it.
+  'Тауық қосылған қарақұмық': [[171477, 170686], 'buckwheat chicken'],
+  'Сүт қосылған шай': [[172217, 173227], 'coffee milk'],
+  'Сүтті шай': [[172217, 173227], 'coffee milk'],
+  'Сүт пен қант қосылған шай': [[172217, 169655, 173227], 'coffee milk sugar'],
+  'Бал жағылған нан': [[169640, 174924], 'bread honey'],
+  'Майға қуырылған картоп': [[171025, 170440], 'potato butter'],
+  'Суға пісірілген күріш': [[169757], 'rice'],
+  'Күрішпен тауық еті': [[169757, 171477], 'chicken rice'],
+  'Жаттығу алдындағы банан': [[173944], 'banana'],
   'Сүзбе бал қосылған': [[172182, 169640], 'curd honey'],
   'Тауық еті күрішпен': [[171477, 169757], 'chicken rice'],
   // Russian and Kazakh in one name.
@@ -121,9 +138,35 @@ test('Kazakh dishes are counted and drawn like the ready ones of the shelf', () 
   }
 })
 
+test('every name that the Kazakh interface shows is read as the food that it stands for', () => {
+  const say = translator({ ...calendar, ...words })
+  const wrong = []
+  for (const { id, name } of [...dishNames, ...foodNames])
+    for (const russian of new Set([name, id ? shortName(id) : name])) {
+      const shown = say(russian)
+      const drawn = picturesOf(shown)
+      if (!drawn.every((of) => picturesOf(russian).includes(of))) wrong.push(`${shown}: ${drawn}`)
+      // Water is only drawn.
+      if (id === 0) continue
+      const { parts, ...sums } = mealOf([{ id, grams: 200 }])
+      const want = idsOf({ ...sums, name, parts })
+      const got = idsOf({ ...sums, name: shown })
+      // Salt has no calories, a meal without them is not counted.
+      if (sums.kcal && String(got) !== String(want)) wrong.push(`${shown}: ${got}`)
+      if (!findFoods(shown).includes(id)) wrong.push(`${shown} is not found`)
+    }
+  assert.deepEqual(wrong, [])
+})
+
+test('a name that was read is Russian and is not read again', () => {
+  assert.equal(inRussian('Сүт қосылған шай'), 'чай молоко')
+  assert.equal(inRussian('чай молоко'), 'чай молоко')
+})
+
 test('words that only look like food are not food', () => {
   const nothing = [
     'Етік',
+    'Етене',
     'Етек',
     'Балмұздақ',
     'Балапан',
@@ -138,6 +181,17 @@ test('words that only look like food are not food', () => {
     'Сусын',
     'Майда',
     'Майдан',
+    'Майра',
+    'Мамыр мерекесі',
+    'Сыртта',
+    'Сыртқы',
+    'Жаттығу алдында',
+    'Кешкі ас',
+    'Суши',
+    'Судак',
+    'Сусамыр',
+    'Наныс',
+    'Вес тары',
     'Нансыз',
     'Сүтсіз',
     'Етсіз',
@@ -145,24 +199,33 @@ test('words that only look like food are not food', () => {
     'Қартайған',
     'Сыра',
     'Балық майы',
-    'Бие сүті',
-    'Түйе сүті',
     'Үйрек еті',
+    'Соя еті',
     'Қара бұрыш',
     'Қызыл ірімшік',
     'Май қосылмаған',
     'Сүт пен қант қосылмаған',
-    // Traditional food without numbers in the table.
-    'Қымыз',
-    'Шұбат',
-    'Құрт',
-    'Қарта',
-    'Шелпек',
-    'Жент',
-    'Балқаймақ',
-    'Наурыз көже',
+    'Сүт және қант қосылмаған',
   ]
-  const found = nothing.filter((name) =>
+  // Traditional food without numbers in the table is only drawn.
+  const drawn = {
+    Қымыз: 'milk',
+    Шұбат: 'milk',
+    'Бие сүті': 'milk',
+    'Түйе сүті': 'milk',
+    Құрт: 'curd',
+    Қарта: 'sausage',
+    Шелпек: 'bread',
+    Балқаймақ: 'yogurt',
+    'Наурыз көже': 'soup',
+    Жент: 'meal',
+  }
+  for (const [name, of] of Object.entries(drawn)) assert.deepEqual(picturesOf(name), [of], name)
+  assert.deepEqual(
+    nothing.filter((name) => String(picturesOf(name)) !== 'meal'),
+    [],
+  )
+  const found = [...nothing, ...Object.keys(drawn)].filter((name) =>
     partsOf({ name, grams: 100, kcal: 200, protein: 9, fat: 9, carbs: 20 }),
   )
   assert.deepEqual(found, [])

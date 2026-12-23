@@ -163,7 +163,7 @@ export function ownFoods(meals, many = 12) {
 
 const RAW = /сух|сыр(?:ое|ой)$/
 
-// By the name, by the words of the table ("курица" is a fillet too) and by the picture.
+// By the name in both languages, by the words of the table ("курица" is a fillet too) and by the picture.
 function search(q) {
   if (q.length < 2) return []
   const drawn = picturesOf(q).filter((of) => of !== 'meal')
@@ -188,7 +188,7 @@ function search(q) {
 export function findFoods(query, many = 24) {
   const q = query.trim().toLowerCase().replaceAll('ё', 'е')
   // "Май" begins "майонез" and is butter in Kazakh, so both are found.
-  const whole = [...(/^[^әғқңөұүһі]*$/.test(q) ? search(q) : []), ...search(inRussian(q))]
+  const whole = [...new Set([q, inRussian(q)])].flatMap(search)
   const ids = whole.length ? whole : begunInKazakh(q).flatMap(search)
   const raw = (id) => RAW.test(onPlate(id).name)
   return [...new Set(ids)].sort((a, b) => raw(a) - raw(b)).slice(0, many)
