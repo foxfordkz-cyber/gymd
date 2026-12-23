@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test'
 import { goals, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 
+// The service worker would take the made-up answers past the test in WebKit.
+test.use({ serviceWorkers: 'block' })
+
 const own = {
   ...goals,
   weight: 60,
