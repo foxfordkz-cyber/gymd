@@ -1,0 +1,139 @@
+/* The moving person of a warm-up, cardio and a cool-down */
+.mv {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mv path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mv-body path {
+  fill: none;
+  stroke: #2a2c31;
+}
+.mv-body .far {
+  stroke: #6b7078;
+}
+.mv-body .halo {
+  stroke: var(--mv-halo, #fff);
+}
+.mv-body .thigh {
+  stroke-width: 13px;
+}
+.mv-body .shin {
+  stroke-width: 9.5px;
+}
+.mv-body .foot {
+  stroke-width: 8px;
+}
+.mv-body .arm {
+  stroke-width: 8px;
+}
+.mv-body .back {
+  stroke-width: 18px;
+}
+.mv-body .neck {
+  stroke-width: 8px;
+}
+.mv-body .head {
+  stroke-width: 19px;
+}
+.mv-body .near.thigh,
+.mv-body .near.foot {
+  stroke: var(--red);
+}
+.mv-body .halo.thigh {
+  stroke-width: 15px;
+}
+.mv-body .halo.shin {
+  stroke-width: 11.5px;
+}
+.mv-body .halo.foot,
+.mv-body .halo.arm {
+  stroke-width: 10px;
+}
+.mv-body .halo.back {
+  stroke-width: 20px;
+}
+.mv-body .rope {
+  stroke: var(--blue);
+  stroke-width: 3px;
+}
+.mv-body .bar {
+  stroke: #8a909a;
+  stroke-width: 6px;
+}
+.mv-body .far.bar {
+  stroke: #b9bec6;
+}
+.mv-gear path,
+.mv-wheel {
+  fill: none;
+  stroke: #8a909a;
+}
+.mv-wheel {
+  stroke-width: 7px;
+  stroke-dasharray: 34 7;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mv-turn 2.4s linear infinite;
+}
+.mv-floor {
+  fill: #d9dce1;
+}
+.mv-shade {
+  fill: rgb(0 0 0 / 0.16);
+}
+.mv-mat {
+  stroke: var(--blue);
+  stroke-width: 9px;
+}
+.mv-road {
+  fill: none;
+  stroke: #f2d3b1;
+  stroke-width: 4px;
+  stroke-dasharray: 34 46;
+  animation: mv-pass 0.5s linear infinite;
+}
+.mv-gear .mv-belt {
+  stroke: #2a2c31;
+  stroke-width: 5px;
+  stroke-dasharray: 18 8;
+  animation: mv-belt 0.2s linear infinite;
+}
+.mv-hills {
+  animation: mv-hills 24s linear infinite;
+}
+.mv-slow .mv-road {
+  animation-duration: 1.2s;
+}
+.mv-slow .mv-belt {
+  animation-duration: 0.45s;
+}
+.mv-slow .mv-hills {
+  animation-duration: 60s;
+}
+.mv-still * {
+  animation: none !important;
+}
+@keyframes mv-pass {
+  to {
+    transform: translateX(-80px);
+  }
+}
+@keyframes mv-belt {
+  to {
+    stroke-dashoffset: 26;
+  }
+}
+@keyframes mv-hills {
+  to {
+    transform: translateX(-390px);
+  }
+}
+@keyframes mv-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

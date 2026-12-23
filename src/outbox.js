@@ -10,7 +10,9 @@ function clean({ pending, clientId, previous, id, ...entry }) {
   return entry
 }
 
-const preview = (row) => ({ ...row.body, id: row.id, pending: row.version })
+function preview({ body: { pack, ...entry }, id, version }) {
+  return { ...entry, id, pending: version }
+}
 
 export function overlay(entries, rows) {
   if (!rows.length) return entries
@@ -115,7 +117,7 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
       }
     } else rows.shift()
     commit(rows)
-    saved(row.id, entry ?? row.previous, !entry)
+    saved(row.id, entry ?? row.previous, !entry, entry && (row.first ?? row.body).pack)
     return { entry, more: !!row.first }
   }
 

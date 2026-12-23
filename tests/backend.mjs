@@ -485,6 +485,37 @@ test('daily measurements upsert, task rescheduling, history, goals and deleting'
   assert.deepEqual((await a.call('me')).goals, goals)
 })
 
+test('the foods of a meal are optional, checked and stay with it', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const food = { name: 'Плов, яйцо', kcal: 620, protein: 25, fat: 33, carbs: 53 }
+  const parts = [
+    { id: 'plov', grams: 300 },
+    { id: 173424, grams: 50 },
+  ]
+  const plain = await a.record('meals', food)
+  assert.equal('parts' in plain, false)
+  const { entry } = await a.call('entries/' + plain.id, 'PUT', { ...plain, parts, previous: plain })
+  assert.deepEqual(entry.parts, parts)
+  // The stored copy is compared with the one the phone had: the foods must not make them differ.
+  const saved = await a.call('entries/' + entry.id, 'PUT', { ...entry, kcal: 600, previous: entry })
+  assert.deepEqual(saved.entry.parts, parts)
+  assert.deepEqual((await a.call('day?date=' + entry.date)).entries[0].parts, parts)
+  for (const wrong of [
+    [],
+    'plov',
+    [null],
+    [{ id: 'plov' }],
+    [{ id: 'plov', grams: 0 }],
+    [{ id: 'Плов', grams: 100 }],
+    [{ id: 1.5, grams: 100 }],
+    [{ id: -1, grams: 100 }],
+    Array(13).fill({ id: 173424, grams: 50 }),
+  ])
+    await a.call('entries', 'POST', { type: 'meals', date: entry.date, ...food, parts: wrong }, 400)
+})
+
 test('prices, the budget and products are optional and private', async (t) => {
   const { client } = fixture(t)
   const a = client(),
@@ -524,6 +555,115 @@ test('prices, the budget and products are optional and private', async (t) => {
   ])
     await b.call('goals', 'PUT', { foods }, 400)
   for (const budget of [0, -1, '8000']) await b.call('goals', 'PUT', { budget }, 400)
+})
+
+test('barcode lookup checks the session and GTIN before fetching, with a separate limit per person', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  const path = 'barcode?code=036000291452'
+  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json({ status: 0 }))
+  await a.call(path, 'GET', undefined, 401)
+  await a.join('Owner', seed)
+  await b.join('Guest', await a.invite())
+  for (const query of [
+    '',
+    '?code=',
+    '?code=12345678',
+    '?code=96385074&code=96385074',
+    '?code=96385074%0a',
+    '?code=abc',
+  ]) {
+    await a.call('barcode' + query, 'GET', undefined, 400)
+  }
+  assert.equal(upstream.mock.callCount(), 0)
+  t.mock.method(Date, 'now', () => now)
+  let now = new Date().getTime()
+  for (let i = 0; i < 60; i++) {
+    assert.deepEqual(await a.call(path, 'GET', undefined, 404), { status: 0 })
+  }
+  await a.call('barcode?code=96385074', 'GET', undefined, 429)
+  assert.equal(upstream.mock.callCount(), 60)
+  const [url, options] = upstream.mock.calls[0].arguments
+  assert.equal(
+    url,
+    'https://world.openfoodfacts.org/api/v2/product/036000291452.json?fields=code,product_name,product_name_ru,product_name_kk,brands,serving_quantity,product_quantity,nutriments',
+  )
+  assert.deepEqual(options.headers, { 'User-Agent': 'food-diary/1.0' })
+  assert.equal(options.redirect, 'manual')
+  assert.equal(options.cf.cacheTtlByStatus[200], 86400)
+  assert.equal(options.body, undefined)
+  assert.ok(options.signal instanceof AbortSignal)
+  upstream.mock.mockImplementation(async () =>
+    Response.json({ status: 1, product: { product_name_ru: 'Молоко' } }),
+  )
+  assert.equal((await b.call(path)).product.name, 'Молоко')
+  now += 15 * 60000
+  assert.equal((await a.call(path)).incomplete, true)
+})
+
+test('private pack labels survive goals patches and replay, never appearing in shared meals', async (t) => {
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Guest', await a.invite())
+  const pack = {
+    code: '96385074',
+    name: 'Мой товар',
+    kcal: 98,
+    protein: 0,
+    fat: 10,
+    carbs: 2,
+    grams: 50,
+  }
+  await b.call('goals', 'PUT', { packs: [{ ...pack, extra: 'discard' }] })
+  assert.deepEqual((await b.call('me')).goals.packs, [pack])
+  assert.deepEqual((await b.call('goals', 'PUT', { water: 1200 })).goals.packs, [pack])
+  for (const bad of [
+    null,
+    { code: '96385075' },
+    { name: '' },
+    { name: 'a'.repeat(121) },
+    { name: '<b>x' },
+    { kcal: 951 },
+    { kcal: -1 },
+    { protein: '0' },
+    { fat: 101 },
+    { carbs: -1 },
+    { protein: 94 },
+    { grams: 0 },
+    { grams: 10001 },
+  ])
+    await b.call('goals', 'PUT', { packs: [bad && { ...pack, ...bad }] }, 400)
+  for (const packs of ['x', [pack, pack], Array(201).fill(pack)])
+    await b.call('goals', 'PUT', { packs }, 400)
+  const meal = {
+    type: 'meals',
+    date: day,
+    name: 'Десерт',
+    grams: 25,
+    kcal: 24.5,
+    protein: 0,
+    fat: 2.5,
+    carbs: 0.5,
+    clientId: crypto.randomUUID(),
+    pack: { ...pack, grams: 25 },
+  }
+  await b.call('entries', 'POST', { ...meal, pack: { ...pack, code: 'x' } }, 400)
+  assert.deepEqual((await b.call('day?date=' + day)).entries, [])
+  const { entry } = await b.call('entries', 'POST', meal)
+  assert.deepEqual((await b.call('entries', 'POST', meal)).entry, entry)
+  assert.equal('pack' in entry, false)
+  assert.deepEqual((await b.call('me')).goals.packs, [meal.pack])
+  const next = { ...pack, code: '036000291452' }
+  await b.call('entries/' + entry.id, 'PUT', { ...entry, previous: entry, pack: next })
+  assert.deepEqual((await b.call('me')).goals.packs, [next, meal.pack])
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  const shared = await a.call('day?date=' + day + '&owner=' + b.id)
+  assert.deepEqual(shared.entries, [entry])
+  for (const data of [shared, await a.call('people'), await a.call('me'), await a.call('export')])
+    assert.doesNotMatch(JSON.stringify(data), /96385074|036000291452|Мой товар/)
 })
 
 test('the week plan and weekly habits are kept, checked and changed part by part', async (t) => {
@@ -581,6 +721,37 @@ test('the week plan and weekly habits are kept, checked and changed part by part
     await a.call('goals', 'PUT', patch, 400)
   assert.deepEqual((await a.call('me')).goals, goals)
   assert.equal((await a.call('goals', 'PUT', { week: null, weekSince: null })).goals.week, null)
+})
+
+test('a plan keeps its warm-up, cardio and cool-down in minutes', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const warm = {
+    name: 'Разминка',
+    sets: 1,
+    reps: 1,
+    volume: '5–7 мин',
+    note: 'Суставная. '.repeat(40).trim(),
+    part: 'warm',
+    minutes: 5,
+  }
+  const squats = { name: 'Приседания', sets: 3, reps: 8 }
+  const week = (...lifts) => ({ week: [{ name: 'Ноги', lifts }, ...Array(6).fill(null)] })
+  const plan = week(warm, squats, { name: 'Кардио', sets: 1, reps: 1, part: 'cardio' })
+  assert.deepEqual((await a.call('goals', 'PUT', plan)).goals.week, plan.week)
+  for (const lift of [
+    { ...warm, part: 'rest' },
+    { ...warm, part: 'toString' },
+    { ...warm, minutes: 0 },
+    { ...warm, minutes: 1441 },
+    { ...warm, minutes: 'долго' },
+    { ...warm, note: 'x'.repeat(501) },
+  ])
+    await a.call('goals', 'PUT', week(lift), 400)
+  // Parts do not take the place of exercises, but their number has a limit too.
+  await a.call('goals', 'PUT', week(...Array(30).fill(squats), ...Array(10).fill(warm)))
+  await a.call('goals', 'PUT', week(...Array(31).fill(squats), warm), 400)
+  await a.call('goals', 'PUT', week(...Array(41).fill(warm)), 400)
 })
 
 test('water is one number per day and follows the access to meals', async (t) => {
@@ -1256,6 +1427,10 @@ test('weight targets, age changes and food coverage are checked and kept private
   await set({ about, weight: 70, pace: 1 }, 400)
   await set({ about, weight: 70, pace: 0.5, kcal: 1300 }, 400)
   await set({ about, weight: 70, pace: 0.5, kcal: 2200 })
+  assert.equal((await a.call('me')).goals.about.cycle, undefined)
+  await set({ about: { ...about, cycle: 'yes' } }, 400)
+  await set({ about: { ...about, cycle: true } })
+  await set({ about })
   await set({ foodDay: { date: day, complete: false } })
   await set({ foodDay: { date: 'bad', complete: true } }, 400)
   await set({ foodDay: { date: day, complete: 'yes' } }, 400)
@@ -1264,6 +1439,10 @@ test('weight targets, age changes and food coverage are checked and kept private
   assert.equal(goals.weightSince, day)
   assert.equal(goals.pace, 0.5)
   assert.equal(goals.foodDays[day], false)
+  assert.equal(goals.about.cycle, true)
+  assert.equal((await b.call('me')).goals.about?.cycle, undefined)
+  await set({ about: { ...about, cycle: false } })
+  assert.ok(!(await a.call('me')).goals.about.cycle)
   assert.equal(goals.review, null)
   assert.equal((await b.call('me')).goals.foodDays, undefined)
   await set({ foodDay: { date: day, complete: null } })

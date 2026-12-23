@@ -981,23 +981,28 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.strength-now {
+.strength-now,
+.daily-now {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   margin: 20px 0 8px;
 }
-.strength-now small {
+.strength-now small,
+.daily-now small {
   display: block;
 }
-.strength-now strong {
+.strength-now strong,
+.daily-now strong {
   font: 800 52px/48px var(--plate);
 }
-.strength-now div:last-child {
+.strength-now div:last-child,
+.daily-now div:last-child {
   text-align: right;
 }
-.strength-now b {
+.strength-now b,
+.daily-now b {
   font-weight: 500;
 }
 .strength-chart {
@@ -1084,16 +1089,6 @@
   min-height: 64px;
   border-radius: 0;
 }
-.records li i {
-  width: 8px;
-  height: 36px;
-  flex: none;
-  border-radius: 3px;
-  background: #d3d7dc;
-}
-.records li .beaten {
-  background: var(--yellow);
-}
 .records li span {
   flex: 1;
   min-width: 0;
@@ -1105,36 +1100,6 @@
 .records li strong {
   font: 700 32px/32px var(--plate);
   white-space: nowrap;
-}
-.daily .bar {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 56px;
-  align-items: center;
-  gap: 12px;
-  min-height: 32px;
-  font-size: 14px;
-}
-.daily p + .bar {
-  margin-top: 8px;
-}
-.bar > span {
-  color: var(--mute);
-}
-.bar i {
-  display: block;
-  height: 10px;
-}
-.bar i b {
-  display: block;
-  height: 100%;
-  border-radius: 0 4px 4px 0;
-  background: #6b7078;
-  transform-origin: left;
-  transition: transform 0.5s var(--ease);
-}
-.bar > b {
-  text-align: right;
-  font-weight: 500;
 }
 .daily p b {
   color: var(--ink);
@@ -1150,6 +1115,17 @@
 }
 .timed .lift-grid {
   grid-template-columns: 20px minmax(0, 1fr) 60px 76px 44px;
+}
+/* With the own weight there is no column for kilograms. */
+.light .lift-grid {
+  grid-template-columns: 20px minmax(0, 1fr) 76px 44px;
+}
+.add-weight {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin: 8px auto 12px;
+  padding: 0 16px;
 }
 .hold-screen {
   background: #8c1620;
@@ -1212,6 +1188,9 @@
   }
   .timed .lift-grid {
     grid-template-columns: 14px minmax(0, 1fr) 48px 60px 44px;
+  }
+  .light .lift-grid {
+    grid-template-columns: 14px minmax(0, 1fr) 60px 44px;
   }
   .sets {
     padding-inline: 8px;

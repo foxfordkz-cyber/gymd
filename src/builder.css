@@ -1,0 +1,374 @@
+/* The plate of one meal: what lies on it, the foods to tap, the grams. */
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.builder-top {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 16px;
+  background: #f5b942;
+  color: #17181c;
+}
+.builder-top .day-plate {
+  display: block;
+  width: 132px;
+  height: 132px;
+}
+.builder-top strong {
+  display: block;
+  font-family: var(--plate);
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 700;
+}
+.builder-top strong small {
+  font-family: 'Onest Variable', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+.builder-top dl {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.builder-top dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.builder-top dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gymd-editor .builder-top p {
+  grid-column: 1 / -1;
+  min-height: 42px;
+  padding: 4px 0 0 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.shelf-find {
+  position: relative;
+  display: block;
+}
+.shelf-find > svg {
+  position: absolute;
+  left: 14px;
+  top: 17px;
+  width: 18px;
+  height: 18px;
+  color: var(--mute);
+}
+.gymd-editor .shelf-find input {
+  padding-inline: 42px 44px;
+}
+.gymd-editor .shelf-find button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--mute);
+}
+.shelf-find button svg {
+  width: 18px;
+  height: 18px;
+}
+.shelf-groups,
+.shelf-foods {
+  /* To the edge of the sheet: a cut food says that there are more. */
+  margin-inline: -20px;
+  padding-inline: 20px;
+  scroll-padding-inline: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.shelf-groups::-webkit-scrollbar,
+.shelf-foods::-webkit-scrollbar {
+  display: none;
+}
+.shelf-groups {
+  display: flex;
+  gap: 8px;
+}
+.gymd-editor .shelf-groups button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.gymd-editor .shelf-groups [aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.shelf-foods {
+  display: grid;
+  grid-template-rows: repeat(2, 104px);
+  grid-auto-flow: column;
+  grid-auto-columns: 92px;
+  gap: 8px;
+  padding-block: 2px;
+  scroll-snap-type: x proximity;
+}
+.gymd-editor .shelf-foods button {
+  position: relative;
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  justify-items: center;
+  align-items: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 6px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  scroll-snap-align: start;
+  transition: transform 0.12s var(--ease);
+}
+.gymd-editor .shelf-foods button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.shelf-foods svg {
+  width: 44px;
+  height: 44px;
+}
+.shelf-foods span {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.gymd-editor .shelf-foods .on {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.shelf-foods b {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.shelf-none {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  line-height: 1.5;
+}
+.builder-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.builder-rows li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 40px 68px 40px;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  border-top: 1px solid var(--line);
+}
+.builder-rows li:first-child {
+  border-top: 0;
+}
+.builder-rows li > svg {
+  width: 36px;
+  height: 36px;
+}
+.builder-rows li > div {
+  min-width: 0;
+  padding-inline: 6px 4px;
+}
+.builder-rows b,
+.builder-rows small {
+  display: block;
+  line-height: 1.3;
+}
+.builder-rows b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.builder-rows small {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.gymd-editor .builder-rows button {
+  width: 40px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.builder-rows button svg {
+  width: 18px;
+  height: 18px;
+}
+.builder-rows label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.gymd-editor .builder-rows input {
+  padding: 0 2px;
+  border-color: transparent;
+  background: none;
+  text-align: right;
+}
+.gymd-editor .builder-rows input:focus {
+  border-color: var(--ink);
+}
+@media (max-width: 359px) {
+  .shelf-groups,
+  .shelf-foods {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+  }
+  .builder-top {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .builder-top .day-plate {
+    width: 112px;
+    height: 112px;
+  }
+  .builder-top strong {
+    font-size: 40px;
+  }
+  .builder-rows li {
+    grid-template-columns: 32px minmax(0, 1fr) 36px 60px 36px;
+  }
+  .gymd-editor .builder-rows button {
+    width: 36px;
+  }
+}
+/* A mouse cannot swipe: the foods wrap and scroll down. */
+@media (min-width: 760px) {
+  .shelf-groups {
+    flex-wrap: wrap;
+  }
+  .shelf-foods {
+    grid-template: none;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    grid-auto-columns: auto;
+    grid-auto-rows: 104px;
+    max-height: 220px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scroll-snap-type: none;
+  }
+}
+
+/* The next plate, on the page of the food. */
+.suggest-plate {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: #dce8f6;
+}
+.suggest-plate .day-plate {
+  display: block;
+  width: 148px;
+  height: 148px;
+}
+.suggest-plate strong {
+  display: block;
+  font-family: var(--plate);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+}
+.suggest-plate strong small {
+  font-family: 'Onest Variable', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+.suggest-plate ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.suggest-plate li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 3px;
+}
+.suggest-plate em {
+  min-width: 0;
+  font-style: normal;
+  overflow-wrap: break-word;
+}
+.suggest-plate li span {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.suggest > p {
+  line-height: 1.5;
+}
+.suggest > p b {
+  font-weight: 600;
+}
+.suggest-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+@media (max-width: 359px) {
+  .suggest-plate {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .suggest-plate .day-plate {
+    width: 112px;
+    height: 112px;
+  }
+}

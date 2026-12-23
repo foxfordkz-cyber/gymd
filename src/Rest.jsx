@@ -12,7 +12,7 @@ export function prepareSound() {
     /* The timer works without sound. */
   }
 }
-function ring() {
+export function ring() {
   try {
     navigator.vibrate?.([180, 90, 180])
     const start = sound.currentTime
@@ -58,19 +58,24 @@ export function useAwake(active) {
   }, [active])
 }
 
-// The time now, as long as there is a moment to wait for. A phone stops the ticks behind a locked
-// screen, so the clock is read again every time and as soon as the page is seen.
-export function useUntil(until) {
-  const [now, tick] = useState(Date.now)
+// The time now, as long as there is a moment to wait for. The rest, a set in seconds and a warm-up all
+// ask here. It counts by the clock of the phone: performance.now() may stand still while an Android phone
+// sleeps, and a phone stops the ticks behind a locked screen. So the clock is read again with every
+// drawing and as soon as the page is seen. After the clock was set back the wait would be longer than `total`, then
+// `restart` gets the new time.
+export function useUntil(until, total = Infinity, restart) {
+  const [, tick] = useState(0)
   const rung = useRef(0)
   useEffect(() => {
     if (!until) return
     const step = () => {
-      tick(Date.now())
-      if (Date.now() < until || rung.current === until) return
+      const now = Date.now()
+      tick(now)
+      if (until - now > total) return restart(now)
+      if (now < until || rung.current === until) return
       rung.current = until
       // Coming back to the app long after the end should stay silent.
-      if (Date.now() - until < 3000) ring()
+      if (now - until < 3000) ring()
     }
     step()
     const id = setInterval(step, 250)
@@ -80,7 +85,7 @@ export function useUntil(until) {
       document.removeEventListener('visibilitychange', step)
     }
   }, [until])
-  return now
+  return Date.now()
 }
 
 // The timer belongs to the whole app: it keeps going while the next exercise is chosen.
@@ -88,7 +93,7 @@ export function useRest() {
   const [state, set] = useState(null),
     [big, grow] = useState(false)
   const until = state?.until
-  const now = useUntil(until)
+  const now = useUntil(until, state?.total, (now) => set((s) => s && { ...s, until: now + s.total }))
   const seconds = recall('rest', 90)
   return {
     active: !!state,

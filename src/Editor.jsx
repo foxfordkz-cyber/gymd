@@ -1,24 +1,36 @@
 import React, { useEffect, useState } from 'react'
-import { Camera, Check, Clock3, ImagePlus, LoaderCircle, PencilLine, Sparkles, X } from 'lucide-react'
+import {
+  Camera,
+  Check,
+  Clock3,
+  CookingPot,
+  ImagePlus,
+  LoaderCircle,
+  PencilLine,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import {
   estimateDraft,
   frequentMeals,
   makeEntry,
+  mealDraft,
+  mealNow,
   mealPrice,
   mealRequest,
   mealTotals,
   measures,
 } from './nutrition.js'
+import { SleepDrag, WeightDrag, usualNight } from './Drag'
+import Builder from './Builder'
+import PackScanner, { PackCard, ScanButton } from './PackScanner'
+import { validPack } from './barcode'
+import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
 import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
 const meals = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
-const localMeal = () => {
-  const hour = new Date().getHours()
-  return hour < 11 ? 'Завтрак' : hour < 16 ? 'Обед' : hour < 21 ? 'Ужин' : 'Перекус'
-}
-
 async function preparePhoto(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error('Выберите фото до 20 МБ.')
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) {
@@ -272,7 +284,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
     </div>
   )
   const energyField = field('kcal', basis ? 'ккал на ' + fmt(basis) + ' г' : 'Калории, ккал', {
-    placeholder: 'Авто по БЖУ',
+    placeholder: values.label ? 'С упаковки' : 'Авто по БЖУ',
   })
   const gramsField = field('grams', 'Вес порции, г', {
     placeholder: basis ? 'Обязательно' : 'По желанию',
@@ -341,22 +353,31 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
         </>
       ) : (
         <>
-          <div className="ge-portion">
-            <span>Пищевая ценность</span>
-            <div className="ge-pills" role="group" aria-label="База расчёта">
-              {options.map(({ id, label }) => (
-                <button type="button" aria-pressed={basis === id} key={id} onClick={() => setBasis(id)}>
-                  {label}
-                </button>
-              ))}
+          {values.label ? (
+            <strong>Пищевая ценность на 100 г</strong>
+          ) : (
+            <div className="ge-portion">
+              <span>Пищевая ценность</span>
+              <div className="ge-pills" role="group" aria-label="База расчёта">
+                {options.map(({ id, label }) => (
+                  <button
+                    type="button"
+                    aria-pressed={basis === id}
+                    key={id}
+                    onClick={() => setBasis(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
           <div className="ge-row">
             {gramsField}
             {energyField}
           </div>
           {macros}
-          {energyHelp}
+          {!values.label && energyHelp}
           {priceField}
           {summary}
         </>
@@ -381,6 +402,12 @@ export default function Editor({
   configured = false,
   connect,
   photoFirst = false,
+  // Starts from the foods, not from the numbers of a label.
+  plate = false,
+  // What is already eaten that day and the goals.
+  day = null,
+  // The goal of the sleep or the weight.
+  aim = null,
   online = true,
   photoFile = null,
   // Opens the tape measurements at once.
@@ -389,18 +416,31 @@ export default function Editor({
   habit = null,
 }) {
   const isMeal = type === 'meals'
-  const [mode, setMode] = useState(photoFirst && !initial ? 'photo' : 'manual')
+  const [mode, setMode] = useState(() =>
+    isMeal && (plate || fromPlate(initial)) ? 'plate' : photoFirst && !initial ? 'photo' : 'manual',
+  )
+  const [items, putItems] = useState(() => (isMeal && fromPlate(initial) ? initial.parts : []))
+  // The name of the plate follows the foods until the person writes another one.
+  const [title, setTitle] = useState(() =>
+    items.length && initial.name !== nameOf(items) ? initial.name : null,
+  )
   const [values, setValues] = useState(() => {
     if (type === 'sleep') {
       const mins = Math.round((initial?.hours || 0) * 60)
       return mins ? { h: Math.floor(mins / 60), m: mins % 60 } : {}
     }
-    if (isMeal) return { meal: localMeal(), ...initial, originalGrams: initial?.grams }
+    if (isMeal)
+      return { meal: mealNow(), ...(initial && mealDraft(initial)), originalGrams: initial?.grams }
     return initial || {}
   })
   const [basis, setBasis] = useState(isMeal ? initial?.grams || 0 : 0)
   const [draft, change] = useState(() => ({ file: photoFile, text: '', weight: '' }))
   const [estimate, setEstimate] = useState('')
+  const [scanning, scan] = useState(false)
+  function openScanner() {
+    setError('')
+    scan(true)
+  }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const choices = isMeal ? frequentMeals(recent) : []
@@ -410,22 +450,50 @@ export default function Editor({
   const [open] = useState(tape || Object.keys(measures).some((key) => initial?.[key] != null))
 
   function update(key, value) {
-    setValues((v) => ({ ...v, [key]: value }))
+    // Another dish is made of other foods.
+    if (isMeal && key === 'name' && items.length) setTitle(value)
+    setValues((v) => ({ ...v, [key]: value, ...(isMeal && key === 'name' ? { parts: undefined } : {}) }))
     setError('')
   }
 
   function switchMode(next) {
+    if (mode === 'plate' && next === 'manual') {
+      const made = mealOf(items)
+      if (made.parts.length) {
+        setEstimate('')
+        setBasis(made.grams)
+        setValues((v) => ({
+          ...v,
+          ...made,
+          label: undefined,
+          name: title?.trim() || nameOf(made.parts),
+          originalGrams: made.grams,
+        }))
+      } else if (values.parts?.length) {
+        setBasis(0)
+        setValues({ meal: values.meal })
+      }
+    }
     setMode(next)
     setError('')
   }
 
   function pick(item, note) {
+    if (fromPlate(item)) {
+      putItems(item.parts)
+      setTitle(item.name === nameOf(item.parts) ? null : item.name)
+      setValues((v) => ({ ...v, price: item.price ?? v.price }))
+      switchMode('plate')
+      return
+    }
     const originalGrams = item.originalGrams ?? item.grams
     setBasis(originalGrams || 0)
     setValues({ ...item, price: item.price ?? values.price, meal: values.meal, originalGrams })
     setEstimate(note || '')
     switchMode('manual')
   }
+
+  const writes = mode === 'manual' || mode === 'plate'
 
   function field(key, label, options = {}) {
     const text = key === 'name'
@@ -451,12 +519,35 @@ export default function Editor({
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || (isMeal && mode !== 'manual')) return
+    if (busy || (isMeal && !writes)) return
     setError('')
     try {
-      const entry = makeEntry(type, date, values, basis)
+      const onPlate = isMeal && mode === 'plate'
+      const made = onPlate && mealOf(items)
+      if (onPlate && !made.parts.length) throw new Error('Положи на тарелку хотя бы один продукт.')
+      const entry = onPlate
+        ? makeEntry(type, date, {
+            ...made,
+            name: title?.trim() || nameOf(made.parts),
+            meal: values.meal,
+            price: values.price,
+          })
+        : makeEntry(type, date, values, basis)
       if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
       setBusy('save')
+      if (!onPlate && isMeal && values.label) {
+        if (!String(values.kcal ?? '').trim()) throw Error('Впиши калории на 100 г с упаковки.')
+        const pack = {
+          ...mealTotals(values),
+          code: values.label.code,
+          name: entry.name,
+        }
+        if (!validPack(pack))
+          throw Error(
+            'Проверь название и данные на 100 г. До 950 ккал, каждого нутриента до 100 г, вместе до 105 г.',
+          )
+        entry.pack = pack
+      }
       await onSave(entry, repeat)
     } catch (err) {
       setError(err.message || 'Запись не сохранилась. Попробуйте ещё раз.')
@@ -465,6 +556,33 @@ export default function Editor({
     }
   }
 
+  if (scanning)
+    return (
+      <PackScanner
+        api={api}
+        packs={day?.packs ?? []}
+        back={() => scan(false)}
+        pick={({ name, kcal, protein, fat, carbs, grams }, label) => {
+          setValues({ meal: values.meal, name, kcal, protein, fat, carbs, grams, label })
+          setBasis(100)
+          setEstimate('')
+          setMode('manual')
+          scan(false)
+        }}
+      />
+    )
+
+  const mealField = isMeal && (
+    <label className="ge-label">
+      Приём пищи
+      <select value={values.meal} onChange={(e) => update('meal', e.target.value)}>
+        {meals.map((label) => (
+          <option key={label}>{label}</option>
+        ))}
+      </select>
+    </label>
+  )
+
   return (
     <form className={'gymd-editor' + (isMeal ? ' ge-food' : '')} onSubmit={submit} aria-busy={!!busy}>
       <fieldset disabled={!!busy}>
@@ -472,6 +590,7 @@ export default function Editor({
           <>
             <div className="ge-tabs" role="group" aria-label="Как добавить еду">
               {[
+                ['plate', 'Собрать', CookingPot],
                 ['manual', 'Вручную', PencilLine],
                 ['photo', 'По фото', Camera],
                 ['recent', 'Частые', Clock3],
@@ -502,7 +621,7 @@ export default function Editor({
               (choices.length ? (
                 <div className="ge-choices">
                   {choices.map((item) => (
-                    <button key={item.id} type="button" onClick={() => pick(item)}>
+                    <button key={item.id} type="button" onClick={() => pick(mealDraft(item))}>
                       <span>
                         {item.name}
                         {item.grams ? <small>{fmt(item.grams)} г</small> : null}
@@ -516,8 +635,51 @@ export default function Editor({
                   Здесь появятся ваши блюда из дневника. Добавьте первое вручную или по фото.
                 </p>
               ))}
+            {mode === 'plate' && (
+              <>
+                <Builder
+                  scan={openScanner}
+                  items={items}
+                  change={(next) => {
+                    const rows = typeof next === 'function' ? next(items) : next
+                    putItems(rows)
+                    if (!rows.length) setTitle(null)
+                    setError('')
+                  }}
+                  recent={recent}
+                  day={day}
+                  byHand={(name) => {
+                    setEstimate('')
+                    setValues({ meal: values.meal, name })
+                    setBasis(0)
+                    setMode('manual')
+                    setError('')
+                  }}
+                />
+                {items.length > 0 && (
+                  <>
+                    <div className="ge-row ge-dish">
+                      {mealField}
+                      <label className="ge-label">
+                        Название
+                        <input
+                          type="text"
+                          maxLength={120}
+                          autoComplete="off"
+                          value={title ?? nameOf(items)}
+                          onChange={(e) => setTitle(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    {field('price', 'Цена порции, ₸', { placeholder: 'Если хочешь считать деньги' })}
+                  </>
+                )}
+              </>
+            )}
             {mode === 'manual' && (
               <>
+                <ScanButton open={openScanner} />
+                {values.label && <PackCard values={values} />}
                 {estimate && (
                   <div role="status" className="ge-review">
                     <Sparkles size={18} />
@@ -525,14 +687,7 @@ export default function Editor({
                   </div>
                 )}
                 <div className="ge-row ge-dish">
-                  <label className="ge-label">
-                    Приём пищи
-                    <select value={values.meal} onChange={(e) => update('meal', e.target.value)}>
-                      {meals.map((label) => (
-                        <option key={label}>{label}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {mealField}
                   {field('name', 'Блюдо', { placeholder: 'Омлет с сыром' })}
                 </div>
                 <Portion
@@ -603,15 +758,31 @@ export default function Editor({
         )}
         {type === 'sleep' && (
           <>
+            <SleepDrag
+              h={values.h}
+              m={values.m}
+              goal={aim || undefined}
+              usual={usualNight(recent.filter((e) => e.date < date))}
+              set={(night) => {
+                setValues(night)
+                setError('')
+              }}
+            />
             <div className="ge-row">
               {field('h', 'Часы', { placeholder: '7' })}
               {field('m', 'Минуты', { placeholder: '30' })}
             </div>
-            <p className="ge-help">Записывайте общую длительность сна на дату пробуждения.</p>
+            <p className="ge-help">Запиши весь сон на день пробуждения.</p>
           </>
         )}
         {type === 'weight' && (
           <>
+            <WeightDrag
+              kg={values.kg}
+              last={recent.find((e) => e.kg > 0 && e.date < date)}
+              goal={aim}
+              set={(kg) => update('kg', kg)}
+            />
             {field('kg', 'Вес, кг', { placeholder: 'Например, 68,5' })}
             <details className="ge-details" open={open}>
               <summary>Замеры, см</summary>
@@ -619,7 +790,7 @@ export default function Editor({
                 {Object.entries(measures).map(([key, label]) => (
                   <React.Fragment key={key}>{field(key, label)}</React.Fragment>
                 ))}
-                <p className="ge-help">Заполни только то, что измерил. Вес можно не указывать.</p>
+                <p className="ge-help">Заполни только свежие замеры. Вес можно не указывать.</p>
               </div>
             </details>
           </>
@@ -629,11 +800,11 @@ export default function Editor({
             {error}
           </p>
         )}
-        <div className={'ge-actions' + (isMeal && mode === 'manual' ? ' ge-save' : '')}>
+        <div className={'ge-actions' + (isMeal && writes ? ' ge-save' : '')}>
           <button type="button" className="secondary" onClick={onCancel}>
             Отмена
           </button>
-          {(!isMeal || mode === 'manual') && (
+          {(!isMeal || writes) && (
             <button type="submit" className="primary">
               {busy ? <LoaderCircle className="ge-spin" size={18} /> : <Check size={18} />}
               {busy

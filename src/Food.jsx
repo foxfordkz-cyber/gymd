@@ -1,12 +1,11 @@
 import React from 'react'
 import { ArrowRight, Pencil, Target } from 'lucide-react'
-import { macros, money, num, total } from './day'
+import { money, num, total } from './day'
 import { young } from './norms'
 import { Pending } from './OutboxView'
+import { DayPlate, FoodPic, MacroRings } from './Plate'
 
-const share = (n, target) => (target ? Math.min(1, n / target) : 0)
-
-export function Summary({ meals, goals, edit }) {
+export function Summary({ meals, goals, edit, children }) {
   const kcal = total(meals, 'kcal')
   const left = Math.round(goals.kcal - kcal)
   return (
@@ -29,35 +28,17 @@ export function Summary({ meals, goals, edit }) {
           )}
         </span>
       </div>
-      {goals.kcal > 0 && (
-        <div className="meter wide">
-          <i style={{ transform: `scaleX(${share(kcal, goals.kcal)})` }} />
-        </div>
-      )}
-      <div className="macro-line">
-        {Object.entries(macros).map(([k, name]) => {
-          const v = total(meals, k)
-          return (
-            <div key={k}>
-              <small>{name}</small>
-              <strong>
-                {num(v)}
-                <small>{goals[k] ? ' из ' + num(goals[k]) : ''} г</small>
-              </strong>
-              {goals[k] > 0 && (
-                <div className="meter">
-                  <i style={{ transform: `scaleX(${share(v, goals[k])})` }} />
-                </div>
-              )}
-            </div>
-          )
-        })}
+      <div className="table-top">
+        <DayPlate meals={meals} goal={goals.kcal} />
+        {!meals.length && <p>Пока пусто</p>}
       </div>
+      <MacroRings sum={(k) => total(meals, k)} goals={goals} />
       {edit && !goals.kcal && !young(goals.about) && (
         <button onClick={edit} className="text-btn">
           Задать дневную цель <ArrowRight />
         </button>
       )}
+      {children}
     </section>
   )
 }
@@ -75,22 +56,23 @@ export function Meals({ entries, own, edit }) {
       )}
       {entries.map((e) => (
         <div key={e.id} className="record">
+          <FoodPic name={e.name} />
           <div>
-            <b>{e.name}</b>
-            <Pending entry={e} />
+            <div className="meal-top">
+              <span>
+                <b>{e.name}</b>
+                <Pending entry={e} />
+              </span>
+              <span>{num(Math.round(e.kcal))} ккал</span>
+            </div>
             <small>
-              {[
-                e.meal,
-                e.grams && num(e.grams) + ' г',
-                // No line break between a letter and its number.
-                `Б\u00a0${num(e.protein)} · Ж\u00a0${num(e.fat)} · У\u00a0${num(e.carbs)}`,
-                e.price > 0 && money(e.price),
-              ]
+              {[e.meal, e.grams && num(e.grams) + ' г', e.price > 0 && money(e.price)]
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {/* No line break between a letter and its number. */}
+            <small>{`Б\u00a0${num(e.protein)} · Ж\u00a0${num(e.fat)} · У\u00a0${num(e.carbs)}`}</small>
           </div>
-          <span>{num(Math.round(e.kcal))} ккал</span>
           {own && (
             <button className="icon" aria-label={'Изменить ' + e.name} onClick={() => edit('meals', e)}>
               <Pencil />

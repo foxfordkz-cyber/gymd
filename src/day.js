@@ -11,8 +11,13 @@ export function shift(s, n) {
   d.setDate(d.getDate() + n)
   return iso(d)
 }
-export const fmt = (s, opts = { day: 'numeric', month: 'long' }) =>
-  local(s).toLocaleDateString('ru-RU', opts)
+// Making a formatter takes a phone far longer than using it, so each one is made once.
+const formats = new Map()
+export function fmt(s, opts = { day: 'numeric', month: 'long' }) {
+  const key = JSON.stringify(opts)
+  if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat('ru-RU', { ...opts, timeZone: 'UTC' }))
+  return formats.get(key).format(new Date(s + 'T12:00:00Z'))
+}
 export const monday = (s) => shift(s, -((local(s).getDay() + 6) % 7))
 export const days = (s, n) => Array.from({ length: n }, (_, i) => shift(s, i))
 export function month(s, delta = 0) {
@@ -23,8 +28,9 @@ export function month(s, delta = 0) {
 }
 export const total = (items, key) =>
   items.reduce((v, item) => v + Math.round((item[key] ?? 0) * 1e9), 0) / 1e9
-export const num = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
-export const money = (n) => Math.round(n).toLocaleString('ru-RU') + '\u00a0₸'
+const decimal = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
+export const num = (n) => decimal.format(Number(n))
+export const money = (n) => num(n) + '\u00a0₸'
 export const labels = {
   meals: 'Питание и вода',
   workouts: 'Тренировки',

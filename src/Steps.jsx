@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { Copy, Footprints, Pencil, Smartphone } from 'lucide-react'
-import { short } from './Chart'
 import { days, fmt, iso, num, shift } from './day'
+import { StepsDrag } from './Drag'
 import { number } from './nutrition'
+import { Peaks, Road } from './Scenes'
 import { ErrorMsg } from './Tools'
 
-const GOAL = 8000
+export const stepGoal = (goals) => goals.steps || 8000
 
 // `write` is missing in a shared diary and on days that are still to come.
 export function StepsLine({ count, goal, open, write }) {
-  const target = goal || GOAL
+  const target = stepGoal({ steps: goal })
   return (
     <section className="card eaten steps-line">
       <button className="eaten-open" onClick={open}>
@@ -21,11 +22,7 @@ export function StepsLine({ count, goal, open, write }) {
           {count == null ? '—' : num(count)}
           {write && <small>из {num(target)}</small>}
         </strong>
-        {write && (
-          <span className="meter">
-            <i style={{ transform: `scaleX(${Math.min(1, (count ?? 0) / target)})` }} />
-          </span>
-        )}
+        <Road part={(count ?? 0) / target} />
       </button>
       {write && (
         <button className="icon" aria-label="Записать шаги" onClick={write}>
@@ -42,10 +39,10 @@ export default function Steps({ rows, date, own, goal, open }) {
     ...rows.find((row) => row.date === day),
   }))
   const { count, source } = week.at(-1)
-  const target = own ? goal || GOAL : null
+  const target = own ? stepGoal({ steps: goal }) : null
   const peak = Math.max(1, target, ...week.map((d) => d.count ?? 0))
   return (
-    <section className="card week-load">
+    <section className="card steps-card">
       <div className="card-head">
         <h2>Шаги</h2>
         {own && date <= iso() && (
@@ -74,19 +71,11 @@ export default function Steps({ rows, date, own, goal, open }) {
       {own && count != null && (
         <small>{count >= target ? 'Цель выполнена' : 'До цели ещё ' + num(target - count)}</small>
       )}
+      <Peaks week={week} goal={target} top={peak} chosen={date} />
       <ul aria-label="Шаги за семь дней">
         {week.map(({ day, count }) => (
-          <li key={day}>
-            <span>{short(day)}</span>
-            <i>
-              <b
-                style={{
-                  transform: `scaleX(${(count ?? 0) / peak})`,
-                  background: day === date ? 'var(--red)' : 'var(--mute)',
-                  transition: 'none',
-                }}
-              />
-            </i>
+          <li key={day} aria-current={day === date ? 'date' : undefined}>
+            <span>{fmt(day, { weekday: 'short' })}</span>
             <strong>{count == null ? '—' : num(count)}</strong>
           </li>
         ))}
@@ -101,7 +90,8 @@ export default function Steps({ rows, date, own, goal, open }) {
   )
 }
 
-export function StepForm({ date, entry, api, save }) {
+export function StepForm({ date, entry, goal, api, save }) {
+  const [walked, walk] = useState(entry?.count ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
@@ -119,6 +109,7 @@ export function StepForm({ date, entry, api, save }) {
   }
   return (
     <form className="stack" onSubmit={submit}>
+      <StepsDrag count={walked} goal={goal} set={walk} />
       <label>
         Шаги за {fmt(date)}
         <input
@@ -126,7 +117,8 @@ export function StepForm({ date, entry, api, save }) {
           inputMode="numeric"
           autoComplete="off"
           required
-          defaultValue={entry?.count ?? ''}
+          value={walked}
+          onChange={(e) => walk(e.target.value)}
         />
       </label>
       <p>

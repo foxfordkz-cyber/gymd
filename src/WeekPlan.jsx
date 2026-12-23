@@ -22,6 +22,8 @@ import { findExercise, isTimed, plannedInSeconds } from './catalog'
 import { LONGEST, clock, days, fmt, local, monday, shift, stretch } from './day'
 import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
+import { MinuteStepper, PartKeys, PartThumb } from './Part'
+import { addExercise, addPart, exercises, partNamed, partsLine } from './parts'
 import {
   MAX_LIFTS,
   assign,
@@ -32,7 +34,11 @@ import {
   routines,
   shortDays,
   suggest,
+  trainingsOn,
 } from './schedule'
+
+// The picture of a week with three trainings, for somebody without a plan.
+const example = [null, 'Приседания', null, 'Жим лёжа', null, 'Подтягивания', null]
 
 const countLifts = (n) => n + ' ' + plural(n, 'упражнение', 'упражнения', 'упражнений')
 
@@ -163,6 +169,7 @@ function DayRow({ index, day, date, today, trained, since, open }) {
   // A day before the plan was made has nothing to answer for.
   const early = day && date < today && date < since
   const missed = day && !trained && date < today && !early
+  const lifts = exercises(day?.lifts ?? [])
   return (
     <button className={'plan-day ' + (day ? 'busy' : 'free')} onClick={() => open(index)}>
       <span className={'plan-date' + (date === today ? ' now' : '')}>
@@ -171,13 +178,11 @@ function DayRow({ index, day, date, today, trained, since, open }) {
       </span>
       <span className="plan-text">
         {day ? <b>{day.name}</b> : <span>Отдых</span>}
-        {day && (
-          <small>
-            {day.lifts.length
-              ? [groupNames(day.lifts), countLifts(day.lifts.length)].filter(Boolean).join(' · ')
-              : 'Без упражнений'}
-          </small>
+        {lifts.length > 0 && (
+          <small>{[groupNames(lifts), countLifts(lifts.length)].filter(Boolean).join(' · ')}</small>
         )}
+        {day && !day.lifts.length && <small>Без упражнений</small>}
+        {day && partsLine(day.lifts) && <small>{partsLine(day.lifts)}</small>}
         {missed && <small>Не отмечено</small>}
         {early && <small>Первый раз {fmt(shift(date, 7), { day: 'numeric', month: 'long' })}</small>}
       </span>
@@ -188,9 +193,9 @@ function DayRow({ index, day, date, today, trained, since, open }) {
       ) : (
         <Plus />
       )}
-      {day?.lifts.length > 0 && (
+      {lifts.length > 0 && (
         <span className="strip" aria-hidden="true">
-          {day.lifts
+          {lifts
             .map((lift) => findExercise(lift.name))
             .filter(Boolean)
             .slice(0, 6)
@@ -264,6 +269,14 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
           </section>
         ) : (
           <section className="card plan-start">
+            <ul className="week-picture" aria-hidden="true">
+              {shortDays.map((name, i) => (
+                <li key={name} className={example[i] && 'on'}>
+                  {name}
+                  <span>{example[i] && <Figure item={findExercise(example[i])} still />}</span>
+                </li>
+              ))}
+            </ul>
             <h2>Одна неделя, которая повторяется</h2>
             <p>
               Выбери дни, например вторник, четверг и субботу. Тренировки встанут на них сами, а в нужный
@@ -279,7 +292,7 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
             </button>
             <button className="secondary full" onClick={() => openDay(1)}>
               <Pencil />
-              Собрать самому по дням
+              Собрать вручную по дням
             </button>
           </section>
         )}
@@ -342,9 +355,11 @@ function Stepper({ value, change, max, label, unit, step = byOne, show = String 
 const listed = routines.flatMap((r) => r.days.map((day) => ({ ...day, routine: r.name })))
 
 // One weekday of the plan. `use` starts this training today, whatever weekday it is.
-export function DayPlan({ index, day, items, date, save, use, guard }) {
+export function DayPlan({ index, day, week, items, date, save, use, guard }) {
   const [name, rename] = useState(day?.name ?? ''),
     [lifts, setLifts] = useState(day?.lifts ?? []),
+    // Other weekdays that get the same training.
+    [more, copy] = useState([]),
     [picking, pick] = useState(false),
     [group, choose] = useState(null),
     [dirty, touch] = useState(false),
@@ -361,16 +376,22 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
     update(lifts.map((l, j) => (i === j ? { ...l, ...values, volume: undefined } : l)))
   const add = (title) => {
     const [sets, reps] = findExercise(title)?.aim ?? [3, 10]
+    const part = partNamed(title)
     if (!lifts.some((l) => sameExercise(l.name, title)))
-      update([...lifts, { name: title, sets, reps, ...(isTimed(title) && { sec: true }) }])
+      update(
+        part
+          ? addPart(lifts, part)
+          : addExercise(lifts, { name: title, sets, reps, ...(isTimed(title) && { sec: true }) }),
+      )
     pick(false)
   }
-  const muscles = groupNames(lifts)
+  const muscles = groupNames(exercises(lifts))
+  const own = plannedDays({ week }).filter((d) => d !== index)
   async function submit(next) {
     lock(true)
     err('')
     try {
-      await save(index, next)
+      await save(index, next, next ? more : [])
     } catch (e) {
       err(e.message)
       lock(false)
@@ -378,7 +399,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
   }
   const store = () => {
     // Without a name the day is called after its muscles.
-    const title = name.trim() || muscles.slice(0, 40)
+    const title = name.trim() || muscles.slice(0, 40) || lifts.find((l) => l.part)?.name
     if (!title) return err('Введи название или добавь упражнение.')
     submit({ name: title, lifts })
   }
@@ -423,10 +444,15 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
             const timed = plannedInSeconds(lift)
             return (
               <li key={lift.name}>
-                <Thumb item={item} name={lift.name} />
+                {lift.part ? (
+                  <PartThumb kind={lift.part} name={lift.name} />
+                ) : (
+                  <Thumb item={item} name={lift.name} />
+                )}
                 <b>
                   {lift.name}
                   {lift.volume && <small>{lift.volume}</small>}
+                  {lift.part && lift.note && <small>{lift.note}</small>}
                 </b>
                 <span className="lift-keys">
                   {i > 0 && (
@@ -450,31 +476,38 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
                     <X />
                   </button>
                 </span>
-                {lift.note && <p className="lift-advice">{lift.note}</p>}
-                <span className="steppers">
-                  <Stepper
-                    value={lift.sets}
-                    max={20}
-                    label={'подходы · ' + lift.name}
-                    unit={plural(lift.sets, 'подход', 'подхода', 'подходов')}
-                    change={(sets) => patch(i, { sets })}
+                {!lift.part && lift.note && <p className="lift-advice">{lift.note}</p>}
+                {lift.part ? (
+                  <MinuteStepper
+                    part={lift}
+                    change={(part) => update(lifts.map((l) => (l === lift ? part : l)))}
                   />
-                  <Stepper
-                    value={lift.reps}
-                    max={timed ? LONGEST : 1000}
-                    label={(timed ? 'время · ' : 'повторы · ') + lift.name}
-                    unit={
-                      !timed
-                        ? plural(lift.reps, 'повтор', 'повтора', 'повторов')
-                        : lift.reps < 60
-                          ? 'сек'
-                          : 'мин'
-                    }
-                    step={timed ? stretch : undefined}
-                    show={timed && lift.reps >= 60 ? clock : undefined}
-                    change={(reps) => patch(i, { reps })}
-                  />
-                </span>
+                ) : (
+                  <span className="steppers">
+                    <Stepper
+                      value={lift.sets}
+                      max={20}
+                      label={'подходы · ' + lift.name}
+                      unit={plural(lift.sets, 'подход', 'подхода', 'подходов')}
+                      change={(sets) => patch(i, { sets })}
+                    />
+                    <Stepper
+                      value={lift.reps}
+                      max={timed ? LONGEST : 1000}
+                      label={(timed ? 'время · ' : 'повторы · ') + lift.name}
+                      unit={
+                        !timed
+                          ? plural(lift.reps, 'повтор', 'повтора', 'повторов')
+                          : lift.reps < 60
+                            ? 'сек'
+                            : 'мин'
+                      }
+                      step={timed ? stretch : undefined}
+                      show={timed && lift.reps >= 60 ? clock : undefined}
+                      change={(reps) => patch(i, { reps })}
+                    />
+                  </span>
+                )}
               </li>
             )
           })}
@@ -485,29 +518,56 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
           Можно оставить только название, если это футбол, бассейн или другое занятие без упражнений.
         </p>
       )}
-      <button className="secondary" disabled={lifts.length >= MAX_LIFTS} onClick={() => pick(true)}>
+      <button
+        className="secondary"
+        disabled={exercises(lifts).length >= MAX_LIFTS}
+        onClick={() => pick(true)}
+      >
         <Plus />
         Добавить упражнение
       </button>
+      <PartKeys lifts={lifts} change={update} />
+      <div className="other-days">
+        <h3>Поставить и на другие дни</h3>
+        <DayKeys
+          label="Поставить и на другие дни"
+          chosen={[index, ...more].sort()}
+          change={(days) => {
+            copy(days.filter((d) => d !== index))
+            update(lifts)
+          }}
+        />
+        {trainingsOn(week, more) && <p>Встанет вместо старой: {trainingsOn(week, more)}.</p>}
+      </div>
       <label>
         Взять готовую тренировку
         <select
           value=""
           onChange={(e) => {
-            const ready = listed[Number(e.target.value)]
+            const [from, i] = e.target.value.split('-')
+            const ready = from === 'week' ? week[i] : listed[i]
             rename(ready.name)
             update(ready.lifts)
           }}
         >
           <option value="" disabled>
-            Выбрать из программ
+            {own.length ? 'Из своих или из программ' : 'Выбрать из программ'}
           </option>
+          {own.length > 0 && (
+            <optgroup label="Мои тренировки">
+              {own.map((d) => (
+                <option key={d} value={'week-' + d}>
+                  {shortDays[d]}, {week[d].name}, {countLifts(exercises(week[d].lifts).length)}
+                </option>
+              ))}
+            </optgroup>
+          )}
           {routines.map((r) => (
             <optgroup key={r.id} label={r.name}>
               {listed.map(
                 (ready, i) =>
                   ready.routine === r.name && (
-                    <option key={i} value={i}>
+                    <option key={i} value={'ready-' + i}>
                       {ready.name}, {countLifts(ready.lifts.length)}
                     </option>
                   ),
@@ -520,7 +580,9 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
       {dirty || !day ? (
         <button className="primary" disabled={busy} onClick={store}>
           <Check />
-          Сохранить день
+          {more.length
+            ? `Сохранить на ${more.length + 1} ${plural(more.length + 1, 'день', 'дня', 'дней')}`
+            : 'Сохранить день'}
         </button>
       ) : (
         <button className="primary" onClick={() => use(day)}>

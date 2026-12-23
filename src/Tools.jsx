@@ -7,24 +7,16 @@ import {
   ArrowLeftRight,
   CalendarPlus,
   CalendarRange,
-  ChevronLeft,
-  ChevronRight,
-  Droplet,
-  Dumbbell,
+  Footprints,
   KeyRound,
-  ListPlus,
-  Moon,
-  Ruler,
-  Scale,
-  ShoppingBasket,
   Target,
-  Utensils,
 } from 'lucide-react'
-import { fmt, iso, labels, fields, days, shift, monday, month, local, num } from './day'
-import { trainingDays } from './gym'
+import { fmt, labels, fields, shift, num } from './day'
+import { read } from './Drag'
+import { Food } from './foodArt'
 import { number } from './nutrition'
+import { Dial, Glass, Moon, NormPlate } from './Scenes'
 import { young } from './norms'
-import { plannedOn } from './schedule'
 import { readWeek } from './weekText'
 
 // `full` takes the whole phone screen, the rest rise from the bottom edge.
@@ -64,80 +56,51 @@ export function Modal({ title, above, full, close, children }) {
     </dialog>
   )
 }
-// Everything that can be written down, in one place.
-export const AddMenu = ({ pick }) => (
-  <div className="add-menu">
-    {[
-      ['workout', 'Тренировка', Dumbbell],
-      ['meal', 'Еда', Utensils],
-      ['water', 'Стакан воды', Droplet],
-      ['weight', 'Вес', Scale],
-      ['tape', 'Замеры', Ruler],
-      ['sleep', 'Сон', Moon],
-      ['task', 'Дело', ListPlus],
-      ['product', 'Продукт с ценой', ShoppingBasket],
-    ].map(([id, name, Icon]) => (
-      <button key={id} onClick={pick[id]}>
-        <Icon />
-        {name}
-      </button>
-    ))}
-  </div>
+// What each goal is about, as a picture in its field.
+const PICTURES = {
+  kcal: <Food of="rice" />,
+  protein: <Food of="chicken" />,
+  fat: <Food of="cheese" />,
+  carbs: <Food of="bread" />,
+  sleep: <Moon part={1} />,
+  weight: <Dial kg={1} />,
+  water: <Glass id="goal" full={0.7} />,
+  steps: <Footprints />,
+}
+const Goal = ({ of, children }) => (
+  <span className="goal-field">
+    {PICTURES[of]}
+    {children}
+  </span>
 )
 
-export function Calendar({ date, items, goals, pick }) {
-  const [start, setStart] = useState(month(date))
-  const trained = trainingDays(items)
-  const planned = (d) => d >= iso() && plannedOn(goals, d)
+// The norm as a plate while it is being typed, and whether its parts add up.
+function GoalPlate({ typed }) {
+  const [kcal, protein, fat, carbs] = ['kcal', 'protein', 'fat', 'carbs'].map((k) => read(typed[k]) ?? 0)
+  const sum = Math.round(protein * 4 + fat * 9 + carbs * 4)
   return (
-    <>
-      <div className="month-head">
-        <button
-          aria-label="Предыдущий месяц"
-          className="icon"
-          onClick={() => setStart(month(start, -1))}
-        >
-          <ChevronLeft />
-        </button>
-        <b>{fmt(start, { month: 'long', year: 'numeric' })}</b>
-        <button aria-label="Следующий месяц" className="icon" onClick={() => setStart(month(start, 1))}>
-          <ChevronRight />
-        </button>
+    <div className="goal-plate">
+      <NormPlate goals={{ protein, fat, carbs }} />
+      <div>
+        <strong>
+          {num(kcal || sum)}
+          <small> ккал</small>
+        </strong>
+        <p aria-live="polite">
+          {!sum
+            ? 'Впиши БЖУ, и тарелка разделится на части.'
+            : !kcal || Math.abs(sum - kcal) <= kcal * 0.05
+              ? 'БЖУ и калории сходятся.'
+              : `По БЖУ выходит ${num(sum)}\u00a0ккал. Поправь калории или БЖУ.`}
+        </p>
       </div>
-      <div className="month">
-        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
-          <span key={d}>{d}</span>
-        ))}
-        {days(monday(start), 42).map((d) => (
-          <button
-            aria-label={fmt(d) + (planned(d) && !trained.has(d) ? ', по плану ' + planned(d).name : '')}
-            aria-pressed={date === d}
-            key={d}
-            className={
-              (month(d) === start ? '' : 'off ') +
-              (trained.has(d)
-                ? 'trained'
-                : planned(d)
-                  ? 'planned'
-                  : items.some((e) => e.date === d)
-                    ? 'dot'
-                    : '')
-            }
-            onClick={() => pick(d)}
-          >
-            {local(d).getDate()}
-            <i />
-          </button>
-        ))}
-      </div>
-      <button className="secondary full" onClick={() => pick(iso())}>
-        Сегодня
-      </button>
-    </>
+    </div>
   )
 }
+
 export function Goals({ goals, kg, norm, save }) {
   const adult = goals.about?.born && !young(goals.about)
+  const [typed, type] = useState(goals)
   const [error, err] = useState(''),
     [busy, set] = useState(false)
   async function submit(e) {
@@ -159,7 +122,11 @@ export function Goals({ goals, kg, norm, save }) {
     }
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <form
+      className="stack"
+      onSubmit={submit}
+      onChange={(e) => type(Object.fromEntries(new FormData(e.currentTarget)))}
+    >
       <label>
         Моя цель
         <textarea
@@ -187,9 +154,10 @@ export function Goals({ goals, kg, norm, save }) {
       </button>
       <p>
         {goals.about?.born
-          ? 'Поля можно заполнить самому или оставить пустыми.'
+          ? 'Поля можно заполнить вручную или оставить пустыми.'
           : 'Калории и БЖУ появятся здесь, когда укажешь возраст.'}
       </p>
+      {adult && <GoalPlate typed={typed} />}
       <div className="two manual-goals">
         {Object.entries(fields)
           .filter(([k]) => adult || k === 'sleep')
@@ -197,35 +165,41 @@ export function Goals({ goals, kg, norm, save }) {
             <label key={k}>
               {name}
               {/* Chromium reads "68,5" in a number field as 685. */}
-              <input
-                name={k}
-                inputMode="decimal"
-                maxLength={14}
-                autoComplete="off"
-                defaultValue={String(goals[k] ?? '').replace('.', ',')}
-              />
+              <Goal of={k}>
+                <input
+                  name={k}
+                  inputMode="decimal"
+                  maxLength={14}
+                  autoComplete="off"
+                  defaultValue={String(goals[k] ?? '').replace('.', ',')}
+                />
+              </Goal>
             </label>
           ))}
         <label>
           Вода, мл
-          <input
-            name="water"
-            inputMode="numeric"
-            maxLength={6}
-            autoComplete="off"
-            placeholder="2000"
-            defaultValue={goals.water ?? ''}
-          />
+          <Goal of="water">
+            <input
+              name="water"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="off"
+              placeholder="2000"
+              defaultValue={goals.water ?? ''}
+            />
+          </Goal>
         </label>
         <label>
           Шаги
-          <input
-            name="steps"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="8000"
-            defaultValue={goals.steps ?? ''}
-          />
+          <Goal of="steps">
+            <input
+              name="steps"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="8000"
+              defaultValue={goals.steps ?? ''}
+            />
+          </Goal>
         </label>
       </div>
       {adult && (
@@ -514,7 +488,14 @@ export function Privacy({ api, me, directory, reload }) {
   )
 }
 
-export function Assistant({ date, api, configured, connect, plan, onAdded, toWeek, close }) {
+// Questions worth asking, different for every goal. A tap writes one into the field.
+const QUESTIONS = {
+  lose: ['Что съесть вечером?', 'Почему вес стоит?', 'Не мало ли я ем?', 'Составь план на неделю'],
+  gain: ['Хватает ли белка?', 'Почему вес не растёт?', 'Какие мышцы отстают?', 'Составь план на неделю'],
+  keep: ['Что съесть вечером?', 'Чего мне не хватает?', 'Как прошла неделя?', 'Составь план на неделю'],
+}
+
+export function Assistant({ date, api, aim, configured, connect, plan, onAdded, toWeek, close }) {
   const [mode, setMode] = useState(plan ? 'plan' : 'coach'),
     [text, input] = useState(''),
     [answer, result] = useState(''),
@@ -585,6 +566,21 @@ export function Assistant({ date, api, configured, connect, plan, onAdded, toWee
         ))}
       </div>
       <form className="stack" onSubmit={ask}>
+        {configured && !planning && (
+          <div className="questions" role="group" aria-label="Готовые вопросы">
+            {(QUESTIONS[aim] ?? QUESTIONS.keep).map((question) => (
+              <button
+                type="button"
+                key={question}
+                aria-pressed={text === question}
+                disabled={busy}
+                onClick={() => input(question)}
+              >
+                {question}
+              </button>
+            ))}
+          </div>
+        )}
         <label>
           {planning ? 'Дела с ' + fmt(date) : 'Вопрос за ' + fmt(date)}
           <textarea

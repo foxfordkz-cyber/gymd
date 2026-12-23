@@ -43,6 +43,18 @@ export async function safeAccountGoals(db, owner, saved) {
 export async function checkedGoals(db, owner, old, patch) {
   const today = currentDay()
   const next = goals({ ...old, ...patch })
+  // Keep the opt-in inside the private profile, excluded from assistant summaries.
+  // Older clients replace about without knowing this field.
+  const cycle = patch.about?.cycle
+  requireValue(cycle === undefined || typeof cycle === 'boolean', 'Проверь настройку цикла.')
+  if (next.about && (cycle ?? old.about?.cycle) === true) next.about.cycle = true
+  // Toggling the checkbox alone does not resubmit yesterday's calorie target.
+  if (
+    cycle !== undefined &&
+    Object.keys(patch).length === 1 &&
+    ['sex', 'height', 'born', 'aim'].every((key) => old.about?.[key] === next.about[key])
+  )
+    return { ...old, about: next.about }
   if ('foodDay' in patch) dateKey(patch.foodDay?.date)
   let items = []
   if (patch.decision) {

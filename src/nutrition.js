@@ -1,3 +1,5 @@
+import { shift } from './day.js'
+
 const clean = (value) => String(value ?? '').trim()
 // Keep nine decimal places through scaling. Only round to the displayed unit after summing.
 const round = (n) => Math.round((n + Number.EPSILON) * 1e9) / 1e9
@@ -28,6 +30,14 @@ export const measures = {
 
 export function energy(protein, fat, carbs) {
   return round(4 * protein + 9 * fat + 4 * carbs)
+}
+
+// Calories that were counted from the macros go back into the form empty, so they follow a
+// correction. Calories from a label stay as they were typed.
+export function mealDraft(meal) {
+  const { kcal, protein, fat, carbs } = meal
+  const counted = !meal.parts?.length && Math.abs(kcal - energy(protein, fat, carbs)) <= 0.5
+  return { ...meal, kcal: counted ? '' : kcal }
 }
 
 // A typed weight is more reliable than a photo. Keep it separate from the
@@ -80,7 +90,7 @@ export function mealTotals(values, basis = 0) {
 export function mealPrice(v, basis = 0) {
   const price = number(v.price, 'Цена', 0, 10_000_000, { optional: true })
   if (price == null || !basis || basis !== v.originalGrams) return price
-  return Math.round((price * number(v.grams, 'Вес порции', 0.001, 10000)) / basis)
+  return round((price * number(v.grams, 'Вес порции', 0.001, 10000)) / basis)
 }
 
 export function makeEntry(type, date, v, basis = 0) {
@@ -110,7 +120,28 @@ export function makeEntry(type, date, v, basis = 0) {
   if (type === 'meals') {
     const price = mealPrice(v, basis)
     const meal = { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }
-    return price == null ? meal : { ...meal, price }
+    // Half of the portion is half of every food in it.
+    let parts = v.parts
+    if (parts?.length && v.originalGrams && meal.grams && meal.grams !== v.originalGrams) {
+      // Round cumulative weights so a rounding error cannot grow with the number of foods.
+      const weight = parts.reduce((sum, part) => sum + part.grams, 0)
+      let used = 0,
+        assigned = 0
+      parts = parts
+        .map(({ id, grams }) => {
+          used += grams
+          const next = round((meal.grams * used) / weight)
+          const part = { id, grams: round(next - assigned) }
+          assigned = next
+          return part
+        })
+        .filter(({ grams }) => grams > 0)
+    }
+    return {
+      ...meal,
+      ...(price == null ? {} : { price }),
+      ...(parts?.length ? { parts } : {}),
+    }
   }
   if (type !== 'workouts') throw new Error('Неизвестный тип записи.')
   return {
@@ -122,6 +153,47 @@ export function makeEntry(type, date, v, basis = 0) {
     reps: number(v.reps, 'Повторы', 1, 10000, { integer: true, optional: true }),
     kg: number(v.kg, 'Нагрузка', 0, 5000, { optional: true }),
   }
+}
+
+export const mealNow = (hour = new Date().getHours()) =>
+  hour < 11 ? 'Завтрак' : hour < 16 ? 'Обед' : hour < 21 ? 'Ужин' : 'Перекус'
+
+// Meals written at least twice in the last two months, ready to be written again with one tap. The portion
+// is the one eaten most often, and what is usual for this part of the day goes first.
+export function usualMeals(entries, date, meal, many = 4) {
+  const since = shift(date, -60)
+  const known = new Map()
+  for (const item of entries) {
+    if (item.type !== 'meals' || item.date < since || item.date > date) continue
+    const key = item.name.trim().toLowerCase()
+    known.set(key, [...(known.get(key) ?? []), item])
+  }
+  const portionOf = (item) => `${item.grams ?? ''} ${Math.round(item.kcal)}`
+  return [...known.values()]
+    .filter((items) => items.length > 1)
+    .map((items) => {
+      const latest = [...items].sort((a, b) => b.date.localeCompare(a.date))
+      const times = (item) => items.filter((other) => portionOf(other) === portionOf(item)).length
+      const item = latest.reduce((best, next) => (times(next) > times(best) ? next : best))
+      const { name, grams, kcal, protein, fat, carbs, price, parts } = item
+      return {
+        meal: {
+          name,
+          grams,
+          kcal,
+          protein,
+          fat,
+          carbs,
+          ...(price == null ? {} : { price }),
+          ...(parts ? { parts } : {}),
+        },
+        count: items.length,
+        weight: items.length + 2 * items.filter((other) => other.meal === meal).length,
+        last: latest[0].date,
+      }
+    })
+    .sort((a, b) => b.weight - a.weight || b.last.localeCompare(a.last))
+    .slice(0, many)
 }
 
 export function frequentMeals(entries) {

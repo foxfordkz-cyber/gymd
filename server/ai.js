@@ -3,7 +3,7 @@ import { assemble, explanation } from './normCoach.js'
 import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
-import { catalog, inSeconds, wasInReps } from '../src/catalog.js'
+import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
@@ -110,13 +110,13 @@ function workoutHistory({ date, data, created }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, ...goals }) {
+function shortGoals({ week, weekSince, habits, about, foodDays, review, weightSince, packs, ...goals }) {
   return {
     ...goals,
     aim: about?.aim,
     plan: (week ?? []).flatMap((day, i) =>
       day
-        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l)}`).join(', ')}`
+        ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l)}`.trim()).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
@@ -296,7 +296,8 @@ const schema = {
   }),
 }
 
-const timed = catalog.filter((item) => item.timed).map((item) => item.name)
+// Minutes on a machine are cardio and not an exercise in sets.
+const timed = catalog.filter((item) => item.timed && !isMachine(item)).map((item) => item.name)
 const known =
   'Если упражнение есть в этом списке, пиши его название точно так: ' +
   catalog.map((item) => item.name).join(', ') +
@@ -345,12 +346,11 @@ const prompts = {
     'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, из диапазона бери меньшее число. ' +
     `Если упражнение держат или делают на время, reps — секунды до ${LONGEST} и seconds=true. ` +
     `На время делают ${timed.join(', ')}. Если план считает в секундах другое упражнение, тоже ставь seconds=true. ` +
-    'Занятие на кардиотренажёре из этого списка — lifts с sets 1: 20 минут на дорожке это reps 1200. ' +
     'volume — подходы и повторы словами плана до 60 знаков, если двух чисел мало, например «3 × 8–12 на ногу», иначе пустая строка. ' +
     'note — отдых и техника этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
     'Если в плане сначала расписание по дням, а ниже один список упражнений, это состав тренировки из расписания, а не последнего дня. ' +
     `В одной тренировке до ${MAX_LIFTS} упражнений. ` +
-    'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и прочее кардио — ' +
+    'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и кардио после тренировки — ' +
     'things с названием и длительностью. note до 300 знаков: что допущено или пропущено, иначе пустая строка. ' +
     known,
 }

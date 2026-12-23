@@ -7,6 +7,7 @@ import {
   makeEntry,
   mealRequest,
   mealTotals,
+  usualMeals,
 } from '../src/nutrition.js'
 
 const meal = { meal: 'Обед', name: 'Рис', protein: '7,8', fat: '1', carbs: '72,1', grams: '150' }
@@ -133,6 +134,44 @@ test('frequent list uses only meals and prefers the latest matching name', () =>
   const b = { ...a, name: 'рис', id: 2, date: '2026-01-01' }
   const c = { ...a, name: 'Омлет', id: 3, date: '2026-01-05' }
   assert.deepEqual(frequentMeals([{ type: 'workouts' }, c, b, a]), [a, c])
+})
+
+test('usual meals come back in the usual portion, those of this part of the day first', () => {
+  const eat = (name, grams, date, meal, more) => ({
+    ...{
+      type: 'meals',
+      name,
+      grams,
+      date,
+      meal,
+      kcal: grams * 1.2,
+      protein: grams / 6,
+      fat: 1,
+      carbs: 2,
+    },
+    ...more,
+  })
+  const curd = [
+    eat('Творог', 500, '2026-01-01', 'Ужин', { id: 'a', price: 900, clientId: 'x' }),
+    eat('творог ', 500, '2026-01-03', 'Ужин', { id: 'b' }),
+    eat('Творог', 200, '2026-01-05', 'Завтрак', { id: 'c' }),
+  ]
+  const eggs = [eat('Омлет', 180, '2026-01-02', 'Завтрак'), eat('Омлет', 180, '2026-01-04', 'Завтрак')]
+  const once = eat('Плов', 350, '2026-01-04', 'Обед')
+  const old = [eat('Борщ', 300, '2025-09-01', 'Обед'), eat('Борщ', 300, '2025-09-02', 'Обед')]
+  const all = [...curd, ...eggs, once, ...old]
+  const evening = usualMeals(all, '2026-01-06', 'Ужин')
+  assert.deepEqual(
+    evening.map((row) => [row.meal.name.trim().toLowerCase(), row.meal.grams, row.count]),
+    [
+      ['творог', 500, 3],
+      ['омлет', 180, 2],
+    ],
+  )
+  // Only what a new record needs: no id, date or part of the day of the old one.
+  assert.deepEqual(Object.keys(evening[0].meal), ['name', 'grams', 'kcal', 'protein', 'fat', 'carbs'])
+  assert.equal(usualMeals([...eggs, ...curd.slice(1)], '2026-01-06', 'Завтрак')[0].meal.name, 'Омлет')
+  assert.deepEqual(usualMeals(all, '2026-01-01', 'Ужин'), [])
 })
 
 test('workouts accept optional decimal weights and positive integer repetitions', () => {
