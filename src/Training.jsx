@@ -8,6 +8,7 @@ import { Pending } from './OutboxView'
 import { byId, catalog, findExercise, groupOf, groups, programs } from './catalog'
 import { fmt, num } from './day'
 import { joinNames, plural, recovery, trainedGroups } from './gym'
+import { PartLine, PartThumb } from './Part'
 import { lastWorkout, sameExercise, strengthNames, strengthSummary, targets } from './lifting'
 import { amount } from './schedule'
 
@@ -30,6 +31,10 @@ export function Session({
   restore,
   resting,
   replan,
+  // Warm-up, cardio and cool-down: which of them a record is and how to mark a planned one.
+  partOf,
+  mark,
+  busy,
 }) {
   const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
   const open = entries.find((e) => e.setsData?.some((s) => !s.done))
@@ -87,11 +92,12 @@ export function Session({
               e.reps && e.reps + ' повт.',
               e.kg != null && display(e.kg) + ' кг',
             ]
-        const all = e.setsData && summary.completed === e.setsData.length
+        const part = partOf(e)
+        const all = part || (e.setsData && summary.completed === e.setsData.length)
         const Wrapper = own ? 'button' : 'div'
         return (
           <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
-            <Thumb item={findExercise(e.name)} name={e.name} />
+            {part ? <PartThumb kind={part} /> : <Thumb item={findExercise(e.name)} name={e.name} />}
             <span>
               <b>{e.name}</b>
               <Pending entry={e} />
@@ -113,26 +119,36 @@ export function Session({
         )
       })}
       {own &&
-        left.map((name) => (
-          <div key={name} className="session-line planned">
-            <button className="go" disabled={!!replan} onClick={() => start(name)}>
-              <Thumb item={findExercise(name)} name={name} />
-              <span>
-                <b>{name}</b>
-                {aim?.(name) && <small>{amount(aim(name), findExercise(name))}</small>}
-              </span>
-            </button>
-            {!replan && (
-              <button
-                className="icon"
-                aria-label={'Убрать из тренировки · ' + name}
-                onClick={() => drop(name)}
-              >
-                <X />
+        left.map((name) =>
+          aim?.(name)?.part ? (
+            <PartLine
+              key={name}
+              part={aim(name)}
+              busy={busy}
+              open={() => start(name)}
+              mark={replan ? null : () => mark(aim(name))}
+            />
+          ) : (
+            <div key={name} className="session-line planned">
+              <button className="go" disabled={!!replan} onClick={() => start(name)}>
+                <Thumb item={findExercise(name)} name={name} />
+                <span>
+                  <b>{name}</b>
+                  {aim?.(name) && <small>{amount(aim(name), findExercise(name))}</small>}
+                </span>
               </button>
-            )}
-          </div>
-        ))}
+              {!replan && (
+                <button
+                  className="icon"
+                  aria-label={'Убрать из тренировки · ' + name}
+                  onClick={() => drop(name)}
+                >
+                  <X />
+                </button>
+              )}
+            </div>
+          ),
+        )}
       {own && replan && left.length > 0 && (
         <div className="session-keys">
           <button className="secondary" onClick={replan}>

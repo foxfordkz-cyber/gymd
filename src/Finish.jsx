@@ -5,6 +5,7 @@ import { ErrorMsg } from './Tools'
 import { findExercise, groups } from './catalog'
 import { fmt, num } from './day'
 import { daySummary, joinNames, plural } from './gym'
+import { partOfEntry } from './parts'
 import { drawDay, sharePicture } from './share'
 import { needConnection } from './api'
 
@@ -20,7 +21,7 @@ export const dayTone = (rows) => {
 }
 export const dayName = (summary) =>
   joinNames(summary.groups.slice(0, 3).map((id) => groups[id][0])) ||
-  summary.rows[0]?.name ||
+  (summary.rows.find((row) => !partOfEntry(row)) ?? summary.rows[0])?.name ||
   'Тренировка'
 
 export default function Finish({ items, date, close }) {
@@ -29,8 +30,9 @@ export default function Finish({ items, date, close }) {
     [error, err] = useState(''),
     [message, tell] = useState('')
   const minutes = day.rows.reduce((sum, row) => sum + (row.minutes ?? 0), 0)
+  const lifts = day.rows.filter((row) => !partOfEntry(row)).length
   const facts = [
-    [day.rows.length, plural(day.rows.length, 'упражнение', 'упражнения', 'упражнений')],
+    lifts && [lifts, plural(lifts, 'упражнение', 'упражнения', 'упражнений')],
     day.sets && [day.sets, plural(day.sets, 'подход', 'подхода', 'подходов')],
     day.volume && [num(Math.round(day.volume)), 'кг поднято'],
     minutes && [num(minutes), 'минут'],

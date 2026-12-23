@@ -25,7 +25,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 ## A day in Gymd
 
 - One week that repeats. Choose any weekdays, take a ready program or build each day yourself, and the day opens with its exercises, sets and repetitions already in place. A missed training is offered on the next free day.
-- Bring a plan from your own AI. **Вставить план от ИИ** copies a request with your days, aim, norm and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names. You choose the weekday of every training before anything is saved. Reading happens on your device and needs no key.
+- Bring a plan from your own AI. **Вставить план от ИИ** copies a request with your days, aim, norm and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names. Warm-up, cardio and cool-down stay in the training with their minutes. You choose one or more weekdays for every training before anything is saved. Reading happens on your device and needs no key.
 - Without a plan the day opens with the muscles that have rested longest and offers the last training for them. One tap starts it and leads from one exercise to the next.
 - The bar on the screen carries the plates to load for the chosen weight. A warm-up is worked out from the same number.
 - Not sure how to do an exercise? **Как делать** shows a moving figure, the tempo, three cues and the working muscles over the set. A coach's video from YouTube loads only after a tap. 44 exercises have this, your own names work without it.
