@@ -1141,7 +1141,15 @@ function Dashboard({ session, exit }) {
                     rest={formula(goals, lastKg, now).rest}
                   />
                 )}
-                {own && <Money items={items} date={date} budget={goals.budget} />}
+                {own && (
+                  <Money
+                    items={items}
+                    date={date}
+                    today={now}
+                    budget={goals.budget}
+                    aim={() => open('goals')}
+                  />
+                )}
               </div>
             </div>
           </>
