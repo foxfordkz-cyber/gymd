@@ -73,6 +73,9 @@ function Daily({ items, date, types, goals }) {
   const goal = { ...goals, count: stepGoal(goals), ml: waterGoal(goals) }[key]
   const full = goal > 0 ? goal : Math.max(1, ...nums)
   const now = known.find((d) => d.day === picked) ?? known.at(-1)
+  // Tenths tell something about kilograms and hours, not about 2094 kcal.
+  const mean = nums.reduce((a, b) => a + b, 0) / nums.length
+  const average = num(mean < 100 ? mean : Math.round(mean))
   return (
     <section className="card daily">
       <label>
@@ -96,7 +99,7 @@ function Daily({ items, date, types, goals }) {
             </div>
             <div>
               <small>Среднее по дням с записями</small>
-              <b>{num(nums.reduce((a, b) => a + b, 0) / nums.length)}</b>
+              <b>{average}</b>
             </div>
           </div>
           {key === 'weight' && known.length > 1 ? (

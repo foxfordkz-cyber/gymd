@@ -42,6 +42,7 @@ import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
 import Suggest from './Suggest'
+import Together from './Together'
 import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
@@ -951,6 +952,18 @@ function Dashboard({ session, exit }) {
                 )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
+              {own && date === now && (
+                <Together
+                  me={user}
+                  people={directory.people}
+                  items={history}
+                  goal={goal}
+                  planned={queue.length > 0}
+                  today={now}
+                  api={api}
+                  open={view}
+                />
+              )}
               {own && (
                 <Tasks
                   overdue={items.filter(
@@ -1195,6 +1208,7 @@ function Dashboard({ session, exit }) {
             <StepForm
               date={date}
               entry={list('steps')[0]}
+              goal={goals.steps || undefined}
               api={api}
               save={(entry) => {
                 store(entry)
@@ -1403,6 +1417,7 @@ function Dashboard({ session, exit }) {
               api={api}
               date={date}
               configured={claude}
+              aim={goals.about?.aim}
               connect={connect}
               plan={modal.kind === 'plan'}
               onAdded={reload}
@@ -1430,6 +1445,7 @@ function Dashboard({ session, exit }) {
                       }
                     : null
                 }
+                aim={goals[modal.type]}
                 recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}

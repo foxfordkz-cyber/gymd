@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 
-const publicFiles = ['icon-192.png', 'icon.svg', 'manifest.webmanifest']
+const publicFiles = ['icon-192.png', 'icon.svg', 'manifest.webmanifest', 'start.js']
 
 // Emits /sw.js with the exact file list of this build. Any changed file changes VERSION.
 function serviceWorker() {

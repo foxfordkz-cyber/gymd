@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { full, signIn } from './diary.mjs'
+import { december, full, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 
 // The answers come from diary.mjs. A service worker would ask the real server past them.
@@ -262,6 +262,35 @@ test('two weeks are fourteen pictures, a tap shows the day', async ({ page }) =>
   expect(await wide(page)).toBeLessThanOrEqual(0)
 })
 
+test('a day without a record starts from the last one and writes nothing by itself', async ({
+  page,
+}) => {
+  const nights = ['19', '20', '21'].map((n, i) => ({
+    ...{ id: 'night-' + n, type: 'sleep', date: '2026-12-' + n },
+    hours: [6, 9, 7.25][i],
+  }))
+  await signIn(page, { entries: [...december, ...nights] })
+  const add = async (name) => {
+    await page.getByRole('button', { name: 'Добавить запись' }).click()
+    await dialog(page).getByRole('button', { name, exact: true }).click()
+  }
+  await add('Вес')
+  await expect(dialog(page).locator('.drag')).toContainText(/22 декабря было 71,5\sкг/)
+  await expect(dialog(page).getByLabel('Вес, кг', { exact: true })).toHaveValue('')
+  await dialog(page).getByRole('button', { name: 'Стрелка весов: меньше' }).click()
+  await expect(dialog(page).getByLabel('Вес, кг', { exact: true })).toHaveValue('71,4')
+  await expect(dialog(page).locator('.drag')).toContainText(/На 0,1\sкг меньше, чем 22 декабря/)
+  await dialog(page).getByRole('button', { name: 'Отмена' }).click()
+
+  // The middle night of 6, 9, 7:15 and 7:30.
+  await add('Сон')
+  await expect(dialog(page).getByLabel('Часы')).toHaveValue('')
+  await dialog(page).getByRole('button', { name: 'Как обычно' }).click()
+  await expect(dialog(page).getByLabel('Часы')).toHaveValue('7')
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('30')
+  expect(await wide(page)).toBe(0)
+})
+
 test('an empty diary has a month without failures', async ({ page }) => {
   await signIn(page, { entries: [], own: {} })
   await tab(page, 'Календарь')
@@ -314,4 +343,22 @@ test('a month of a full diary draws without a visible delay', async ({ page, bro
   console.log('month drawn on a four times slower processor, ms: ' + times.join(' '))
   expect(middle).toBeGreaterThan(0)
   expect(middle).toBeLessThan(200)
+})
+
+test('two people see their week on one road', async ({ page }) => {
+  await signIn(page, { shared: ['workouts'] })
+  const card = page.locator('.together')
+  await expect(card).toContainText('Вдвоём 2 тренировки за неделю.')
+  await expect(card.locator('.walker')).toHaveCount(2)
+  // The road is about trainings only.
+  await expect(card).not.toContainText(/ккал|кг/)
+  await card.getByRole('button', { name: 'Открыть дневник: Женя, 1 тренировка на этой неделе' }).click()
+  await expect(page.getByText('Только просмотр · Тренировки')).toBeVisible()
+  await expect(card).toHaveCount(0)
+})
+
+test('without opened trainings there is no shared road', async ({ page }) => {
+  await signIn(page, { shared: ['meals'] })
+  await expect(page.locator('.steps-line')).toBeVisible()
+  await expect(page.locator('.together')).toHaveCount(0)
 })

@@ -585,6 +585,55 @@ test('the protein is drawn in portions and the money as a receipt', async ({ pag
   await expect(card).toContainText(/Осталось 6\s550\s₸/)
 })
 
+test('the sleep, the weight and the steps follow a slider and stay exact', async ({ page }) => {
+  const add = async (name) => {
+    await page.getByRole('button', { name: 'Добавить запись' }).click()
+    await dialog(page).getByRole('button', { name, exact: true }).click()
+  }
+  const slide = (name) => dialog(page).getByRole('slider', { name })
+  await add('Сон')
+  await slide('Длина ночи').fill('400')
+  await expect(dialog(page).getByLabel('Часы')).toHaveValue('6')
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('40')
+  await dialog(page).getByRole('button', { name: 'Длина ночи: больше' }).click()
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('55')
+  // Typing moves the drawing as well.
+  await dialog(page).getByLabel('Часы').fill('8')
+  await expect(dialog(page).locator('.drag strong')).toHaveText(/^8\sч\s55\sмин$/)
+  await dialog(page).getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.locator('.measure.sleep strong')).toHaveText(/8\sч\s55\sмин/)
+
+  await add('Вес')
+  const kg = dialog(page).getByLabel('Вес, кг', { exact: true })
+  const before = Number((await kg.inputValue()).replace(',', '.'))
+  for (let i = 0; i < 3; i++)
+    await dialog(page).getByRole('button', { name: 'Стрелка весов: больше' }).click()
+  // Three steps of 100 g, without the tail of a binary fraction.
+  await expect(kg).toHaveValue(String(Math.round(before * 10 + 3) / 10).replace('.', ','))
+  await dialog(page).getByRole('button', { name: 'Отмена' }).click()
+
+  await page.getByRole('button', { name: 'Записать шаги' }).click()
+  await slide('Путь за день').fill('8600')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('8600')
+  await expect(dialog(page).locator('.drag p')).toHaveText('Флаг взят, цель дня пройдена')
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('5')
+  await expect(slide('Путь за день')).toHaveValue('0')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('5')
+})
+
+test('the goals say whether protein, fat and carbohydrates add up', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Цели', exact: true }).click()
+  const plate = dialog(page).locator('.goal-plate')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
+  await dialog(page).getByLabel('Углеводы, г').fill('180')
+  await expect(plate).toContainText(/По БЖУ выходит 1\s830\sккал/)
+  await dialog(page).getByLabel('Энергия, ккал').fill('1830')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
+})
+
 test('the site offers a plate for what is left of the day, one tap opens it', async ({ page }) => {
   await tab(page, 'Еда')
   const card = page.locator('.suggest')
