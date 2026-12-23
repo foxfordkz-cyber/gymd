@@ -217,7 +217,10 @@ function Dashboard({ session, exit }) {
     guard = useRef(null)
   const rest = useRest()
   // The sign-in page may have been scrolled down to its form.
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => {
+    // Chrome returns a promise here. React would call it as a cleanup and empty the page.
+    window.scrollTo(0, 0)
+  }, [])
   // Exercises chosen for a day but not started yet. They stay on this device.
   const [plan, setPlan] = useState(() => (me.demo ? null : recall('plan-' + user.id, null)))
   const enqueue = (next) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { request } from './api.js'
-import { activeAccount, signOut } from './offlineSession.js'
+import { activeAccount, limit, signOut } from './offlineSession.js'
 import { outbox, storageError } from './outbox.js'
 
 export function useOutbox(session, { place, reload, restore }) {
@@ -25,7 +25,7 @@ export function useOutbox(session, { place, reload, restore }) {
           return fn()
         })
       },
-      send: (path, body, method) => request(path, body, method, owner, AbortSignal.timeout(12000)),
+      send: (path, body, method) => request(path, body, method, owner, limit()),
       change,
       saved: (id, entry, gone) => {
         actions.current.place(entry, gone)

@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { request } from './api.js'
 import { storageError } from './outbox.js'
 
+// Safari 15 has Web Locks but no AbortSignal.timeout. There a request simply has no limit.
+export const limit = () => AbortSignal.timeout?.(12000)
+
 // This hint only unlocks the local outbox. Never store a profile, session
 // cookie, history or goals. A server request still needs the matching cookie.
 const accountKey = 'gymd-active'
@@ -55,7 +58,7 @@ export async function signOut(id, count) {
   )
     return false
   try {
-    await request('logout', {}, 'POST', id, AbortSignal.timeout(12000))
+    await request('logout', {}, 'POST', id, limit())
   } catch (e) {
     if (e.offline) {
       try {
