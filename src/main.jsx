@@ -41,6 +41,7 @@ import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
+import Suggest from './Suggest'
 import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
 import { formula, visibleGoals } from './norms'
@@ -1067,6 +1068,14 @@ function Dashboard({ session, exit }) {
                       Вручную
                     </button>
                   </div>
+                )}
+                {own && date === iso() && (
+                  <Suggest
+                    meals={list('meals')}
+                    history={history}
+                    goals={goals}
+                    put={(meal) => edit('meals', meal)}
+                  />
                 )}
                 {own && date <= now && (
                   <Usual
