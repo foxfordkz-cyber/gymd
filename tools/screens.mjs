@@ -42,6 +42,20 @@ const bodyweight = {
   ],
 }
 
+// A plan for home. The poses are held for a time.
+const held = ['Поза ворона', 'Стойка на руках у стены']
+const home = training(
+  'Дома без веса',
+  ...held,
+  'Отжимания уголком',
+  'Казачьи приседания',
+  'Румынская тяга на одной ноге',
+  'Сжатия эспандера',
+  'Втягивание подбородка',
+)
+for (const lift of home.lifts) if (held.includes(lift.name)) lift.sec = true
+const atHome = { own: { ...goals, week: [null, home, home, null, null, home, null] } }
+
 const demo = {
   day: () => {},
   cards: (page) => to(page, '.food-line'),
@@ -109,7 +123,8 @@ const demo = {
 async function story(page, name) {
   await nav(page, 'Прогресс')
   await page.locator('.story-row button:enabled').nth(1).click()
-  while (!(await page.locator('.' + name).count())) await page.getByRole('button', { name: 'Дальше' }).click()
+  while (!(await page.locator('.' + name).count()))
+    await page.getByRole('button', { name: 'Дальше' }).click()
 }
 const back = (n) => new Date(Date.parse('2026-12-23') - n * 86400000).toISOString().slice(0, 10)
 // Eight weeks of a person who gains a little slower than planned.
@@ -134,6 +149,22 @@ const gaining = Array.from({ length: 56 }, (_, n) => n).flatMap((n) => [
 ])
 const diary = {
   bodyweight: [{ own: bodyweight }, () => {}],
+  'home-list': [atHome, (page) => to(page, '.session-line', 40)],
+  'home-crow': [
+    atHome,
+    (page) =>
+      page
+        .getByRole('button', { name: /^Поза ворона/ })
+        .first()
+        .click(),
+  ],
+  'home-neck': [
+    atHome,
+    async (page) => {
+      await inside(page, 'Тренировки', 'Упражнения')
+      await page.getByRole('button', { name: 'Техника · Втягивание подбородка' }).click()
+    },
+  ],
   goal: [
     {
       own: {

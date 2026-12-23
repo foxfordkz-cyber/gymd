@@ -191,10 +191,10 @@ test('one flag says what is counted in seconds, by any name of the exercise', ()
 })
 
 test('what a plan or a record says itself wins over the catalogue', () => {
-  assert.equal(inSeconds({ name: 'Поза ворона', sec: true }), true)
-  assert.equal(inSeconds({ name: 'Поза ворона' }), false)
+  assert.equal(inSeconds({ name: 'Флажок', sec: true }), true)
+  assert.equal(inSeconds({ name: 'Флажок' }), false)
   assert.equal(inSeconds({ name: 'Скалолаз', sec: false }), false)
-  assert.equal(plannedInSeconds({ name: 'Поза ворона', sec: true }), true)
+  assert.equal(plannedInSeconds({ name: 'Флажок', sec: true }), true)
   assert.equal(plannedInSeconds({ name: 'Скалолаз', sec: true }), true)
   // A plan that was saved without the mark meant repetitions. Planks were always seconds.
   assert.equal(plannedInSeconds({ name: 'Скалолаз' }), false)
@@ -202,12 +202,12 @@ test('what a plan or a record says itself wins over the catalogue', () => {
 
   const on = (date, name, more) => ({ date, type: 'workouts', name, setsData: [set(0, 20)], ...more })
   const next = (items, name, lift) => nextInSeconds(items, today, name, lift)
-  const pose = [on('2026-12-20', 'Поза ворона', { sec: true })]
-  assert.equal(next([], 'Поза ворона', { name: 'Поза ворона', sec: true }), true)
-  assert.equal(next([], 'Поза ворона'), false)
+  const pose = [on('2026-12-20', 'Флажок', { sec: true })]
+  assert.equal(next([], 'Флажок', { name: 'Флажок', sec: true }), true)
+  assert.equal(next([], 'Флажок'), false)
   // Without a plan it goes on as the last time.
-  assert.equal(next(pose, 'Поза ворона'), true)
-  assert.equal(next([...pose, on('2026-12-21', 'Поза ворона')], 'Поза ворона'), false)
+  assert.equal(next(pose, 'Флажок'), true)
+  assert.equal(next([...pose, on('2026-12-21', 'Флажок')], 'Флажок'), false)
   assert.equal(next([on('2026-12-20', 'Скалолаз', { sec: false })], 'Скалолаз'), false)
   // Repetitions from before the countdown decide nothing.
   assert.equal(next([on('2026-12-20', 'Скалолаз', { inReps: true })], 'Скалолаз'), true)
@@ -217,7 +217,7 @@ test('an exercise that only the plan counts in seconds has targets and records o
   const on = (date, reps, more) => ({
     date,
     type: 'workouts',
-    name: 'Поза ворона',
+    name: 'Флажок',
     setsData: [set(0, reps)],
     ...more,
   })
@@ -226,14 +226,14 @@ test('an exercise that only the plan counts in seconds has targets and records o
     on('2026-12-10', 10, { sec: true }),
     on('2026-12-15', 10, { sec: true }),
   ]
-  const first = (inReps) => targets(items, today, 'Поза ворона', 1, inReps)[0].suggestion
+  const first = (inReps) => targets(items, today, 'Флажок', 1, inReps)[0].suggestion
   assert.deepEqual(first(false), { kg: 0, reps: 15 })
   assert.deepEqual(first(true), { kg: 0, reps: 50 })
-  const { seconds: timed, older, sessions } = strengthProgress(items, 'Поза ворона')
+  const { seconds: timed, older, sessions } = strengthProgress(items, 'Флажок')
   assert.deepEqual([timed, older, sessions.map((s) => s.value)], [true, 1, [10, 10]])
   // Fifteen seconds beat ten seconds, whatever was done in repetitions.
-  assert.equal(newRecord(items, today, 'Поза ворона', [set(0, 15)], 0, false).was.reps, 10)
-  assert.equal(newRecord(items, today, 'Поза ворона', [set(0, 15)], 0, true), null)
+  assert.equal(newRecord(items, today, 'Флажок', [set(0, 15)], 0, false).was.reps, 10)
+  assert.equal(newRecord(items, today, 'Флажок', [set(0, 15)], 0, true), null)
 })
 
 test('a time is written and read as seconds or minutes', () => {
@@ -309,26 +309,36 @@ test('a walk with dumbbells is judged by their weight and gives no lifted volume
   )
 })
 
-test('sets of the days before the countdown follow the plan they were made with', () => {
-  const on = (date, name, more) => ({ date, type: 'workouts', name, setsData: [set(0, 10)], ...more })
-  const week = [
-    null,
-    {
-      name: 'Баланс',
-      lifts: [
-        { name: 'Поза ворона', sets: 3, reps: 10, sec: true },
-        { name: 'Приседания', sets: 3, reps: 8 },
-      ],
-    },
-  ]
-  const seconds = (row, plan = week) => underPlan([row], plan).map(inSeconds)[0]
-  assert.equal(seconds(on('2026-12-24', 'Поза ворона')), true)
-  assert.equal(seconds(on('2026-12-24', 'Поза ворона'), null), false)
-  assert.equal(seconds(on('2026-12-24', 'Приседания')), false)
-  // Before the first plans in seconds, and what says itself how it was counted.
-  assert.equal(seconds(on('2026-11-24', 'Поза ворона')), false)
-  assert.equal(seconds(on('2026-12-24', 'Поза ворона', { sec: false })), false)
-  // The rest of the diary stays the same object.
-  const rows = [on('2026-12-24', 'Приседания')]
-  assert.equal(underPlan(rows, [null]), rows)
-})
+// «Флажок» stands for an exercise that only the plan knows. The crow pose came into the catalogue later,
+// the server marks its records from before the countdown.
+for (const pose of ['Флажок', 'Поза ворона'])
+  test('sets of the days before the countdown follow the plan they were made with: ' + pose, () => {
+    const on = (date, name, more) => ({
+      date,
+      type: 'workouts',
+      name,
+      setsData: [set(0, 10)],
+      ...(wasInReps(name, Date.parse(date)) && { inReps: true }),
+      ...more,
+    })
+    const week = [
+      null,
+      {
+        name: 'Баланс',
+        lifts: [
+          { name: pose, sets: 3, reps: 10, sec: true },
+          { name: 'Приседания', sets: 3, reps: 8 },
+        ],
+      },
+    ]
+    const seconds = (row, plan = week) => underPlan([row], plan).map(inSeconds)[0]
+    assert.equal(seconds(on('2026-12-24', pose)), true)
+    assert.equal(seconds(on('2026-12-24', pose), null), false)
+    assert.equal(seconds(on('2026-12-24', 'Приседания')), false)
+    // Before the first plans in seconds, and what says itself how it was counted.
+    assert.equal(seconds(on('2026-11-24', pose)), false)
+    assert.equal(seconds(on('2026-12-24', pose, { sec: false })), false)
+    // The rest of the diary stays the same object.
+    const rows = [on('2026-12-24', 'Приседания')]
+    assert.equal(underPlan(rows, [null]), rows)
+  })
