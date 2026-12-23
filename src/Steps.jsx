@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Copy, Footprints, Pencil, Smartphone } from 'lucide-react'
 import { days, fmt, iso, num, shift } from './day'
+import { StepsDrag } from './Drag'
 import { number } from './nutrition'
 import { Peaks, Road } from './Scenes'
 import { ErrorMsg } from './Tools'
@@ -89,7 +90,8 @@ export default function Steps({ rows, date, own, goal, open }) {
   )
 }
 
-export function StepForm({ date, entry, api, save }) {
+export function StepForm({ date, entry, goal, api, save }) {
+  const [walked, walk] = useState(entry?.count ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event) {
@@ -107,6 +109,7 @@ export function StepForm({ date, entry, api, save }) {
   }
   return (
     <form className="stack" onSubmit={submit}>
+      <StepsDrag count={walked} goal={goal} set={walk} />
       <label>
         Шаги за {fmt(date)}
         <input
@@ -114,7 +117,8 @@ export function StepForm({ date, entry, api, save }) {
           inputMode="numeric"
           autoComplete="off"
           required
-          defaultValue={entry?.count ?? ''}
+          value={walked}
+          onChange={(e) => walk(e.target.value)}
         />
       </label>
       <p>
