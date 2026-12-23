@@ -191,7 +191,7 @@ const STARS = [
   [262, 44],
   [336, 58],
 ]
-const Stars = ({ list }) =>
+export const Stars = ({ list }) =>
   list.map(([x, y], i) => (
     <circle key={i} cx={x} cy={y} r={i % 3 ? 1.2 : 2} fill="#dbe6ff" opacity={i % 2 ? 0.7 : 1} />
   ))
@@ -259,11 +259,15 @@ export function Dial({ kg, goal, middle = kg ?? goal ?? 0, span = 10 }) {
   )
 }
 
-// Fourteen nights as a street: every floor is an hour of sleep. The windows are lit where the goal was
-// reached.
+// Nights as a street: every floor is an hour of sleep. The windows are lit where the goal was reached.
+// Fourteen houses are narrow, seven are twice as wide.
 export function NightCity({ nights, goal, top, chosen }) {
   const H = 196,
-    floor = 150 / Math.max(top, 9)
+    floor = 150 / Math.max(top, 9),
+    step = 350 / nights.length,
+    wide = step - 4,
+    side = Math.round(wide / 3),
+    windows = wide > 30 ? [5, 13, 21, 34] : [4, 12]
   return (
     <svg className="city" viewBox={`0 0 350 ${H}`} aria-hidden="true">
       <Stars list={STARS} />
@@ -272,18 +276,25 @@ export function NightCity({ nights, goal, top, chosen }) {
       <circle cx="303" cy="33" r="2.5" fill="#efc768" />
       {nights.map(({ date, value }, i) => {
         if (value == null) return null
-        const x = i * 25 + 2,
+        const x = i * step + 2,
           h = value * floor,
           y = H - 8 - h,
           now = date === chosen,
           lit = goal > 0 ? value >= goal : true
         return (
           <g key={date} className="house" style={{ '--order': i }}>
-            <rect x={x} y={y - 3} width="21" height={h + 3} rx="2" fill={now ? '#5b7fd6' : '#2c4180'} />
             <rect
-              x={x + 14}
+              x={x}
               y={y - 3}
-              width="7"
+              width={wide}
+              height={h + 3}
+              rx="2"
+              fill={now ? '#5b7fd6' : '#2c4180'}
+            />
+            <rect
+              x={x + wide - side}
+              y={y - 3}
+              width={side}
               height={h + 3}
               rx="2"
               fill={now ? '#476ac0' : '#243670'}
@@ -291,7 +302,7 @@ export function NightCity({ nights, goal, top, chosen }) {
             {Array.from({ length: Math.round(value) }, (_, k) => {
               const wy = H - 8 - (k + 1) * floor + floor * 0.22
               if (wy < y) return null
-              return [4, 12].map((dx) => (
+              return windows.map((dx) => (
                 <rect
                   key={k + '-' + dx}
                   x={x + dx}

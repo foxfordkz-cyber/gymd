@@ -100,6 +100,16 @@ const demo = {
   calendar: (page) => inside(page, 'Прогресс', 'Календарь'),
   body: (page) => inside(page, 'Прогресс', 'Тело'),
   progress: (page) => inside(page, 'Прогресс', 'Графики'),
+  'story-week': (page) => story(page, 'story-cover'),
+  'story-training': (page) => story(page, 'story-training'),
+  'story-food': (page) => story(page, 'story-food'),
+  'story-sleep': (page) => story(page, 'story-sleep'),
+}
+// The last full week, turned to the page that is asked for.
+async function story(page, name) {
+  await nav(page, 'Прогресс')
+  await page.locator('.story-row button:enabled').nth(1).click()
+  while (!(await page.locator('.' + name).count())) await page.getByRole('button', { name: 'Дальше' }).click()
 }
 const back = (n) => new Date(Date.parse('2026-12-23') - n * 86400000).toISOString().slice(0, 10)
 // Eight weeks of a person who gains a little slower than planned.

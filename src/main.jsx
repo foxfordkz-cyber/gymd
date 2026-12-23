@@ -44,6 +44,7 @@ import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
+import Story, { StoryCard, StoryRow } from './Story'
 import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
@@ -198,9 +199,15 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
       rested.name,
       `Без нагрузки ${rested.ago} ${plural(rested.ago, 'день', 'дня', 'дней')}, дольше остальных`,
     ]
-  return history.some((e) => e.type === 'workouts')
-    ? ['День отдыха', 'Мышцы работали совсем недавно', true]
-    : ['Первая тренировка', 'Выбери упражнение и отметь первый подход']
+  // Cardio alone tires no muscle on the map, so the date of the last training decides.
+  const last = [...trainingDays(history)]
+    .filter((day) => day <= date)
+    .sort()
+    .at(-1)
+  if (!last) return ['Первая тренировка', 'Выбери упражнение и отметь первый подход']
+  return last < shift(date, -1)
+    ? ['Можно тренироваться', `Прошлая тренировка была ${fmt(last)}`]
+    : ['День отдыха', 'Мышцы работали совсем недавно', true]
 }
 
 function Dashboard({ session, exit }) {
@@ -214,7 +221,8 @@ function Dashboard({ session, exit }) {
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
     [year, setYear] = useState(null),
-    [modal, show] = useState(null)
+    [modal, show] = useState(null),
+    [told, tell] = useState(null)
   const [error, err] = useState(''),
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
@@ -423,6 +431,18 @@ function Dashboard({ session, exit }) {
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
   const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
+  // A week told from a part of the records would be wrong, so its story waits for the whole year.
+  const stories = own &&
+    ready &&
+    online &&
+    !unreachable && {
+      items: history,
+      goals,
+      today: now,
+      seen: 'stories-' + user.id,
+      whole: loaded && year?.mark === yearKey,
+      open: tell,
+    }
   const schedule = useMemo(
     () => (own && ready ? agenda(goals, history, date, now) : null),
     [own, ready, goals, history, date, now],
@@ -886,6 +906,7 @@ function Dashboard({ session, exit }) {
           go={go}
           note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
         />
+        {stories && ['body', 'progress'].includes(page) && <StoryRow {...stories} />}
         {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
@@ -908,6 +929,7 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
+        {stories && page === 'day' && date === now && <StoryCard {...stories} />}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -1212,7 +1234,18 @@ function Dashboard({ session, exit }) {
           />
         )}
       </main>
-      {rest.active && !modal && (
+      {told && (
+        <Story
+          key={told}
+          items={history}
+          goals={goals}
+          start={told}
+          today={now}
+          seen={'stories-' + user.id}
+          close={() => tell(null)}
+        />
+      )}
+      {rest.active && !modal && !told && (
         <div className="rest-dock">
           <RestBar
             rest={rest}
