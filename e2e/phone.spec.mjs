@@ -134,6 +134,8 @@ ${list.join('\n')}`
   await expect(dialog(page).locator('.import-day')).toHaveCount(1)
   await expect(dialog(page).locator('.import-day li')).toHaveCount(20)
   await expect(dialog(page).locator('.import-day li').first()).toContainText('3 × 6–10 сек')
+  // No picture, so the first letter stands there and not a dumbbell.
+  await expect(dialog(page).locator('.import-day li').first().locator('.thumb')).toHaveText('П')
   await expect(dialog(page).getByRole('checkbox', { name: /^Лёгкий день/ })).toBeVisible()
   await expect(dialog(page).getByText('Не вошло в план строк')).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 3 дня' }).click()

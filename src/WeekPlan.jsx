@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import Body from './Body'
 import Figure from './Figure'
+import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { Library } from './Training'
 import { findExercise, groups } from './catalog'
@@ -425,7 +426,7 @@ export function DayPlan({ index, day, items, date, save, use, guard }) {
             const item = findExercise(lift.name)
             return (
               <li key={lift.name}>
-                <span className="thumb">{item ? <Figure item={item} still /> : <Dumbbell />}</span>
+                <Thumb item={item} name={lift.name} />
                 <b>
                   {lift.name}
                   {lift.volume && <small>{lift.volume}</small>}

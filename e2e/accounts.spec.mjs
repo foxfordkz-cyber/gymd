@@ -69,6 +69,20 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   })
   expect(answer).toEqual({ mode: 'claude', answer: 'Ответ от проверочного сервера.' })
 
+  // A photo of food comes from the camera or from the gallery. `capture` would open the camera only.
+  await tab(page, 'Еда')
+  for (const [name, capture] of [
+    ['Снять еду', 'environment'],
+    ['Галерея', null],
+  ]) {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name }).click(),
+    ])
+    expect(await chooser.element().getAttribute('capture')).toBe(capture)
+  }
+  await tab(page, 'День')
+
   // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
   await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
