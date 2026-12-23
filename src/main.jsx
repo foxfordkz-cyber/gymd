@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -9,7 +9,6 @@ import {
   Plus,
   Dumbbell,
   Utensils,
-  Flame,
   Users,
   Target,
   Sparkles,
@@ -34,6 +33,8 @@ import { Goals, Modal, Calendar, Assistant, Privacy, ErrorMsg } from './Tools'
 import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month, fields } from './day'
 import { request, sandbox } from './api'
 import Artwork from './Artwork'
+import { Lift, LiftPicker, WorkoutList } from './Lift'
+import './mobile.css'
 
 function Logo() {
   return (
@@ -69,20 +70,20 @@ function Auth({ enter, warning }) {
         <div className="headline">
           <Logo />
           <h1>
-            В своём ритме.
+            Дневник
             <br />
-            Вместе.
+            тренировок
           </h1>
         </div>
       </section>
       <section className="auth-side">
         <div className="sign">
           <Logo />
-          <h2>{register ? 'Новый дневник' : 'Вход в дневник'}</h2>
+          <h2>{register ? 'Новый дневник' : 'С возвращением'}</h2>
           <p>
             {register
               ? 'Введи личный код, чтобы создать профиль.'
-              : 'Питание, тренировки, сон и вес в одном календаре.'}
+              : 'Записывай подходы, питание, сон и вес.'}
           </p>
           <div className="tabs">
             {['Войти', 'По приглашению'].map((v, i) => (
@@ -178,10 +179,7 @@ function Summary({ meals, goals, edit }) {
   return (
     <section className="summary">
       <div className="row">
-        <h2>
-          <Flame />
-          Энергия за день
-        </h2>
+        <h2>Питание за день</h2>
         {edit && (
           <button onClick={edit}>
             <Target />
@@ -189,45 +187,45 @@ function Summary({ meals, goals, edit }) {
           </button>
         )}
       </div>
-      <div className="fuel">
-        <div className="ring">
-          <svg viewBox="0 0 150 150" aria-hidden="true">
-            <circle cx="75" cy="75" r="66" />
-            <circle
-              cx="75"
-              cy="75"
-              r="66"
-              pathLength="100"
-              strokeDasharray={goalPct(kcal, goals.kcal) + ' 100'}
-              style={{ opacity: kcal && goals.kcal ? 1 : 0 }}
-            />
-          </svg>
-          <strong>{num(Math.round(kcal))}</strong>
-          <small>{goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</small>
-        </div>
-        <div className="nutrients">
-          {Object.entries(macros).map(([k, name]) => {
-            const v = total(meals, k)
-            return (
-              <div key={k}>
-                <div className="row">
-                  <span>{name}</span>
-                  <b>
-                    {num(v)}
-                    {goals[k] ? ' / ' + num(goals[k]) : ''} г
-                  </b>
-                </div>
+      <div className="energy">
+        <b>{num(Math.round(kcal))}</b>
+        <span>{goals.kcal ? 'из ' + num(goals.kcal) + ' ' : ''}ккал</span>
+      </div>
+      {goals.kcal > 0 && (
+        <>
+          <div className="stripes">
+            <i style={{ width: goalPct(kcal, goals.kcal) + '%' }} />
+          </div>
+          <small>
+            {Math.round(goals.kcal - kcal) < 0
+              ? 'Сверх цели ' + num(Math.round(kcal - goals.kcal))
+              : 'Осталось ' + num(Math.round(goals.kcal - kcal))}{' '}
+            ккал
+          </small>
+        </>
+      )}
+      <div className="macro-line">
+        {Object.entries(macros).map(([k, name]) => {
+          const v = total(meals, k)
+          return (
+            <div key={k}>
+              <span>{name}</span>
+              <strong>
+                {num(v)}
+                <small>{goals[k] ? ' / ' + num(goals[k]) : ''} г</small>
+              </strong>
+              {goals[k] > 0 && (
                 <div className="meter">
                   <i style={{ width: goalPct(v, goals[k]) + '%' }} />
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )}
+            </div>
+          )
+        })}
       </div>
       {edit && !goals.kcal && (
         <button onClick={edit} className="target-note">
-          Укажи свои ориентиры, чтобы видеть прогресс <ArrowRight />
+          Задать дневную цель <ArrowRight />
         </button>
       )}
     </section>
@@ -247,8 +245,8 @@ function EntryList({ type, entries, own, edit, photo }) {
           <div className="actions">
             {photo && (
               <button
-                title="Добавить по фото"
-                aria-label="Добавить по фото"
+                title="Камера и галерея"
+                aria-label="Камера и галерея"
                 onClick={photo}
                 className="icon"
               >
@@ -444,8 +442,25 @@ function Dashboard({ session, exit }) {
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
     [rev, refresh] = useState(0)
+  const camera = useRef(null),
+    guard = useRef(null)
+  const begin = (name, initial) => {
+    guard.current = null
+    show({ kind: 'lift', name, initial })
+  }
+  const start = () => open('pickExercise')
   const own = owner === user.id,
-    close = () => show((active) => (active === modal ? null : active)),
+    close = () => {
+      if (modal?.kind === 'lift' && guard.current) {
+        if (
+          guard.current === 'saving' ||
+          !window.confirm('Есть несохранённые изменения. Закрыть без сохранения?')
+        )
+          return
+        guard.current = null
+      }
+      show((active) => (active === modal ? null : active))
+    },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
   const reload = () => refresh((x) => x + 1)
@@ -501,6 +516,7 @@ function Dashboard({ session, exit }) {
     list = (t) => items.filter((e) => e.date === date && e.type === t)
   async function write(entry, prior) {
     const id = prior?.id
+    if (id && entry.type === 'workouts') entry = { ...entry, previous: prior }
     if (id && entry.type === 'tasks')
       entry = { ...entry, previous: { date: prior.date, name: prior.name, done: prior.done } }
     await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
@@ -546,7 +562,10 @@ function Dashboard({ session, exit }) {
     }
   }
   const filtered = directory.people.filter((p) => p.id === user.id || p.types?.length)
+  const ongoing = own && list('workouts').find((e) => e.setsData?.some((s) => !s.done))
   const titles = {
+    pickExercise: 'Выбери упражнение',
+    lift: modal?.name,
     plan: 'План на неделю',
     coach: 'Помощник',
     calendar: 'Календарь',
@@ -584,6 +603,15 @@ function Dashboard({ session, exit }) {
               <CalendarDays />
               Календарь
             </button>
+            {own && ready && (
+              <button
+                className="phoneLift"
+                onClick={ongoing ? () => begin(ongoing.name, ongoing) : start}
+              >
+                <Dumbbell />
+                Зал
+              </button>
+            )}
             <button disabled={!ready} onClick={() => open('stats')}>
               <ChartNoAxesCombined />
               Динамика
@@ -676,82 +704,115 @@ function Dashboard({ session, exit }) {
         )}
         {!ready && !error && <p>Загружаю дневник…</p>}
         {ready && (
-          <div className="layout">
-            <div className="col">
-              {visible('meals') && (
-                <Summary
-                  meals={list('meals')}
-                  goals={own ? goals : {}}
-                  edit={own ? () => open('goals') : null}
+          <>
+            {own && (
+              <div className="shortcuts">
+                <input
+                  type="file"
+                  ref={camera}
+                  hidden
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    const photoFile = e.target.files?.[0]
+                    e.target.value = ''
+                    if (photoFile) show({ kind: 'edit', type: 'meals', photoFirst: true, photoFile })
+                  }}
                 />
-              )}
-              {visible('meals') && (
-                <EntryList
-                  type="meals"
-                  entries={list('meals')}
-                  own={own}
-                  edit={edit}
-                  photo={me.aiConfigured ? () => edit('meals', null, true) : null}
-                />
-              )}
-            </div>
-            <div className="col">
-              {own && (
-                <Tasks
-                  overdue={items.filter(
-                    (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
-                  )}
-                  tasks={list('tasks')}
-                  date={date}
-                  edit={edit}
-                  open={open}
-                  save={change}
-                  busy={busy}
-                />
-              )}
-              {(visible('weight') || visible('sleep')) && (
-                <div className="two measures">
-                  {['sleep', 'weight'].filter(visible).map((type) => {
-                    const Icon = icons[type],
-                      e = list(type)[0],
-                      value = e
-                        ? type === 'sleep'
-                          ? Math.floor(Math.round(e.hours * 60) / 60) +
-                            ' ч ' +
-                            (Math.round(e.hours * 60) % 60) +
-                            ' мин'
-                          : num(e.kg) + ' кг'
-                        : 'Нет записи'
-                    return (
-                      <button
-                        key={type}
-                        className={'measure ' + type}
-                        disabled={!own}
-                        onClick={() => edit(type, e)}
-                      >
-                        <span className="row">
-                          <span>
-                            <Icon />
-                            {labels[type]}
+                <button
+                  className="shot"
+                  onClick={() => (me.aiConfigured ? camera.current?.click() : edit('meals', null, true))}
+                >
+                  <Camera />
+                  Фото еды
+                </button>
+                <button className="train" onClick={ongoing ? () => begin(ongoing.name, ongoing) : start}>
+                  <Dumbbell /> {ongoing ? 'Продолжить' : 'Тренировка'}
+                </button>
+              </div>
+            )}
+            <div className="layout">
+              <div className="col">
+                {visible('meals') && (
+                  <Summary
+                    meals={list('meals')}
+                    goals={own ? goals : {}}
+                    edit={own ? () => open('goals') : null}
+                  />
+                )}
+                {visible('meals') && (
+                  <EntryList
+                    type="meals"
+                    entries={list('meals')}
+                    own={own}
+                    edit={edit}
+                    photo={() => edit('meals', null, true)}
+                  />
+                )}
+              </div>
+              <div className="col">
+                {visible('workouts') && (
+                  <WorkoutList
+                    entries={list('workouts')}
+                    own={own}
+                    start={start}
+                    edit={(e) => (e.setsData ? begin(e.name, e) : edit('workouts', e))}
+                  />
+                )}
+                {own && (
+                  <Tasks
+                    overdue={items.filter(
+                      (e) => e.type === 'tasks' && !e.done && e.date === shift(date, -1),
+                    )}
+                    tasks={list('tasks')}
+                    date={date}
+                    edit={edit}
+                    open={open}
+                    save={change}
+                    busy={busy}
+                  />
+                )}
+                {(visible('weight') || visible('sleep')) && (
+                  <div className="two measures">
+                    {['sleep', 'weight'].filter(visible).map((type) => {
+                      const Icon = icons[type],
+                        e = list(type)[0],
+                        value = e
+                          ? type === 'sleep'
+                            ? Math.floor(Math.round(e.hours * 60) / 60) +
+                              ' ч ' +
+                              (Math.round(e.hours * 60) % 60) +
+                              ' мин'
+                            : num(e.kg) + ' кг'
+                          : 'Нет записи'
+                      return (
+                        <button
+                          key={type}
+                          className={'measure ' + type}
+                          disabled={!own}
+                          onClick={() => edit(type, e)}
+                        >
+                          <span className="row">
+                            <span>
+                              <Icon />
+                              {labels[type]}
+                            </span>
+                            {own && (e ? <Pencil /> : <Plus />)}
                           </span>
-                          {own && (e ? <Pencil /> : <Plus />)}
-                        </span>
-                        <strong>{value}</strong>
-                        {own && goals[type] > 0 && (
-                          <small>
-                            Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
-                          </small>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-              {visible('workouts') && (
-                <EntryList type="workouts" entries={list('workouts')} own={own} edit={edit} />
-              )}
+                          <strong>{value}</strong>
+                          {own && goals[type] > 0 && (
+                            <small>
+                              Цель · {num(goals[type])} {type === 'sleep' ? 'ч' : 'кг'}
+                            </small>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         )}
       </main>
       {toast && (
@@ -761,6 +822,21 @@ function Dashboard({ session, exit }) {
       )}
       {modal && (
         <Modal key={modal.kind} title={titles[modal.kind]} close={close}>
+          {modal.kind === 'pickExercise' && own && (
+            <LiftPicker items={items} date={date} start={begin} other={() => edit('workouts')} />
+          )}
+          {modal.kind === 'lift' && own && (
+            <Lift
+              items={items}
+              date={date}
+              name={modal.name}
+              initial={modal.initial}
+              api={api}
+              reload={reload}
+              guard={guard}
+              close={close}
+            />
+          )}
           {modal.kind === 'account' && (
             <div className="stack">
               <p>

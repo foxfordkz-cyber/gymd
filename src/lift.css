@@ -1,0 +1,296 @@
+.lift-picker form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.lift-picker > button,
+.session-line {
+  display: flex;
+  text-align: left;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 13px 0;
+  min-height: 54px;
+  gap: 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.lift-picker > button svg,
+.session-line svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.lift-picker > button svg:last-child,
+.session-line svg {
+  margin-left: auto;
+  width: 17px;
+}
+.lift-picker .other {
+  color: var(--green);
+}
+.lift-picker small,
+.session-line small {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+  margin-top: 3px;
+}
+.session-line > span {
+  flex: 1;
+  min-width: 0;
+}
+.session-line:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.set-tags {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.set-tags span {
+  font-size: 13px;
+  padding: 4px 8px;
+  background: #eef2ef;
+  border-radius: 7px;
+  color: #576861;
+}
+.set-tags .finished {
+  color: var(--green);
+  background: #e0f1e9;
+}
+.lift {
+  font-variant-numeric: tabular-nums;
+}
+.lift-total {
+  background: #103f35;
+  color: white;
+  padding: 15px 17px;
+  border-radius: 15px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.lift-total b {
+  display: block;
+  font-size: 19px;
+  letter-spacing: -0.6px;
+}
+.lift-total small {
+  color: #c6ddd3;
+  font-size: 13px;
+}
+.lift-total > div:last-child b {
+  color: var(--lime);
+}
+.lift fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.lift-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20px minmax(72px, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) 46px;
+  gap: 8px;
+  text-align: center;
+  padding: 6px 0;
+}
+.lift-legend {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+.lift-grid input {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 750;
+  padding: 6px 1px;
+  width: 100%;
+  height: 46px;
+  min-width: 0;
+  border-radius: 10px;
+  background: #f4f6f5;
+  border: 1px solid transparent;
+}
+.lift-grid input::placeholder {
+  color: #8b9a94;
+  font-weight: 600;
+}
+.lift-grid input:focus {
+  background: white;
+  border-color: var(--green);
+}
+.lift-grid .hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 750;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.hint strong {
+  line-height: 1.25;
+}
+.hint strong svg.lucide {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.hint small {
+  font-size: 12px;
+  font-weight: 550;
+}
+.lift .tick {
+  height: 46px;
+  border: 1px solid #d0dad6;
+  border-radius: 50%;
+  color: #647670;
+}
+.tick .lucide {
+  stroke-width: 2.5;
+}
+.next-set .tick {
+  background: var(--lime);
+  color: var(--ink);
+  border-color: var(--lime);
+}
+.logged .tick {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.logged input {
+  background: #e4f2ea;
+  color: #18533e;
+}
+.lift-tools,
+.lift-rest,
+.lift-save {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.lift-tools button,
+.lift-rest button,
+.lift summary {
+  color: var(--green);
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.lift-tools button:last-child {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lift .lift-note {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 6px 0 14px;
+}
+.lift-rest {
+  padding: 7px 10px;
+  background: #f1f5f2;
+  border-radius: 13px;
+}
+.lift-rest strong {
+  margin-right: auto;
+  font-size: 15px;
+}
+.lift-rest button {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 9px;
+  min-width: 44px;
+  padding: 0 8px;
+}
+.lift details {
+  margin: 10px 0;
+}
+.lift summary {
+  padding: 10px 0;
+}
+.lift-save {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 max(10px, env(safe-area-inset-bottom));
+}
+.lift-save small {
+  font-weight: 600;
+  font-size: 13px;
+}
+.lift-save .primary {
+  min-height: 47px;
+  min-width: 120px;
+}
+dialog:has(.lift) {
+  width: min(100%, 520px);
+}
+dialog:has(.lift) .inner {
+  padding-bottom: 0;
+}
+@media (max-width: 520px) {
+  dialog:has(.lift),
+  dialog:has(.lift-picker),
+  dialog:has(.gymd-editor) {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    max-height: 95dvh;
+    border-radius: 23px 23px 0 0;
+  }
+  .lift-grid {
+    gap: 5px;
+    grid-template-columns: 16px minmax(68px, 1.27fr) minmax(0, 1fr) minmax(0, 1fr) 44px;
+  }
+  .lift-legend {
+    font-size: 11px;
+  }
+  .lift-grid .hint {
+    font-size: 13px;
+  }
+  dialog:has(.lift) .inner {
+    padding: 16px 14px 0;
+  }
+  dialog:has(.lift) .modal-heading {
+    margin: 0 0 12px;
+  }
+  .lift .tick {
+    height: 44px;
+  }
+}
+@media (max-width: 355px) {
+  .lift-rest {
+    gap: 4px;
+    padding: 5px;
+  }
+  .lift-rest button {
+    font-size: 12px;
+    padding: 0 5px;
+  }
+  .lift-tools button {
+    gap: 3px;
+  }
+  .lift-total b {
+    font-size: 16px;
+  }
+  .lift-grid {
+    gap: 3px;
+  }
+  .lift-save small {
+    font-size: 12px;
+  }
+}

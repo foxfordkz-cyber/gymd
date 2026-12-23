@@ -20,6 +20,30 @@ export function energy(protein, fat, carbs) {
   return round(4 * protein + 9 * fat + 4 * carbs)
 }
 
+// A typed weight is more reliable than a photo. Keep it separate from the
+// serving inferred by the model, which remains the basis of subsequent edits.
+export function mealRequest({ configured, date, text, image, weight }) {
+  if (!configured) throw new Error('Для оценки блюда подключите Claude.')
+  const description = clean(text)
+  if (!description && !image) throw new Error('Добавьте фото или описание блюда.')
+  const measured = number(weight, 'Вес порции', 0.001, 10000, { optional: true })
+  const message = measured ? `Вес порции ${measured} г. ${description}`.trim() : description
+  if (message.length > 600) throw new Error('Сократите описание блюда.')
+  return {
+    measured,
+    payload: { mode: 'meal', date, text: message, ...(image ? { image } : {}) },
+  }
+}
+
+export function estimateDraft(meal, measured) {
+  const originalGrams = number(meal?.grams, 'Вес по фото', 0.001, 10000)
+  const draft = { ...meal, originalGrams, grams: measured ?? originalGrams, kcal: '' }
+  // Only copy validated nutrition values into the editable form. AI calories
+  // are derived from macros and should continue to update after corrections.
+  mealTotals(draft, originalGrams)
+  return draft
+}
+
 // basis = 0 for a single portion, 100 for a label, or the original
 // portion's grams when reusing a meal. Always persist portion totals.
 export function mealTotals(values, basis = 0) {

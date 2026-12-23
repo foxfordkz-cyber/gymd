@@ -1,9 +1,64 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { energy, frequentMeals, makeEntry, mealTotals } from '../src/nutrition.js'
+import {
+  energy,
+  estimateDraft,
+  frequentMeals,
+  makeEntry,
+  mealRequest,
+  mealTotals,
+} from '../src/nutrition.js'
 
 const meal = { meal: 'Обед', name: 'Рис', protein: '7,8', fat: '1', carbs: '72,1', grams: '150' }
 const date = '2026-01-03'
+
+test('explicit photo request accepts an image or text, never a weight alone', () => {
+  const input = { configured: true, date, text: ' Омлет ', weight: '128,5' }
+  const { measured, payload } = mealRequest(input)
+  assert.equal(measured, 128.5)
+  assert.deepEqual(payload, { mode: 'meal', date, text: 'Вес порции 128.5 г. Омлет' })
+  assert.throws(() => mealRequest({ ...input, text: ' ' }))
+  assert.throws(() => mealRequest({ ...input, weight: '0' }))
+  assert.throws(() => mealRequest({ ...input, text: 'а'.repeat(600) }))
+  const photo = { ...input, text: '', image: 'synthetic', weight: '' }
+  assert.deepEqual(mealRequest(photo).payload, {
+    mode: 'meal',
+    date,
+    text: '',
+    image: 'synthetic',
+  })
+  assert.throws(() => mealRequest({ ...photo, configured: false }), /Claude/)
+})
+
+test('measured grams and subsequent edits use the original estimated serving exactly once', () => {
+  const base = { name: 'Омлет', grams: 200, protein: 25, fat: 10, carbs: 4, kcal: 999 }
+  const draft = estimateDraft(base, 150)
+  assert.deepEqual(mealTotals(draft, draft.originalGrams), {
+    grams: 150,
+    protein: 18.75,
+    fat: 7.5,
+    carbs: 3,
+    kcal: 154.5,
+  })
+  const corrected = { ...draft, meal: 'Ужин', grams: '100', image: 'local', note: 'local' }
+  assert.deepEqual(makeEntry('meals', date, corrected, draft.originalGrams), {
+    type: 'meals',
+    date,
+    name: 'Омлет',
+    meal: 'Ужин',
+    grams: 100,
+    protein: 12.5,
+    fat: 5,
+    carbs: 2,
+    kcal: 103,
+  })
+  assert.equal(mealTotals({ ...corrected, fat: 12 }, draft.originalGrams).kcal, 112)
+  assert.equal(mealTotals({ ...corrected, kcal: '240' }, draft.originalGrams).kcal, 120)
+  assert.equal(estimateDraft(base, null).grams, 200)
+  assert.throws(() => estimateDraft({ ...base, grams: 0 }))
+  assert.throws(() => estimateDraft({ ...base, protein: -2 }))
+  assert.throws(() => estimateDraft(undefined))
+})
 
 test('manual entry accepts comma decimals and keeps totals if portion weight is present', () => {
   assert.deepEqual(makeEntry('meals', date, meal), {

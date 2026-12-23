@@ -31,7 +31,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | GET day?date=2026-12-23 | `{entries,types}` for one day |
 | GET history?from=2026-12-01&to=2026-12-31 | Same shape, both endpoints inclusive, maximum 366 days |
 | POST entries | `{type,date,...fields}` → `{entry}` with its id |
-| PUT entries/:id | Full replacement with same type. Can change date. Send the original task in `previous` to reject stale edits with HTTP 409. Returns `{entry}` |
+| PUT entries/:id | Full replacement with same type. Can change date. Send the original task or workout in `previous` to reject stale edits with HTTP 409. Returns `{entry}` |
 | DELETE entries/:id | Returns `{ok:true}` |
 | PUT goals | Replace personal targets with `{kcal,protein,fat,carbs,sleep,weight,goal}`. Fields are optional, missing values clear the corresponding target. Returns `{goals}` |
 | POST ai | Authenticated assistant. Uses only the current member's diary for coaching |
@@ -41,12 +41,35 @@ Reads accept an optional `owner` query parameter. Writes always target the signe
 | Type | Fields |
 | --- | --- |
 | meals | `name, kcal, protein, fat, carbs, grams?, meal?`. Nutrition values are totals for the actual serving, macros in grams |
-| workouts | `name, minutes?, sets?, reps?, kg?, note?` |
+| workouts | `name, minutes?, note?` and either `setsData` or the original `sets?, reps?, kg?` |
 | sleep | `hours` greater than 0 and at most 24 |
 | weight | `kg` greater than 0 and at most 1000 |
 | tasks | `name, done?` with a boolean flag defaulting to false |
 
 Send numbers as JSON numbers. Date and field validation lives in `server/shared.js`. Test locally under Node 24 with `node --test tests/backend.mjs`. Tests use in-memory SQLite, synthetic credentials and a stub assistant.
+
+## Logging strength sets
+
+POST `entries` can save an exercise while a session is in progress. For example,
+
+```json
+{
+  "type": "workouts",
+  "date": "2026-12-23",
+  "name": "Squat",
+  "clientId": "ed8e63c9-2955-4e25-8c82-1fabe8dad52a",
+  "setsData": [
+    {"kg": 0, "reps": 12, "done": true},
+    {"kg": 22.5, "reps": 8, "done": true},
+    {"kg": 25, "reps": 6, "done": false}
+  ]
+}
+```
+
+- Send 1–20 ordered sets, each with `kg`, `reps` and a boolean `done`. A completed set requires a weight in kilograms from 0 through 5000 and an integer repetition count from 1 through 10000. In a planned set with `done: false`, either or both numbers can be explicitly `null`. The API keeps blank rows such as `{"kg":null,"reps":null,"done":false}` in their original positions. Zero kilograms means a bodyweight exercise and stays distinct from an unentered weight.
+- With `setsData`, the server derives `sets` from completed sets only. It can be zero. The top-level `kg` and `reps` describe one set when all completed sets match. Otherwise both are null. For the example, `sets` is 2 and both summary values are null. Use the array for exact loads and repetitions. Older workouts keep their original shape.
+- Generate a fresh optional `clientId` UUID once per new workout. Retry a lost response with the same ID and identical payload. This returns the existing entry without inserting a duplicate. A different payload or a replay after editing or deleting the workout returns 409. IDs are scoped to the current account. Omitting the key creates a new entry on every POST.
+- Use the returned `entry.id` for edits. PUT the updated workout with the original returned entry in `previous`. If the original date or saved data changed, reload the diary and reconcile after a 409. A deleted or foreign entry returns 404.
 
 ## Confirming a checklist
 

@@ -3,6 +3,8 @@ import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './s
 
 const MODEL = 'claude-sonnet-5-6'
 const MAX_TASKS = 14
+const WORKOUT_HISTORY = 12
+const MAX_INPUT_BYTES = 24000
 const round = (n) => Math.round(n * 10) / 10
 
 // Reserve all four buckets or none in one SQLite write. Never refund on an
@@ -77,6 +79,26 @@ function jpeg(url) {
   throw new UserError(error)
 }
 
+function workoutHistory({ date, data }) {
+  const { name, minutes, kg, sets, reps, setsData } = JSON.parse(data)
+  // Keep the full exercise name. Two variants may only differ at the end.
+  if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
+  // Position is significant. Never expose unperformed targets as actual loads,
+  // even when the entry also has a legacy top-level weight or repetition count.
+  const performed = setsData.slice(0, 20).map((set) =>
+    set?.done === true ? { kg: set.kg, reps: set.reps } : null,
+  )
+  const completed = performed.filter(Boolean).length
+  return {
+    date,
+    name,
+    minutes,
+    sets: completed,
+    incomplete: completed !== setsData.length,
+    setsData: performed,
+  }
+}
+
 async function diary(db, owner, date) {
   const start = new Date(Date.parse(date) - 13 * DAY).toISOString().slice(0, 10)
   const details = (type) =>
@@ -85,7 +107,7 @@ async function diary(db, owner, date) {
         `SELECT date, data FROM entries WHERE owner = ?
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
-      .bind(owner, start, date, type, type === 'tasks' ? 20 : 12)
+      .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
   const [users, daily, exercises, plans] = await db.batch([
     db.prepare('SELECT goals FROM users WHERE id = ?').bind(owner),
     db
@@ -97,7 +119,11 @@ async function diary(db, owner, date) {
       ROUND(SUM(CASE WHEN type='meals' THEN json_extract(data,'$.carbs') END),1) carbs,
       MAX(CASE WHEN type='sleep' THEN json_extract(data,'$.hours') END) sleep,
       MAX(CASE WHEN type='weight' THEN json_extract(data,'$.kg') END) weight,
-      COUNT(CASE WHEN type='workouts' THEN 1 END) workouts
+      COUNT(CASE WHEN type='workouts' AND (
+        COALESCE(json_array_length(data,'$.setsData'),0)=0 OR EXISTS (
+          SELECT 1 FROM json_each(data,'$.setsData') WHERE json_type(value,'$.done')='true'
+        )
+      ) THEN 1 END) workouts
       FROM entries WHERE owner=? AND date BETWEEN ? AND ? GROUP BY date ORDER BY date`,
       )
       .bind(owner, start, date),
@@ -105,18 +131,18 @@ async function diary(db, owner, date) {
     details('tasks'),
   ])
   requireValue(users.results[0], 'Войдите снова.', 401)
-  const workouts = exercises.results.map(({ date, data }) => {
-    const { name, minutes, kg, sets, reps } = JSON.parse(data)
-    return { date, name: name.slice(0, 60), minutes, kg, sets, reps }
-  })
+  const workouts = exercises.results.slice(0, WORKOUT_HISTORY).map(workoutHistory)
   const tasks = plans.results.map(({ date, data }) => {
     const { name, done } = JSON.parse(data)
     return { date, name: name.slice(0, 80), done }
   })
-  return { start, date, goals: JSON.parse(users.results[0].goals), days: daily.results, workouts, tasks }
+  return {
+    start, date, goals: JSON.parse(users.results[0].goals), days: daily.results, workouts, tasks,
+    workoutHistoryTruncated: exercises.results.length > WORKOUT_HISTORY,
+  }
 }
 
-function localCoach({ date, days, goals, tasks }) {
+function localCoach({ date, days, goals, tasks, workouts }) {
   const day = days.find((d) => d.date === date)
   const pending = tasks.filter((t) => !t.done && t.date === date)
   const sleep = days.filter((d) => d.sleep != null)
@@ -137,6 +163,11 @@ function localCoach({ date, days, goals, tasks }) {
     lines.push(`Средний сон по записям за 14 дней — ${avg} ч (записей ${sleep.length}).`)
   }
   lines.push(`Дней с тренировками за две недели — ${days.filter((d) => d.workouts > 0).length}.`)
+  for (const w of workouts.filter((w) => w.date === date && w.setsData).slice(0, 3)) {
+    const results = w.setsData.filter(Boolean).map((s) => `${s.kg} кг × ${s.reps}`)
+    const detail = results.length ? ' ' + results.join(', ') + '.' : ''
+    lines.push(`${w.name} — выполнено ${w.sets} из ${w.setsData.length}.${detail}`)
+  }
   if (pending.length)
     lines.push(
       `Если задача «${pending[0].name}» ещё актуальна, выделите для неё время завтра. Автоматического переноса нет.`,
@@ -199,7 +230,14 @@ const prompts = {
     'Отвечай по-русски на вопрос о привычках, опираясь только на записи пользователя за 14 дней и его цели. ' +
     'Если вопрос пустой, дай короткую сводку на выбранный день. Еда указана как дневная сумма. ' +
     'Пустые даты и null — нет записи, а не ноль. Привязка дат к выбранному дню, последняя дата может быть неполной. ' +
-    'Видны только 12 последних упражнений и 20 последних задач. Учитывай выполненное, при пропуске предложи ' +
+    'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
+    'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. Не умножай ' +
+    'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
+    'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
+    'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
+    'Не назначай рекорды. При боли не советуй продолжать через боль. При боли, incomplete=true, ' +
+    'неполных данных или workoutHistoryTruncated=true не предлагай повышать нагрузку, уточни самочувствие и план. ' +
+    'Учитывай выполненное, при пропуске предложи ' +
     'реалистичный следующий шаг на завтра без наказания и компенсаций. Не утверждай, что что-то изменил. До 900 знаков.',
 }
 
@@ -304,9 +342,17 @@ export async function handleAI(request, env, user) {
       if (!key) return json(localCoach(payload.diary))
     } else if (!key) return json(localPlan(input))
 
-    const prompt = JSON.stringify(payload)
+    let prompt = JSON.stringify(payload)
+    const encoder = new TextEncoder()
+    // Preserve goals and checklist first. Drop complete older exercise entries
+    // rather than clipping a set or conflating exercises to squeeze them in.
+    while (payload.diary?.workouts.length && encoder.encode(prompt).length > MAX_INPUT_BYTES) {
+      payload.diary.workouts.pop()
+      payload.diary.workoutHistoryTruncated = true
+      prompt = JSON.stringify(payload)
+    }
     requireValue(
-      new TextEncoder().encode(prompt).length <= 24000,
+      encoder.encode(prompt).length <= MAX_INPUT_BYTES,
       'Слишком много текста. Сократите вопрос, план или описание целей.',
       413,
     )

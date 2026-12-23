@@ -121,11 +121,103 @@ test('Coach receives 14 days of own totals, workout details and checklist, no no
   assert.doesNotMatch(data, /private-|expired|future|secret|bob/)
   const { diary } = JSON.parse(data)
   assert.equal(diary.workouts[0].sets, 3)
+  assert.equal(diary.workouts[0].kg, 45)
+  assert.equal(diary.workouts[0].reps, 8)
+  assert.equal(diary.workouts[0].setsData, undefined)
   assert.equal(diary.days.length, 2)
   assert.equal(diary.days[0].kcal, null)
   assert.equal(diary.days[1].kcal, 150)
   assert.deepEqual(diary.tasks.map((x) => x.done).sort(), [false, true])
   assert.equal(diary.goals.goal, 'goal-alice')
+})
+
+test('Coach keeps distinct loads, session dates and exercise variants without counting pending sets', async (t) => {
+  const { run, add, log } = setup(t)
+  const name = 'Упражнение с длинным названием для проверки различения конкретного варианта'
+  const missed = { kg: 999, reps: 42, done: false }
+  const first = { kg: 42.5, reps: 12, done: true }
+  const last = { kg: 47, reps: 6, done: true }
+  add('workouts', {
+    name: name + ' А',
+    kg: 999, reps: 42, sets: 3,
+    setsData: [first, missed, last],
+  })
+  add('workouts', { name: name + ' Б', setsData: [{ kg: 0, reps: 7, done: true }] })
+  add('workouts', { name: name + ' А', setsData: [missed] }, 'alice', '2026-12-22')
+  add('workouts', { name: 'Другой', setsData: [last] }, 'bob')
+  assert.equal((await run({ mode: 'coach' })).status, 200)
+  const content = log[0].messages[0].content[0].text
+  assert.doesNotMatch(content, /999|Другой/)
+  const { workouts, days } = JSON.parse(content).diary
+  assert.deepEqual(days.map((d) => d.workouts), [0, 2])
+  assert.equal(workouts.length, 3)
+  const a = workouts.find((w) => w.name === name + ' А' && w.date === '2026-12-23')
+  assert.deepEqual(a.setsData, [{ kg: 42.5, reps: 12 }, null, { kg: 47, reps: 6 }])
+  assert.equal(a.sets, 2)
+  assert.equal(a.incomplete, true)
+  assert.equal(a.kg, undefined)
+  assert.equal(a.reps, undefined)
+  const b = workouts.find((w) => w.name === name + ' Б')
+  assert.deepEqual(b.setsData, [{ kg: 0, reps: 7 }])
+  assert.equal(b.incomplete, false)
+  assert.equal(workouts[2].sets, 0)
+  assert.equal(workouts[2].incomplete, true)
+  assert.match(log[0].system, /не предлагай повышать нагрузку/)
+  assert.match(log[0].system, /план пользователя/)
+})
+
+test('Local summary distinguishes a plan from a training day', async (t) => {
+  const { run, add, log } = setup(t, false)
+  const missed = { kg: 88, reps: 8, done: false }
+  add('workouts', { name: 'Жим', setsData: [missed] })
+  const before = await run({ mode: 'coach' })
+  assert.match(before.body.answer, /две недели — 0/)
+  assert.match(before.body.answer, /Жим — выполнено 0 из 1/)
+  add('workouts', { name: 'Тяга', setsData: [{ kg: 40, reps: 6, done: true }, missed] })
+  const after = await run({ mode: 'coach' })
+  assert.match(after.body.answer, /две недели — 1/)
+  assert.match(after.body.answer, /Тяга — выполнено 1 из 2. 40 кг × 6/)
+  assert.doesNotMatch(after.body.answer, /88/)
+  assert.equal(log.length, 0)
+})
+
+test('History keeps the latest 12 exercises and 14 daily totals', async (t) => {
+  const { run, add, log } = setup(t)
+  const setsData = Array.from({ length: 20 }, (_, i) => ({ kg: i + 1, reps: i + 2, done: true }))
+  for (let i = 10; i <= 23; i++) {
+    add('workouts', { name: 'Жим ' + i, setsData }, 'alice', '2026-12-' + i)
+  }
+  await run({ mode: 'coach' })
+  const { diary } = JSON.parse(log[0].messages[0].content[0].text)
+  assert.equal(diary.workoutHistoryTruncated, true)
+  assert.equal(diary.workouts.length, 12)
+  assert.equal(diary.workouts[0].name, 'Жим 23')
+  assert.equal(diary.workouts.at(-1).name, 'Жим 12')
+  assert.ok(diary.workouts.every((w) => w.setsData.length === 20))
+  assert.equal(diary.days.length, 14)
+})
+
+test('Large context drops whole older exercises before tasks or goals', async (t) => {
+  const { run, add, log, db } = setup(t)
+  const long = '動'
+  db.prepare("UPDATE users SET goals=? WHERE id='alice'").run(JSON.stringify({ goal: long.repeat(500) }))
+  for (let i = 0; i < 20; i++) add('tasks', { name: long.repeat(80), done: false })
+  for (let i = 12; i <= 23; i++) {
+    const setsData = Array.from({ length: 20 }, () => ({ kg: 40 + 1 / 3, reps: 12, done: true }))
+    add('workouts', { name: long.repeat(120), setsData, minutes: 15 }, 'alice', '2026-12-' + i)
+    add('meals', { kcal: 1278, protein: 99, fat: 73, carbs: 194 }, 'alice', '2026-12-' + i)
+  }
+  const result = await run({ mode: 'coach', text: long.repeat(600) })
+  assert.equal(result.status, 200)
+  const content = log[0].messages[0].content[0].text
+  assert.ok(Buffer.byteLength(content) <= 24000)
+  const { diary } = JSON.parse(content)
+  assert.equal(diary.workoutHistoryTruncated, true)
+  assert.ok(diary.workouts.length < 12)
+  assert.equal(diary.workouts[0].date, '2026-12-23')
+  assert.ok(diary.workouts.every((w) => w.setsData.length === 20))
+  assert.equal(diary.tasks.length, 20)
+  assert.equal(diary.goals.goal, long.repeat(500))
 })
 
 test('Meal mode sends only meal input and computes its own serving energy without autosaving', async (t) => {

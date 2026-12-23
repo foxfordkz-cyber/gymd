@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Camera, Check, Clock3, ImagePlus, LoaderCircle, PencilLine, Sparkles, X } from 'lucide-react'
-import { frequentMeals, makeEntry, mealTotals } from './nutrition.js'
+import { estimateDraft, frequentMeals, makeEntry, mealRequest, mealTotals } from './nutrition.js'
 import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
@@ -40,48 +40,61 @@ async function preparePhoto(file) {
   throw new Error('Не получилось сжать фото. Выберите другой снимок.')
 }
 
-function MealEstimate({ onPick, api, date, configured, setError, busy, setBusy, manual }) {
-  const [text, setText] = useState('')
-  const [image, setImage] = useState('')
-  if (!configured)
-    return (
-      <div className="ge-note">
-        <p>Оценка по фото будет доступна после подключения Claude администратором.</p>
-        <button type="button" className="secondary" onClick={manual}>
-          Ввести вручную
-        </button>
-      </div>
-    )
+function MealEstimate({
+  onPick,
+  api,
+  date,
+  configured,
+  setError,
+  busy,
+  setBusy,
+  manual,
+  draft,
+  change,
+}) {
+  const { file, text, weight } = draft
+  const [prepared, setPrepared] = useState(null)
+  const image = prepared?.file === file ? prepared?.image : ''
+  const loading = !!file && !image
 
-  async function choose(event) {
-    const file = event.target.files?.[0]
+  // No network here. A File may come from the dashboard camera or either
+  // picker below. Discard late decodes if the user retakes or clears the photo.
+  useEffect(() => {
+    let current = true
+    setPrepared(null)
     if (!file) return
-    event.target.value = ''
-    setBusy('image')
-    setError('')
-    setImage('')
-    try {
-      setImage(await preparePhoto(file))
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy('')
+    preparePhoto(file).then(
+      (jpeg) => {
+        if (current) setPrepared({ file, image: jpeg })
+      },
+      (err) => {
+        if (!current) return
+        change((prev) => ({ ...prev, file: null }))
+        setError(err.message)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [file, change, setError])
+
+  function choose(e) {
+    const next = e.target.files?.[0]
+    e.target.value = ''
+    if (next) {
+      setError('')
+      change((prev) => ({ ...prev, file: next }))
     }
   }
 
   async function estimate() {
-    if (!text.trim() && !image) return
-    setBusy('ai')
+    if (!configured || loading || busy) return
     setError('')
     try {
-      const result = await api('ai', {
-        mode: 'meal',
-        date,
-        text: text.trim(),
-        image: image || undefined,
-      })
-      // The estimate uses 4/9/4. Keep kcal automatic if the user corrects a macro.
-      onPick({ ...result.meal, kcal: '' }, result.note || 'Проверьте размер порции и состав.')
+      const { measured, payload } = mealRequest({ configured, date, text, image, weight })
+      setBusy('ai')
+      const result = await api('ai', payload)
+      onPick(estimateDraft(result.meal, measured), result.note || 'Проверьте размер порции и состав.')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -91,47 +104,95 @@ function MealEstimate({ onPick, api, date, configured, setError, busy, setBusy, 
 
   return (
     <>
-      {image ? (
+      {file && (
         <div className="ge-photo">
-          <img src={image} alt="Снимок блюда перед отправкой" />
-          <button type="button" aria-label="Убрать снимок" onClick={() => setImage('')}>
-            <X size={18} />
+          {loading ? (
+            <span role="status">
+              <LoaderCircle className="ge-spin" size={20} /> Готовим снимок…
+            </span>
+          ) : (
+            <img src={image} alt="Блюдо перед отправкой" />
+          )}
+          <button
+            type="button"
+            aria-label="Убрать снимок"
+            onClick={() => change((prev) => ({ ...prev, file: null }))}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
+      {!configured ? (
+        <div className="ge-note" role="status">
+          <strong>
+            <Camera size={18} />
+            Оценка по фото выключена
+          </strong>
+          <p>
+            Администратор ещё не подключил Claude. Фото никуда не отправляется. БЖУ можно указать с
+            упаковки, калории посчитаются автоматически.
+          </p>
+          <button type="button" className="primary" onClick={manual}>
+            Ввести вручную
           </button>
         </div>
       ) : (
-        <label className="ge-upload">
-          <ImagePlus size={28} />
-          <strong>{busy === 'image' ? 'Готовим снимок…' : 'Выберите фото блюда'}</strong>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-            onChange={choose}
-          />
-        </label>
+        <>
+          <div className={'ge-pickers' + (file ? ' ge-retake' : '')}>
+            <label className="ge-upload ge-camera">
+              <Camera size={24} />
+              {file ? 'Переснять' : 'Снять фото'}
+              <input type="file" accept="image/*" capture="environment" onChange={choose} />
+            </label>
+            <label className="ge-upload">
+              <ImagePlus size={24} />
+              Из галереи
+              <input type="file" accept="image/*" onChange={choose} />
+            </label>
+          </div>
+          <label className="ge-label">
+            Вес порции, г
+            <input
+              inputMode="decimal"
+              name="portionWeight"
+              value={weight}
+              maxLength={12}
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder="Если взвесили"
+              onChange={(e) => change({ ...draft, weight: e.target.value })}
+            />
+          </label>
+          <label className="ge-label">
+            Блюдо и добавки
+            <textarea
+              rows="2"
+              maxLength={560}
+              value={text}
+              onChange={(e) => change({ ...draft, text: e.target.value })}
+              placeholder="Омлет из двух яиц, сыр и ложка масла"
+            />
+          </label>
+          <p className="ge-help">
+            Можно без фото. {image ? 'Снимок и описание отправятся' : 'Описание отправится'} в Claude
+            только по кнопке. Фото не сохраняется в дневнике.
+          </p>
+          <button
+            type="button"
+            className="primary ge-send"
+            disabled={loading || (!text.trim() && !image)}
+            onClick={estimate}
+          >
+            {busy === 'ai' ? <LoaderCircle className="ge-spin" size={18} /> : <Sparkles size={18} />}
+            {busy === 'ai' ? 'Оцениваем порцию…' : 'Отправить в Claude'}
+          </button>
+        </>
       )}
-      <label className="ge-label">
-        Блюдо, порция и добавки
-        <textarea
-          rows="3"
-          maxLength="600"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Например, омлет из двух яиц, сыр 30 г и ложка масла"
-        />
-      </label>
-      <p className="ge-help">
-        Можно отправить только описание. Снимок и текст попадут в Claude после нажатия кнопки. В дневнике
-        фото не сохраняется. Оценку можно исправить перед записью.
-      </p>
-      <button type="button" className="primary" disabled={!text.trim() && !image} onClick={estimate}>
-        {busy === 'ai' ? <LoaderCircle className="ge-spin" size={18} /> : <Sparkles size={18} />}
-        {busy === 'ai' ? 'Считаем…' : 'Отправить в Claude'}
-      </button>
     </>
   )
 }
 
-function Portion({ values, basis, setBasis, field, autoCalories }) {
+function Portion({ values, basis, setBasis, field, autoCalories, estimate, fieldWeight }) {
   let totals
   try {
     totals = mealTotals(values, basis)
@@ -146,55 +207,119 @@ function Portion({ values, basis, setBasis, field, autoCalories }) {
     { id: 100, label: 'На 100 г' },
   ]
   if (previous && previous !== 100) options.push({ id: previous, label: 'На ' + fmt(previous) + ' г' })
+  const macros = (
+    <div className="ge-row">
+      {field('protein', 'Белки, г')}
+      {field('fat', 'Жиры, г')}
+      {field('carbs', 'Углеводы, г')}
+    </div>
+  )
+  const summary = (
+    <div className="ge-total" aria-live="polite" aria-atomic="true">
+      <div className="ge-energy">
+        <span>{totals?.grams ? 'За ' + fmt(totals.grams) + ' г' : 'За порцию'}</span>
+        <strong>{totals ? fmt(totals.kcal) + ' ккал' : '—'}</strong>
+      </div>
+      {totals ? (
+        <div className="ge-macros">
+          <div>
+            Белки<strong>{fmt(totals.protein)} г</strong>
+          </div>
+          <div>
+            Жиры<strong>{fmt(totals.fat)} г</strong>
+          </div>
+          <div>
+            Углеводы<strong>{fmt(totals.carbs)} г</strong>
+          </div>
+        </div>
+      ) : (
+        <small>Введите {basis ? 'вес и ' : ''}БЖУ</small>
+      )}
+    </div>
+  )
+  const energyField = field('kcal', basis ? 'ккал на ' + fmt(basis) + ' г' : 'Калории, ккал', {
+    placeholder: 'Авто по БЖУ',
+  })
+  const gramsField = field('grams', 'Вес порции, г', {
+    placeholder: basis ? 'Обязательно' : 'По желанию',
+  })
+  const energyHelp = (
+    <div className="ge-help">
+      {hasLabel ? (
+        <>
+          Калории заданы вручную.{' '}
+          <button type="button" onClick={autoCalories}>
+            Пересчитать по БЖУ
+          </button>
+        </>
+      ) : (
+        'Без ккал с упаковки считаем по БЖУ — 4, 9 и 4 ккал на грамм. Если нутриента нет, укажите 0.'
+      )}
+    </div>
+  )
   return (
     <>
-      <div className="ge-portion">
-        <span>Пищевая ценность</span>
-        <div className="ge-pills" role="group" aria-label="База расчёта">
-          {options.map(({ id, label }) => (
-            <button type="button" aria-pressed={basis === id} key={id} onClick={() => setBasis(id)}>
-              {label}
+      {estimate ? (
+        <>
+          <div className="ge-adjust">
+            {gramsField}
+            <button
+              type="button"
+              onClick={() => fieldWeight(previous / 2)}
+              aria-label="Половина исходной порции"
+            >
+              ½
             </button>
-          ))}
-        </div>
-      </div>
-      <div className="ge-row">
-        {field('grams', 'Вес порции, г', { placeholder: basis ? 'Обязательно' : 'По желанию' })}
-        {field('kcal', basis ? 'ккал на ' + fmt(basis) + ' г' : 'Калории, ккал', {
-          placeholder: 'Авто по БЖУ',
-        })}
-      </div>
-      <div className="ge-row">
-        {field('protein', 'Белки, г')}
-        {field('fat', 'Жиры, г')}
-        {field('carbs', 'Углеводы, г')}
-      </div>
-      <div className="ge-help">
-        {basis ? 'При изменении веса пересчитаем всю порцию. ' : 'Указывайте БЖУ за всю порцию. '}
-        {hasLabel ? (
-          <>
-            Калории заданы вручную.{' '}
-            <button type="button" onClick={autoCalories}>
-              Пересчитать по БЖУ
+            <button type="button" onClick={() => fieldWeight(previous)} aria-label="Исходная порция">
+              1×
             </button>
-          </>
-        ) : (
-          'Пустое поле калорий считаем по БЖУ — 4, 9 и 4 ккал на грамм. Если нутриента нет, укажите 0.'
-        )}
-      </div>
-      <div className="ge-total" aria-live="polite">
-        <span>За порцию</span>
-        {totals ? (
-          <div>
-            <strong>{fmt(totals.kcal)} ккал</strong>
-            <small>
-              Б {fmt(totals.protein)} · Ж {fmt(totals.fat)} · У {fmt(totals.carbs)} г
-            </small>
+            <button
+              type="button"
+              disabled={previous * 2 > 10000}
+              onClick={() => fieldWeight(previous * 2)}
+              aria-label="Двойная порция"
+            >
+              2×
+            </button>
           </div>
-        ) : (
-          <small>Введите {basis ? 'вес и ' : ''}БЖУ</small>
-        )}
-      </div>
+          <p className="ge-help">
+            Оценка для {fmt(previous)} г. Меняйте вес — БЖУ и калории пересчитаются пропорционально.
+          </p>
+          {summary}
+          <details className="ge-details">
+            <summary>Уточнить БЖУ на {fmt(previous)} г</summary>
+            <div className="ge-details-body">
+              {macros}
+              {energyField}
+              {energyHelp}
+            </div>
+          </details>
+          <details className="ge-details">
+            <summary>Как Claude оценил порцию</summary>
+            <p>{estimate}</p>
+          </details>
+        </>
+      ) : (
+        <>
+          <div className="ge-portion">
+            <span>Пищевая ценность</span>
+            <div className="ge-pills" role="group" aria-label="База расчёта">
+              {options.map(({ id, label }) => (
+                <button type="button" aria-pressed={basis === id} key={id} onClick={() => setBasis(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ge-row">
+            {gramsField}
+            {energyField}
+          </div>
+          {macros}
+          {energyHelp}
+          {summary}
+        </>
+      )}
       {suspicious ? (
         <p className="ge-error" role="status">
           Сумма БЖУ больше массы порции. Проверьте вес и единицы измерения.
@@ -214,6 +339,7 @@ export default function Editor({
   api,
   configured = false,
   photoFirst = false,
+  photoFile = null,
 }) {
   const isMeal = type === 'meals'
   const [mode, setMode] = useState(photoFirst && !initial ? 'photo' : 'manual')
@@ -226,6 +352,7 @@ export default function Editor({
     return initial || {}
   })
   const [basis, setBasis] = useState(isMeal ? initial?.grams || 0 : 0)
+  const [draft, change] = useState(() => ({ file: photoFile, text: '', weight: '' }))
   const [estimate, setEstimate] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
@@ -243,8 +370,9 @@ export default function Editor({
   }
 
   function pick(item, note) {
-    setBasis(item.grams || 0)
-    setValues({ ...item, meal: values.meal, originalGrams: item.grams })
+    const originalGrams = item.originalGrams ?? item.grams
+    setBasis(originalGrams || 0)
+    setValues({ ...item, meal: values.meal, originalGrams })
     setEstimate(note || '')
     switchMode('manual')
   }
@@ -285,7 +413,7 @@ export default function Editor({
   }
 
   return (
-    <form className="gymd-editor" onSubmit={submit} aria-busy={!!busy}>
+    <form className={'gymd-editor' + (isMeal ? ' ge-food' : '')} onSubmit={submit} aria-busy={!!busy}>
       <fieldset disabled={!!busy}>
         {isMeal && (
           <>
@@ -304,6 +432,8 @@ export default function Editor({
             {mode === 'photo' && (
               <MealEstimate
                 api={api}
+                draft={draft}
+                change={change}
                 date={date}
                 configured={configured}
                 busy={busy}
@@ -334,11 +464,9 @@ export default function Editor({
             {mode === 'manual' && (
               <>
                 {estimate && (
-                  <div className="ge-note" role="status">
-                    <strong>
-                      <Sparkles size={16} /> Предварительная оценка Claude
-                    </strong>
-                    <p>{estimate}</p>
+                  <div role="status" className="ge-review">
+                    <Sparkles size={18} />
+                    Проверьте оценку Claude
                   </div>
                 )}
                 <div className="ge-row ge-dish">
@@ -354,6 +482,8 @@ export default function Editor({
                 </div>
                 <Portion
                   values={values}
+                  estimate={estimate}
+                  fieldWeight={(n) => update('grams', n)}
                   basis={basis}
                   setBasis={(b) => {
                     setBasis(b)
@@ -418,14 +548,20 @@ export default function Editor({
             {error}
           </p>
         )}
-        <div className="ge-actions">
+        <div className={'ge-actions' + (isMeal && mode === 'manual' ? ' ge-save' : '')}>
           <button type="button" className="secondary" onClick={onCancel}>
             Отмена
           </button>
           {(!isMeal || mode === 'manual') && (
             <button type="submit" className="primary">
               {busy ? <LoaderCircle className="ge-spin" size={18} /> : <Check size={18} />}
-              {busy ? 'Сохраняем…' : editing ? 'Сохранить' : 'Добавить'}
+              {busy
+                ? 'Сохраняем…'
+                : editing
+                  ? 'Сохранить'
+                  : estimate && isMeal
+                    ? 'В дневник'
+                    : 'Добавить'}
             </button>
           )}
         </div>
