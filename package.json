@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --test tests/*.mjs",
-    "test:phone": "playwright test",
+    "test:phone": "playwright test --project=iphone --project=pixel --project=accounts",
+    "test:webkit": "playwright test --project=webkit --project=webkit-accounts",
     "start": "wrangler dev",
     "deploy": "npm run build && wrangler deploy"
   },

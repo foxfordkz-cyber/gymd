@@ -46,6 +46,19 @@ test('picking today’s exercise again continues the same record', async ({ page
   await expect(page.getByRole('button', { name: /Жим лёжа/ })).toHaveCount(1)
 })
 
+test('tapping a filled weight and typing replaces the old number', async ({ page }) => {
+  await page.getByRole('button', { name: 'Зал' }).click()
+  await dialog(page).getByRole('button', { name: 'Жим лёжа' }).click()
+  await dialog(page)
+    .getByRole('button', { name: /для подхода 1$/ })
+    .click()
+  const weight = dialog(page).getByLabel('Вес, кг · подход 1')
+  await expect(weight).not.toHaveValue('')
+  await weight.tap()
+  await page.keyboard.type('52,5')
+  await expect(weight).toHaveValue('52,5')
+})
+
 test('strength progress shows the estimate and reacts to a tap on the chart', async ({ page }) => {
   await page.getByRole('button', { name: 'Динамика' }).click()
   await dialog(page).getByRole('button', { name: 'Силовые' }).click()

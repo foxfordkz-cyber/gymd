@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import { baseURL } from './e2e/settings.mjs'
 
-// Both phones run in Chromium. CHROMIUM_PATH points to an already installed browser.
+// These phones run in Chromium. CHROMIUM_PATH points to an already installed browser.
 const phone = (name) => ({
   ...devices[name],
   browserName: 'chromium',
@@ -22,6 +22,9 @@ export default defineConfig({
     { name: 'iphone', testIgnore: 'accounts.spec.mjs', use: phone('iPhone 13') },
     { name: 'pixel', testIgnore: 'accounts.spec.mjs', use: phone('Pixel 7') },
     { name: 'accounts', testMatch: 'accounts.spec.mjs', use: phone('iPhone 13') },
+    // The engine behind Safari, built by Playwright for Linux. It is not Safari on an iPhone.
+    { name: 'webkit', testIgnore: 'accounts.spec.mjs', use: devices['iPhone 13'] },
+    { name: 'webkit-accounts', testMatch: 'accounts.spec.mjs', use: devices['iPhone 13'] },
   ],
   webServer: {
     command: 'node e2e/server.mjs',
