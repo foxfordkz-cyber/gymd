@@ -508,7 +508,7 @@ export function Lift({
           </div>
         )}
         {light && (
-          <button className="text-btn add-weight" onClick={() => weigh('now')}>
+          <button className="text-btn lift-weight" onClick={() => weigh('now')}>
             <Plus />
             Добавить вес
           </button>
