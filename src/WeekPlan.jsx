@@ -297,7 +297,7 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
             </button>
             <button className="secondary full" onClick={() => openDay(1)}>
               <Pencil />
-              Собрать самому по дням
+              Собрать вручную по дням
             </button>
           </section>
         )}

@@ -507,7 +507,7 @@ test('protein is closed with the cheapest product and its price lands in the wee
   const first = card.locator('.record').first()
   await expect(first).toContainText('Яйца')
   await expect(first).toContainText('5 шт')
-  const week = page.locator('.money .energy b')
+  const week = page.locator('.receipt-sum b')
   const before = Number((await week.textContent()).replace(/\D/g, ''))
   await first.getByRole('button', { name: /^Записать Яйца/ }).click()
   await expect(dialog(page).getByLabel('Цена за 250 г, ₸')).toHaveValue('325')
@@ -570,6 +570,68 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
   await rows.getByRole('button', { name: 'Меньше: Яйцо' }).click()
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
   await expect(row).toContainText('338 ккал')
+})
+
+test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
+  await tab(page, 'Еда')
+  const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
+  const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])
+  await expect(eggs.locator('.pieces svg')).toHaveCount(count)
+  await expect(eggs.locator('.price-tag.best')).toBeVisible()
+  const card = page.locator('.money')
+  await expect(card.locator('.coins svg')).toHaveCount(10)
+  await expect(card.locator('.receipt li').first()).toContainText('Творог 5%')
+  await expect(card.locator('.receipt-sum')).toContainText(/1\s450/)
+  await expect(card).toContainText(/Осталось 6\s550\s₸/)
+})
+
+test('the sleep, the weight and the steps follow a slider and stay exact', async ({ page }) => {
+  const add = async (name) => {
+    await page.getByRole('button', { name: 'Добавить запись' }).click()
+    await dialog(page).getByRole('button', { name, exact: true }).click()
+  }
+  const slide = (name) => dialog(page).getByRole('slider', { name })
+  await add('Сон')
+  await slide('Длина ночи').fill('400')
+  await expect(dialog(page).getByLabel('Часы')).toHaveValue('6')
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('40')
+  await dialog(page).getByRole('button', { name: 'Длина ночи: больше' }).click()
+  await expect(dialog(page).getByLabel('Минуты')).toHaveValue('55')
+  // Typing moves the drawing as well.
+  await dialog(page).getByLabel('Часы').fill('8')
+  await expect(dialog(page).locator('.drag strong')).toHaveText(/^8\sч\s55\sмин$/)
+  await dialog(page).getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.locator('.measure.sleep strong')).toHaveText(/8\sч\s55\sмин/)
+
+  await add('Вес')
+  const kg = dialog(page).getByLabel('Вес, кг', { exact: true })
+  const before = Number((await kg.inputValue()).replace(',', '.'))
+  for (let i = 0; i < 3; i++)
+    await dialog(page).getByRole('button', { name: 'Стрелка весов: больше' }).click()
+  // Three steps of 100 g, without the tail of a binary fraction.
+  await expect(kg).toHaveValue(String(Math.round(before * 10 + 3) / 10).replace('.', ','))
+  await dialog(page).getByRole('button', { name: 'Отмена' }).click()
+
+  await page.getByRole('button', { name: 'Записать шаги' }).click()
+  await slide('Путь за день').fill('8600')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('8600')
+  await expect(dialog(page).locator('.drag p')).toHaveText('Флаг взят, цель дня пройдена')
+  await dialog(page)
+    .getByLabel(/^Шаги за/)
+    .fill('5')
+  await expect(slide('Путь за день')).toHaveValue('0')
+  await expect(dialog(page).getByLabel(/^Шаги за/)).toHaveValue('5')
+})
+
+test('the goals say whether protein, fat and carbohydrates add up', async ({ page }) => {
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Цели', exact: true }).click()
+  const plate = dialog(page).locator('.goal-plate')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
+  await dialog(page).getByLabel('Углеводы, г').fill('180')
+  await expect(plate).toContainText(/По БЖУ выходит 1\s830\sккал/)
+  await dialog(page).getByLabel('Энергия, ккал').fill('1830')
+  await expect(plate).toContainText('БЖУ и калории сходятся.')
 })
 
 test('the site offers a plate for what is left of the day, one tap opens it', async ({ page }) => {

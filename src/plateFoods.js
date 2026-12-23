@@ -1,6 +1,7 @@
 // A meal put together from foods: the person taps what is on the plate, the table counts the rest.
 import { dishNames, foodNames, foodsNamed, onPlate, partsOf } from './micro.js'
 import { picturesOf } from './foodPictures.js'
+import { plural } from './gym.js'
 
 export const MOST = 12
 const round = (n) => Math.round(n * 10) / 10
@@ -10,7 +11,8 @@ const slice = ['ломтик', 'ломтика', 'ломтиков']
 const spoon = ['ст. ложка', 'ст. ложки', 'ст. ложек']
 const cup = ['стакан', 'стакана', 'стаканов']
 // The weight of one piece, USDA FoodData Central, foodPortions of the same food (a large egg, a regular
-// slice, a tablespoon, a cup). Foods that are not here go by weight only.
+// slice, a tablespoon, a cup, a medium fruit or vegetable without peel and stone). Foods that are not
+// here go by weight only.
 const pieces = {
   171287: [50, egg],
   173424: [50, egg],
@@ -21,8 +23,28 @@ const pieces = {
   171257: [12, spoon],
   171025: [13.6, spoon],
   171413: [13.5, spoon],
+  174924: [29, slice],
+  173944: [118, ['банан', 'банана', 'бананов']],
+  171688: [182, ['яблоко', 'яблока', 'яблок']],
+  169097: [131, ['апельсин', 'апельсина', 'апельсинов']],
+  169105: [88, ['мандарин', 'мандарина', 'мандаринов']],
+  168153: [69, ['киви', 'киви', 'киви']],
+  169118: [178, ['груша', 'груши', 'груш']],
+  170457: [123, ['помидор', 'помидора', 'помидоров']],
+  170108: [119, ['перец', 'перца', 'перцев']],
+  170393: [61, ['морковка', 'морковки', 'морковок']],
+  170440: [167, ['картофелина', 'картофелины', 'картофелин']],
 }
+const measures = [slice, spoon, cup]
 export const pieceOf = (id) => pieces[id] ?? null
+
+// "2 яйца", "3 ломтика": only while the grams are whole pieces.
+export function piecesOf({ id, grams }) {
+  const piece = pieceOf(id)
+  const count = piece && Math.round((Number(grams) / piece[0]) * 10) / 10
+  if (!count || !Number.isInteger(count)) return ''
+  return count + '\u00a0' + plural(count, ...piece[1])
+}
 
 // What lies on the plate after the first tap. Only a start: the person corrects the grams.
 const SMALL = {
@@ -110,6 +132,10 @@ export const shortName = (id) =>
       '',
     )
     .trim()
+
+// "2 банана" says it all, "2 ломтика" does not say of what.
+export const called = (item) =>
+  (!measures.includes(pieceOf(item.id)?.[1]) && piecesOf(item)) || shortName(item.id)
 
 const known = new Set([...dishNames, ...foodNames].map(({ id }) => id))
 export const picture = (id) => picturesOf(onPlate(id).name)[0]

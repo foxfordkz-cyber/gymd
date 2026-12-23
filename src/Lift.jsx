@@ -12,7 +12,8 @@ import { strengthSummary, targets } from './lifting'
 import { inSeconds, repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
-export const label = (s) => display(s.kg) + ' × ' + s.reps
+// Without a weight there is nothing to multiply: "20 повт.", not "0 × 20".
+export const label = (s) => (s.kg > 0 ? display(s.kg) + ' × ' + s.reps : s.reps + ' повт.')
 const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
 
@@ -56,7 +57,7 @@ function RecordScreen({ win, name, bar, rest, close }) {
         {win.now.kg > 0 ? display(win.now.kg) + ' кг × ' + win.now.reps : win.now.reps + ' повт.'}
       </strong>
       <p>
-        Было {win.was.kg > 0 ? label(win.was) : win.was.reps + ' повт.'}, {fmt(win.date)}
+        Было {label(win.was)}, {fmt(win.date)}
       </p>
       <button className="primary" onClick={close}>
         {rest.active && rest.big && rest.left > 0 ? 'К отдыху · ' + clock(rest.left) : 'Дальше'}

@@ -5,6 +5,7 @@ import { makeEntry, usualMeals } from '../src/nutrition.js'
 import {
   MOST,
   findFoods,
+  called,
   firstGrams,
   fromPlate,
   groupNames,
@@ -14,6 +15,7 @@ import {
   ownFoods,
   picture,
   pieceOf,
+  piecesOf,
   putOn,
   shortName,
   stepOf,
@@ -79,6 +81,17 @@ test('a tap adds a piece, the minus takes it away and the last one leaves the pl
   const full = all.reduce(putOn, [])
   assert.equal(full.length, MOST)
   assert.equal(putOn(full, full[0].id)[0].grams, firstGrams(full[0].id) + stepOf(full[0].id))
+})
+
+test('fruit and vegetables go by the piece, a measure keeps the name of the food', () => {
+  const [banana, potato, bread] = [173944, 170440, 172684]
+  assert.equal(called(putOn([], banana)[0]), '1\u00a0банан')
+  assert.equal(called({ id: banana, grams: 236 }), '2\u00a0банана')
+  assert.equal(called({ id: potato, grams: 835 }), '5\u00a0картофелин')
+  // Half a banana has no word for it.
+  assert.equal(called({ id: banana, grams: 60 }), 'Банан')
+  assert.equal(called({ id: bread, grams: 64 }), 'Хлеб ржаной')
+  assert.equal(piecesOf({ id: bread, grams: 64 }), '2\u00a0ломтика')
 })
 
 test('the name follows the foods and fits the field', () => {

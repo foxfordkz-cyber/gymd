@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react'
 import { Minus, Plus, Search, X } from 'lucide-react'
 import { macros, num } from './day'
 import { Food } from './foodArt'
-import { plural } from './gym'
 import { DayPlate } from './Plate'
 import {
   MOST,
@@ -12,7 +11,7 @@ import {
   offer,
   ownFoods,
   picture,
-  pieceOf,
+  piecesOf,
   putOn,
   rowOf,
   shortName,
@@ -23,14 +22,6 @@ import './builder.css'
 
 const OWN = 'Мои'
 const whole = (n) => num(Math.round(n))
-
-// "2 яйца", "3 ломтика": only while the grams are whole pieces.
-function piecesOf({ id, grams }) {
-  const piece = pieceOf(id)
-  const count = piece && Math.round((Number(grams) / piece[0]) * 10) / 10
-  if (!count || !Number.isInteger(count)) return ''
-  return count + '\u00a0' + plural(count, ...piece[1])
-}
 
 function Shelf({ items, tap, recent, byHand }) {
   const own = useMemo(() => ownFoods(recent), [recent])
@@ -182,7 +173,7 @@ export default function Builder({ items, change, recent, day, byHand }) {
         </div>
         <p>
           {!items.length
-            ? 'Нажимай на то, что ешь. Калории и БЖУ посчитаю сам.'
+            ? 'Нажимай на то, что ешь. Калории и БЖУ посчитаются сами.'
             : left == null
               ? 'Порция ' + whole(sum.grams) + '\u00a0г'
               : left >= 0
