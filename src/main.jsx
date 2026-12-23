@@ -46,6 +46,8 @@ import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
 import Story, { StoryCard, StoryRow } from './Story'
+import { CoachCard, Summer, useCoach } from './Coach.jsx'
+import { toldOn } from './weekStory'
 import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
@@ -720,6 +722,32 @@ function Dashboard({ session, exit }) {
   const page = pageIn(menu, tab)
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
+  // One answer for the last full week. It is counted only where somebody sees it.
+  const coach = useCoach({
+    on:
+      !!stories?.whole &&
+      (!!told ||
+        ['body', 'progress'].includes(page) ||
+        (page === 'day' && !!toldOn(now, new Date().getHours()))),
+    items: history,
+    goals,
+    today: now,
+    id: me.demo ? null : user.id,
+    hands: {
+      saveWeek,
+      saveGoals,
+      write,
+      train,
+      open,
+      pick,
+      go,
+      build,
+      edit,
+      record,
+      habits,
+      aim: () => setAim(),
+    },
+  })
   const calendar = {
     api,
     owner,
@@ -937,6 +965,7 @@ function Dashboard({ session, exit }) {
           note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
         />
         {stories && ['body', 'progress'].includes(page) && <StoryRow {...stories} />}
+        {coach && ['body', 'progress'].includes(page) && <CoachCard coach={coach} />}
         {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
@@ -959,7 +988,7 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
-        {stories && page === 'day' && date === now && <StoryCard {...stories} />}
+        {stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -1099,6 +1128,9 @@ function Dashboard({ session, exit }) {
             record={record}
             drink={drink}
             open={open}
+            road={
+              stories?.whole && <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
+            }
           />
         )}
         {ready && page === 'gym' && (
@@ -1276,6 +1308,7 @@ function Dashboard({ session, exit }) {
           start={told}
           today={now}
           seen={'stories-' + user.id}
+          coach={coach}
           close={() => tell(null)}
         />
       )}
