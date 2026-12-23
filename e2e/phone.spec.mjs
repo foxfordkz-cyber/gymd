@@ -572,7 +572,9 @@ test('a plan with seconds and minutes sets a time, and says where it could not',
   await expect(dialog(page).locator('.import-day small')).toHaveCount(1)
   await expect(dialog(page).getByRole('checkbox', { name: /^Гребля 500 м/ })).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Поставить в неделю · 1 день' }).click()
-  await page.locator('.plan-day.busy').first().click()
+  // The demo has other trainings too, on days that depend on today.
+  await expect(page.locator('.plan-day').nth(1)).toContainText('Пресс')
+  await page.locator('.plan-day').nth(1).click()
   const planned = (name) => dialog(page).locator('.plan-lifts li', { hasText: name })
   await expect(planned('Беговая дорожка')).toContainText('20мин')
   await dialog(page).getByRole('button', { name: 'Больше · минуты · Беговая дорожка' }).click()
