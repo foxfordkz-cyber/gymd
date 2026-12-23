@@ -84,6 +84,19 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await guest.reload()
   await expect(guest.getByText('Присед')).toBeVisible()
 
+  // The guest takes their own records out as one file.
+  await guest.getByRole('button', { name: 'Профиль и доступ' }).click()
+  const download = guest.waitForEvent('download')
+  await dialog(guest).getByRole('button', { name: 'Скачать мои данные' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^gymd-\d{4}-\d\d-\d\d\.json$/)
+  const saved = JSON.parse(Buffer.concat(await (await file.createReadStream()).toArray()).toString())
+  expect(saved.profile.username).toBe('boris')
+  expect(saved.entries).toHaveLength(2)
+  expect(saved.entries.find((e) => e.type === 'weight').kg).toBe(82.5)
+  expect(saved.entries.find((e) => e.type === 'workouts').setsData[1].reps).toBe(7)
+  await close(guest)
+
   // Nothing is visible until access is granted, then only the chosen categories.
   await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
   await owner.reload()

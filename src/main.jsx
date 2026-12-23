@@ -34,6 +34,7 @@ import { Goals, Modal, Calendar, Assistant, Password, Privacy, ErrorMsg } from '
 import { days, fmt, iso, shift, monday, local, labels, macros, total, num, month } from './day'
 import { request, sandbox } from './api'
 import Artwork from './Artwork'
+import ExportData from './Export'
 import { Lift, LiftPicker, WorkoutList } from './Lift'
 import Trends from './Trends'
 import { sameExercise } from './lifting'
@@ -874,6 +875,7 @@ function Dashboard({ session, exit }) {
                   </button>
                 </>
               )}
+              {!me.demo && <ExportData api={api} />}
               <button className="secondary" onClick={logout}>
                 <LogOut />
                 Выйти

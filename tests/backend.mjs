@@ -235,6 +235,74 @@ test('permissions are one-way, read-only, revocable and never include tasks', as
   assert.deepEqual(reply, { id: a.id, body: { question: 'demo' } })
 })
 
+test('an export holds every record of its owner and nothing of anybody else', async (t) => {
+  const { db, env, client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Alisa', seed)
+  await b.join('Bob', await a.invite())
+  // Both see each other's diary. An export still contains only its owner.
+  const types = ['meals', 'sleep', 'weight', 'workouts']
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types })
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  const food = { kcal: 150, protein: 12.5, fat: 10, carbs: 2.5 }
+  const foreign = [
+    await a.record('meals', { name: 'Ужин Алисы', ...food }),
+    await a.record('tasks', { name: 'Секрет Алисы' }),
+  ]
+  await a.call('goals', 'PUT', { goal: 'Цель Алисы' })
+  const invite = await a.invite()
+  const { code } = await a.call('resets', 'POST', { user: b.id })
+  // The key of the whole installation is a setting, not anybody's record.
+  const key = 'sk-ant-synthetic-key-for-this-test'
+  env.ANTHROPIC_API_KEY = key
+  db.exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)')
+  db.prepare('INSERT INTO settings VALUES (?,?)').run('claude', key)
+
+  // One record of every type, two of them further apart than one history request can reach.
+  const setsData = [
+    { kg: 62.5, reps: 6, done: true },
+    { kg: null, reps: null, done: false },
+  ]
+  const own = [
+    await b.record('weight', { date: '2019-01-05', kg: 90 }),
+    await b.record('meals', { name: 'Омлет', meal: 'Завтрак', grams: 180, ...food }),
+    await b.record('workouts', { name: 'Присед', note: 'легко', setsData }),
+    await b.record('workouts', { name: 'Вело', minutes: 20 }),
+    await b.record('sleep', { hours: 7.5 }),
+    await b.record('weight', { kg: 82.5 }),
+    await b.record('tasks', { name: 'Личное', done: true }),
+  ]
+  const { goals } = await b.call('goals', 'PUT', { kcal: 2100, goal: 'Сила' })
+
+  const { exportedAt, profile, entries, ...rest } = await b.call('export')
+  const time = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+  assert.match(exportedAt, time)
+  assert.match(profile.created, time)
+  assert.deepEqual(rest, { app: 'gymd', goals })
+  assert.deepEqual({ ...profile, created: 0 }, { username: 'bob', name: 'Bob', created: 0 })
+  for (const { created } of entries) assert.match(created, time)
+  const byId = (x, y) => x.id.localeCompare(y.id)
+  assert.deepEqual(entries.map(({ created, ...row }) => row).sort(byId), own.sort(byId))
+  assert.equal(entries[0].date, '2019-01-05')
+
+  const text = JSON.stringify(await b.call('export?owner=' + a.id))
+  const hidden = ['sessions', 'invites']
+    .flatMap((table) => db.prepare('SELECT hash FROM ' + table).all())
+    .map((row) => row.hash)
+  for (const user of db.prepare('SELECT salt,password_hash FROM users').all())
+    hidden.push(user.salt, user.password_hash)
+  hidden.push(password, seed, invite, code, key, b.cookie.split('=')[1], a.id)
+  hidden.push('alisa', 'Alisa', 'Алисы', ...foreign.map((row) => row.id))
+  assert.ok(hidden.length > 15)
+  for (const secret of hidden) assert.ok(!text.includes(secret), secret)
+
+  // The administrator gets no more than anybody else.
+  const admin = JSON.stringify(await a.call('export'))
+  for (const secret of ['bob', 'Bob', 'Омлет', key]) assert.ok(!admin.includes(secret), secret)
+  await client().call('export', 'GET', undefined, 401)
+})
+
 test('daily measurements upsert, task rescheduling, history, goals and deleting', async (t) => {
   const { client } = fixture(t)
   const a = client()

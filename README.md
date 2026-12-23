@@ -21,6 +21,7 @@ Choose **Попробовать демо без входа** for an in-memory pr
 - Follow one exercise over the past year. **Динамика → Силовые** shows the best set, volume and an estimated one-rep maximum (Epley formula) for each day, and marks records.
 - Record duration, body weight and sleep. The 14-day view distinguishes missing data from zero.
 - Paste a plan, review the proposed items and dates, then save the checklist in one transaction. Tick tasks off or move unfinished items to the next day.
+- Download all your own records as one JSON file from the profile menu.
 - Ask the assistant about recent entries and goals. Gymd builds fresh context for every question from the signed-in person's diary.
 
 ## Privacy and limits
