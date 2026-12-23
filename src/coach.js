@@ -35,7 +35,7 @@ const median = (list) => {
 }
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
 const some = (n, ...forms) => `${num(n)}\u00a0${Number.isInteger(n) ? plural(n, ...forms) : forms[1]}`
-const sets = (n) => some(n, 'подход', 'подхода', 'подходов')
+export const sets = (n) => some(n, 'подход', 'подхода', 'подходов')
 const quoted = (name) => `«${name}»`
 // Tens of grams, as on the page of the goal.
 const grams = (rate) => {
@@ -639,12 +639,8 @@ const DATIVE = {
   abs: 'прессу',
 }
 
-// Fewer sets than the muscle needs, this week and in the weeks before. An exercise the site does not
-// know may have worked this very muscle, so its sets count for every group here.
-export function weakGroup({ load, usual, strength, training, aim, goals }) {
-  if (!load.all) return null
-  const whole = training.planned == null || training.made >= training.planned
-  if (!whole && !usual.length) return null
+// What every muscle group got in the week, what it needs for this aim and what the plan gives it.
+function workOf({ load, strength, aim, goals }) {
   const grows = (id) => strength.list.some(({ name, change }) => change > 1e-6 && worksOn(name, id))
   const plan = plannedSets(goals.week)
   return (
@@ -656,13 +652,33 @@ export function weakGroup({ load, usual, strength, training, aim, goals }) {
       })
       // Without weights the biceps works in pull-ups, the glutes work in every squat.
       .filter(({ id, large }) => large || aim === 'gain' || id === 'glutes')
-      .filter(({ count, need }) => count + load.unknown < need)
-      .filter(
-        ({ id, need }) =>
-          !usual.length || mean(usual.map((week) => week.count[id] + week.unknown)) < need,
-      )
-      .sort((a, b) => b.large - a.large || a.count / a.need - b.count / b.need)
   )
+}
+
+// Fewer sets than the muscle needs, this week and in the weeks before. An exercise the site does not
+// know may have worked this very muscle, so its sets count for every group here.
+export function weakGroup(facts) {
+  const { load, usual, training } = facts
+  if (!load.all) return null
+  const whole = training.planned == null || training.made >= training.planned
+  if (!whole && !usual.length) return null
+  return workOf(facts)
+    .filter(({ count, need }) => count + load.unknown < need)
+    .filter(
+      ({ id, need }) => !usual.length || mean(usual.map((week) => week.count[id] + week.unknown)) < need,
+    )
+    .sort((a, b) => b.large - a.large || a.count / a.need - b.count / b.need)
+}
+
+// The two groups that got the least for their need, the lagging ones first. null while the diary knows
+// too little to judge a week.
+export function leastWorked(facts) {
+  const weak = weakGroup(facts)?.map((row) => ({ ...row, weak: !facts.young }))
+  if (!weak) return null
+  const rest = workOf(facts)
+    .filter(({ id }) => !weak.some((row) => row.id === id))
+    .sort((a, b) => a.count / a.need - b.count / b.need)
+  return [...weak, ...rest].slice(0, 2)
 }
 
 const large = (text) => text[0].toUpperCase() + text.slice(1)

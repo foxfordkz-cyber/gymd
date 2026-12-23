@@ -1,0 +1,301 @@
+/* The helper: six questions as drawn speech bubbles, the tapped one grows into its answer. */
+.tone-eat {
+  --tone: #f5bd48;
+}
+.tone-week {
+  --tone: #dce8f6;
+}
+.tone-summer {
+  --tone: #b9cbe6;
+}
+.tone-muscles {
+  --tone: #fff;
+}
+.tone-vitamins {
+  --tone: #fae3c6;
+}
+.tone-training {
+  --tone: #f4ced0;
+}
+.helper,
+.helper-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.helper-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 80px;
+  margin-left: 6px;
+  padding: 12px 46% 12px 16px;
+  border-radius: 20px 20px 20px 0;
+  background: var(--tone);
+}
+.helper-tile:first-child {
+  min-height: 116px;
+}
+/* The tail of the bubble. */
+.helper-tile::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  bottom: 0;
+  width: 7px;
+  height: 12px;
+  background: var(--tone);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.helper-tile b {
+  font: 800 25px/25px var(--plate);
+  text-wrap: balance;
+}
+.helper-pic {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44%;
+  border-radius: 0 20px 20px 0;
+  overflow: hidden;
+  --stage: var(--tone);
+  --mv-halo: var(--tone);
+}
+/* Every drawing gets its size here. Safari gives one without a width 300 px. */
+.helper-pic > svg {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+}
+.helper-pic > .body-map {
+  align-self: start;
+  height: 190px;
+  padding-top: 8px;
+}
+.helper-answer {
+  position: relative;
+}
+.helper-paper {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: var(--tone);
+  transform-origin: 0 0;
+}
+.helper-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  outline: none;
+  --stage: var(--tone);
+  --mv-halo: var(--tone);
+}
+.helper-body small {
+  color: #41444b;
+}
+/* The empty rest of a ring on a coloured answer. */
+.helper-body .coach-ring > svg {
+  stroke: #fff;
+}
+@media (max-width: 359px) {
+  .helper-body .coach-sign:not(:first-child) {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .helper-body .coach-sign:not(:first-child) > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* A word on a button never breaks, the room at its sides gives way first. */
+.helper-body button {
+  overflow-wrap: normal;
+}
+.helper-body .suggest-keys button {
+  padding-inline: 10px;
+}
+.helper-body > svg {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  margin: 0 auto;
+}
+.helper-body > .body-map {
+  height: 240px;
+}
+/* On a card of the day these two lie in the background. */
+.helper-body .road,
+.helper-thing > .scales {
+  position: static;
+}
+.helper-body .primary small {
+  color: inherit;
+  opacity: 0.75;
+}
+.helper-body .legend {
+  margin-top: 0;
+}
+.helper-body h4 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.helper-body h4 small {
+  display: block;
+}
+.helper-verdict {
+  font: 800 30px/32px var(--plate);
+}
+.helper-body .suggest,
+.helper-body .summer {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.helper-body .suggest-plate {
+  margin-block: 8px;
+  padding: 0;
+  background: none;
+}
+.helper-body .summer-road,
+.helper-body .summer-months {
+  width: 100%;
+  margin-inline: 0;
+}
+.helper-steps {
+  display: grid;
+  gap: 10px;
+}
+.helper-step,
+.helper-body .coach-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.tone-muscles .helper-step {
+  background: var(--soft);
+}
+.helper-step > div:has(> .helper-thing) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.helper-thing {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+.helper-thing > svg {
+  width: 56px;
+  height: 56px;
+}
+.helper-rest .body-map {
+  height: 200px;
+}
+.helper-scene {
+  height: 190px;
+}
+.helper-scene svg {
+  width: 100%;
+  height: 100%;
+}
+.helper-low {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+.helper-low .filling {
+  width: 104px;
+  height: 104px;
+  margin: 0 auto 6px;
+}
+.helper-low small {
+  display: block;
+}
+.helper-body .micro-add button {
+  background: var(--card);
+}
+.helper-lifts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+  text-align: center;
+}
+.helper-lifts .thumb {
+  margin: 0 auto 4px;
+  background: var(--card);
+  --stage: var(--card);
+}
+.helper-lifts b {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.helper-lifts small {
+  font-size: 13px;
+}
+/* Three names of exercises next to each other break inside a word on a narrow phone. */
+@media (max-width: 379px) {
+  .helper-lifts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.helper-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.helper-ask .primary {
+  padding: 0;
+}
+.helper-ask small {
+  grid-column: 1 / -1;
+}
+.helper-more {
+  display: grid;
+  justify-items: start;
+}
+.helper-more .text-btn {
+  font-weight: 500;
+  color: var(--mute);
+}
+.helper-talk {
+  display: grid;
+  gap: 10px;
+}
+.helper-talk .mine,
+.helper-talk .theirs {
+  max-width: 88%;
+  padding: 12px 16px;
+  border-radius: 18px 18px 18px 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--card);
+}
+.helper-talk .mine {
+  justify-self: end;
+  border-radius: 18px 18px 4px;
+  color: #fff;
+  background: var(--ink);
+}
+.modal-back {
+  margin-left: -10px;
+}
+.modal-back + div {
+  flex: 1;
+}

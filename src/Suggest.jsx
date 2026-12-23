@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Check, Plus, RefreshCw } from 'lucide-react'
 import { num } from './day'
 import { mealNow } from './nutrition'
 import { DayPlate } from './Plate'
@@ -26,15 +26,16 @@ function outcome({ left, idea, goals }) {
   return fed ? `Белок на сегодня закрыт, ${rest}.` : rest[0].toUpperCase() + rest.slice(1) + '.'
 }
 
-// A ready plate for what is left of the day. One idea at a time, the next one is a tap away.
-export default function Suggest({ meals, history, goals, put }) {
+// A ready plate for what is left of the day. One idea at a time, the next one is a tap away. `taken` says
+// that it is written down, `otherwise` stands here when no plate fits.
+export default function Suggest({ meals, history, goals, put, busy, taken, otherwise = null }) {
   const meal = mealNow()
   const [at, next] = useState(0)
   const found = useMemo(
     () => suggest({ meals, history, goals, meal, year: new Date().getFullYear() }),
     [meals, history, goals, meal],
   )
-  if (!found?.ideas.length) return null
+  if (!found?.ideas.length) return otherwise
   const { kind, left, ideas } = found
   const { gives, ...idea } = ideas[at % ideas.length]
   return (
@@ -63,18 +64,25 @@ export default function Suggest({ meals, history, goals, put }) {
         <b>Белка {whole(idea.protein)}&nbsp;г.</b> {outcome({ left, idea, goals })}
         {gives.length > 0 && ` Ещё тут много: ${gives.map(small).join(', ')}.`}
       </p>
-      <div className="suggest-keys">
-        <button className="primary" onClick={() => put({ ...idea, meal: kind })}>
-          <Plus />
-          Беру
-        </button>
-        {ideas.length > 1 && (
-          <button className="secondary" onClick={() => next(at + 1)}>
-            <RefreshCw />
-            Другое
+      {taken ? (
+        <p className="coach-done" role="status">
+          <Check />
+          Записано в дневник
+        </p>
+      ) : (
+        <div className="suggest-keys">
+          <button className="primary" disabled={busy} onClick={() => put({ ...idea, meal: kind })}>
+            <Plus />
+            Беру
           </button>
-        )}
-      </div>
+          {ideas.length > 1 && (
+            <button className="secondary" disabled={busy} onClick={() => next(at + 1)}>
+              <RefreshCw />
+              Другое
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }
