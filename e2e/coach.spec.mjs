@@ -94,7 +94,7 @@ test('a loss that is too fast is never praised, all of it fits a small phone', a
   await signIn(page, { own: she, entries: diary(she, fast) })
   await tab(page, 'Тело')
   await expect(card(page).locator('.coach-verdict')).toHaveText(/^Вес уходит слишком быстро/)
-  await expect(page.locator('.summer')).toContainText('такой темп вперёд не считаю')
+  await expect(page.locator('.summer')).toContainText('по такому темпу прогноз не строю')
   await expect(page.locator('.summer')).not.toContainText('К 1 июня')
   expect(await inside(page, '.coach')).toEqual([0])
   expect(await inside(page, '.summer')).toEqual([0])

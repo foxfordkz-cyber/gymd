@@ -11,16 +11,7 @@ import { paces, weekly } from './norms.js'
 import { usualMeals } from './nutrition.js'
 import { exercises } from './parts.js'
 import { basics, portion } from './products.js'
-import {
-  MAX_LIFTS,
-  dayNames,
-  inSeconds,
-  onDay,
-  owed,
-  plannedDays,
-  plannedOn,
-  weekday,
-} from './schedule.js'
+import { MAX_LIFTS, dayNames, onDay, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { assessment, foodDay, onPlan } from './weight.js'
 import { toldOn, weekStory } from './weekStory.js'
 
@@ -36,6 +27,8 @@ export const STEPS = 8000
 export const SLEEP = 7
 const LARGE = ['back', 'legs', 'chest']
 const HELP = 0.5
+// The plan says that a set is held, or the catalogue does.
+const inSec = (lift, item) => !!(lift.sec ?? (item?.timed || item?.id === 'plank'))
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
 const median = (list) => {
@@ -365,7 +358,7 @@ const liftOf = ([name, sets, reps]) => ({
   ...(findExercise(name)?.id === 'plank' && { sec: true }),
 })
 const volumeOf = (lift) =>
-  `${lift.sets}\u00a0×\u00a0${lift.reps}${inSeconds(lift, findExercise(lift.name)) ? '\u00a0сек' : ''}`
+  `${lift.sets}\u00a0×\u00a0${lift.reps}${inSec(lift, findExercise(lift.name)) ? '\u00a0сек' : ''}`
 
 // More work for a muscle: the exercise of the plan on one more day, one more set, or a new exercise.
 export function moreFor({ goals, items, today }, group, gap) {
@@ -472,7 +465,7 @@ function raiseStep({ goals, items, start, end, load }) {
       const least = Math.min(...done.map((set) => set.reps))
       if (least < top) return []
       const item = findExercise(lift.name)
-      const timed = inSeconds(lift, item)
+      const timed = inSec(lift, item)
       const loaded = done.some((set) => set.kg > 0)
       const small = Math.min(...(musclesOf(lift.name)?.main ?? []).map((m) => load.count[groupOf(m)]))
       const most = timed ? 60 : loaded ? 12 : 20

@@ -64,6 +64,10 @@
   height: 100%;
   aspect-ratio: 484 / 1240;
 }
+.coach-sign:first-child > .body-map svg {
+  min-width: 0;
+  max-width: calc(50% - 4px);
+}
 .coach-sign:first-child > .body-map {
   width: 100%;
   height: 156px;
