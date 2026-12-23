@@ -38,6 +38,9 @@ import {
   trainingsOn,
 } from './schedule'
 
+// The picture of a week with three trainings, for somebody without a plan.
+const example = [null, 'Приседания', null, 'Жим лёжа', null, 'Подтягивания', null]
+
 const countLifts = (n) => n + ' ' + plural(n, 'упражнение', 'упражнения', 'упражнений')
 
 // Seven weekday switches in one row.
@@ -271,6 +274,14 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
           </section>
         ) : (
           <section className="card plan-start">
+            <ul className="week-picture" aria-hidden="true">
+              {shortDays.map((name, i) => (
+                <li key={name} className={example[i] && 'on'}>
+                  {name}
+                  <span>{example[i] && <Figure item={findExercise(example[i])} still />}</span>
+                </li>
+              ))}
+            </ul>
             <h2>Одна неделя, которая повторяется</h2>
             <p>
               Выбери дни, например вторник, четверг и субботу. Тренировки встанут на них сами, а в нужный

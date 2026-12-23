@@ -88,6 +88,43 @@ export function DayPlate({ meals, goal, bare }) {
   )
 }
 
+// A plate of a finger's size: the rim as above and the largest meal of the day in the middle.
+export function SmallPlate({ meals, part }) {
+  const parts = Object.keys(PAINT).map((key) => [key, total(meals, key) * KCAL[key]])
+  const all = parts.reduce((sum, [, n]) => sum + n, 0)
+  const main = [...meals].sort((a, b) => b.kcal - a.kcal)[0]
+  let from = 0
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" fill={main ? '#fff' : 'none'} stroke="#dfe3e8" />
+      <g transform="rotate(-90 24 24)" fill="none" strokeWidth="4">
+        {all > 0 &&
+          parts.map(([key, n]) => {
+            const share = (n / all) * Math.min(1, part || 0)
+            const start = from
+            from += share
+            return (
+              <circle
+                key={key}
+                cx="24"
+                cy="24"
+                r="20"
+                stroke={PAINT[key]}
+                strokeDasharray={`${share * 125.7} 126`}
+                strokeDashoffset={-start * 125.7}
+              />
+            )
+          })}
+      </g>
+      {main && (
+        <svg x="10" y="10" width="28" height="28" viewBox="0 0 64 64">
+          {art[picturesOf(main.name)[0]]}
+        </svg>
+      )}
+    </svg>
+  )
+}
+
 const RING = 2 * Math.PI * 33
 
 export const MacroRings = ({ sum, goals }) => (

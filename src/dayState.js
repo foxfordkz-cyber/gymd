@@ -89,6 +89,7 @@ export function monthDays(items, goals, start, today) {
       food: meals.length
         ? { kcal: sum('kcal'), protein: sum('protein'), fat: sum('fat'), carbs: sum('carbs') }
         : null,
+      meals,
       kg: of('weight').find((e) => e.kg != null)?.kg ?? null,
       hours: of('sleep')[0]?.hours ?? null,
       ml: of('water')[0]?.ml ?? null,

@@ -37,7 +37,7 @@ import ExportData from './Export'
 import Finish from './Finish'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
-import { Dial, Moon as NightMoon } from './Scenes'
+import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
 import Usual from './Usual'
 import WeightGoal, { FoodMark } from './WeightGoal'
@@ -169,6 +169,7 @@ function Measures({ list, visible, own, goals, edit }) {
 }
 
 // The line at the top of the day: what was trained, what is planned or what has rested longest.
+// A day of rest is marked, it has its own picture.
 function headline({ workouts, queue, name, schedule, history, date, own }) {
   const say = (rows) => joinNames(trainedGroups(rows).map((id) => groups[id][0]))
   if (workouts.length) return [say(workouts) || workouts[0].name]
@@ -186,7 +187,11 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
       `В плане ${onDay(schedule.missed.date, iso())}, отметки нет. Можно сделать сегодня`,
     ]
   if (schedule?.next)
-    return ['День отдыха', `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`]
+    return [
+      'День отдыха',
+      `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`,
+      true,
+    ]
   if (date !== iso()) return ['Без тренировки']
   const rested = mostRested(history, date)
   if (rested)
@@ -195,7 +200,7 @@ function headline({ workouts, queue, name, schedule, history, date, own }) {
       `Без нагрузки ${rested.ago} ${plural(rested.ago, 'день', 'дня', 'дней')}, дольше остальных`,
     ]
   return history.some((e) => e.type === 'workouts')
-    ? ['День отдыха', 'Мышцы работали совсем недавно']
+    ? ['День отдыха', 'Мышцы работали совсем недавно', true]
     : ['Первая тренировка', 'Выбери упражнение и отметь первый подход']
 }
 
@@ -671,7 +676,7 @@ function Dashboard({ session, exit }) {
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
-  const [title, under] = ready
+  const [title, under, restful] = ready
     ? headline({
         workouts: moves.length || !queue.length ? [...moves, ...workouts] : [],
         queue,
@@ -869,7 +874,11 @@ function Dashboard({ session, exit }) {
                   <section className="hero">
                     <h1>{title}</h1>
                     {under && <p>{under}</p>}
-                    <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    {restful ? (
+                      <RestDay />
+                    ) : (
+                      <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                    )}
                     <p className="week-count">
                       <b>
                         {doneWeek} {own ? 'из ' + goal + ' ' : ''}
@@ -1099,7 +1108,14 @@ function Dashboard({ session, exit }) {
           </>
         )}
         {ready && page === 'progress' && (
-          <Progress key={owner} items={history} date={date} today={iso()} types={types} />
+          <Progress
+            key={owner}
+            items={history}
+            date={date}
+            today={iso()}
+            types={types}
+            goals={own ? goals : {}}
+          />
         )}
         {ready && page === 'calendar' && (
           <Month

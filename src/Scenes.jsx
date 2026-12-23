@@ -19,40 +19,36 @@ export const Waves = ({ part }) => (
   </span>
 )
 
+// `id` keeps the glasses of one page apart.
+export const Glass = ({ full, id, order = 0 }) => (
+  <svg viewBox="0 0 40 48" aria-hidden="true">
+    <path className="glass-wall" d="M4 3h32l-3 38c0 3-2 5-5 5H12c-3 0-5-2-5-5z" />
+    <clipPath id={'glass-' + id}>
+      <path d="M7 10h26l-2.4 30c0 2-1 3-3 3H12.4c-2 0-3-1-3-3z" />
+    </clipPath>
+    <g clipPath={`url(#glass-${id})`}>
+      <rect
+        className="poured"
+        x="4"
+        y="10"
+        width="32"
+        height="34"
+        fill="#4d8fe0"
+        style={{ '--level': limit(full), '--order': order }}
+      />
+    </g>
+    <path d="M10 9l2 26" stroke="#fff" strokeOpacity=".8" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+)
+
 // A glass for every 250 ml of the goal, the last one can be half full.
 export function Glasses({ ml, goal, size = 250 }) {
   const count = Math.min(16, Math.max(1, Math.round(goal / size)))
   return (
     <div className="glasses" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => {
-        const full = limit(ml / size - i)
-        return (
-          <svg key={i} viewBox="0 0 40 48">
-            <path d="M4 3h32l-3 38c0 3-2 5-5 5H12c-3 0-5-2-5-5z" fill="#fff" />
-            <clipPath id={'glass-' + i}>
-              <path d="M7 10h26l-2.4 30c0 2-1 3-3 3H12.4c-2 0-3-1-3-3z" />
-            </clipPath>
-            <g clipPath={`url(#glass-${i})`}>
-              <rect
-                className="poured"
-                x="4"
-                y="10"
-                width="32"
-                height="34"
-                fill="#4d8fe0"
-                style={{ '--level': full, '--order': i }}
-              />
-            </g>
-            <path
-              d="M10 9l2 26"
-              stroke="#fff"
-              strokeOpacity=".8"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            />
-          </svg>
-        )
-      })}
+      {Array.from({ length: count }, (_, i) => (
+        <Glass key={i} id={i} full={ml / size - i} order={i} />
+      ))}
     </div>
   )
 }
@@ -76,12 +72,18 @@ const LONG = TRAIL.reduce((all, [x, y], i) => {
 
 export function Road({ part }) {
   const share = limit(part)
-  // The walker is always seen: he starts a little inside the card and stops in front of the flag.
-  const way = (0.06 + share * 0.9) * LONG.at(-1)
+  // The walker is always seen, a narrow phone cuts the left side of the picture off. He stops in
+  // front of the flag.
+  const way = (0.31 + share * 0.65) * LONG.at(-1)
   const [x, y] = TRAIL[LONG.findIndex((n) => n >= way)]
   const line = ROAD.map(([a, b, ...rest], i) => (i ? '' : `M${a} ${b}`) + 'C' + rest.join(' ')).join('')
   return (
-    <svg className="road" viewBox="0 0 350 140" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <svg
+      className="road"
+      viewBox="0 -28 350 168"
+      preserveAspectRatio="xMaxYMax slice"
+      aria-hidden="true"
+    >
       <circle cx="214" cy="40" r="17" fill="#f7b04a" />
       <path d="M92 108l46-32 26 8 44-62 48 48 30-28 74 50v48H92z" fill="#9db4d6" />
       <path d="M208 22l48 48 30-28 74 50v48H214c14-40 10-80-6-118z" fill="#86a1ca" />
@@ -116,10 +118,10 @@ export function Road({ part }) {
 // Seven days as seven mountains: the more steps, the higher. Snow lies where the goal was reached.
 export function Peaks({ week, goal, top, chosen }) {
   const base = 150,
-    y = (n) => base - (n / top) * 122
+    y = (n) => base - (n / top) * 116
   return (
     <svg className="peaks" viewBox="0 0 350 150" aria-hidden="true">
-      <circle cx="42" cy="26" r="13" fill="#f7b04a" />
+      <circle cx="42" cy="14" r="12" fill="#f7b04a" />
       {week
         .map((d, i) => ({ ...d, i }))
         .sort((a, b) => (a.day === chosen) - (b.day === chosen) || b.count - a.count)
@@ -300,8 +302,9 @@ const TAPE = {
   leg: [296, 846, 66],
 }
 
-export const TapeBody = ({ known }) => (
-  <svg className="tape-body" viewBox="120 110 484 1240" aria-hidden="true">
+// `half` shows it down to the waist.
+export const TapeBody = ({ known, half }) => (
+  <svg className="tape-body" viewBox={half ? '120 110 484 570' : '120 110 484 1240'} aria-hidden="true">
     {front.map(([muscle, outlines], i) => (
       // The wide outline closes the gaps between the muscles: a tape does not need them.
       <g
@@ -379,3 +382,92 @@ export function NormPlate({ goals }) {
     </svg>
   )
 }
+
+// The mark of a record that was beaten.
+export const Medal = () => (
+  <svg className="medal" viewBox="0 0 28 34" aria-hidden="true">
+    <path d="M6 2h7l3 13H9z" fill="#c8202f" />
+    <path d="M22 2h-7l-3 13h7z" fill="#e4434f" />
+    <circle cx="14" cy="22" r="11" fill="#f0ae1e" />
+    <circle cx="14" cy="22" r="7.5" fill="#ffd467" />
+    <path d="M14 17l1.5 3.2 3.5.4-2.6 2.3.7 3.5-3.1-1.8-3.1 1.8.7-3.5-2.6-2.3 3.5-.4z" fill="#c98a10" />
+  </svg>
+)
+
+// One mountain: it grows with the steps of the day and gets its snow and its flag at the goal.
+export function Peak({ part }) {
+  const share = limit(part),
+    y = 42 - share * 30
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      {share > 0 && <circle cx="37" cy="13" r="5" fill="#f7b04a" />}
+      {share > 0 && (
+        <>
+          <path d={`M4 42L24 ${y}L44 42z`} fill="#8ea9d2" />
+          <path d={`M24 ${y}L44 42H28z`} fill="#7490bf" />
+        </>
+      )}
+      {share >= 1 && (
+        <>
+          <path d="M24 12l5.3 8-3-1-2.3 3-2.3-3-3 1z" fill="#fff" />
+          <path d="M24 12V3" stroke="#17181b" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M24 3l8 2.5-8 2.5z" fill="#d9303c" />
+        </>
+      )}
+      <path d="M2 43h44" stroke="#c67f43" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// A day without a training: the walker of the steps lies in a hammock, a cat keeps him company.
+export const RestDay = () => (
+  <svg className="week-bar rest-day" viewBox="0 -12 390 180" aria-hidden="true">
+    <circle cx="206" cy="42" r="20" fill="#f7b04a" />
+    <path d="M-10 124L52 62l28 24 62-56 70 66 48-34 78 54h72v20H-10z" fill="#9db4d6" />
+    <path d="M142 30l70 66 48-34 78 54h72v20H142c18-34 16-72 0-106z" fill="#86a1ca" />
+    <path d="M142 30l24 23-10 7-10-7-9 8-11-13zM260 62l17 12-9 4-8-4-7 4-6-7z" fill="#fff" />
+    <path d="M-10 118c90-20 200 10 410-10v70H-10z" fill="#dc9a5e" />
+    <path d="M-10 146c110-16 230 8 410-6v40H-10z" fill="#c67f43" />
+    {[78, 312].map((x) => (
+      <g key={x}>
+        <ellipse cx={x} cy="142" rx="24" ry="5" fill="#a5622d" />
+        <path d={`M${x - 6} 142L${x - 4} 34h8L${x + 7} 142z`} fill="#7a4a28" />
+        <path d={`M${x + 1} 34h3l3 108h-5z`} fill="#623a1e" />
+        <circle cx={x - 22} cy="34" r="20" fill="#e5902f" />
+        <circle cx={x + 22} cy="36" r="19" fill="#d67c22" />
+        <circle cx={x} cy="18" r="26" fill="#f0a63c" />
+      </g>
+    ))}
+    <ellipse cx="196" cy="146" rx="70" ry="6" fill="#a5622d" />
+    <g className="hammock">
+      <path d="M82 66l46 22M308 66l-46 22" stroke="#623a1e" strokeWidth="2.5" />
+      <path d="M126 86c40 26 100 26 138 0-30 54-108 54-138 0z" fill="#234c92" />
+      <path
+        d="M164 101l18-19 16 25"
+        fill="none"
+        stroke="#17181b"
+        strokeWidth="9"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <path d="M150 98l46 12" stroke="#2c2f35" strokeWidth="9" strokeLinecap="round" />
+      <path d="M200 109l26-9" stroke="#d9303c" strokeWidth="20" strokeLinecap="round" />
+      <path
+        d="M228 98l18-14-6-6"
+        fill="none"
+        stroke="#b8202c"
+        strokeWidth="6"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <circle cx="238" cy="87" r="9" fill="#f0c39c" />
+      <path d="M233 79c5-4 13-1 14 6 0 3 0 5-2 7-5-2-10-7-12-13z" fill="#17181b" />
+      <path d="M126 86c34 40 104 40 138 0-24 62-114 62-138 0z" fill="#2f62b5" />
+      <path d="M146 105c30 26 70 26 98 0l-7 9c-26 20-58 20-84 0z" fill="#fff" opacity=".85" />
+    </g>
+    <path d="M344 150c0-12 8-18 18-18 11 0 17 8 17 18z" fill="#17181b" />
+    <path d="M337 150c-5-9 0-18 9-17l2-6 5 5h4l5-5 1 8c4 8 0 15-8 15z" fill="#2c2f35" />
+    <path d="M343 142l4 1M353 143l4-1" stroke="#f5bd48" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M378 148c8 2 10-6 4-9" fill="none" stroke="#17181b" strokeWidth="5" strokeLinecap="round" />
+  </svg>
+)
