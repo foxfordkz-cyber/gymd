@@ -228,17 +228,35 @@ test('the road, the helper and the story name the day of the goal', async ({ pag
   await expect(words).toBeVisible()
 })
 
+test('a goal of the year after next is named with its year and one full stop', async ({ page }) => {
+  const far = { ...dated, until: '2028-01-01', pace: 0.2 }
+  const plate = page.locator('.explain')
+  await open(page, far)
+  await plate.locator('summary').click()
+  await expect(plate.getByText('Норма под цель: 63 кг к 1 января 2028.', { exact: true })).toBeVisible()
+  await page.evaluate(() => localStorage.setItem('gymd-lang', '"kk"'))
+  await page.reload()
+  await page.getByRole('navigation').getByRole('button', { name: 'Тамақ' }).click()
+  await page.getByRole('group', { name: 'Тамақ' }).getByRole('button', { name: 'Мақсат' }).click()
+  await plate.locator('summary').click()
+  await expect(
+    plate.getByText('Норма мына мақсатқа сай: 2028 жылғы 1 қаңтарға 63 кг.', { exact: true }),
+  ).toBeVisible()
+})
+
 test('in Kazakh the goal reads as one language at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.addInitScript(() => localStorage.setItem('gymd-lang', '"kk"'))
   await signIn(page, { own: dated, entries: [weigh('2026-12-22', 70)] })
   await page.getByRole('navigation').getByRole('button', { name: 'Тамақ' }).click()
   await page.getByRole('group', { name: 'Тамақ' }).getByRole('button', { name: 'Мақсат' }).click()
-  await expect(page.locator('.weight-goal')).toContainText('1 мамыр күніне 63 кг')
+  await expect(page.locator('.weight-goal')).toContainText('1 мамырға 63 кг')
   await expect(page.locator('.weight-goal')).toContainText('Аптасына шамамен 400 г, жайлы қарқын')
   await page.getByRole('button', { name: 'Өзгерту', exact: true }).click()
-  await expect(dialog(page).locator('.way-says')).toContainText('1 мамыр күніне 63 кг')
+  await expect(dialog(page).locator('.way-says')).toContainText('1 мамырға 63 кг')
   await dialog(page).getByRole('button', { name: 'Наурызға' }).click()
-  await expect(dialog(page).locator('.way-early')).toContainText('1 наурыз күніне жету тым жылдам')
+  await expect(dialog(page).locator('.way-early')).toContainText(
+    '1 наурызға үлгеру үшін қарқын тым жылдам',
+  )
   expect(await extra(page)).toBeLessThanOrEqual(0)
 })

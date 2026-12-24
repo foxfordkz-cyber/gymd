@@ -404,6 +404,11 @@ test('the server takes only a date and a pace that the form could have sent', ()
   // By May she would need less than the lowest norm of a person without trainings.
   const idle = { week: Array(7).fill(null), about: { ...about, aim: 'lose' }, kcal: 1434 }
   assert.throws(() => set(idle, { weight: 63, until: may, pace: 0.5745 }, items), /дат/)
+  // One light morning below the goal: the page counts from the weight of several days, and may go on.
+  const near = [63.6, 63.5, 63.6, 63.4, 62].map((kg, i) => weigh(shift('2027-05-03', i - 4), kg))
+  const { state, offer } = standing(near, start, '2027-05-03')
+  assert.equal(state, 'over')
+  assert.equal(set(start, offer, near, '2027-05-03').until, offer.until)
   // The page may still have the day before.
   const first = soonest(her, 63, today)
   const pace = plan(her, 63, today, first).pace
@@ -422,6 +427,9 @@ test('who weighs too little is not offered a goal that is still too low', () => 
 test('a day more than eleven months away is named with its year', () => {
   assert.equal(dayName(may, today), '1 мая')
   assert.equal(dayName('2028-05-01', today), '1 мая 2028')
+  // The day also ends sentences, so it must not bring a full stop of its own.
+  for (const date of ['2028-01-01', '2028-05-20', '2028-09-30', '2029-12-31'])
+    assert.match(dayName(date, today), /^\d+ [а-я]+ \d{4}$/)
   const far = set(start, { until: '2028-05-01', weight: 56 }, [weigh(today, 70)])
   const items = diary(far, today, '2027-01-28', undefined, null)
   const { signs } = coach(items, far, '2027-01-18', '2027-01-28')

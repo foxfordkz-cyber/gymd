@@ -38,9 +38,7 @@ const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 8
 // The marks of the sets answer for a training when the person did not. What is said goes before them.
 const byMarks = remembered((items) => {
   const days = new Map()
-  for (const e of items)
-    if (e.type === 'workouts' && e.setsData?.some((set) => set.feel))
-      days.set(e.date, [...(days.get(e.date) ?? []), e])
+  for (const e of items) if (e.type === 'workouts') days.set(e.date, [...(days.get(e.date) ?? []), e])
   return [...days].map(([date, rows]) => ({ date, after: guessAfter(rows) })).filter((e) => e.after)
 })
 const felt = (items, today) => {
