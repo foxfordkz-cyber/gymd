@@ -31,7 +31,9 @@ async function open(page, own, entries = [weigh('2026-12-22', 70)]) {
   // The answer is counted by the same code as on the server.
   await page.route('**/api/goals', (route) => {
     const patch = route.request().postDataJSON()
-    Object.assign(saved, changeGoals({ ...saved }, { ...saved, ...patch }, patch, entries, now))
+    const next = changeGoals({ ...saved }, { ...saved, ...patch }, patch, entries, now)
+    for (const key of Object.keys(saved)) delete saved[key]
+    Object.assign(saved, next)
     return route.fulfill({ json: { goals: { ...saved } } })
   })
   await tab(page, 'Цель')
@@ -142,7 +144,7 @@ test('the date is changed to an own day and deleted', async ({ page }) => {
   await expect(form.getByRole('group', { name: 'Темп' })).toBeVisible()
   await form.getByRole('button', { name: 'Готово' }).click()
   await expect(form).toHaveCount(0)
-  expect([saved.until, saved.pace, saved.weight]).toEqual([null, 0.5, 63])
+  expect([saved.until ?? null, saved.pace, saved.weight]).toEqual([null, 0.5, 63])
   await expect(page.locator('.weight-goal')).toContainText(/Примерно .* – /)
   await expect(page.locator('.way-card')).toHaveCount(0)
 })
@@ -196,6 +198,7 @@ test('in Kazakh the goal reads as one language at 320px', async ({ page }) => {
   await page.getByRole('navigation').getByRole('button', { name: 'Тамақ' }).click()
   await page.getByRole('group', { name: 'Тамақ' }).getByRole('button', { name: 'Мақсат' }).click()
   await expect(page.locator('.weight-goal')).toContainText('1 мамыр күніне 63 кг')
+  await expect(page.locator('.weight-goal')).toContainText('Аптасына шамамен 400 г, жайлы қарқын')
   await page.getByRole('button', { name: 'Өзгерту', exact: true }).click()
   await expect(dialog(page).locator('.way-says')).toContainText('1 мамыр күніне 63 кг')
   await dialog(page).getByRole('button', { name: 'Наурызға' }).click()

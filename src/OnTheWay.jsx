@@ -37,6 +37,8 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
   const { aim, from, until, goal, kg, place, part, state, offer } = at
   const start = planOn(goals, from)
   const says = sentence(at, a, today)
+  // The place by the plan. After the date there is none, the flag stands there.
+  const due = aim === 'keep' || !kg || ['there', 'over'].includes(state) ? null : part
   // A date that passed without a new one to offer, and a kept weight that moved away.
   const ask = !offer && ['over', 'out'].includes(state)
   async function move() {
@@ -52,13 +54,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
   }
   return (
     <div className="way-card way-now-card">
-      <WayRoad
-        from={from}
-        to={until}
-        change={goal - start}
-        place={place}
-        due={aim === 'keep' || state === 'none' ? null : part}
-      />
+      <WayRoad from={from} to={until} change={goal - start} place={place} due={due} />
       <div className="way-says">
         <strong>{goalName(aim, goal, until, today)}</strong>
         {aim !== 'keep' && state !== 'over' && (
@@ -69,9 +65,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
         )}
         <ul className="way-key">
           {kg && <li className="me">Ты здесь, около {num(kg)} кг</li>}
-          {aim !== 'keep' && kg && Math.abs(place - part) > 0.06 && (
-            <li className="due">Место по плану</li>
-          )}
+          {due != null && Math.abs(place - due) > 0.06 && <li className="due">Место по плану</li>}
         </ul>
         {says && <p className="way-word">{says}</p>}
         {offer && !a.rapid && (

@@ -21,7 +21,8 @@ export const goalName = (aim, kg, date, today) =>
 
 export const PaceWords = ({ kg, aim, pace }) => {
   const words = inWords(kg, aim, pace)
-  return words && `Около ${num(words.grams)} г в неделю, ${words.mood}`
+  // In an element, because only elements are spelled in the other language.
+  return words && <span>{`Около ${num(words.grams)} г в неделю, ${words.mood}`}</span>
 }
 
 // The weight of the goal: the dial of the scales, the number and the slider under one finger.

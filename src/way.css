@@ -67,13 +67,14 @@
   display: grid;
   place-items: center;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 4px 8px;
+  line-height: 20px;
   text-align: center;
   border-radius: 12px;
   font-weight: 500;
   background: var(--soft);
 }
-dialog.full :is(.way-when button, .way-when label, .way-card) {
+dialog.full :is(.way-when button, .way-when label, .way-card, .way-norm) {
   background: var(--card);
 }
 .way-when.way-when button[aria-pressed='true'],
@@ -142,6 +143,8 @@ dialog.full :is(.way-when button, .way-when label, .way-card) {
 }
 .way-norm {
   margin: 0;
+  border-radius: 16px;
+  background: var(--soft);
 }
 /* The number stands in the line that opens it. */
 .way-norm .norm {
@@ -229,7 +232,7 @@ dialog.full .way-form .session-keys {
   }
   .way-when button,
   .way-when label {
-    padding: 0 10px;
+    padding: 4px;
     font-size: 15px;
   }
 }

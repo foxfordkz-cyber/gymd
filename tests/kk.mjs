@@ -51,3 +51,19 @@ test('foods, exercises and muscles are all named in Kazakh', () => {
   assert.deepEqual(missed(Object.values(groups).map(([name]) => name)), [])
   assert.deepEqual(missed(programs.map(({ name }) => name)), [])
 })
+
+test('a goal with a date keeps its day whole in every month', () => {
+  const months = Object.entries(calendar).filter(([ru]) => /^\{\} [а-я]{3,}$/.test(ru))
+  const long = months.filter(([ru]) => /[ая]$/.test(ru)).map((pair) => pair.map((s) => s.slice(3)))
+  assert.equal(long.length, 12)
+  const flat = (text) => say(text).replaceAll('\u00a0', ' ')
+  for (const [ru, kk] of long)
+    for (const year of ['', ' 2028']) {
+      const [day, own] = [`20 ${ru}${year}`, `20 ${kk}${year}`]
+      assert.equal(flat(`63,5 кг к ${day}`), `${own} күніне 63,5 кг`)
+      assert.equal(flat(`Держать 63 кг до ${day}`), `${own} күніне дейін 63 кг ұстау`)
+      assert.equal(flat(`Путь к ${day}`), `${own} күніне дейінгі жол`)
+      assert.equal(flat(`Перенести на ${day}`), `${own} күніне ауыстыру`)
+      assert.equal(flat(`До цели 7 кг: 63 кг к ${day}.`), `Мақсатқа 7 кг қалды: ${own} күніне 63 кг.`)
+    }
+})
