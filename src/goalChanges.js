@@ -1,15 +1,21 @@
-import { LAST, between, fastest, paceFor, planOn, soonest, wayOf } from './deadline.js'
+import { shift } from './day.js'
+import { LAST, between, fastest, paceFor, plan, planOn, soonest, wayOf } from './deadline.js'
 import { bodyOf, formula, minimumWeight, paces, young } from './norms.js'
 import { decide, latestWeight } from './weight.js'
 
-// The pace that a chosen date needs. A page may count it from the weight of several days, so it is
-// taken when it leads from about today's weight to the goal.
+// The pace that a chosen date needs. The date is asked the same question as on the page, where it may
+// still be the day before: another time zone. The page may count the pace from the weight of several days,
+// so it is taken when it leads from about today's weight to the goal.
 function datedPace(next, kg, aim, today, patch) {
   const days = between(today, patch.until)
   if (!(days > 0 && days <= LAST)) throw Error('Выбери дату после сегодняшней.')
   if (aim === 'keep') return 0
   const pace = patch.pace ?? paceFor(kg, next.weight, days)
-  if (!(pace > 0 && pace <= paces[aim].at(-1))) throw Error('К этой дате темп слишком быстрый.')
+  const stands = [today, shift(today, -1)].some(
+    (day) => plan(bodyOf(next, kg, day), next.weight, day, patch.until).ok,
+  )
+  if (typeof pace !== 'number' || !(pace > 0 && pace <= paces[aim].at(-1)) || !stands)
+    throw Error('К этой дате темп слишком быстрый.')
   const start = planOn({ ...next, until: patch.until, pace, about: { aim } }, today)
   if (Math.abs(start / kg - 1) > 0.03) throw Error('Дата и темп не сходятся. Открой цель ещё раз.')
   return pace

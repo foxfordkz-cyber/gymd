@@ -35,6 +35,7 @@ for (const [of, [name, short, kk, brief, since, by]] of Object.entries(months)) 
   calendar[`${name} {}`] = `${kk} {}`
   calendar[`${name} {} г.`] = `${kk} {}`
   calendar[`К {} ${of}`] = `{} ${by} қарай`
+  calendar[`К {} ${of} {}`] = `{2} жылғы {1} ${by} қарай`
   calendar[`{} ${of} {} г.`] = `{} ${kk} {}`
   calendar[`{} ${short} {} г.`] = `{} ${brief} {}`
   for (const month of new Set([of, short])) {

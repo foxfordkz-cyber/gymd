@@ -42,6 +42,8 @@ export const sheets = {
 export const fetchFood = () => food.get().catch(() => {})
 // Who needs rest has a card about it on top of the day. It is drawn together with the day.
 export const fetchRest = () => results.get().catch(() => {})
+// The helper is on its way while the question is being written.
+export const fetchHelper = () => Promise.all([more.get(), results.get()]).catch(() => {})
 // The others follow one by one. A screen that is opened without its file asks for it again.
 let started = false
 export async function fetchLater() {
