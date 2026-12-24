@@ -25,6 +25,28 @@ SAME_AS = {
     (172182, 1093): 168114,
     # Dry milk here has no vitamin D added either.
     (170876, 1114): 170877,
+    # American noodles are made of flour with added vitamins, iron and folic acid. Plain dry pasta has none.
+    **{(171177, key): 168927 for key in (1165, 1166, 1190, 1089)},
+    # Pollock treated with phosphates keeps water, sodium and calcium. The untreated one, without vitamins
+    # in the database: those stay.
+    **{(173681, key): 173726 for key in (1008, 1003, 1004, 1005, 1087, 1089, 1090, 1095, 1092, 1093)},
+}
+# What we eat under the same name is another food. Sources of every number: docs/numbers.md, "Состав еды".
+OURS = {
+    # Cottage cheese has half the protein of tvorog.
+    172182: dict(kcal=100, protein=18, fat=2, carbs=1.8, a=17, retinol=17, c=0.5, b1=0.04, b2=0.25,
+                 ca=127, fe=0.3, mg=24, potassium=116, na=44),
+    # American rye bread is mostly wheat flour with added vitamins. This is Borodinsky.
+    172684: dict(kcal=207, protein=6.8, fat=1.3, carbs=40.7, b1=0.18, b2=0.08, b9=32,
+                 ca=47, fe=3.9, mg=49, potassium=235),
+    # Butter without salt.
+    173410: dict(na=11),
+    # Herring is eaten salted here, not baked.
+    175117: dict(na=3900),
+    # Tuna from a can with salt.
+    171986: dict(na=247),
+    # Made of sunflower oil, 67 %, not of soybean oil.
+    171009: dict(kcal=612, protein=0.4, fat=67, carbs=2, e=27.5, k=3.6, na=472),
 }
 # fdcId, name in the diary, beginnings of the words by which a meal is recognised. Two words go first:
 # "Греческий йогурт" must not become plain yogurt. Foods with the same words are forms of one food (dry
@@ -53,12 +75,12 @@ FOODS = [
     (174031, "Говядина 10% жареная", "говядин|говяж|фарш|котлет|мяс"),
     (175087, "Конина", "конин|казы|қазы|жылқы"),
     (172544, "Баранина", "баран"),
-    (168233, "Свинина", "свинин"),
+    (168233, "Свинина постная", "свинин"),
     (168626, "Печень говяжья", "говяж[а-я]* печен[ьи]|печен[ьи] говяж|печен[ьи]"),
     (171061, "Печень куриная", "печен[ьи] курин|курин[а-я]* печен"),
     (175168, "Лосось", "лосос|семг|форел|красн[а-я]* рыб"),
     (175120, "Скумбрия", "скумбри"),
-    (175117, "Сельдь", "сельд|селед"),
+    (175117, "Сельдь солёная", "сельд|селед"),
     (171956, "Треска", "треск|рыб"),
     (173681, "Минтай", "минта"),
     (171986, "Тунец в собственном соку", "тунец|тунца|тунцом"),
@@ -181,11 +203,14 @@ def main(path):
         for (own, key), other in SAME_AS.items():
             if own == fdc:
                 have[key] = known[other][1][key]
-        values = [number(have.get(key)) for _, key in KEYS]
+        ours = OURS.get(fdc, {})
+        values = [number(ours.get(key, have.get(nutrient))) for key, nutrient in KEYS]
         shown = ", ".join("null" if v is None else f"{v:g}" for v in values)
-        rows.append(f"  [{fdc}, '{name}', '{stems}', [{shown}]], // {description}")
+        note = f". Ours: {', '.join(ours)}" if ours else ""
+        rows.append(f"  [{fdc}, '{name}', '{stems}', [{shown}]], // {description}{note}")
     print("// Written by tools/foodTable.py from USDA FoodData Central, SR Legacy, public domain. Do not edit.")
     print("// https://fdc.nal.usda.gov/food-details/<first number>. For 100 g of the edible part, null: no data.")
+    print("// Numbers named after \"Ours\" are not from there: docs/numbers.md says where they come from.")
     print("export const keys = [" + ", ".join(f"'{key}'" for key, _ in KEYS) + "]")
     print("// prettier-ignore")
     print("export const table = [")

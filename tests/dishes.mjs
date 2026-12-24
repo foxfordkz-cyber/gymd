@@ -43,6 +43,60 @@ test('the recipe of every dish adds up to the whole dish', () => {
   }
 })
 
+// Sodium in the usual serving, mg, and the grams of the serving: table 4 of the same paper.
+test('the salt of dishes is what was measured in Almaty', () => {
+  const SODIUM = {
+    plov: [2084, 406],
+    lagman: [2248, 524],
+    samsa: [475, 96],
+    baursak: [292, 63],
+    doner: [1707, 385],
+    cheburek: [642, 124],
+    belyash: [458, 119],
+    pirozhok: [437, 123],
+    shashlyk: [644, 96],
+  }
+  for (const [id, [na, grams]] of Object.entries(SODIUM)) {
+    const got = count([mealOf([{ id, grams }])]).sum.na
+    assert.ok(Math.abs(got / na - 1) < 0.1, `${id}: ${got} mg, not ${na}`)
+  }
+})
+
+test('a dish that is leaner than its recipe is not filled up with salt', () => {
+  const salt = (parts) => parts.find(({ id }) => id === 173468)?.grams ?? 0
+  const soup = usual('Куриный суп', { grams: 350, kcal: 100, protein: 9, fat: 2, carbs: 11 })
+  assert.ok(soup.length > 2 && salt(soup) < 3, String(salt(soup)))
+  const meat = usual('Шашлык', { grams: 150, kcal: 300, protein: 30, fat: 19, carbs: 2 })
+  assert.ok(meat.length > 2 && salt(meat) < 3, String(salt(meat)))
+})
+
+// Bishkek: 430 g of manty have 968 kcal, 38.9 g of protein, 51.4 g of fat and 87.5 g of carbohydrates.
+// Food Sci Nutr, 2020, doi 10.1002/fsn3.1753, table 2.
+test('manty are fatter than pelmeni', () => {
+  const manty = mealOf([{ id: 'manty', grams: 430 }])
+  assert.ok(Math.abs(manty.kcal / 968 - 1) < 0.1, String(manty.kcal))
+  for (const [key, grams] of Object.entries({ protein: 38.9, fat: 51.4, carbs: 87.5 }))
+    assert.ok(Math.abs(manty[key] - grams) < 0.055 * 430, `${key}: ${manty[key]}`)
+})
+
+// With 45 % of liver a portion had 10 600 mcg of retinol, the upper level is 3000.
+test('kuyrdak is not half liver', () => {
+  const { retinol } = count([mealOf([{ id: 'kuyrdak', grams: 250 }])]).sum
+  assert.ok(retinol > 1500 && retinol < 3500, String(retinol))
+})
+
+test('every food of the table agrees with itself', () => {
+  for (const { id, name, ...of } of foodNames.map(({ id }) => foodById(id))) {
+    const { kcal, protein, fat, carbs, fiber } = of
+    assert.ok(protein + fat + carbs <= 101, `${name}: more than 100 g`)
+    assert.ok((fiber ?? 0) <= carbs + 0.1, `${name}: more fibre than carbohydrates`)
+    assert.ok((of.retinol ?? 0) <= (of.a ?? 0) + 1, `${name}: more retinol than vitamin A`)
+    // 4 kcal in a gram of protein and carbohydrates, 9 of fat, 2 of fibre.
+    const sum = 4 * protein + 9 * fat + 4 * carbs - 2 * (fiber ?? 0)
+    assert.ok(Math.abs(sum - kcal) < Math.max(15, 0.1 * kcal), `${name}: ${kcal} kcal, not ${sum}`)
+  }
+})
+
 test('kurt gives a lot of calcium and of salt', () => {
   const kurt = count([mealOf([{ id: 'kurt', grams: 100 }])]).sum
   assert.ok(kurt.ca > 600 && kurt.ca < 900, String(kurt.ca))
