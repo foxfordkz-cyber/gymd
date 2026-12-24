@@ -181,15 +181,16 @@ class SyncTest {
 
     @Test
     fun `after 401 the hourly work is taken off the plan`() {
-        memory.connect(KEY)
-        health.steps = mapOf(LocalDate.now() to 1)
+        // The test scheduler runs a new work at once. Without a key it ends before it asks anybody.
         SendWorker.start(app)
         val info = planned().single()
-        assertEquals(WorkInfo.State.ENQUEUED, info.state)
+        assertFalse(info.state.isFinished)
         assertEquals(3_600_000L, info.periodicityInfo?.repeatIntervalMillis)
         // Starting twice keeps one work.
         SendWorker.start(app)
         assertEquals(info.id, planned().single().id)
+        memory.connect(KEY)
+        health.steps = mapOf(LocalDate.now() to 1)
         answer(401)
         assertEquals(Result.failure(), work())
         assertTrue(planned().all { it.state == WorkInfo.State.CANCELLED })

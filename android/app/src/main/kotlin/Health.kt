@@ -2,6 +2,7 @@ package io.github.foxfordkz_cyber.gymd
 
 import android.content.Context
 import android.os.Build
+import android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 import android.os.ext.SdkExtensions
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
@@ -38,12 +39,13 @@ class PhoneHealth(private val context: Context) : Health {
             HealthConnectClient.SDK_AVAILABLE -> HealthConnectIs.Here
             // From Android 14 on it is a part of the system and cannot be installed.
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED ->
-                if (Build.VERSION.SDK_INT < 34) HealthConnectIs.Missing else HealthConnectIs.Impossible
+                if (Build.VERSION.SDK_INT < UPSIDE_DOWN_CAKE) HealthConnectIs.Missing else HealthConnectIs.Impossible
             else -> HealthConnectIs.Impossible
         }
 
     override val countsItself
-        get() = Build.VERSION.SDK_INT >= 34 && SdkExtensions.getExtensionVersion(34) >= 20
+        get() = Build.VERSION.SDK_INT >= UPSIDE_DOWN_CAKE &&
+            SdkExtensions.getExtensionVersion(UPSIDE_DOWN_CAKE) >= 20
 
     override val background
         get() = client.features.getFeatureStatus(

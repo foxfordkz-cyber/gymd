@@ -41,7 +41,6 @@ android {
     // A list of the libraries for Google Play. This app is not there.
     dependenciesInfo.includeInApk = false
     testOptions.unitTests.isIncludeAndroidResources = true
-    lint.textReport = true
 }
 
 dependencies {

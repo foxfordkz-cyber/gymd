@@ -6,9 +6,9 @@ enum class Press { OpenGymd, InstallHealth, InstallSource, Allow, Again }
 
 /** What the screen says about a round. `word` is a name or a number inside the text and the button. */
 data class Face(
-    @StringRes val title: Int,
-    @StringRes val text: Int? = null,
-    @StringRes val label: Int? = null,
+    @param:StringRes val title: Int,
+    @param:StringRes val text: Int? = null,
+    @param:StringRes val label: Int? = null,
     val press: Press? = null,
     val word: Any? = null,
 )

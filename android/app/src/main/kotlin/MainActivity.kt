@@ -40,16 +40,18 @@ class MainActivity : ComponentActivity() {
             saidNo = it.isEmpty()
         }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         setContentView(R.layout.main)
+        // The layout file can say this only from Android 12 on.
+        (findViewById<View>(R.id.road).parent as View).clipToOutline = true
         findViewById<TextView>(R.id.flag).text = getString(R.string.flag, number(FLAG))
         findViewById<TextView>(R.id.leaves).text = getString(R.string.leaves, BuildConfig.HOST)
         findViewById<Button>(R.id.background_press).setOnClickListener { ask(IN_BACKGROUND) }
         show(Face(R.string.look_title), null)
         // The list of recent apps starts the app with its old link, whose key may be long replaced.
         val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (state == null && !old) take(intent)
+        if (savedInstanceState == null && !old) take(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -9,6 +9,7 @@ import android.graphics.PathMeasure
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.graphics.PathParser
+import kotlin.math.ceil
 import kotlin.math.max
 
 /** The road of the day from src/Scenes.jsx: the flag stands where the day is walked. */
@@ -25,18 +26,24 @@ class RoadView(context: Context, attributes: AttributeSet?) : View(context, attr
     private val walked = Path()
     private val place = FloatArray(2)
 
+    /** As wide as the card, and never lower than the whole picture. */
+    override fun onMeasure(wide: Int, high: Int) {
+        val width = MeasureSpec.getSize(wide)
+        setMeasuredDimension(width, max(suggestedMinimumHeight, ceil(width * HIGH / WIDE).toInt()))
+    }
+
     override fun onDraw(canvas: Canvas) {
-        // The picture fills the card and keeps its right lower corner, like on the site.
-        val scale = max(width / WIDE, height / HIGH)
-        canvas.translate(width - WIDE * scale, height - HIGH * scale)
+        // The picture stands on the lower edge, above it is only sky.
+        val scale = width / WIDE
+        canvas.translate(0f, height - HIGH * scale)
         canvas.scale(scale, scale)
         canvas.translate(0f, TOP)
 
         paint.style = Paint.Style.FILL
         for ((path, colour) in SCENE) canvas.drawPath(path, paint.apply { color = colour })
 
-        // The walker is always seen: a narrow phone cuts the left side of the picture off.
-        val way = length.length * (0.31f + part * 0.65f)
+        // Starts inside the picture and stops in front of the flag.
+        val way = length.length * (0.05f + part * 0.91f)
         walked.rewind()
         length.getSegment(0f, way, walked, true)
         line(canvas, ROAD, 13f, 0xffa5622d.toInt())

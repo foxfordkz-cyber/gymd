@@ -10,10 +10,14 @@ id=io.github.foxfordkz_cyber.gymd
 key=gymd_steps_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 mkdir -p "$out"
 
+texts() {
+    adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE ' (text|package)="[^"]+"' | sort -u || true
+}
 fail() {
     echo "FAILED: $1"
+    texts
     adb exec-out screencap -p > "$out/failed.png" || true
-    adb logcat -d -t 400 > "$out/logcat.txt" || true
+    adb logcat -d > "$out/logcat.txt" || true
     exit 1
 }
 # Waits for a text on the screen.
@@ -38,6 +42,7 @@ adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.
 sleep 8
 adb exec-out screencap -p > "$out/2-question.png"
 adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" || true
+texts
 
 adb shell pm grant "$id" android.permission.health.READ_STEPS
 adb shell pm grant "$id" android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND

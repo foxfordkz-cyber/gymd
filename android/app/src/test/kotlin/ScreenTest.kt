@@ -263,6 +263,6 @@ class ScreenTest {
             assertFalse("$where is torn: ${view.text}", torn)
         }
         if (view is Button) assertTrue("$where: ${view.text}", view.height >= 48 * view.resources.displayMetrics.density)
-        assertTrue(where, view.height >= view.layout.height)
+        assertTrue("$where is cut: ${view.text}", view.height >= view.layout.height)
     }
 }
