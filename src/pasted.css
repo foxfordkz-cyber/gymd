@@ -22,11 +22,14 @@
   color: #fff;
   background: var(--ink);
 }
-.pasted-meal,
-.pasted-written {
+.pasted-meal {
   padding: 12px;
   border-radius: 16px;
   background: var(--card);
+}
+.pasted > .pasted-written {
+  margin: 0;
+  padding: 0 12px;
 }
 .pasted-meal h4 {
   display: flex;
@@ -48,7 +51,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 8px;
-  padding: 4px 0;
+  padding: 5px 0;
 }
 .pasted-food {
   display: flex;
@@ -134,20 +137,16 @@ div.pasted-more small {
   background: var(--ink);
 }
 .pasted-written summary {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
   font-weight: 600;
-  cursor: pointer;
 }
 .pasted-written ul {
-  margin-top: 8px;
+  padding-bottom: 8px;
 }
-/* The button stays in reach over the field, however long the day is. */
+/* The button stays in reach over the field, however long the day is. Its frame ends where the field begins. */
 .pasted-save {
   position: sticky;
   z-index: 1;
-  bottom: 84px;
+  bottom: calc(66px + max(12px, env(safe-area-inset-bottom)));
 }
 .pasted-save .primary {
   min-height: 52px;
@@ -183,6 +182,11 @@ div.pasted-more small {
   background: var(--card);
 }
 @media (max-width: 379px) {
+  .talk-bar .talk-paste {
+    gap: 4px;
+    padding: 0 12px 0 10px;
+    font-size: 15px;
+  }
   /* Beside the camera there is no room for the word. */
   .talk-bar .icon ~ .talk-paste {
     width: 48px;
@@ -192,9 +196,11 @@ div.pasted-more small {
   .icon ~ .talk-paste span {
     display: none;
   }
-  .pasted-meal,
-  .pasted-written {
+  .pasted-meal {
     padding: 10px;
+  }
+  .pasted > .pasted-written {
+    padding: 0 10px;
   }
   .pasted-food {
     gap: 8px;

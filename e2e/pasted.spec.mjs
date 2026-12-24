@@ -212,16 +212,21 @@ for (const lang of ['ru', 'kk'])
               const { width, height } = button.getBoundingClientRect()
               return height < 43.5 || width < 39.5
             })
+            // The big button stands free over the field, and the empty field has one line.
+            const bar = document.querySelector('.talk-bar.dock')
+            const over = document.querySelector('.pasted-save').getBoundingClientRect().bottom
             return [
               document.documentElement.scrollWidth - innerWidth,
               box.scrollWidth - box.clientWidth,
+              Math.max(0, Math.round(over - bar.getBoundingClientRect().top)),
+              Math.round(bar.querySelector('textarea').getBoundingClientRect().height),
               small.map((button) => {
                 const { width, height } = button.getBoundingClientRect()
                 return `${button.textContent || button.ariaLabel} ${width}×${height}`
               }),
             ]
           }),
-        ).toEqual([0, 0, []])
+        ).toEqual([0, 0, 0, 48, []])
       await shot('0-day')
       await paste(page, table('muesli', 'banana', 'borsch', 'cutlet'), lang)
       const save = card(page).getByRole('button', { name: ALL[lang] })

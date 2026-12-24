@@ -297,15 +297,14 @@ export default function Pasted({ turn, talk, place, hands }) {
           more={chosen.map(({ name }) => name)}
         />
         <p className="pasted-day">
-          <strong>{whole(after)}</strong>
-          <small>{goal > 0 ? `из ${whole(goal)} ккал` : 'ккал'}</small>
+          <strong>{whole(after)}</strong> <small>{goal > 0 ? `из ${whole(goal)} ккал` : 'ккал'}</small>
         </p>
         {groups.map(([meal, list]) => (
           <section className="pasted-meal" key={meal} aria-label={meal}>
             <h4>
               {meal}
               {day.clocks?.[meal] && <small>{day.clocks[meal]}</small>}
-              <span>{whole(sumOf(list.filter(goes)))} ккал</span>
+              {list.some(goes) && <span>{whole(sumOf(list.filter(goes)))} ккал</span>}
             </h4>
             <ul>
               {list.map((food, i) => (
@@ -325,7 +324,7 @@ export default function Pasted({ turn, talk, place, hands }) {
           </section>
         ))}
         {!saved && written.length > 0 && (
-          <details className="pasted-written">
+          <details className="fold pasted-written">
             <summary>Уже записано: {written.length}</summary>
             <ul>
               {written.map((food) => (
