@@ -102,16 +102,6 @@
 .helper-body .coach-ring > svg {
   stroke: #fff;
 }
-@media (max-width: 359px) {
-  .helper-body .coach-sign:not(:first-child) {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 6px;
-  }
-  .helper-body .coach-sign:not(:first-child) > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
-    width: 44px;
-    height: 44px;
-  }
-}
 /* A word on a button never breaks, the room at its sides gives way first. */
 .helper-body button {
   overflow-wrap: normal;

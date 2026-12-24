@@ -1,8 +1,8 @@
 import { days, fmt, monday, month, num, shift, total } from './day.js'
-import { joinNames, plural, trained, trainingDays } from './gym.js'
+import { groupNames, joinNames, plural, trained, trainingDays } from './gym.js'
 import { remembered, sameExercise } from './lifting.js'
 import { enoughProtein } from './norms.js'
-import { namesOf, partOfEntry } from './parts.js'
+import { makePart, namesOf, partOfEntry } from './parts.js'
 import { owed, plannedOn } from './schedule.js'
 
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -37,6 +37,24 @@ const byDate = remembered((items) => {
   }
   return map
 })
+
+// A training that no plan asked for, in the shape of a planned day. It is called like on «День»: after
+// its muscles, or after the first record when they are unknown. Null for a day without a training.
+export function trainingOn(items, date) {
+  const rows = []
+  for (const row of byDate(items).get(date) ?? [])
+    if (trained(row) && !rows.some((r) => sameExercise(r.name, row.name))) rows.push(row)
+  if (!rows.length) return null
+  const lifts = rows.map((row) => {
+    const part = partOfEntry(row)
+    return part
+      ? makePart(part, row.name, { minutes: row.minutes })
+      : { name: row.name, minutes: row.minutes }
+  })
+  const own = lifts.filter((l) => !l.part)
+  const main = own.length ? own : lifts
+  return { name: groupNames(main) || main[0].name, lifts }
+}
 
 // Every day of a month. `training` is
 //   done    trained, with a plan for this day or without one

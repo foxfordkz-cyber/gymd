@@ -57,6 +57,7 @@ export function Session({
   busy,
 }) {
   const { left, open, next, started } = openWork(entries, queue)
+  const fixed = replan && left.length > 0
   const look = useOutfit()
   if (own && offer && !entries.length && !left.length)
     return (
@@ -100,6 +101,14 @@ export function Session({
               ? 'По плану недели сегодня без тренировки.'
               : 'Выбери упражнение и отмечай каждый подход.'}
         </p>
+      )}
+      {/* Above the list: under three exercises it would hide behind the menu of a phone. */}
+      {own && !fixed && next && (
+        <button className="primary full" onClick={() => (open ? edit(open) : start(next))}>
+          {started ? 'Продолжить' : 'Начать'}
+          <small>{next}</small>
+          <ArrowRight />
+        </button>
       )}
       {entries.map((e) => {
         const summary = strengthSummary(e.setsData)
@@ -171,22 +180,15 @@ export function Session({
             </div>
           ),
         )}
-      {own && replan && left.length > 0 && (
+      {own && fixed && (
         <div className="session-keys">
           <button className="secondary" onClick={replan}>
             Изменить этот день
           </button>
         </div>
       )}
-      {own && !(replan && left.length > 0) && (
+      {own && !fixed && (
         <div className="session-keys">
-          {next && (
-            <button className="primary" onClick={() => (open ? edit(open) : start(next))}>
-              {started ? 'Продолжить' : 'Начать'}
-              <small>{next}</small>
-              <ArrowRight />
-            </button>
-          )}
           {restore && !entries.length && !left.length && (
             <button className="primary" onClick={restore}>
               Вернуть план дня

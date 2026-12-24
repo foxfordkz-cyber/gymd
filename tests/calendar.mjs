@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { covers, monthDays, monthLine, monthRange, reached, sameDay, sentence } from '../src/dayState.js'
+import {
+  covers,
+  monthDays,
+  monthLine,
+  monthRange,
+  reached,
+  sameDay,
+  sentence,
+  trainingOn,
+} from '../src/dayState.js'
 import { makePart } from '../src/parts.js'
 import { openSections, pageIn, sectionOf, sections } from '../src/sections.js'
 
@@ -282,4 +291,28 @@ test('a shared diary opens only the pages it may show', () => {
   assert.equal(pageIn(shared, 'body'), 'progress')
   assert.equal(pageIn(shared, 'food'), 'day')
   assert.equal(pageIn(openSections(false, ['meals']), 'money'), 'food')
+})
+
+test('a training without a plan is called after what was done', () => {
+  const cardio = { type: 'workouts', date: on(21), name: 'Велотренажёр', minutes: 20 }
+  const items = [lift(21, 'Жим лёжа'), lift(21, 'Подтягивания'), lift(21, 'жим лежа'), cardio]
+  const { name, lifts } = trainingOn(items, on(21))
+  assert.equal(name, 'Грудь и спина')
+  assert.deepEqual(
+    lifts.map((l) => [l.name, l.part ?? null, l.minutes]),
+    [
+      ['Жим лёжа', null, undefined],
+      ['Подтягивания', null, undefined],
+      ['Велотренажёр', 'cardio', 20],
+    ],
+  )
+  assert.equal(trainingOn([cardio], on(21)).name, 'Кардио')
+  const football = { type: 'workouts', date: on(21), name: 'Футбол', minutes: 90 }
+  assert.deepEqual(trainingOn([football], on(21)), {
+    name: 'Футбол',
+    lifts: [{ name: 'Футбол', minutes: 90 }],
+  })
+  // A set that was only written down is no training, a meal is none either.
+  assert.equal(trainingOn([lift(21, 'Жим лёжа', false), meal(21, 100)], on(21)), null)
+  assert.equal(trainingOn(items, on(20)), null)
 })

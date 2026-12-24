@@ -89,6 +89,10 @@ svg {
 .metal {
   position: absolute;
 }
+/* "3 упражнения" and "Б 13" are never torn apart. */
+.whole {
+  white-space: nowrap;
+}
 .sr {
   position: absolute;
   width: 1px;
@@ -496,6 +500,10 @@ main > h1 {
   grid-template-columns: 24px repeat(7, minmax(0, 1fr)) 24px;
   align-items: center;
   margin: 8px -8px 0;
+}
+/* «День» has its own space there, the other pages begin with a card. */
+.page-head ~ .week {
+  margin-bottom: 12px;
 }
 .week button {
   display: grid;
