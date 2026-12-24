@@ -4,6 +4,8 @@ import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { goals, signIn, today } from './diary.mjs'
 
+// The requests go to the made-up server below, WebKit would let a service worker pass it by.
+test.use({ serviceWorkers: 'block' })
 const HEAD = `| Приём | Продукт | Порция | Калории | Белки | Жиры | Углеводы |
 |---|---|---|---|---|---|---|`
 const ROWS = {

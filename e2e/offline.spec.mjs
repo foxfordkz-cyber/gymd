@@ -26,6 +26,28 @@ test('the installed app opens without a network and never stores diary data', as
   await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
 })
 
+test('a text shared from another app waits on this phone for the sign-in', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  const waits = page.getByText('Отправленное из другого приложения откроется после входа.')
+  await expect(waits).toHaveCount(0)
+  // The system sends the same form when somebody chooses Gymd under «Поделиться».
+  await page.evaluate(() => {
+    const form = document.createElement('form')
+    Object.assign(form, { method: 'POST', action: '/share', enctype: 'multipart/form-data' })
+    const field = document.createElement('textarea')
+    Object.assign(field, { name: 'text', value: 'Хурма, 150 г, 105 ккал' })
+    form.append(field)
+    document.body.append(form)
+    form.submit()
+  })
+  await expect(waits).toBeVisible()
+  expect(new URL(page.url()).search).toBe('')
+  const kept = await page.evaluate(async () => (await caches.match('/shared')).json())
+  expect(kept.text).toBe('Хурма, 150 г, 105 ккал')
+})
+
 test('the manifest and icons are complete', async ({ request }) => {
   const manifest = await (await request.get('/manifest.webmanifest')).json()
   expect(manifest.display).toBe('standalone')
