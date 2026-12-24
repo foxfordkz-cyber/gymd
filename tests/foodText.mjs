@@ -117,6 +117,23 @@ test('a rest keeps the words, their weight and never becomes a food', () => {
   )
 })
 
+test('no food is dropped without a word', () => {
+  const list =
+    'черника,чернослив,черешня,малина,клюква,ананас,манго,авокадо,торт,зефир,халва,кола,квас,компот,какао,сгущёнка,' +
+    'варенье,джем,вафли,пряник,круассан,чипсы,сухарики,попкорн,батончик,горчица,кетчуп,соус,хумус,бекон,ветчина,' +
+    'паштет,тушёнка,холодец,голубцы,тефтели,рагу,солянка,щи,рассольник,уха,харчо,гуляш,хинкали,хачапури,долма,утка,' +
+    'кролик,краб,кальмар,мидии,икра,язык,крылья,сало,фундук,фисташки,спаржа,оливки,маслины,кускус,киноа,манка,' +
+    'кисель,морс,пиво,вино,лимонад,ряженка,сливки,маргарин,отруби,мюсли,хлопья,пирог,кекс,пудинг,желе,мармелад,' +
+    'белый гриб,красная икра,зелёная стручковая фасоль,чёрный шоколад,сладкий пирог,свежий ананас,домашний торт'
+  for (const word of list.split(','))
+    for (const line of [word, word + ' 100 г', 'творог, ' + word, 'творог с ' + word]) {
+      const { rows, rest } = readFood(line)
+      const others = rows.filter(({ id }) => id !== 172182)
+      const named = rows.some(({ said }) => said?.words)
+      assert.ok(others.length + rest.length || named, line)
+    }
+})
+
 test('every weight belongs to a food of the table and every word to a real food', () => {
   const known = new Set([...foodNames, ...dishNames].map(({ id }) => id))
   for (const [food] of FOODS)
