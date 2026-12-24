@@ -101,8 +101,11 @@ function screen(from, name, quiet) {
   return function Later(props) {
     const [missing, miss] = useState(false)
     const [, draw] = useState(false)
+    const Screen = from.parts?.[name]
     useEffect(() => {
-      if (from.parts) return
+      // The file may arrive between the drawing and this line. What was drawn counts, not what is here now,
+      // otherwise the place stays empty until something else draws the page again.
+      if (Screen) return
       let wanted = true
       from.get().then(
         () => wanted && draw(true),
@@ -112,7 +115,6 @@ function screen(from, name, quiet) {
         wanted = false
       }
     }, [])
-    const Screen = from.parts?.[name]
     if (Screen) return <Screen {...props} />
     return missing && !quiet ? <Missing /> : null
   }
