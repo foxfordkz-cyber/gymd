@@ -125,19 +125,20 @@ async function train(page, say) {
   return taps
 }
 
-test('a training of five exercises takes 30 taps without marks and one more for every mark', async ({
-  page,
-}) => {
-  test.setTimeout(90000)
+// The same number as on the branch before the marks: 1 to begin, 3 sets and 2 rests in each of 5 exercises,
+// 4 times on to the next one, 1 to close.
+test('without marks a training of five exercises takes 31 taps, as many as before', async ({ page }) => {
+  test.setTimeout(60000)
   const { sets } = await open(page)
-  // The same number as before the marks: 1 to begin, 3 sets and 2 rests in each of 5 exercises, 4 times
-  // on to the next one. The last tap closes the sheet, here it is counted too.
   expect(await train(page)).toBe(31)
   expect(sets('Скручивания')).toEqual(Array(3).fill({ kg: 0, reps: 12, done: true }))
-  const again = await open(page)
-  await page.reload()
+})
+
+test('with a mark on every set the same training takes 15 taps more', async ({ page }) => {
+  test.setTimeout(60000)
+  const { sets } = await open(page)
   expect(await train(page, 'Тяжело')).toBe(46)
-  expect(again.sets('Скручивания').map((set) => set.feel)).toEqual(['hard', 'hard', 'hard'])
+  expect(sets('Скручивания').map((set) => set.feel)).toEqual(['hard', 'hard', 'hard'])
 })
 
 test('a mark is one tap after the set, can be changed, taken back and corrected another time', async ({

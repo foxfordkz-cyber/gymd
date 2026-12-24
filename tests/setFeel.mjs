@@ -345,7 +345,12 @@ test('effort: the share of easy, hard and failed sets over the last trainings', 
   assert.deepEqual([trainings, sets, marked], [3, 7, 6])
   assert.deepEqual([easy, right, hard, stopped], [2 / 6, 1 / 6, 1 / 6, 2 / 6])
   assert.equal(effort(items, 'Жим лёжа', today).failedInRow, 1)
-  assert.deepEqual(effort(items, 'Жим лёжа', today).last, { date: '2026-12-18', did: 0, aim: 12, kg: 60 })
+  assert.deepEqual(effort(items, 'Жим лёжа', today).last, {
+    date: '2026-12-18',
+    did: 0,
+    aim: 12,
+    kg: 60,
+  })
   assert.equal(effort(items, 'Жим лёжа', today, 4).trainings, 4)
   // Without marks nothing is said, and never a division by zero.
   const plain = effort([bench('2026-12-18', set(60, 8))], 'Жим лёжа', today)
