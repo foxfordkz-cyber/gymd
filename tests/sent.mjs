@@ -68,6 +68,7 @@ const LOOKS = [
   ['day', {}],
   ['day', { date: '2026-12-19' }],
   ['may_eat', { wanted: [{ name: 'Плов' }] }],
+  ['need', { nutrient: 'Железо' }],
   ['compare', { foods: [{ name: 'Плов' }, { name: 'Лагман' }] }],
   ['idea', {}],
   ['week', {}],

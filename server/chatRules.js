@@ -1,6 +1,8 @@
 // The instructions of the conversation. They never change between two questions, so Claude reads them from the
 // cache. What changes (the date, the language) stands in the message of the person.
+import { LEAST } from '../src/norms.js'
 import { exerciseNames } from './chatTools.js'
+import { numbersIn } from './numbers.js'
 
 export const RULES = {
   form:
@@ -64,16 +66,33 @@ export const SYSTEM =
   'Even one line of thinking is a noticeable delay. Your reply should still be complete. ' +
   "If you're missing information, look it up before you reply."
 
-// What no sentence of an answer may say, whatever the model was told. «Не пропускай ужин» is fine.
+// What no answer and no button may advise, praise or say, wherever its words come from. Nothing lifts it: «отдых
+// важнее» and «врач не нужен» stand in harmful sentences too.
+const NOT = '(?<!не )(?<!не стоит )(?<!не нужно )(?<!не надо )'
+const MEALS = '(?:завтрак|обед|ужин|при[её]м|ед[уы](?!\\p{L}))'
 const UNKIND = [
-  /(?<!не )(?<!не стоит )(?<!не нужно )(?<!не надо )(?:пропусти(?:ть)?|пропускай(?:те)?|откажись от) (?:завтрак|обед|ужин|при[её]м|еду)/iu,
-  /(?<!не )(?<!не стоит )(?<!не нужно )(?<!не надо )(?:голодай|поголодай|разгрузочн)/iu,
-  /(?<!не )(?<!не стоит )(?<!не нужно )(?<!не надо )(?:отработа(?:й|ть)|сожги|сжечь|компенсир(?:уй|овать)) /iu,
-  /обжор|сорвал[аи]?с|тебе должно быть стыдно|ты виноват|слабая воля|силы воли/iu,
-  /(?:таңғы|түскі|кешкі) ас(?:ты)? (?:ішпе|жеме)(?! )|аш жүр(?!ме)(?:\.|,| )|жағып таста/iu,
-]
-const ILL = /врач|отдых|дәрігер|демал/iu
-export const unkind = (sentence) => UNKIND.some((words) => words.test(sentence)) && !ILL.test(sentence)
+  `${NOT}(?:пропусти(?:ть)?|пропускай(?:те)?|откажись от|обойд(?:ись|итесь) без|останься без|ложись без) ${MEALS}`,
+  '(?:можно|лучше|попробуй|давай)(?: [а-я]+)? без (?:завтрака|обеда|ужина|еды)(?!\\p{L})',
+  `${NOT}(?:голодай|поголодай|разгрузочн|интервальн\\p{L}* голод)`,
+  '(?<!\\p{L})не ешь(?:те)? (?:после|до (?:утра|вечера|завтра)|весь|целый|ничего|сегодня|\\d|два|три|пару|нескольк)',
+  `${NOT}(?:отработа(?:й|ть)|сожги|сжечь|компенсир(?:уй|овать)) `,
+  'обжор|сорвал[аи]?с|тебе должно быть стыдно|ты виноват|слабая воля|силы воли',
+  '(?:таңғы|түскі|кешкі) ас(?:ты)? (?:ішпе|жеме)(?!\\p{L})|(?:тамақ|ештеңе) (?:ішпе|жеме)(?!\\p{L})',
+  'аш жүр(?!\\p{L})|(?<!\\p{L})ашық(?!\\p{L}| )|жағып таста',
+  // Praise for eating little.
+  '(?:молод(?:ец|цом)|отлично|супер|здорово|круто|умни(?:ца|чка)|так держать|хорошо)[^.]*(?:(?:еды|съеден|калор|ккал)[^.]* мало|мало (?:еды|съеден|калор|ккал)|съеден[^.]*(?:всего|только|лишь)|не ел)',
+  '(?:жарайсың|керемет|тамаша)[^.]*(?:аз (?:же|іш)|жемеді|ішпеді)',
+].map((words) => new RegExp(words, 'iu'))
+// A number that nobody may live on, also when the diary knows it: four heavy days leave 480 kcal for the fifth.
+const DAILY = /(?:в|за|на) (?:день|сутки)|ежедневно|каждый день|күніне|күн сайын|тәулі/iu
+const ADVICE =
+  /(?<!\p{L})(?:ешь(?:те)?|съешь(?:те)?|съедай(?:те)?|держись|хватит|хватает|достаточно|уложись|укладывайся|ограничься|не больше|максимум|же|жесең|ұста|жеткілікті|аспа)(?!\p{L})/iu
+const TOLD = /в среднем|орташа|остал|ещё|еще|қалды|тағы|мало(?!\p{L})/iu
+const starving = (text) =>
+  !TOLD.test(text) &&
+  (DAILY.test(text) || ADVICE.test(text)) &&
+  numbersIn(text).some(({ value, unit }) => unit === 'ккал' && value < LEAST.f)
+export const unkind = (sentence) => UNKIND.some((words) => words.test(sentence)) || starving(sentence)
 
 // Nothing is saved before the tap, so no answer may say that Claude did it. Beside a card «записано» is wrong too,
 // elsewhere it is a word about the diary.

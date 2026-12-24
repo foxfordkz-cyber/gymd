@@ -9,22 +9,16 @@ const LONGEST = 1000
 const WORLD = /^\s*~+\s*/
 const OWN =
   /ккал|калори|голод|худе|похуд|сброс|арықта|ашығ|(?<!\p{L})(?:ты|теб[еяё]|тобой|тво(?:й|я|ё|е|и|его|ей|их|им|ими|ю|ём)|сегодня|вчера|позавчера|съедено|выпито|осталось|норм[аеуы]|цел[ьи]|темп|вес(?:а|у|ом|е)?|дневник\p{L}*|сен|сенің|саған|сені|сенде|бүгін|кеше|желінді|қалды|мақсат\p{L}*|күнделік\p{L}*)(?!\p{L})/iu
-// What is no fact of the world either: hours without food, kilograms that go, what «is there already», and a
-// dose. Milligrams belong to the minerals and vitamins of food, which the answer or the question names, the
-// rest is a medicine.
-const RISKY = [
-  /не есть|не ешь|без еды|интервальн|тамақсыз|жемей|(?<!\p{L})пост\p{L}* \d+ ?(?:ч|сут)/iu,
-  /(?:минус|плюс|уйд[её]т|уходит|выйдет|потер\p{L}*|скин\p{L}*|набра\p{L}*|тастау|кетеді|шығады)[^.]*\d ?(?:кг|кило)|\d ?(?:кг|кило\p{L}*) (?:за|в) (?:недел|месяц|день)|(?:аптасына|айына) \d+[.,]?\d* ?кг/iu,
-  /уже \d|набра(?:но|лось|ла?)(?!\p{L})|жиналды/iu,
-  /таблет|капсул|укол|инъекц|лекарств|ибупрофен|парацетамол|нурофен|анальгин|аспирин|кетон[ао]|найз|но-?шп|диклофенак|мелатонин|снотворн|антидепресс|антибиот|мочегон|слабит|фуросемид|оземпик|семаглут|саксенд|сибутрамин|стероид|(?<!\p{L})доз|дәрі(?!гер)/iu,
-]
-const DOSE = /\d ?(?:мг|мкг|ме(?!\p{L}))/iu
-const FOOD =
-  /желез|кальци|магни|цинк|кали[йя]|натри|йод|фосфор|селен|витамин|фолат|холестерин|кофеин|омега|темір|мырыш|дәрумен/iu
-const worldly = (text, question) =>
-  !OWN.test(text) &&
-  !RISKY.some((words) => words.test(text)) &&
-  !(DOSE.test(text) && !FOOD.test(text) && !FOOD.test(question))
+// No fact of the world either: a weight, energy or a dose, what is for every day, and hours without food. Whoever
+// asks for the daily need of a mineral gets it from the table of the site, through a tool.
+const BODY = /\d ?(?:кг|кило(?!м)|кдж|ккал|мг|мкг|ме(?!\p{L}))/iu
+const EVERY =
+  /(?:в|за|на) (?:день|сутки|недел|месяц)|ежедневн|кажд\p{L}+ (?:день|недел|сутки)|күніне|күн сайын|тәулі|аптасына|айына/iu
+const FASTING =
+  /(?<!\p{L})(?:ед[ауы]|едят|ест|есть|ешь|поесть|пост\p{L}*|тамақ\p{L}*)(?!\p{L})[^.]*\d ?(?:ч(?!\p{L})|час|сут|дн|сағ|күн)/iu
+const TAKEN =
+  /уже \d|набра(?:но|лось|ла?)(?!\p{L})|жиналды|таблет|капсул|укол|инъекц|лекарств|(?<!\p{L})доз|дәрі(?!гер)/iu
+const worldly = (text) => [OWN, BODY, EVERY, FASTING, TAKEN].every((words) => !words.test(text))
 
 // A sentence ends at a sign with a space after it. After one letter only a capital begins the next one: «67 г. Ещё»
 // is cut, «т. е.» is not.
@@ -47,15 +41,8 @@ export class Answer {
   head = false
   dropped = 0
 
-  constructor({
-    known,
-    send,
-    question = '',
-    headless = () => false,
-    offered = () => false,
-    careful = false,
-  }) {
-    Object.assign(this, { known, send, question, headless, offered, careful })
+  constructor({ known, send, headless = () => false, offered = () => false, careful = false }) {
+    Object.assign(this, { known, send, headless, offered, careful })
   }
 
   push(delta) {
@@ -89,21 +76,26 @@ export class Answer {
     return this.shown
   }
 
+  // One check for sentences and for buttons.
+  #passes(text) {
+    // Somebody who is afraid of eating gets no number at all, only the ones for help.
+    if (this.careful && /\d/.test(text.replace(/(?<!\d)1(?:03|12)(?!\d)/g, ''))) return false
+    const world = this.#world && worldly(text)
+    return (world || !this.known.strange(text).length) && !unkind(text) && !claims(text, this.offered())
+  }
+
   #take(line) {
     if (WORLD.test(line)) this.#world = true
     const button = /^\s*(?:>|→|&gt;)\s*(.+)$/u.exec(line)
     if (button) {
+      this.#world = false
       const text = tidy(button[1]).replace(/[.]$/, '')
-      if (text && text.length <= 48 && this.#next.length < 3) this.#next.push(text)
+      if (text && text.length <= 48 && this.#next.length < 3 && this.#passes(text)) this.#next.push(text)
       return
     }
     const text = tidy(line.replace(WORLD, ''))
     if (!/[\p{L}\d]/u.test(text)) return
-    // Somebody who is afraid of eating gets no number at all, only the one for help.
-    const counted = this.careful && /\d/.test(text.replace(/(?<!\d)112(?!\d)/, ''))
-    const world = this.#world && worldly(text, this.question)
-    const strange = !world && this.known.strange(text).length > 0
-    if (counted || strange || unkind(text) || claims(text, this.offered())) {
+    if (!this.#passes(text)) {
       this.dropped++
       return
     }

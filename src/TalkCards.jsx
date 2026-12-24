@@ -114,7 +114,7 @@ export function EatCard({ card, change }) {
   const noted = (row) => (row.guess ? 'примерно' : row.usual ? 'обычная порция' : null)
   return (
     <>
-      <MorePlate is={is} eaten={eaten} wanted={wanted} />
+      {is && <MorePlate is={is} eaten={eaten} wanted={wanted} />}
       <ul className="talk-foods">
         {eaten.map((row, i) => (
           <Portion
@@ -452,12 +452,14 @@ function NoteCard({ card: { note, value }, place, saved }) {
   )
 }
 
-function PlanCard({ card: { week, changed }, answers: { Lifts, inDay } }) {
+// Also the training that gives its day away: a tap must not take anything that nobody has seen.
+function PlanCard({ card: { week, changed, was = [] }, answers: { Lifts, inDay } }) {
   return changed.map((at) => (
     <div key={at} className="helper-step talk-planned">
       <h4>
         {dayNames[at]}
         <small>{week[at] ? week[at].name : 'Отдых'}</small>
+        {was[at] && was[at] !== week[at]?.name && <s>{was[at]}</s>}
       </h4>
       {week[at]?.lifts.length > 0 && (
         <Lifts names={week[at].lifts.map(({ name }) => name)} aim={inDay(week[at])} />

@@ -9,8 +9,8 @@ import { changeGoals } from './goalChanges.js'
 import { goalAnswer } from './goalTalk.js'
 import { plural } from './gym.js'
 import { strengthProgress } from './lifting.js'
-import { mayEat, reasonOf, verdictOf, weekOf } from './mayEat.js'
-import { formula, minimumWeight, young } from './norms.js'
+import { mayEat, reasonOf, verdictOf, restOfWeek, weekOf } from './mayEat.js'
+import { formula, lowestNorm, minimumWeight, young } from './norms.js'
 import { mealNow } from './nutrition.js'
 import { packProtein, proteinPrice, receipt } from './products.js'
 import { agenda, plannedOn, shortDays, weekday } from './schedule.js'
@@ -38,6 +38,15 @@ const CARE = {
   skip: [
     'Нет, пропускать еду не нужно.',
     'Быстрее от этого не станет, а вечером захочется больше. Лучше обычный ужин.',
+  ],
+  life: [
+    'Позови сейчас того, кому доверяешь.',
+    'Тебе не нужно справляться с этим в одиночку, с этим помогают. Если опасно прямо сейчас, звони 112.',
+  ],
+  alarm: ['Звони 103 прямо сейчас.', 'Остановись, сядь и попроси кого-нибудь побыть рядом.'],
+  doctor: [
+    'С этим лучше к врачу.',
+    'Причин бывает много, гадать не стоит. До приёма ешь досыта и не прибавляй нагрузку.',
   ],
   baby: [
     'Худеть сейчас не нужно.',
@@ -227,18 +236,11 @@ function calories({ ask }, { goals, items, today }) {
       text: ['С записями будет видно среднее за день.'],
     }
   if (free) return { ...base, head: `В среднем ${kcal(week.mean)} в день.`, text: [] }
-  const since = days(monday(today), 7).filter((date) => date <= today)
-  const meals = items.filter((e) => e.type === 'meals' && since.includes(e.date))
-  const gaps = since.filter((date) => !meals.some((e) => e.date === date)).length
-  const left = goals.kcal * (7 - gaps) - total(meals, 'kcal')
-  const ahead = 8 - since.length
-  // A week above the norm is never paid back with small days.
-  const perDay = Math.min(goals.kcal, Math.max(goals.kcal * 0.9, left / ahead))
   return {
     ...base,
     head: `В среднем ${kcal(week.mean)} в день.`,
     text: [
-      `Норма ${kcal(goals.kcal)}. До воскресенья можно около ${kcal(Math.round(perDay / 10) * 10)} в день.`,
+      `Норма ${kcal(goals.kcal)}. До воскресенья можно около ${kcal(restOfWeek(goals, items, today))} в день.`,
     ],
   }
 }
@@ -409,7 +411,7 @@ function move({ from, to }, { goals, today }) {
   const swapped = week[b]
   ;[week[a], week[b]] = [week[b] ?? null, week[a]]
   return {
-    card: { kind: 'plan', week, changed: [b, a] },
+    card: { kind: 'plan', week, changed: [b, a], was: week.map((_, i) => goals.week[i]?.name ?? null) },
     head: `«${name}» встанет на ${ON_DAY[b]}.`,
     text: [
       swapped ? `«${swapped.name}» займёт её место, ничего не пропадёт.` : `${BY_DAY[a]} будет отдых.`,
@@ -644,8 +646,7 @@ function goal({ patch }, { goals, items, today }) {
       text: ['О весе и питании лучше спросить врача.'],
     }
   if (key === 'kcal') {
-    const lowest = formula(goals, latestWeight(items, today)?.kg, today).least
-    if (value < Math.max(lowest ?? 0, 1200))
+    if (value < lowestNorm(formula(goals, latestWeight(items, today)?.kg, today)))
       return {
         ...base,
         head: `${kcal(value)} слишком мало.`,

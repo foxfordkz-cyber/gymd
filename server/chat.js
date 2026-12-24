@@ -3,23 +3,29 @@
 // conversation is stored here: the phone keeps it and sends the last turns with every question.
 import Anthropic from '@anthropic-ai/sdk'
 import { dayNames, weekday } from '../src/schedule.js'
-import { careOf, needsCare, plain } from '../src/askedAbout.js'
+import { careOf, needsCare, noDeficit, plain } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
 import { SYSTEM } from './chatRules.js'
 import { Answer } from './chatStream.js'
-import { TOOLS, isOffer, reader, run } from './chatTools.js'
+import { INSTEAD, NOT_SHOWN, TOOLS, isOffer, reader, run } from './chatTools.js'
 import { Known } from './numbers.js'
-import { spend, withinDay } from './spend.js'
+import { purse } from './spend.js'
 import { UserError, dateKey, readBody, requireValue, text } from './shared.js'
 import { currentDay, safeAccountGoals } from './weight.js'
 
-// Questions, not requests: one question is up to ROUNDS requests, `withinDay` watches what they cost.
+// Questions, not requests: one question is up to ROUNDS requests, the purse of spend.js watches what they cost.
 export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60, allMonth: 2000 }
 const ROUNDS = 4
 // A new week of trainings is the longest thing that Claude writes, thinking counts as well.
 const MAX_TOKENS = 6000
+// When the money of the day is nearly gone, a short answer is still possible.
+const SHORT = 1500
+// A token is at least two characters of Russian, usually more. The picture of a phone has fewer than 5000.
+const tokensOf = (value) => Math.ceil(value.length / 2)
+const RULES = tokensOf(SYSTEM + JSON.stringify(TOOLS))
+const PICTURE = 5000
 export const TURNS = 8
 // The phone gives an answer up after 20 quiet seconds. A new week of trainings takes Claude longer to write, and
 // it may think without a word. After a minute and a half the silence is real.
@@ -79,6 +85,13 @@ const passing = (error) =>
     ? error.status === 529 || ['overloaded_error', 'api_error'].includes(error.type)
     : error.cause instanceof SyntaxError
 
+// An answer that broke off costs what had come by then. The last count of Claude comes only at its end.
+function unfinished(usage, received, error, input) {
+  if (usage) return { ...usage, output_tokens: Math.max(usage.output_tokens ?? 0, tokensOf(received)) }
+  // Refused before the first word: nothing to pay. A connection that was lost may still be paid for.
+  return error.status || passing(error) ? null : { cache_creation_input_tokens: input }
+}
+
 const line = (value) => `data: ${JSON.stringify(value)}\n\n`
 
 export async function handleChat(request, env, session, apiKey, ctx) {
@@ -112,11 +125,23 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   )
   const key = await apiKey()
   requireValue(key, 'Claude пока не подключён. Готовые вопросы и «можно ещё» работают и без него.', 503)
-  // A database from before this table still answers, only without the sum.
-  await withinDay(db, user.id).catch((error) => {
-    if (error instanceof UserError) throw error
-  })
-  await reserve(db, user.id, CAPS, 'chat:')
+  const money = purse(db, user.id, MODEL)
+  // Without the table nobody would know what the talk costs, so then there is no talk.
+  await money
+    .book(RULES + tokensOf(JSON.stringify(talk) + earlier + question), [MAX_TOKENS, SHORT])
+    .catch((error) => {
+      if (error instanceof UserError) throw error
+      throw new UserError(
+        'Claude пока отключён: администратору нужно обновить базу. Готовые вопросы работают и без него.',
+        503,
+      )
+    })
+  try {
+    await reserve(db, user.id, CAPS, 'chat:')
+  } catch (error) {
+    await money.close()
+    throw error
+  }
 
   const stop = new AbortController()
   const pipe = new TransformStream()
@@ -124,15 +149,24 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   const encoder = new TextEncoder()
   // The page was closed: the request to Claude ends as well, nobody pays for words that nobody reads.
   let gone = false
-  const send = (value) => {
-    if (!gone)
-      writer.write(encoder.encode(line(value))).catch(() => {
-        gone = true
-        stop.abort()
-      })
+  const leave = () => {
+    gone = true
+    stop.abort()
   }
-  const diary = { ...reader(db, user.id, { goals, today }), hour }
-  const usages = []
+  writer.closed.catch(leave)
+  const send = (value) => {
+    if (!gone) writer.write(encoder.encode(line(value))).catch(leave)
+  }
+  // What was said in the whole talk, also in the turns that only the phone still has in full.
+  const care = Array.isArray(body.care) ? body.care : []
+  const said = [
+    question,
+    ...talk.map(({ me }) => me),
+    ...earlier.split('\n').map((row) => row.split(': ')[0]),
+  ]
+  const careful = care.includes('eating') || said.some((words) => careOf(words) === 'eating')
+  const noGoal = care.includes('baby') || said.some(noDeficit)
+  const diary = { ...reader(db, user.id, { goals, today }), hour, noGoal }
   let beats = 0
   const beat = setInterval(() => (++beats > BEATS ? clearInterval(beat) : send({ wait: true })), BEAT)
   const work = converse({
@@ -143,8 +177,9 @@ export async function handleChat(request, env, session, apiKey, ctx) {
     talk,
     earlier,
     kazakh,
+    careful,
     send,
-    usages,
+    money,
     signal: stop.signal,
   })
     .catch((error) => {
@@ -153,7 +188,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
       send({ error: known instanceof UserError ? known.message : 'Ответ не дошёл. Спроси ещё раз.' })
     })
     .finally(() => clearInterval(beat))
-    .then(() => spend(db, user.id, MODEL, usages).catch(() => {}))
+    .then(() => money.close().catch(() => {}))
     .finally(() => writer.close().catch(() => {}))
   ctx?.waitUntil?.(work)
   return new Response(pipe.readable, {
@@ -161,22 +196,32 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   })
 }
 
-async function converse({ key, diary, question, image, talk, earlier, kazakh, send, usages, signal }) {
+async function converse({
+  key,
+  diary,
+  question,
+  image,
+  talk,
+  earlier,
+  kazakh,
+  careful,
+  send,
+  money,
+  signal,
+}) {
   send({ open: true })
   const { today, hour } = diary
   const known = new Known().add(question, true).add(earlier, true).add(`${today} ${hour}`)
   for (const { me, it } of talk) known.add(me, true).add(it, true)
-  // A question about vomiting, starving or hating oneself: no diary, no card and no number, also in what follows.
-  const careful = [question, ...talk.map(({ me }) => me)].some((said) => careOf(said) === 'eating')
   let card = null,
     offered = false
   const answer = new Answer({
     known,
     send,
-    question,
     // The card of a food says yes or how much by itself.
     headless: () => card?.kind === 'eat',
     offered: () => offered,
+    // A question about vomiting, starving or hating oneself: no diary, no card and no number, also in what follows.
     careful,
   })
   const show = (next, offer) => {
@@ -220,10 +265,13 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
   const client = connect(key)
   let again = true
   for (let round = 1; ; round++) {
+    const input =
+      RULES + tokensOf(JSON.stringify(image ? messages.slice(0, -1) : messages)) + (image ? PICTURE : 0)
+    const room = await money.book(input, [MAX_TOKENS, SHORT])
     const stream = client.messages.stream(
       {
         model: MODEL,
-        max_tokens: MAX_TOKENS,
+        max_tokens: room,
         // The tools and the instructions are the same for everybody and stay in the cache. The second mark moves
         // with the conversation, so the next round reads what this one has written.
         system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
@@ -235,9 +283,14 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
       },
       { signal },
     )
+    let received = ''
     stream.on('streamEvent', (event) => {
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use')
         send({ look: event.content_block.name })
+      if (event.type === 'content_block_delta') {
+        const { text: words, partial_json: json, thinking } = event.delta
+        received += words ?? json ?? thinking ?? ''
+      }
     })
     let said = false
     stream.on('text', (delta) => {
@@ -248,14 +301,14 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     try {
       message = await stream.finalMessage()
     } catch (error) {
+      money.count(unfinished(stream.currentMessage?.usage, received, error, input))
       if (!again || said || signal.aborted || !passing(error)) throw error
       again = false
       round--
       await new Promise((done) => setTimeout(done, PAUSE))
       continue
-    } finally {
-      usages.push(message?.usage ?? stream.currentMessage?.usage)
     }
+    money.count(message.usage)
     const { stop_reason: why } = message
     if (why === 'refusal') {
       // It may come in the middle of a sentence, and what stands before it is no answer.
@@ -286,6 +339,10 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     )
     // One picture for one answer: an offer wins, then the first thing that was looked at.
     const shown = results.find((r) => r.card && isOffer(r.name)) ?? results.find((r) => r.card)
+    // Claude has to know which of its offers nobody can see.
+    for (const result of results)
+      if (result.card && result !== shown && isOffer(result.name)) result.text += '\n' + NOT_SHOWN
+    if (offered && isOffer(shown?.name)) shown.text += '\n' + INSTEAD
     if (shown && !(offered && !isOffer(shown.name))) show(shown.card, isOffer(shown.name))
     messages.push({
       role: 'user',

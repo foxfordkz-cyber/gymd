@@ -100,7 +100,6 @@ test('forty everyday questions: the right things are read first, and a good answ
     const got = []
     const answer = new Answer({
       known,
-      question: text,
       send: (event) => got.push(event),
       headless: () => card?.kind === 'eat',
       offered: () => card?.kind === 'plan',

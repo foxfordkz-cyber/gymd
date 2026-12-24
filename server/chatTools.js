@@ -14,15 +14,17 @@ import { standing } from '../src/standing.js'
 import { wish } from '../src/goalTalk.js'
 import { trainingDays } from '../src/gym.js'
 import { completedSets, lastWorkout, sameExercise, strengthProgress } from '../src/lifting.js'
-import { compared, mayEat, reasonOf, verdictOf, weekOf } from '../src/mayEat.js'
+import { compared, mayEat, reasonOf, restOfWeek, verdictOf, weekOf } from '../src/mayEat.js'
 import { suggest } from '../src/nextMeal.js'
 import { young } from '../src/norms.js'
 import { mealNow, usualMeals } from '../src/nutrition.js'
 import { PARTS, makePart, partNamed } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
+import { nutrients, sources } from '../src/micro.js'
 import { lacks, muscles } from '../src/questions.js'
 import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
 import { weightWay } from '../src/weightWay.js'
+import { numbersIn } from './numbers.js'
 import { dateKey, DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
@@ -36,8 +38,14 @@ const quote = (name) =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)}»`
+// The number in a name that Claude has made up is no number of the diary: Known does not count what stands in «».
+const named = (name) => (numbersIn(name).length ? quote(name) : name)
 const macros = (sum) => `${whole(sum.kcal)} ккал, ${n(sum.protein)} г белка`
 const WAITS = 'Карточка на экране, она ждёт касания. Пока ничего не изменено.'
+// One answer has one card.
+export const NOT_SHOWN =
+  'Эта карточка не показана: на экране другая. Скажи, что это можно записать следующим сообщением.'
+export const INSTEAD = 'Прежняя карточка убрана, на экране только эта.'
 
 // --- the inputs ---
 
@@ -112,6 +120,12 @@ export const TOOLS = [
     },
   ),
   tool('week', 'Семь дней еды: калории по дням, среднее, норма, сколько осталось до воскресенья.'),
+  tool(
+    'need',
+    'Сколько витамина, минерала или клетчатки нужно взрослым в день и в каких продуктах его много. Только таблица для здоровых людей, не доза и не лечение.',
+    { nutrient: { ...str, enum: nutrients.map(({ name }) => name) } },
+    ['nutrient'],
+  ),
   tool('usual', 'Что человек обычно ест и какие продукты покупает.'),
   tool('money', 'Траты на еду с понедельника, бюджет, цена белка в своих продуктах.'),
   tool(
@@ -283,11 +297,11 @@ const rowLine = (row) => {
   const from = row.guess ? ', твоя оценка' : row.own ? ', из своих продуктов' : ''
   const weight = row.usual ? ', вес обычной порции' : ''
   const { kcal, protein, fat, carbs } = numbersOf(row)
-  return `${titleOf(row)}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
+  return `${named(titleOf(row))}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
 }
 const notFound = (unknown) =>
   unknown.length
-    ? [`нет в таблице: ${unknown.join(', ')}. Повтори вызов с guess или спроси, что это.`]
+    ? [`нет в таблице: ${unknown.map(named).join(', ')}. Повтори вызов с guess или спроси, что это.`]
     : []
 
 const mineOf = async (diary) => ownFood(diary.goals, await diary.items(60, ['meals']), diary.today)
@@ -383,6 +397,35 @@ async function compareTool({ foods }, diary) {
   }
 }
 
+// The table of the site, the same for everybody of an age: nothing about the person and no dose.
+const AGES = [19, 31, 51, 71]
+function needTool({ nutrient }) {
+  const one = nutrients.find(({ name }) => name === nutrient)
+  requireValue(one, 'Такого вещества в таблице нет.')
+  const amounts = ([, ...adult]) => {
+    const from = adult.flatMap((amount, i) => (amount === adult[i - 1] ? [] : [i]))
+    if (from.length === 1) return `${n(adult[0])} ${one.unit}`
+    return from
+      .map((i, k) => {
+        const next = AGES[from[k + 1]]
+        return `${next ? `${AGES[i]}–${next - 1} лет` : `с ${AGES[i]} года`} ${n(adult[i])} ${one.unit}`
+      })
+      .join(', ')
+  }
+  return {
+    lines: [
+      one.f && `${one.name}, женщинам в день: ${amounts(one.f)}`,
+      one.m && `${one.name}, мужчинам в день: ${amounts(one.m)}`,
+      one.most && `${one.name}, верхняя граница в день: ${amounts(one.most)}`,
+      one.f &&
+        `много в обычной порции: ${sources(one, { most: one.most?.[1] })
+          .map(({ name, grams, amount }) => `${named(name)} ${n(grams)} г: ${n(amount)} ${one.unit}`)
+          .join(', ')}`,
+      'это для здоровых взрослых. Добавки, анализы и беременность: к врачу.',
+    ],
+  }
+}
+
 async function ideaTool({ meal }, diary) {
   const { goals, today, hour } = diary
   const items = await diary.items(62, FOOD)
@@ -419,16 +462,6 @@ async function weekTool(_, diary) {
   const { goals, today } = diary
   const items = await diary.items(14, FOOD)
   const week = weekOf(items, today, goals.kcal)
-  const start = monday(today)
-  const since = days(start, 7).filter((date) => date <= today)
-  const eaten = total(
-    items.filter((e) => e.type === 'meals' && since.includes(e.date)),
-    'kcal',
-  )
-  const written = since.filter((date) => items.some((e) => e.type === 'meals' && e.date === date)).length
-  const gap = since.length - written
-  // Days without a record count as ordinary ones, otherwise they would look like food that is left.
-  const left = goals.kcal ? goals.kcal * (7 - gap) - eaten : null
   return {
     card: { kind: 'week' },
     lines: [
@@ -438,10 +471,9 @@ async function weekTool(_, diary) {
           `${date}: ${kcal == null ? 'нет записей' : kcal + ' ккал'}${date === today ? ', день ещё идёт' : ''}`,
       ),
       week.mean != null && `в среднем ${week.mean} ккал за ${week.known} из 6 прошлых дней`,
-      left != null &&
-        (left > 0
-          ? `до конца недели осталось: ${whole(left)} ккал, это ${whole(left / (8 - since.length))} ккал в день`
-          : `на этой неделе выше нормы на ${whole(-left)} ккал`),
+      // Never a sum that somebody could divide: a heavy week is not paid back.
+      goals.kcal &&
+        `до воскресенья можно около ${whole(restOfWeek(goals, items, today))} ккал в день, навёрстывать не нужно`,
     ],
   }
 }
@@ -496,7 +528,7 @@ async function moneyTool(_, diary) {
 }
 
 const dayLine = (day) =>
-  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map((l) => `${l.name} ${amount(l)}`.trim()).join(', ') : ''}`
+  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map((l) => `${named(l.name)} ${amount(l)}`.trim()).join(', ') : ''}`
 
 async function planTool({ exercise }, diary) {
   const { goals, today } = diary
@@ -744,15 +776,23 @@ async function offerNote({ kind, value }) {
 
 const isDay = (d) => Number.isInteger(d) && d >= 0 && d <= 6
 // The week as the server would save it, or an error in words.
-function weekCard(diary, week, changed) {
+// Every day that will be another one, also a training that disappears without a word.
+function weekCard(diary, week) {
   const { goals, today } = diary
   requireValue(week.some(Boolean), 'В плане не останется ни одной тренировки.')
+  const old = goals.week ?? []
+  const same = (a, b) => (a && b ? dayLine(a) === dayLine(b) : !a === !b)
+  const changed = week.flatMap((day, i) => (same(day, old[i]) ? [] : [i]))
+  if (!changed.length) return { lines: ['так уже стоит в плане, менять нечего'] }
+  const gone = changed.filter((i) => old[i] && !week[i])
   const patch = weekPatch(goals, week, today)
   checked({ ...goals, ...patch })
   return {
-    card: { kind: 'plan', week, changed },
+    card: { kind: 'plan', week, changed, was: week.map((_, i) => old[i]?.name ?? null) },
     lines: [
       ...changed.map((i) => `${small(dayNames[i])}: ${week[i] ? dayLine(week[i]) : 'отдых'}`),
+      gone.length > 0 &&
+        `исчезнут тренировки, скажи об этом: ${gone.map((i) => `${small(dayNames[i])}, ${quote(old[i].name)}`).join('; ')}`,
       WAITS,
     ],
   }
@@ -764,10 +804,10 @@ async function offerMove({ from, to }, diary) {
   requireValue(week[from], `${dayNames[from]} свободен, переносить нечего.`)
   // The two days change places, so nothing gets lost.
   ;[week[from], week[to]] = [week[to] ?? null, week[from]]
-  return weekCard(diary, week, [to, from])
+  return weekCard(diary, week)
 }
 
-function liftOf({ name, sets, reps, seconds, minutes }) {
+function liftOf({ name, sets, reps, seconds, minutes }, own) {
   requireValue(typeof name === 'string' && name.trim() && name.length <= 120, 'Назови упражнение.')
   const said = name.trim()
   const kind = Object.keys(PARTS).find((key) => small(PARTS[key]) === small(said))
@@ -779,7 +819,8 @@ function liftOf({ name, sets, reps, seconds, minutes }) {
   const known = findExercise(said)
   const timed = seconds === true || plannedInSeconds({ name: said })
   return {
-    name: known?.name ?? said,
+    // The plan has names of its own: «Отжимания с колен» must not come back as push-ups.
+    name: own.get(small(said)) ?? known?.name ?? said,
     sets: Math.min(20, Math.max(1, Math.round(sets) || 3)),
     reps: Math.min(timed ? LONGEST : 1000, Math.max(1, Math.round(reps) || (timed ? 30 : 10))),
     ...(seconds === true && { sec: true }),
@@ -792,15 +833,22 @@ async function offerWeek({ days: list, whole: all }, diary) {
     list.every((day) => isDay(day?.weekday)),
     'Понедельник 0, воскресенье 6.',
   )
-  const week = all === true ? Array(7).fill(null) : [...(diary.goals.week ?? Array(7).fill(null))]
+  const old = diary.goals.week ?? Array(7).fill(null)
+  const week = all === true ? Array(7).fill(null) : [...old]
+  const own = new Map(
+    old.flatMap((day) => day?.lifts ?? []).map((lift) => [small(lift.name), lift.name]),
+  )
   for (const { weekday: at, name, rest, lifts = [] } of list) {
     requireValue(Array.isArray(lifts) && lifts.length <= 20, 'В тренировке до 20 упражнений.')
     week[at] =
       rest === true
         ? null
-        : { name: (name?.trim() || 'Тренировка').slice(0, 40), lifts: lifts.map(liftOf) }
+        : {
+            name: (name?.trim() || 'Тренировка').slice(0, 40),
+            lifts: lifts.map((lift) => liftOf(lift, own)),
+          }
   }
-  return weekCard(diary, week, [...new Set(list.map((day) => day.weekday))].sort())
+  return weekCard(diary, week)
 }
 
 const GOAL = {
@@ -867,6 +915,13 @@ async function offerAim(input, diary) {
 }
 
 async function offerGoal(input, diary) {
+  // Said in the talk: pregnant, breastfeeding or under 18.
+  if (diary.noGoal && ['weight', 'until', 'pace', 'kcal'].some((key) => input[key] != null))
+    return {
+      lines: [
+        'нельзя поставить: до 18 лет, при беременности и кормлении о весе и норме говорят с врачом',
+      ],
+    }
   if (input.weight != null || input.until != null) return offerAim(input, diary)
   const { goals, today } = diary
   const keys = Object.keys(GOAL).filter((key) => input[key] != null)
@@ -909,6 +964,7 @@ const RUN = {
   compare: compareTool,
   idea: ideaTool,
   week: weekTool,
+  need: needTool,
   usual: usualTool,
   money: moneyTool,
   plan: planTool,

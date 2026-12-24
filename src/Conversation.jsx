@@ -2,8 +2,10 @@ import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { Camera, Check, Undo2 } from 'lucide-react'
 import { dayWith, freshRows, writeCard } from './alone.js'
 import { num } from './day'
+import { dayName } from './deadline'
 import { mealFrom, titleOf } from './foodSaid.js'
 import { mealNow } from './nutrition'
+import { dayNames, weekday } from './schedule'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
 import { SENT_WITH_QUESTION } from './sentToClaude'
@@ -110,9 +112,12 @@ const TONE = {
 const FOOD = ['eat', 'write', 'day', 'week', 'pair', 'idea']
 const toneOf = (card) => (FOOD.includes(card?.kind) ? 'eat' : (TONE[card?.kind] ?? 'muscles'))
 
-function headOf({ head, card }) {
+function headOf({ head, card }, today) {
   if (card?.kind === 'eat') return card.is.verdict
   if (head) return head
+  // A meal of another day says which one before the tap.
+  if (card?.kind === 'write' && card.date !== today)
+    return `За ${dayName(card.date, today)} (${small(dayNames[weekday(card.date)])}), ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'write')
     return `На ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'note') return noteText(card)
@@ -169,7 +174,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
     card?.kind === 'eat' ? [...fresh, ...card.wanted] : card?.kind === 'write' ? card.rows : null
   const less = card?.kind === 'eat' && card.is.state === 'over' && card.is.less
   const waits = !turn.busy && (rows || ['note', 'plan', 'goal'].includes(card?.kind))
-  const head = headOf(turn)
+  const head = headOf(turn, place.diary.today)
   return (
     <article className="talk-turn" id={'turn-' + id}>
       <p className="talk-me" translate={turn.chip ? undefined : 'no'}>
@@ -190,7 +195,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         )}
         {card?.is?.reason && <p>{card.is.reason}</p>}
         {rows ? (
-          (card.is || card.kind === 'eat') && <EatCard card={card} change={!saved && !busy && change} />
+          <EatCard card={card} change={!saved && !busy && change} />
         ) : card ? (
           <Card {...{ card, answers, hands, saved }} place={{ ...place.diary, ...place }} />
         ) : null}

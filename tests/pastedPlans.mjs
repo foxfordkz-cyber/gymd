@@ -207,7 +207,13 @@ ${mark}Отжимания — 3 × 10–15 повт. | отдых 60 сек. Д�
 3. Низ тела
 ${mark}Болгарские выпады — 3 × 8–12 на ногу | отдых 90 сек`
   const intro = 'Вот твой план. Сегодня четверг, день полной тренировки.\n'
-  for (const text of [plan(' * '), plan('- '), plan(''), plan('- ').toUpperCase(), intro + plan(' * ')]) {
+  for (const text of [
+    plan(' * '),
+    plan('- '),
+    plan(''),
+    plan('- ').toUpperCase(),
+    intro + plan(' * '),
+  ]) {
     const { days, things } = readWeek(text)
     assert.deepEqual(
       days.map((d) => [d.days, d.lifts.length]),

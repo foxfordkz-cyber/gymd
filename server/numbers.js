@@ -16,26 +16,69 @@ const UNITS = [
   ['%', /^%/],
 ]
 const NUMBER = /(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?![\d])|\d+(?:[.,]\d+)?/g
-// «пять тренировок» is a number of the diary as well.
-const WORDS = {
-  три: 3,
-  трёх: 3,
-  четыре: 4,
-  четырёх: 4,
-  пять: 5,
-  шесть: 6,
-  семь: 7,
-  восемь: 8,
-  девять: 9,
-  десять: 10,
-  үш: 3,
-  төрт: 4,
-  алты: 6,
-  жеті: 7,
-  сегіз: 8,
-  тоғыз: 9,
-}
-const WORD = new RegExp(`(?<!\\p{L})(?:${Object.keys(WORDS).join('|')})(?!\\p{L})`, 'giu')
+// «пять тренировок» is a number of the diary as well, and «тысяча калорий» is one that harms. The Kazakh «он» (ten)
+// is «he» in Russian and stays out.
+const WORDS = [
+  ...[
+    [3, 'три|тр[её]х|үш'],
+    [4, 'четыре|четыр[её]х|төрт'],
+    [5, 'пят[ьи]|бес'],
+    [6, 'шест[ьи]|алты'],
+  ],
+  ...[
+    [7, 'сем[ьи]|жеті'],
+    [8, 'восемь|восьми|сегіз'],
+    [9, 'девят[ьи]|тоғыз'],
+    [10, 'десят[ьи]'],
+  ],
+  ...[
+    [11, 'одиннадцат[ьи]'],
+    [12, 'двенадцат[ьи]'],
+    [13, 'тринадцат[ьи]'],
+    [14, 'четырнадцат[ьи]'],
+  ],
+  ...[
+    [15, 'пятнадцат[ьи]'],
+    [16, 'шестнадцат[ьи]'],
+    [17, 'семнадцат[ьи]'],
+    [18, 'восемнадцат[ьи]'],
+  ],
+  ...[
+    [19, 'девятнадцат[ьи]'],
+    [20, 'двадцат[ьи]|жиырма'],
+    [30, 'тридцат[ьи]|отыз'],
+    [40, 'сорока?|қырық'],
+  ],
+  ...[
+    [50, 'пятьдесят|пятидесяти|елу'],
+    [60, 'шестьдесят|шестидесяти|алпыс'],
+  ],
+  ...[
+    [70, 'семьдесят|семидесяти|жетпіс'],
+    [80, 'восемьдесят|восьмидесяти|сексен'],
+  ],
+  ...[
+    [90, 'девяност[оа]|тоқсан'],
+    [100, 'ст[оа]|жүз'],
+    [200, 'двести|двухсот'],
+    [300, 'триста|тр[её]хсот'],
+  ],
+  ...[
+    [400, 'четыреста|четыр[её]хсот'],
+    [500, 'пятьсот|пятисот'],
+    [600, 'шестьсот|шестисот'],
+  ],
+  ...[
+    [700, 'семьсот|семисот'],
+    [800, 'восемьсот|восьмисот'],
+    [900, 'девятьсот|девятисот'],
+  ],
+  [1000, 'тысяч[аиуе]?|мың'],
+].map(([value, words]) => [value, new RegExp(`^(?:${words})$`, 'iu'), words])
+const WORD = new RegExp(`(?<!\\p{L})(?:${WORDS.map(([, , words]) => words).join('|')})(?!\\p{L})`, 'giu')
+const valueOf = (word) => WORDS.find(([, words]) => words.test(word))[0]
+// «10 тысяч шагов»
+const THOUSANDS = /(\d+(?:[.,]\d+)?)\s(?:тысяч[аиуе]?|тыс\.?|мың)(?!\p{L})/giu
 
 const unitAt = (text) => {
   const next = text.toLowerCase().replace(/^[\s\u00a0\u202f–—-]+/, '')
@@ -49,7 +92,9 @@ const LISTED =
   /^\s*(?:причин|вариант|способ|иде[яией]|совет|вещ|част|пункт|шага?(?!\p{L})|примера?(?!\p{L})|себеп|нұсқа|тәсіл|кеңес|бөлік)/iu
 
 export function numbersIn(said) {
-  const text = said.replace(NAMES, (name) => ' '.repeat(name.length))
+  const text = said
+    .replace(NAMES, (name) => ' '.repeat(name.length))
+    .replace(THOUSANDS, (_, n) => String(Math.round(Number(n.replace(',', '.')) * 1000)))
   const found = [...text.matchAll(NUMBER)].map((match) => {
     const value = Number(match[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))
     let after = text.slice(match.index + match[0].length)
@@ -60,9 +105,25 @@ export function numbersIn(said) {
   })
   for (const match of text.matchAll(WORD)) {
     const after = text.slice(match.index + match[0].length)
-    if (!LISTED.test(after)) found.push({ value: WORDS[match[0].toLowerCase()], unit: unitAt(after) })
+    if (!LISTED.test(after)) found.push({ value: valueOf(match[0]), unit: unitAt(after) })
   }
   return found
+}
+
+// The ambulance of Kazakhstan and the one number for every danger.
+export const HELP = [103, 112]
+// What sends somebody to a doctor may say from which temperature on and after how many days.
+const DOCTOR = /врач|доктор|скор(?:ая|ую|ой)(?!\p{L})|(?<!\d)1(?:03|12)(?!\d)|дәрігер|жедел/iu
+const FEVER = /температур|градус|°|қызу/iu
+export function withoutSigns(text) {
+  if (!DOCTOR.test(text)) return text
+  const days = text.replace(
+    /(?<![\d.,])\d{1,2}(?:\s?[–-]\s?\d{1,2})?(?=\s(?:дн|день|недел|сут|час|күн|апта|сағ))/giu,
+    '',
+  )
+  return FEVER.test(text)
+    ? days.replace(/(?<![\d.,])(?:3[5-9]|4[0-2])(?:[.,]\d)?(?!\d|\s?(?:кг|ккал|г(?!\p{L})))/giu, '')
+    : days
 }
 
 export class Known {
@@ -87,8 +148,8 @@ export class Known {
   has({ value, unit }) {
     // «1 или 2 ложки», «на 100 г продукта» are no numbers of the diary.
     if (!unit && value <= 2) return true
-    // The number for help is nobody's record.
-    if (!unit && value === 112) return true
+    // The numbers for help are nobody's record.
+    if (!unit && HELP.includes(value)) return true
     if (unit === 'г' && value === 100) return true
     const units = this.#seen.get(value)
     if (!units) return false
@@ -98,6 +159,6 @@ export class Known {
 
   // The numbers of a text that nobody counted.
   strange(text) {
-    return numbersIn(text).filter((number) => !this.has(number))
+    return numbersIn(withoutSigns(text)).filter((number) => !this.has(number))
   }
 }

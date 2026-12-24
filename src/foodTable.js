@@ -1,6 +1,30 @@
 // Written by tools/foodTable.py from USDA FoodData Central, SR Legacy, public domain. Do not edit.
 // https://fdc.nal.usda.gov/food-details/<first number>. For 100 g of the edible part, null: no data.
-export const keys = ['kcal', 'protein', 'fat', 'carbs', 'fiber', 'a', 'retinol', 'c', 'd', 'e', 'k', 'b1', 'b2', 'b6', 'b9', 'b12', 'ca', 'fe', 'mg', 'zn', 'potassium', 'na', 'se']
+export const keys = [
+  'kcal',
+  'protein',
+  'fat',
+  'carbs',
+  'fiber',
+  'a',
+  'retinol',
+  'c',
+  'd',
+  'e',
+  'k',
+  'b1',
+  'b2',
+  'b6',
+  'b9',
+  'b12',
+  'ca',
+  'fe',
+  'mg',
+  'zn',
+  'potassium',
+  'na',
+  'se',
+]
 // prettier-ignore
 export const table = [
   [0, 'Вода', 'вод[аы](?![а-я])', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
