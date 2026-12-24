@@ -689,7 +689,6 @@ function ownList({ packs = [], foods = [], meals = [] }) {
       })),
   ].map((own) => ({
     ...own,
-    like: closest(own),
     percent: percentIn(own.name),
     calls: own.calls
       .filter(Boolean)
@@ -844,7 +843,7 @@ export function readFood(text, mine = {}) {
           put({ id: part.id, grams: round((part.grams * grams) / item.portion), note: { last: true } })
       else
         put({
-          id: item.like,
+          id: closest(item),
           grams,
           note,
           food: item.food,
