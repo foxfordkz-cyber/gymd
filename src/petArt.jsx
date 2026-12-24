@@ -24,12 +24,13 @@ import './pet.css'
 const KINDS = { cat, capy }
 
 // Every mood: a posture, a look of the eyes, ears, mouth, tail and a thing beside it.
-// `lids`: how far the upper lid is down (0 to 1) and its slope, `low`: the lower lid of a smile.
+// `lids`: how far the upper lid is down (0 to 1) and its slope.
 const MOODS = {
   glad: {
+    shine: true,
     pose: 'Stand',
     lids: 0,
-    low: 0.4,
+
     mouth: 'laugh',
     tail: 'up',
     legs: [0, 0, 0, -46],
@@ -104,7 +105,7 @@ const MOODS = {
 function Eye({ art, n, x, id, side, mood, look, shut }) {
   const { y } = art.face
   const r = art.face.r * (n.big ?? 1)
-  const { lids, slope = 0, low = 0, wide = 1 } = mood
+  const { lids, slope = 0, wide = 1 } = mood
   const line = art.colours.line
   if (shut)
     return (
@@ -136,24 +137,18 @@ function Eye({ art, n, x, id, side, mood, look, shut }) {
         >
           <circle r={r * 0.74} cx="0.5" cy="0.5" fill="#17181b" />
           <circle r={r * 0.27} cx={-r * 0.27} cy={-r * 0.3} fill="#fff" />
-          <circle r={r * 0.13} cx={r * 0.3} cy={r * 0.36} fill="#fff" />
+          <circle r={r * (mood.shine ? 0.2 : 0.13)} cx={r * 0.3} cy={r * 0.36} fill="#fff" />
         </g>
       </g>
       <g clipPath={`url(#${id}l)`}>
         <g transform={`rotate(${slope * side})`}>
-          <g className="pet-lid" style={{ transform: `translate(0px, ${(lids * 2 - 2) * r}px)` }}>
+          <g className="pet-lid" style={{ transform: `translate(0px, ${(lids - 1) * 2.15 * r}px)` }}>
             <path
               d={d`M${-r * 2}${-r * 2.4}h${r * 4}v${r * 3.2}q${-r * 2} ${r * 0.5}${-r * 4} 0z`}
               fill={art.colours.fur}
             />
           </g>
         </g>
-        {low > 0 && (
-          <path
-            d={d`M${-r * 1.6} ${r * 2}v${-r * low * 2}q${r * 1.6}${-r * 0.9}${r * 3.2} 0V${r * 2}z`}
-            fill={art.colours.fur}
-          />
-        )}
       </g>
     </g>
   )
