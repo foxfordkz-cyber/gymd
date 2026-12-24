@@ -134,11 +134,14 @@
 }
 /* On the page of the goal the picture goes from edge to edge of its card. */
 .weight-goal .way-card {
-  margin-inline: -20px;
+  margin-inline: calc(-1 * var(--side));
   border-radius: 0;
 }
 .weight-goal .way-says {
-  padding: 14px 20px 0;
+  padding: 14px var(--side) 0;
+}
+.weight-goal {
+  --side: 16px;
 }
 .way-key {
   display: flex;
@@ -190,5 +193,10 @@
   .way-when label {
     padding: 0 10px;
     font-size: 15px;
+  }
+}
+@media (min-width: 760px) {
+  .weight-goal {
+    --side: 20px;
   }
 }

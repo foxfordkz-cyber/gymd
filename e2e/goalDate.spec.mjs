@@ -77,8 +77,8 @@ for (const width of [320, 390])
 test('the way follows the finger', async ({ page }) => {
   await open(page, her)
   await page.getByRole('button', { name: 'Задать цель' }).click()
-  await dialog(page).getByRole('button', { name: 'К лету' }).click()
   // The weight of today is kept until then.
+  await dialog(page).getByRole('button', { name: 'До лета' }).click()
   await expect(dialog(page).locator('.way-says')).toContainText('Держать 70 кг до 1 июня')
   const road = () => dialog(page).locator('.way-road path').nth(3).getAttribute('d')
   const level = await road()
@@ -111,12 +111,9 @@ test('a date that is too early offers a later day and a possible weight', async 
 })
 
 test('without trainings the lowest norm decides, and a low weight has its floor', async ({ page }) => {
-  await open(page, { about: her.about }, [weigh('2026-12-22', 70)])
+  await open(page, { about: her.about, week: Array(7).fill(null) })
   await page.getByRole('button', { name: 'Задать цель' }).click()
   const form = dialog(page)
-  // No plan of the week yet, so the setup asks for everything and the goal is its last step.
-  while (!(await form.getByLabel('Желаемый вес, кг').count()))
-    await form.getByRole('button', { name: 'Дальше' }).click()
   await form.getByLabel('Желаемый вес, кг').fill('63')
   await form.getByRole('button', { name: 'К маю' }).click()
   await expect(form.locator('.way-early')).toContainText(/норма стала бы ниже 1.434 ккал/)
@@ -165,7 +162,7 @@ test('three weeks behind bring one new date, the norm stays', async ({ page }) =
 test('the helper and the way on the charts name the day of the goal', async ({ page }) => {
   const items = days(shift(now, -20), 21).map((date) => weigh(date, 70))
   await open(page, { ...dated, weightSince: now }, items)
-  await tab(page, 'Прогресс')
+  await tab(page, 'Тело')
   await expect(page.getByRole('heading', { name: 'Путь к 1 мая' })).toBeVisible()
   await expect(page.locator('.summer')).toContainText('63 кг к 1 мая')
 })
@@ -175,7 +172,7 @@ test('in Kazakh the goal reads as one language at 320px', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymd-lang', '"kk"'))
   await signIn(page, { own: dated, entries: [weigh('2026-12-22', 70)] })
   await page.getByRole('navigation').getByRole('button', { name: 'Тамақ' }).click()
-  await page.getByRole('button', { name: 'Мақсат', exact: true }).click()
+  await page.getByRole('group', { name: 'Тамақ' }).getByRole('button', { name: 'Мақсат' }).click()
   await expect(page.locator('.weight-goal')).toContainText('1 мамыр күніне 63 кг')
   await page.getByRole('button', { name: 'Өзгерту', exact: true }).click()
   await expect(dialog(page).locator('.way-says')).toContainText('1 мамыр күніне 63 кг')
