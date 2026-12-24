@@ -2,13 +2,13 @@
 // Everything comes from the diary, no model is asked. The rules and their sources: docs/coach.md.
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
-import { days, fmt, monday, num, shift } from './day.js'
+import { days, monday, num, shift } from './day.js'
 import { effort } from './feel.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
-import { planOn as datedPlan } from './deadline.js'
+import { dayName, planOn as datedPlan } from './deadline.js'
 import { enoughProtein, paces, weekly } from './norms.js'
 import { easedIn, improving, portionStep, readLong, restAnswer, tooMuch, whyStill } from './offers.js'
 import { exercises } from './parts.js'
@@ -34,6 +34,7 @@ import {
   volumeOf,
   worksOn,
 } from './planSteps.js'
+import { TREND, movedAway, slopeOf } from './scales.js'
 import { MAX_LIFTS, dayNames, onDay, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { mustRest } from './wellbeing.js'
 import { assessment, foodDay, onPlan } from './weight.js'
@@ -47,8 +48,6 @@ export const SETS = 10
 export const SMALL = 5
 export const FOOD_DAYS = 5
 export const WEIGH_INS = 3
-// Weigh-ins that make a trend, over at least two weeks.
-export const TREND = 6
 export const STEPS = 8000
 export const SLEEP = 7
 // From 13 to 18 years the recommendation is 8 to 10 hours.
@@ -101,35 +100,6 @@ const plannedSets = (week) =>
       exercises(day?.lifts ?? []).map(({ name, sets, reps }) => ({ name, sets, reps, kg: 0 })),
     ),
   ).count
-
-// How the weight moves in kg a week: the middle of all slopes between two weigh-ins a week apart. One
-// salty dinner changes few of them. Weigh-ins from before the goal belong to another plan.
-function slopeOf(items, since, end, cycle) {
-  const from = shift(end, cycle ? -55 : -27)
-  const rows = items.filter(
-    (e) => e.type === 'weight' && e.kg && e.date <= end && e.date >= from && e.date >= (since ?? ''),
-  )
-  const last = rows.filter((e) => e.date > shift(end, -7))
-  const long = rows.length ? between(rows[0].date, rows.at(-1).date) : 0
-  const have = rows.length
-  if (have < TREND || last.length < 2 || long < (cycle ? 28 : 14)) return { have, rate: null }
-  // With a cycle only the same days of two months can be compared.
-  const apart = (a, b) => between(a.date, b.date)
-  const rates = rows.flatMap((a) =>
-    rows
-      .filter((b) => (cycle ? Math.abs(apart(a, b) - 28) < 4 : apart(a, b) >= 7))
-      .map((b) => (7 * (b.kg - a.kg)) / apart(a, b)),
-  )
-  const middle = [3, 2, 1, 0]
-    .map((ago) =>
-      rows.filter((e) => e.date <= shift(end, -7 * ago) && e.date > shift(end, -7 * ago - 7)),
-    )
-    .filter((week) => week.length > 1)
-    .map((week) => median(week.map((e) => e.kg)))
-  const steps = middle.slice(1).map((kg, i) => kg - middle[i])
-  const jumps = !cycle && steps.length > 1 && Math.max(...steps) - Math.min(...steps) > 0.9
-  return { have, rate: jumps || !rates.length ? null : median(rates), jumps }
-}
 
 function waistOf(items, end) {
   const rows = items.filter(
@@ -503,7 +473,7 @@ const paceStep = ({ goals, today }) =>
     kind: 'about',
     ...(goals.until > today
       ? {
-          text: `Поставь дату позже ${fmt(goals.until)}, и темп станет спокойнее.`,
+          text: `Поставь дату позже ${dayName(goals.until, today)}, и темп станет спокойнее.`,
           button: 'Сменить дату',
         }
       : {
@@ -1044,7 +1014,7 @@ const signs = {
       aim === 'keep' || !plan
         ? 'в неделю'
         : goals.until > today
-          ? `в неделю, цель ${num(goals.weight)}\u00a0кг к ${fmt(goals.until)}`
+          ? `в неделю, цель ${num(goals.weight)}\u00a0кг к ${dayName(goals.until, today)}`
           : `в неделю, план ${grams(plan)}`,
     kg,
     low: rate != null && aim !== 'keep' && (Math.abs(rate) > quick(aim, kg, plan) || rate / plan < 0.25),
@@ -1217,15 +1187,19 @@ export function wayToSummer(items, goals, today) {
   const unknown = (why) => ({ ...way, low: null, high: null, why })
   if (!goals.weight) return unknown('goal')
   if (between(last.date, today) > 14) return unknown('old')
-  if (!planned || (goals.weight - kg) * weekly(1, aim, 1) <= 0) return unknown('there')
+  if (!planned || (goals.weight - kg) * weekly(1, aim, 1) <= 0)
+    return unknown(aim === 'keep' && movedAway(rows, goals.weight, today) ? 'out' : 'there')
   // The diary knows the pace only after the goal has been there for two weeks.
   const own = between(goals.weightSince ?? today, today) >= 14 && !a.unstable
   const seen = own ? (a.rate ?? slopeOf(rows, goals.weightSince, today, goals.about?.cycle).rate) : null
   const pace = weekly(kg, aim, goals.pace)
   if (a.rapid || (aim === 'lose' && seen < -quick(aim, kg, pace))) return unknown('fast')
-  if ((seen != null && seen / pace < 0.25) || ((a.limited || a.checkFood) && !a.eta))
-    return unknown('flat')
-  const speeds = a.limited ? [a.feasible] : [pace, seen ?? pace]
+  // At the lowest norm the food tells the pace. A goal with a date and no food in the diary is judged by
+  // the scales alone, as on its own page.
+  const floor = a.limited && (!dated || a.feasible != null)
+  if (seen != null && seen / pace < 0.25) return unknown('flat')
+  if ((floor || a.checkFood) && !a.eta) return unknown(a.checkFood ? 'flat' : 'least')
+  const speeds = floor ? [a.feasible] : [pace, seen ?? pace]
   const weeks = between(today, summer) / 7
   const ends = speeds
     .flatMap((speed) => [speed * 0.8, speed * 1.2])

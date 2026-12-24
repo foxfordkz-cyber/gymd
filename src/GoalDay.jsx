@@ -3,17 +3,10 @@ import { Pencil } from 'lucide-react'
 import { Slide } from './Drag'
 import { Dial } from './Scenes'
 import WayRoad from './WayRoad'
-import { fmt, num, shift } from './day'
-import { LAST, between, inWords, namedDates, plan } from './deadline'
+import { num, shift } from './day'
+import { LAST, dayName, inWords, namedDates, plan } from './deadline'
 import './way.css'
 
-// "1 мая", with the year when it is not the next first of May.
-export const dayName = (date, today) =>
-  fmt(date, {
-    day: 'numeric',
-    month: 'long',
-    year: between(today, date) > 330 ? 'numeric' : undefined,
-  })
 export const goalName = (aim, kg, date, today) =>
   aim === 'keep'
     ? `Держать ${num(kg)} кг до ${dayName(date, today)}`

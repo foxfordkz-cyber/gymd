@@ -18,7 +18,8 @@ import { RestMap } from './Training'
 import { AddFoods, Foods, LOOK, TooMuch } from './Vitamins'
 import { findExercise, groupOf } from './catalog'
 import { SETS, SMALL, sets, wayToSummer } from './coach.js'
-import { days, fmt, monday, num, recall, remember, total } from './day'
+import { days, monday, num, recall, remember, total } from './day'
+import { dayName } from './deadline'
 import { groupNames, joinNames, plural, trainingDays } from './gym'
 import { facts } from './microText'
 import { mealNow } from './nutrition'
@@ -53,7 +54,7 @@ export const titleOf = (id, goals, today) =>
   id === 'training' && restsToday(goals, today)
     ? 'Когда следующая тренировка?'
     : id === 'summer' && goals.weight && goals.until > today
-      ? `Успею ли я к ${fmt(goals.until)}?`
+      ? `Успею ли я к ${dayName(goals.until, today)}?`
       : QUESTIONS[id]
 
 // THE TILES
@@ -242,17 +243,23 @@ const REACH = {
   part: 'К лету выйдет часть пути, цель будет позже.',
   there: 'Вес уже у цели.',
   flat: 'Пока не видно: вес стоит на месте.',
+  least: 'Норма сейчас наименьшая, день цели пока неясен.',
   fast: 'Сначала темп: вес меняется слишком быстро.',
   old: 'Для ответа нужен свежий вес.',
   goal: 'Для ответа нужна цель по весу.',
+  out: 'Вес три недели держится в стороне от цели.',
 }
 // The same answers for a goal with its own date.
-const reachOn = (is, { goal, summer }) =>
-  ({
-    yes: `Да, ${num(goal)} кг будет к ${fmt(summer)}.`,
-    maybe: `По плану ${num(goal)} кг выйдет к ${fmt(summer)}.`,
-    part: `К ${fmt(summer)} выйдет часть пути, ${num(goal)} кг будет позже.`,
-  })[is] ?? REACH[is]
+const reachOn = (is, { goal, summer, today }) => {
+  const day = dayName(summer, today)
+  return (
+    {
+      yes: `Да, ${num(goal)} кг будет к ${day}.`,
+      maybe: `По плану ${num(goal)} кг выйдет к ${day}.`,
+      part: `К ${day} выйдет часть пути, ${num(goal)} кг будет позже.`,
+    }[is] ?? REACH[is]
+  )
+}
 function ToSummer({ items, goals, today, hands }) {
   const way = useMemo(() => wayToSummer(items, goals, today), [items, goals, today])
   if (young(goals.about))

@@ -1,17 +1,28 @@
 import React, { useMemo, useState } from 'react'
 import { ErrorMsg } from './Tools'
 import WayRoad from './WayRoad'
-import { PaceWords, dayName, goalName } from './GoalDay'
+import { PaceWords, goalName } from './GoalDay'
 import { num } from './day'
-import { planOn } from './deadline'
+import { dayName, planOn } from './deadline'
 import { standing } from './standing'
 
 function sentence(at, a, today) {
-  const { state, off, aim, need, offer, until } = at
+  const { state, off, aim, need, offer, until, kg, goal } = at
   const slow = aim === 'lose' ? off > 0 : off < 0
   if (a.rapid) return null
   if (state === 'none') return `Здесь появится твоё место. Не хватает взвешиваний: ${need}.`
-  if (state === 'there') return 'Цель достигнута, дальше остаётся держать вес.'
+  if (state === 'there') {
+    // The check of the norm has its own button for this, otherwise the norm would stay as it was.
+    if (a.proposal) return 'Цель достигнута, дальше остаётся держать вес.'
+    return until === today
+      ? 'Сегодня день цели, и она достигнута. Чтобы держать вес, выбери новую цель: норма пересчитается.'
+      : 'Цель достигнута. Чтобы держать вес, выбери новую цель: норма пересчитается.'
+  }
+  if (state === 'today') {
+    if (aim === 'keep') return 'Сегодня последний день срока. Вес можно держать дальше.'
+    if (!kg) return 'Сегодня день цели. Взвесься, и увидишь, где ты.'
+    return `Сегодня день цели. Осталось ${num(Math.abs(kg - goal))} кг, путь можно продолжить.`
+  }
   if (state === 'over')
     return aim === 'keep'
       ? 'Срок прошёл. Вес можно держать дальше.'
@@ -37,10 +48,12 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
   const { aim, from, until, goal, kg, place, part, state, offer } = at
   const start = planOn(goals, from)
   const says = sentence(at, a, today)
-  // The place by the plan. After the date there is none, the flag stands there.
-  const due = aim === 'keep' || !kg || ['there', 'over'].includes(state) ? null : part
-  // A date that passed without a new one to offer, and a kept weight that moved away.
-  const ask = !offer && ['over', 'out'].includes(state)
+  // The place by the plan. From the day of the goal on there is none, the flag stands there.
+  const ended = ['today', 'over'].includes(state)
+  const due = aim === 'keep' || !kg || state === 'there' || ended ? null : part
+  // A date that came without a new one to offer, a kept weight that moved away, and a goal that is there
+  // while nothing else asks about the norm: it is still the one of the way.
+  const ask = !offer && (ended || state === 'out' || (state === 'there' && !a.proposal))
   async function move() {
     lock(true)
     err('')
@@ -57,7 +70,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
       <WayRoad from={from} to={until} change={goal - start} place={place} due={due} />
       <div className="way-says">
         <strong>{goalName(aim, goal, until, today)}</strong>
-        {aim !== 'keep' && state !== 'over' && (
+        {aim !== 'keep' && !ended && (
           <p>
             {/* Counted from the start of the way, so the words stay those of the form. */}
             <PaceWords kg={start} aim={aim} pace={goals.pace} />
@@ -75,7 +88,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
         )}
         {ask && (
           <button className="secondary full" onClick={() => edit()}>
-            {state === 'over' ? 'Выбрать новую дату' : 'Выбрать новую цель'}
+            {ended ? 'Выбрать новую дату' : 'Выбрать новую цель'}
           </button>
         )}
         <ErrorMsg value={error} />
