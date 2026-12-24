@@ -93,15 +93,16 @@
   margin-top: 8px;
 }
 .task-buttons {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.task-buttons > .full {
-  grid-column: 1 / -1;
-}
 .task-buttons > button {
+  flex: 1 1 96px;
   padding-inline: 12px;
+}
+.task-buttons > .full {
+  flex-basis: 100%;
 }
 .task-buttons > .secondary {
   min-height: 48px;

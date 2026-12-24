@@ -24,6 +24,7 @@ import { Food } from './foodArt'
 import { fmt, lasting, num, recall, remember } from './day'
 import { plural } from './gym'
 import { shortDays, weekday } from './schedule'
+import { SKILLS } from './signals'
 import { takeBack, undoable } from './undo'
 
 // THE DRAWING: every kind of task has its own thing that fills up.
@@ -123,18 +124,21 @@ const Walk = () => (
 )
 export function Picture({ card, lift, kg }) {
   const { by } = ruleOf(card)
-  const name = lift ?? card.task.exercise
+  const skill = card.when.find(({ signal }) => signal === 'wants')?.value
+  const name = lift ?? card.task.exercise ?? SKILLS[skill]
   if (name && !['cardio', 'tap'].includes(by)) return <Thumb item={findExercise(name)} name={name} />
   if (by === 'weigh') return <Dial kg={kg} goal={null} />
-  if (['steps', 'walkMore', 'cardio'].includes(by) || card.task.kind === 'rest') return <Walk />
+  // Pain, illness and pregnancy get no exercise as a picture.
+  const calm = card.task.kind === 'rest' || (by === 'tap' && card.id.startsWith('recovery-'))
+  if (['steps', 'walkMore', 'cardio'].includes(by) || calm) return <Walk />
   if (by === 'sleep' || card.area === 'sleep')
     return (
       <span className="night-disc">
         <Moon part={1} />
       </span>
     )
-  if (by in FOODS || card.task.kind === 'food') return <Dinner by={by} />
   if (by === 'water') return <Glass id={'offer-' + card.id} full={0.8} />
+  if (by in FOODS || card.task.kind === 'food' || card.id.startsWith('food-')) return <Dinner by={by} />
   return <Thumb item={findExercise(name ?? 'Отжимания')} name={name ?? 'Отжимания'} />
 }
 
