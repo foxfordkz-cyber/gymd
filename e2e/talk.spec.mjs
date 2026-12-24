@@ -20,22 +20,26 @@ const extra = (page) =>
     const box = document.querySelector('.helper').closest('.inner')
     return [document.documentElement.scrollWidth - innerWidth, box.scrollWidth - box.clientWidth]
   })
-// The server keeps what it gets, like the real one.
+// The server keeps what it gets, like the real one: the next reading of the diary has the new record.
 async function keeps(page) {
+  const entries = [...hers.entries]
+  await signIn(page, { ...hers, entries })
   const sent = []
   await page.route('**/api/entries**', (route) => {
     const request = route.request()
     sent.push([request.method(), request.postDataJSON()])
-    const id = 'kept-' + sent.length
-    return route.fulfill({
-      json: request.method() === 'DELETE' ? {} : { entry: { ...sent.at(-1)[1], id } },
-    })
+    if (request.method() === 'DELETE') {
+      entries.pop()
+      return route.fulfill({ json: {} })
+    }
+    const entry = { ...sent.at(-1)[1], id: 'kept-' + sent.length }
+    entries.push(entry)
+    return route.fulfill({ json: { entry } })
   })
   return sent
 }
 
 test('a burger and then fries: one question, one tap, and one more takes it back', async ({ page }) => {
-  await signIn(page, hers)
   const sent = await keeps(page)
   await ask(page, 'съела бургер, если потом фри, хватит или нельзя?')
   await expect(turn(page).getByRole('heading')).toHaveText(/^(Да|Можно)/)
@@ -82,7 +86,9 @@ test('without a connection the site still answers and keeps the record', async (
   await turn(page).getByRole('button', { name: 'Записать', exact: true }).click()
   await expect(turn(page).getByText('Записано', { exact: true })).toBeVisible()
   await ask(page, 'зачем нужен белок')
-  await expect(turn(page).getByText(/Нет сети/)).toBeVisible()
+  // This diary has no key. The answer says what works, and there is no error.
+  await expect(turn(page).getByText(/нужен Claude/)).toBeVisible()
+  await expect(turn(page).getByRole('alert')).toHaveCount(0)
 })
 
 test('a goal waits for the tap, the old one comes back, a harmful one is not offered', async ({
