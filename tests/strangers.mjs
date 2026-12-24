@@ -120,3 +120,16 @@ test('wrong reset codes from a foreign network do not spoil the right one', asyn
   await send(stranger, 'wrong', 429)
   await send(person('203.0.113.2'), reset.code, 200)
 })
+
+test('the note of a training stays with its writer', async (t) => {
+  const { pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const note = 'болит колено'
+  const set = { kg: 40, reps: 8, done: true }
+  await guest.record('workouts', { name: 'Присед', setsData: [set], note })
+  await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['workouts'] })
+  const [seen] = await owner.today('&owner=' + guest.id)
+  assert.equal(seen.name, 'Присед')
+  assert.equal(seen.note, '')
+  assert.equal((await guest.today())[0].note, note)
+})

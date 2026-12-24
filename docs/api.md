@@ -68,7 +68,7 @@ Weight and sleep use the existing daily upsert. Water uses an absolute daily tot
 | Type | Fields |
 | --- | --- |
 | meals | `name, kcal, protein, fat, carbs, grams?, meal?, price?`. Nutrition values are totals for the actual serving, macros in grams. `price` is what the serving cost in tenge. Other members never receive it, even with access to meals |
-| workouts | `name, minutes?, note?, sec?` and either `setsData` or the original `sets?, reps?, kg?`. `sec: true` means that `reps` holds seconds, `sec: false` that it holds repetitions of an exercise which is usually done for a time |
+| workouts | `name, minutes?, note?, sec?` and either `setsData` or the original `sets?, reps?, kg?`. `sec: true` means that `reps` holds seconds, `sec: false` that it holds repetitions of an exercise which is usually done for a time. `note` is for its writer only: other members receive an empty one |
 | sleep | `hours` greater than 0 and at most 24 |
 | weight | At least one of `kg` greater than 0 and at most 1000 and the measurements `waist`, `chest`, `hips`, `arm`, `leg`, `neck` in centimeters. A second record on the same date adds to the first |
 | tasks | `name, done?` with a boolean flag defaulting to false |

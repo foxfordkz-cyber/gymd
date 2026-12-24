@@ -383,8 +383,13 @@ async function history(db, user, path, query) {
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
-  // What a meal cost stays private, like the goals and the budget.
-  if (owner !== user.id) for (const item of entries) delete item.price
+  // What a meal cost stays private, like the goals and the budget. So does the note of a training:
+  // people write there what hurts.
+  if (owner !== user.id)
+    for (const item of entries) {
+      delete item.price
+      if (item.note) item.note = ''
+    }
   return json({
     types,
     entries: [...entries, ...drinks.results.map(waterEntry), ...steps.results.map(stepEntry)],
