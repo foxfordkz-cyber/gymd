@@ -133,3 +133,17 @@ test('the note of a training stays with its writer', async (t) => {
   assert.equal(seen.note, '')
   assert.equal((await guest.today())[0].note, note)
 })
+
+test('a person sees who may read the diary', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const third = await person('203.0.113.3').join('third', await owner.invite())
+  assert.deepEqual((await guest.call('people')).shares, [])
+  await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'] })
+  await owner.call('shares', 'POST', { owner: third.id, viewer: owner.id, types: ['meals'] })
+  assert.deepEqual((await guest.call('people')).shares, [
+    { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'], name: 'owner' },
+  ])
+  // Being read opens nothing of the reader.
+  assert.equal((await guest.call('people')).people.length, 1)
+})

@@ -303,9 +303,16 @@ async function people(db, user) {
     ...profile(row),
     types: row.id === user.id ? TYPES : JSON.parse(row.types || '[]'),
   }))
-  const permissions = user.admin
-    ? (await db.prepare('SELECT owner,viewer,types FROM shares').all()).results
-    : []
+  // The administrator arranges the access, everybody else sees who may read the own diary.
+  const { results: permissions } = user.admin
+    ? await db.prepare('SELECT owner,viewer,types FROM shares').all()
+    : await db
+        .prepare(
+          `SELECT s.owner,s.viewer,s.types,u.name FROM shares s JOIN users u ON u.id=s.viewer
+           WHERE s.owner=? ORDER BY u.created,u.id`,
+        )
+        .bind(user.id)
+        .all()
   return json({ people, shares: permissions.map((s) => ({ ...s, types: JSON.parse(s.types) })) })
 }
 

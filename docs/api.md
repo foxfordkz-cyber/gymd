@@ -25,7 +25,7 @@ Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are no
 ## Visibility
 
 - GET people returns `{people,shares}`. Each person has the profile fields plus `types`, the categories visible to the current viewer. Admins see all member names. A regular member sees themselves and members who shared data with them.
-- Admins receive `shares` as an array of `{owner,viewer,types}`. POST shares with that shape to replace the categories shared from one person to another. Both IDs must exist and differ. An empty list removes that direction. Sharing is read-only and covers the selected categories across all dates. Admins can grant themselves access, so obtain agreement from each member before entering private information.
+- Everybody else receives in `shares` who may read the own diary, `{owner,viewer,name,types}`. Admins receive `shares` as an array of `{owner,viewer,types}`. POST shares with that shape to replace the categories shared from one person to another. Both IDs must exist and differ. An empty list removes that direction. Sharing is read-only and covers the selected categories across all dates. Admins can grant themselves access, so obtain agreement from each member before entering private information.
 - Only `meals`, `sleep`, `weight`, `workouts` and `steps` can be shared. Daily tasks and personal goals stay private to the account in this API. Access is private by default. To share mutually, submit both directions. Revocation takes effect on the next read. It cannot recall previously viewed or downloaded data.
 
 ## Diary
