@@ -12,7 +12,7 @@ import {
   text,
   dateKey,
   waterData,
-  checkedPack,
+  checkedPacks,
   entryData,
   feelingData,
   readBody,
@@ -545,7 +545,7 @@ async function saveEntry(db, user, request, id) {
   )
     body.setsData = withMarks(body.setsData, body.previous.setsData)
   const data = JSON.stringify(entryData(body))
-  const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
+  const pack = type === 'meals' && body.pack != null ? checkedPacks(body.pack) : null
   let row
   if (id) {
     const compare = repeated.includes(type) && body.previous !== undefined

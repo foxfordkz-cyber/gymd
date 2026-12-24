@@ -1,0 +1,78 @@
+/* What is eaten is written first: a sentence and the usual meals stand above the plate of the day. */
+.food-first {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.say label {
+  display: grid;
+  gap: 8px;
+  font-weight: 500;
+}
+.say textarea {
+  min-height: 48px;
+  max-height: 152px;
+  resize: none;
+}
+.say-read {
+  margin-top: 4px;
+}
+.say-read ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.say-read li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.say-read li + li {
+  border-top: 1px solid var(--line);
+}
+.say-read .food-pic {
+  width: 36px;
+  height: 36px;
+}
+.say-read b {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.say-read :is(li span, p) {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.say-read li span {
+  text-align: right;
+}
+.say-read p {
+  margin: 8px 0 0;
+}
+.say-read p b {
+  color: var(--ink);
+}
+.say-keys {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.say-keys button {
+  padding-inline: 12px;
+}
+.food-first .usual {
+  padding-block: 12px 4px;
+}
+@media (min-width: 760px) {
+  .food-first {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+}

@@ -26,6 +26,7 @@ import { SleepDrag, WeightDrag, usualNight } from './Drag'
 import Builder from './Builder'
 import PackScanner, { PackCard, ScanButton } from './PackScanner'
 import { validPack } from './barcode'
+import { newPacks, useWords } from './useWords'
 import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
 import './editor.css'
@@ -72,6 +73,7 @@ function MealEstimate({
   busy,
   setBusy,
   manual,
+  write,
   draft,
   change,
 }) {
@@ -162,8 +164,11 @@ function MealEstimate({
               Подключить Claude
             </button>
           )}
-          <button type="button" className="primary" onClick={manual}>
+          <button type="button" className="secondary" onClick={manual}>
             Ввести вручную
+          </button>
+          <button type="button" className="primary" onClick={write}>
+            Написать словами
           </button>
         </div>
       ) : (
@@ -405,6 +410,8 @@ export default function Editor({
   photoFirst = false,
   // Starts from the foods, not from the numbers of a label.
   plate = false,
+  // The sentence that was written on the page.
+  said = '',
   // What is already eaten that day and the goals.
   day = null,
   // The goal of the sleep or the weight.
@@ -444,6 +451,16 @@ export default function Editor({
   }
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
+  function changePlate(next) {
+    const rows = typeof next === 'function' ? next(items) : next
+    putItems(rows)
+    if (!rows.length) setTitle(null)
+    setError('')
+  }
+  const words = useWords({
+    ...{ items, change: changePlate, recent, date, day, api, setBusy, setError, said },
+    meal: values.meal,
+  })
   const choices = isMeal ? frequentMeals(recent) : []
   const editing = !!initial?.id || !!habit
   // Weekdays on which the thing to do comes back. None means only this day.
@@ -460,14 +477,14 @@ export default function Editor({
   function switchMode(next) {
     if (mode === 'plate' && next === 'manual') {
       const made = mealOf(items)
-      if (made.parts.length) {
+      if (made.grams > 0) {
         setEstimate('')
         setBasis(made.grams)
         setValues((v) => ({
           ...v,
           ...made,
           label: undefined,
-          name: title?.trim() || nameOf(made.parts),
+          name: title?.trim() || nameOf(items),
           originalGrams: made.grams,
         }))
       } else if (values.parts?.length) {
@@ -524,16 +541,20 @@ export default function Editor({
     setError('')
     try {
       const onPlate = isMeal && mode === 'plate'
+      // A sentence that nobody has read yet is read first. Only the next tap saves.
+      if (onPlate && words.text.trim()) return words.read()
       const made = onPlate && mealOf(items)
-      if (onPlate && !made.parts.length) throw new Error('Положи на тарелку хотя бы один продукт.')
+      if (onPlate && !(made.grams > 0)) throw new Error('Положи на тарелку хотя бы один продукт.')
       const entry = onPlate
         ? makeEntry(type, date, {
             ...made,
-            name: title?.trim() || nameOf(made.parts),
+            name: title?.trim() || nameOf(items),
             meal: values.meal,
             price: values.price,
           })
         : makeEntry(type, date, values, basis)
+      const labels = onPlate && newPacks(items)
+      if (labels) entry.pack = labels
       if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
       setBusy('save')
       if (!onPlate && isMeal && values.label) {
@@ -564,6 +585,12 @@ export default function Editor({
         packs={day?.packs ?? []}
         back={() => scan(false)}
         pick={({ name, kcal, protein, fat, carbs, grams }, label) => {
+          if (scanning.target) {
+            const { code, note, warning } = label
+            const hint = note || (warning ? 'Проверь по упаковке' : '')
+            words.open(scanning.target, { name, kcal, protein, fat, carbs }, { code, hint })
+            return scan(false)
+          }
           setValues({ meal: values.meal, name, kcal, protein, fat, carbs, grams, label })
           setBasis(100)
           setEstimate('')
@@ -616,6 +643,7 @@ export default function Editor({
                 setError={setError}
                 onPick={pick}
                 manual={() => switchMode('manual')}
+                write={() => switchMode('plate')}
               />
             )}
             {mode === 'recent' &&
@@ -640,13 +668,15 @@ export default function Editor({
               <>
                 <Builder
                   scan={openScanner}
-                  items={items}
-                  change={(next) => {
-                    const rows = typeof next === 'function' ? next(items) : next
-                    putItems(rows)
-                    if (!rows.length) setTitle(null)
+                  scanFor={(target) => {
                     setError('')
+                    scan({ target })
                   }}
+                  words={words}
+                  claude={configured && online}
+                  busy={busy}
+                  items={items}
+                  change={changePlate}
                   recent={recent}
                   day={day}
                   byHand={(name) => {

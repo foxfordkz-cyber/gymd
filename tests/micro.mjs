@@ -100,7 +100,7 @@ test('dry and cooked, one food in two words, and a dish by its macros', () => {
   assert.deepEqual(said('Филе индейки', 150, 220, 45, 3, 0), [['Индейка', 150]])
   assert.deepEqual(said('Филе минтая', 200, 222, 47, 2.4, 0), [['Минтай', 200]])
   // Words that only begin like a food.
-  for (const name of ['Сникерс', 'Медовик', 'Сокол', 'Нутелла', ''])
+  for (const name of ['Холодец', 'Медовуха', 'Сокол', 'Солянка', ''])
     assert.equal(partsOf(meal(name, 100, 300, 5, 10, 40)), null, name)
 })
 
@@ -113,10 +113,10 @@ test('the weight of a portion is not needed, a composition given by hand wins', 
 })
 
 test('unknown meals are named and lower the share of what was counted', () => {
-  const day = count([meal('Апельсин', 200, 94, 1.9, 0.2, 23.5), meal('Сникерс', 50, 282, 4, 12, 30)])
+  const day = count([meal('Апельсин', 200, 94, 1.9, 0.2, 23.5), meal('Холодец', 50, 282, 4, 12, 30)])
   assert.deepEqual(
     day.unknown.map((m) => m.name),
-    ['Сникерс'],
+    ['Холодец'],
   )
   near(day.share, 0.25, 0.001)
   assert.deepEqual(count([]).unknown, [])
@@ -126,7 +126,7 @@ test('a week is the mean of the days that are known', () => {
   const items = [
     meal('Апельсин', 200, 94, 1.9, 0.2, 23.5, '2026-12-24'),
     meal('Апельсин', 400, 188, 3.8, 0.4, 47, '2026-12-22'),
-    meal('Сникерс', 50, 282, 4, 12, 30, '2026-12-21'),
+    meal('Холодец', 50, 282, 4, 12, 30, '2026-12-21'),
     meal('Апельсин', 900, 423, 9, 1, 106, '2026-12-17'),
   ]
   const mean = week(items, '2026-12-24')

@@ -171,6 +171,198 @@ export const art = {
   milk: <Glass fill="#fff" top="#f1f4f8" />,
   water: <Glass fill="#7fb4ea" top="#a9cff5" />,
   juice: <Glass fill="#f39a2c" top="#f9b860" />,
+  cola: <Glass fill="#4b2a1c" top="#7a4a33" />,
+  soda: <Glass fill="#f2c84b" top="#f8dd8c" />,
+  beer: (
+    <>
+      <path d="M44 24h6c5 0 7 4 7 11s-2 12-8 12h-5z" fill="none" stroke="#bdd4ec" strokeWidth="5" />
+      <path d="M12 16h33v38c0 3-2 5-5 5H17c-3 0-5-2-5-5z" fill="#e2a02f" />
+      <path d="M38 16h7v38c0 3-2 5-5 5h-6c3-12 5-26 4-43z" fill="#c07f17" />
+      <path
+        d="M9 18c0-6 6-9 11-7 3-5 12-5 15 0 6-2 12 2 11 8-1 5-6 6-9 4-3 4-9 4-12 1-6 4-16 1-16-6z"
+        fill="#fff6df"
+      />
+      <path d="M20 29v21" stroke="#fff" strokeOpacity=".5" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  wine: (
+    <>
+      <path d="M30 38h4v17h-4z" fill="#a9c3de" />
+      <ellipse cx="32" cy="56" rx="13" ry="3.5" fill="#bdd4ec" />
+      <path d="M17 6h30c3 18-3 33-15 33S14 24 17 6z" fill="#d6e4f2" />
+      <path d="M17 18h30c-1 12-6 19-15 19s-14-7-15-19z" fill="#8c2340" />
+      <ellipse cx="32" cy="18" rx="15" ry="3" fill="#b1405d" />
+      <path
+        d="M22 11c-1 9 1 16 4 20"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity=".6"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  cookie: (
+    <>
+      <circle cx="32" cy="34" r="25" fill="#b8742f" />
+      <circle cx="32" cy="31" r="25" fill="#dda45a" />
+      {dots('#6a3e25', 3.4, [
+        [22, 20],
+        [38, 17],
+        [46, 30],
+        [31, 31],
+        [18, 36],
+        [38, 44],
+        [25, 47],
+      ])}
+    </>
+  ),
+  cake: (
+    <>
+      <path d="M6 30L40 14l18 12v6L6 34z" fill="#fbe7ea" />
+      <path d="M6 32h52v20H6z" fill="#7a4a2e" />
+      <path d="M6 39h52v5H6z" fill="#fbe7ea" />
+      <path d="M6 30h52v4c-5 5-8 0-12 2s-7 3-11 0-8 3-12 1-10 3-17-3z" fill="#e79aa8" />
+      <circle cx="38" cy="16" r="6" fill="#c8202d" />
+      <path
+        d="M39 11c1-4 3-6 6-7"
+        fill="none"
+        stroke="#4c7f46"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  bun: (
+    <>
+      <path d="M5 40c0-18 12-28 27-28s27 10 27 28c0 8-6 13-14 13H19C11 53 5 48 5 40z" fill="#c67f33" />
+      <path d="M8 37c1-15 11-23 24-23s23 8 24 23c-6 6-14 8-24 8S14 43 8 37z" fill="#e3a352" />
+      <path d="M20 22c4-3 8-4 13-4" fill="none" stroke="#f6d293" strokeWidth="4" strokeLinecap="round" />
+    </>
+  ),
+  candy: (
+    <>
+      <path d="M20 26L5 18v28l15-8zM44 26l15-8v28l-15-8z" fill="#e58a2b" />
+      <ellipse cx="32" cy="32" rx="16" ry="14" fill="#c8303c" />
+      <path
+        d="M26 19c-5 8-5 18 0 26M38 19c5 8 5 18 0 26"
+        fill="none"
+        stroke="#fbe7ea"
+        strokeWidth="3.4"
+      />
+    </>
+  ),
+  chips: (
+    <>
+      <path d="M12 8h40l-3 24 3 24H12l3-24z" fill="#d8382f" />
+      <path d="M43 8h9l-3 24 3 24h-9l2-24z" fill="#a9241f" />
+      <path d="M12 8h40l-1 6H13zM13 50h38l1 6H12z" fill="#f4d35e" />
+      <ellipse cx="31" cy="32" rx="13" ry="10" fill="#f7d774" />
+      <path
+        d="M21 34c5-5 13-6 20-3"
+        fill="none"
+        stroke="#dba739"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  popcorn: (
+    <>
+      {dots('#fff3cf', 7.5, [
+        [18, 22],
+        [30, 15],
+        [43, 19],
+        [25, 25],
+        [38, 26],
+        [48, 27],
+      ])}
+      <path d="M11 28h42l-5 30H16z" fill="#fff" />
+      <path d="M11 28h8l2 30h-5zM27 28h10l-1 30h-8zM45 28h8l-5 30h-5z" fill="#d8382f" />
+    </>
+  ),
+  bacon: (
+    <>
+      {[12, 34].map((y) => (
+        <g key={y} fill="none" strokeLinecap="round">
+          <path d={`M7 ${y + 6}c8-8 16 8 25 0s16 8 25 0`} stroke="#a8332c" strokeWidth="13" />
+          <path d={`M7 ${y + 5}c8-8 16 8 25 0s16 8 25 0`} stroke="#f7d8c8" strokeWidth="4" />
+        </g>
+      ))}
+    </>
+  ),
+  caviar: (
+    <Bowl
+      ware="#e6e2da"
+      shade="#c9c3b7"
+      heap
+      fill="#c93c1c"
+      bits={dots('#f07a4a', 3, [
+        [20, 28],
+        [28, 24],
+        [36, 27],
+        [44, 29],
+        [32, 32],
+        [24, 34],
+      ])}
+    />
+  ),
+  stew: (
+    <Bowl
+      ware="#e6e2da"
+      shade="#c9c3b7"
+      heap
+      fill="#b5532a"
+      bits={
+        <>
+          <rect x="17" y="24" width="10" height="8" rx="2.5" fill="#6d3a22" />
+          <rect x="34" y="21" width="11" height="8" rx="2.5" fill="#7a4327" />
+          <circle cx="30" cy="31" r="3.6" fill="#ef8b34" />
+          <circle cx="46" cy="31" r="3" fill="#f3cf6b" />
+        </>
+      }
+    />
+  ),
+  avocado: (
+    <>
+      <path d="M32 5c10 0 12 12 16 22 5 14-3 32-16 32S11 41 16 27C20 17 22 5 32 5z" fill="#3f5f35" />
+      <path d="M32 10c7 0 9 10 12 19 4 12-2 25-12 25s-16-13-12-25c3-9 5-19 12-19z" fill="#dfe6a3" />
+      <circle cx="32" cy="40" r="9" fill="#7a4a2e" />
+      <circle cx="29" cy="37" r="2.6" fill="#a8744a" />
+    </>
+  ),
+  olives: (
+    <>
+      <path
+        d="M8 14c14-4 30-3 48 6"
+        fill="none"
+        stroke="#7a5a35"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path d="M36 15c4-9 12-11 20-9-3 7-11 11-20 9z" fill="#6fa35c" />
+      <ellipse cx="22" cy="36" rx="12" ry="15" fill="#8d9a3c" />
+      <ellipse cx="43" cy="41" rx="11" ry="14" fill="#6f7c2b" />
+      <circle cx="22" cy="46" r="3.4" fill="#c8372f" />
+      <path
+        d="M16 29c1-3 3-5 6-6"
+        fill="none"
+        stroke="#dfe6a3"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  pineapple: (
+    <>
+      <path
+        d="M32 22C22 18 18 10 19 4c6 1 9 5 11 9 0-5 1-9 2-11 1 2 2 6 2 11 2-4 5-8 11-9 1 6-3 14-13 18z"
+        fill="#4c7f46"
+      />
+      <ellipse cx="32" cy="40" rx="16" ry="20" fill="#e6a62c" />
+      <path d="M19 30l24 24M27 22l20 20M45 30L21 54M37 22L17 42" stroke="#b9781a" strokeWidth="2.2" />
+    </>
+  ),
   yogurt: (
     <>
       <path d="M13 20h38l-4 33c0 3-3 5-6 5H23c-3 0-6-2-6-5z" fill="#f7f8fa" />
@@ -876,6 +1068,19 @@ export const art = {
       <rect x="10" y="10" width="44" height="11" rx="4" fill="#c8433d" />
       <rect x="13" y="30" width="38" height="16" fill="#fdf3d4" />
       <path d="M32 33l5 3v5l-5 3-5-3v-5z" fill="#efa421" />
+    </>
+  ),
+  jam: (
+    <>
+      <path d="M13 20h38v32c0 4-3 6-6 6H19c-3 0-6-2-6-6z" fill="#b5303c" />
+      <path d="M43 20h8v32c0 4-3 6-6 6h-7c4-10 6-24 5-38z" fill="#8f2230" />
+      <path d="M9 10h46l-3 12H12z" fill="#f0cf9b" />
+      <path d="M12 18h40l-1 4H13z" fill="#d9a55f" />
+      <rect x="13" y="30" width="38" height="16" fill="#fdf3d4" />
+      {dots('#c8303c', 4, [
+        [27, 39],
+        [36, 37],
+      ])}
     </>
   ),
   salt: (

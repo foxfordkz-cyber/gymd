@@ -669,6 +669,31 @@ test('private pack labels survive goals patches and replay, never appearing in s
     assert.doesNotMatch(JSON.stringify(data), /96385074|036000291452|Мой товар/)
 })
 
+test('labels without a barcode are kept by name, with what the person calls them', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const numbers = { protein: 11, fat: 6, carbs: 62, grams: 40 }
+  const oats = { name: 'Каша «Добрый день»', said: 'моя каша', kcal: 361, ...numbers }
+  const bar = { name: 'Батончик', kcal: 400, ...numbers }
+  const parts = [{ id: 173904, grams: 40 }]
+  const meal = { type: 'meals', date: day, name: 'Каша', kcal: 144.4, ...numbers, parts }
+  const post = (pack, status) =>
+    a.call('entries', 'POST', { ...meal, clientId: crypto.randomUUID(), pack }, status)
+  const { entry } = await post([oats, { ...bar, extra: 'discard' }])
+  assert.deepEqual(entry.parts, parts)
+  assert.equal('pack' in entry, false)
+  assert.deepEqual((await a.call('me')).goals.packs, [bar, oats])
+  // The same name with other numbers takes the place of the old label.
+  const { said, ...update } = { ...oats, name: 'каша «добрый день»', kcal: 350 }
+  await post(update)
+  assert.deepEqual((await a.call('me')).goals.packs, [{ ...update, said }, bar])
+  for (const bad of [[], Array(13).fill(bar), [bar, { ...bar, said: '' }], { ...bar, said: '<b>' }])
+    await post(bad, 400)
+  await a.call('goals', 'PUT', { packs: [bar, { ...bar, name: 'БАТОНЧИК' }] }, 400)
+  assert.equal((await a.call('day?date=' + day)).entries.length, 2)
+})
+
 test('the week plan and weekly habits are kept, checked and changed part by part', async (t) => {
   const { client } = fixture(t)
   const a = client()
