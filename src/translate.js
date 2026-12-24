@@ -5,6 +5,8 @@ const number = /\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g
 // «63 кг к 20 декабря»: before a month stands a day, never the whole line in front of it.
 const month =
   /^ (?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|янв|февр|мар|апр|июн|июл|авг|сент|окт|нояб|дек)(?![а-яё])/i
+// «1 мая 2028»: behind a month alone stands its year, never the rest of a line.
+const year = (part) => (month.test(part) && /^ [а-я]+ $/.test(part) ? '(\\d{4})' : null)
 const tidy = (text) => text.replace(/[\s\u00a0\u202f]+/g, ' ')
 // A number holds on to its thousands and to its unit.
 const glue = (text) =>
@@ -22,10 +24,24 @@ const either = (key) =>
     ? `[${key[0].toLowerCase()}${key[0].toUpperCase()}]${escape(key.slice(1))}`
     : escape(key)
 
+// «{}ға» and «{}дан» stand for every form of the ending: 1 мамырға, 10 қыркүйекке, 3 маусымнан.
+const endings = {
+  ға: ['ға', 'ге', 'қа', 'ке', 'ға', 'ге'],
+  дан: ['дан', 'ден', 'тан', 'тен', 'нан', 'нен'],
+}
+function ended(word, ending) {
+  const vowel = word.toLowerCase().match(/[аәеиоөуұүыіэ](?=[^аәеиоөуұүыіэ]*$)/)?.[0]
+  const last = /[бвгғдкқпстфхцчшщ]$/i.test(word) ? 2 : /[мнң]$/i.test(word) ? 4 : 0
+  return word + endings[ending][last + (vowel && 'әеиөүіэ'.includes(vowel) ? 1 : 0)]
+}
+
 // «{2} / {1}» takes the values by number, «{}» in their order.
 function fill(text, values) {
   let next = 0
-  return text.replace(/\{(\d*)\}/g, (_, n) => values[n ? n - 1 : next++] ?? '')
+  return text.replace(/\{(\d*)\}(?:(ға|дан)(?![а-яёәғқңөұүһі]))?/g, (_, n, ending) => {
+    const value = values[n ? n - 1 : next++] ?? ''
+    return ending ? ended(value, ending) : value
+  })
 }
 
 export function translator(words) {
@@ -45,9 +61,9 @@ export function translator(words) {
       // «Записать {}, {}» with a comma inside the name needs both ways of reading.
       tests: (key.split('{}').length > 2 ? ['(.*?)', '(.*)'] : ['(.*)']).map((slot) =>
         RegExp(
-          key.split('{}').reduce((read, part, i) => {
+          key.split('{}').reduce((read, part, i, parts) => {
             if (!i) return read + (part ? either(part) : '')
-            return read + (month.test(part) ? '(\\d+)' : slot) + escape(part)
+            return read + (month.test(part) ? '(\\d+)' : (year(parts[i - 1]) ?? slot)) + escape(part)
           }, '^') + '$',
           's',
         ),

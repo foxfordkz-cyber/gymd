@@ -12,13 +12,23 @@ import { base } from './made-up/base.mjs'
 import { entry } from './made-up/summer.mjs'
 import { people, today, hour } from './asked/people.mjs'
 
-const not = (type) => (items) => items.filter((item) => item.type !== type)
-const without = (field) => (items) => items.map(({ [field]: _, ...item }) => item)
+const records = (take) => (one) => ({ ...one, items: take(one.items) })
+const not = (type) => records((items) => items.filter((item) => item.type !== type))
+const without = (field) => records((items) => items.map(({ [field]: _, ...item }) => item))
+const plainSets = records((items) =>
+  items.map(({ setsData, ...item }) => ({
+    ...item,
+    ...(setsData && { setsData: setsData.map(({ feel: _, aim: __, ...set }) => set) }),
+  })),
+)
+const undated = ({ goals: { until: _, ...goals }, items }) => ({ goals, items })
 // [the table or the type, its words in both languages, how to take it out]
 const KINDS = [
   ['meals', 'еда', 'тамақ', not('meals')],
   ['price', 'траты', 'шығын', without('price')],
   ['workouts', 'тренировки', 'жаттығу', not('workouts')],
+  ['marks', 'отметки подходов', 'тәсіл белгілері', plainSets],
+  ['the date', 'дата цели', 'мақсат күні', undated],
   ['feelings', 'самочувствие и что болит', 'хал-жағдай мен ауырған жер', not('feeling')],
   ['weight', 'вес', 'салмақ', not('weight')],
   ['waist', 'замеры', 'өлшемдер', without('waist')],
@@ -28,13 +38,20 @@ const KINDS = [
   ['tasks', 'личные задачи', 'жеке істер', not('tasks')],
 ]
 const she = {
-  goals: people.she.goals,
+  goals: { ...people.she.goals, until: '2027-05-01' },
   items: [
     ...people.she.items.filter(
       ({ type, date }) => type !== 'weight' || !['2026-12-20', '2026-11-22'].includes(date),
     ),
     entry('weight', '2026-12-20', { kg: 70, waist: 77, hips: 101 }),
     entry('weight', '2026-11-22', { kg: 71.3, waist: 80, hips: 103 }),
+    entry('workouts', '2026-12-20', {
+      name: 'Жим лёжа',
+      setsData: [
+        { kg: 35, reps: 10, done: true, feel: 'hard' },
+        { kg: 35, reps: 7, done: true, feel: 'failed', aim: 10 },
+      ],
+    }),
     entry('tasks', today, { name: 'Купить кроссовки', done: false }),
     ...['2026-12-19', '2026-12-20', today].map((date) => ({
       type: 'feeling',
@@ -51,6 +68,7 @@ const LOOKS = [
   ['day', {}],
   ['day', { date: '2026-12-19' }],
   ['may_eat', { wanted: [{ name: 'Плов' }] }],
+  ['need', { nutrient: 'Железо' }],
   ['compare', { foods: [{ name: 'Плов' }, { name: 'Лагман' }] }],
   ['idea', {}],
   ['week', {}],
@@ -58,16 +76,17 @@ const LOOKS = [
   ['money', {}],
   ['plan', {}],
   ['plan', { exercise: 'Жим ногами' }],
+  ['plan', { exercise: 'Жим лёжа' }],
   ['weight', {}],
   ...['sleep', 'water', 'steps'].map((kind) => ['habits', { kind }]),
   ['coach', {}],
   ['tasks', { question: 'вес не уходит, что делать' }],
   ['tasks', { question: 'жим ногами не растёт' }],
 ]
-const CHAT = async (t, items) => {
+const CHAT = async (t, one) => {
   const { DB, person } = base(t)
-  person('she', { ...she, items })
-  const diary = { ...reader(DB, 'she', { goals: she.goals, today }), hour }
+  person('she', one)
+  const diary = { ...reader(DB, 'she', { goals: one.goals, today }), hour }
   const said = []
   for (const [name, input] of LOOKS) {
     const { text, failed } = await run(name, input, diary)
@@ -76,9 +95,9 @@ const CHAT = async (t, items) => {
   }
   return said.join('\n')
 }
-const PLAN = async (t, items) => {
+const PLAN = async (t, one) => {
   const { DB, person } = base(t)
-  person('she', { ...she, items })
+  person('she', one)
   let sent = null
   const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
     sent = JSON.stringify(JSON.parse(options.body).messages)
@@ -106,9 +125,9 @@ for (const [name, request, sentence] of [
 ])
   test(`${name} names every kind of record that goes to Claude and no other, in both languages`, async (t) => {
     t.mock.method(Date, 'now', () => Date.parse(today + 'T13:00:00Z'))
-    const all = await request(t, she.items)
+    const all = await request(t, she)
     for (const [kind, russian, kazakh, take] of KINDS) {
-      const sent = (await request(t, take(she.items))) !== all
+      const sent = (await request(t, take(she))) !== all
       const named = (words, text) => new RegExp(`(?<!\\p{L})${words}(?!\\p{L})`, 'u').test(text)
       assert.equal(named(russian, sentence), sent, `${kind}: sent ${sent}`)
       assert.equal(named(kazakh, kk[sentence]), sent, `${kind} in Kazakh: sent ${sent}`)

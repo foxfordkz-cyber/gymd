@@ -394,6 +394,8 @@ export function Lift({
         )
       if (!calm) {
         lock(true)
+        // The tick shows with the tap, the answer comes later. An error takes it back.
+        setRows(next)
         await sending.current
         guard.current = 'saving'
       }
@@ -416,7 +418,6 @@ export function Lift({
       }
       const saved = await send(base ? 'entries/' + base.id : 'entries', body, base ? 'PUT' : 'POST')
       remember(saved)
-      if (!calm) setRows(next)
       if (!calm || typed === typing.current) {
         modify(false)
         protect(null)
@@ -426,6 +427,7 @@ export function Lift({
       if (finish) close()
       return true
     } catch (e) {
+      if (!calm) setRows(rows)
       err(e.message)
       protect(dirty || unanswered.current ? 'dirty' : null)
       reload()

@@ -1,6 +1,8 @@
 // Sentences written before the reader existed: what a person types, the foods and the grams that have to
 // come out, and the words that have to be left for the person. A food is a number of src/foodTable.js or
 // the key of a dish in src/micro.js.
+// The usual weights of manty, baursaks, cutlets, syrniki, pancakes, shrimps, caesar and mash follow docs/portions.md
+// since every portion was checked, the foods are as they were written.
 export default [
   // The owner's own words and the examples of the task.
   ['я ел кашу 40г добрый день и 2 ломтика хлеба', { 173904: 40, 174924: 58 }],
@@ -10,7 +12,7 @@ export default [
   ['пол банки тунца', { 171986: 82.5 }],
   ['плов граммов 300', { plov: 300 }],
   ['40 г ботқа және 2 тілім нан жедім', { 173904: 40, 174924: 58 }],
-  ['бір кесе айран мен екі бауырсақ', { 172225: 245, baursak: 126 }],
+  ['бір кесе айран мен екі бауырсақ', { 172225: 245, baursak: 50 }],
   // Amounts before and after the food, in digits and in words.
   ['200 г гречки и 150 грамм курицы', { 170686: 200, 171477: 150 }],
   ['гречка 60 г', { 170685: 60 }],
@@ -32,7 +34,7 @@ export default [
   // Dishes.
   ['300 г плова и салат оливье', { plov: 300, olivie: 150 }],
   ['омлет из двух яиц', { omlet: 125 }],
-  ['5 мантов', { manty: 200 }],
+  ['5 мантов', { manty: 300 }],
   ['самса и чай', { samsa: 96, 173227: 200 }],
   ['тарелка лагмана, лепёшка', { lagman: 400, lepeshka: 60 }],
   ['бешбармак 400 грамм', { besh: 400 }],
@@ -53,5 +55,5 @@ export default [
   ['сүзбе 200 г қаймақпен', { 172182: 200, 171257: 12 }],
   ['қантсыз шай, екі алма', { 173227: 200, 171688: 364 }],
   ['жарты нан', { 174924: 200 }],
-  ['үш мәнті мен қызанақ', { manty: 120, 170457: 123 }],
+  ['үш мәнті мен қызанақ', { manty: 180, 170457: 123 }],
 ]

@@ -122,6 +122,24 @@ test('to lose weight below 18 or below the healthy weight: a word about the doct
   }
 })
 
+test('an empty diary has its first steps and no task, the first record or a plan opens it', () => {
+  const none = (saved, items) => {
+    const { training, food, doctor } = week.offers({
+      items,
+      saved,
+      today,
+      files,
+      told: null,
+      kept: null,
+    })
+    return !training && !food && !doctor
+  }
+  assert.ok(none({}, []))
+  assert.ok(none({ about: { ...people.losing.goals.about, born: 2010 }, week: Array(7).fill(null) }, []))
+  assert.ok(!none({}, [entry('meals', today, { name: 'Гречка', grams: 200, kcal: 220 })]))
+  assert.ok(!none({ week: people.good.goals.week }, []))
+})
+
 // ONE WEEK AFTER THE OTHER
 
 test('the card stays all week, another one comes with a tap, and an old one rests four weeks', () => {
@@ -357,6 +375,14 @@ test('for a doctor there is no food in the answer, under a pause no harder train
   const { about } = people.losing.goals
   const thin = ask('вес не уходит', steady, { about: { ...about, height: 195 } })
   assert.deepEqual([thin.cards, thin.doctor], [[], true])
+  // The diary does not know about it, but it was said in the talk.
+  for (const question of ['вес не уходит', 'вес не растёт', 'белка мало']) {
+    const saved = people.hungry.goals
+    const answer = answerCards(question, {
+      ...{ items: diaryOf(people.hungry), saved, today, cards: allCards, told: null, noGoal: true },
+    })
+    assert.deepEqual([answer.cards, answer.doctor], [[], true], question)
+  }
   const ease = { since: today, until: shift(today, 6), light: true }
   for (const question of ['жим не растёт', 'как научиться подтягиваться', 'есть только 15 минут'])
     for (const { card } of ask(question, people.hungry, { ease }).cards)

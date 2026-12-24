@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
-import Conversation, { AskBar, useTalk } from './Conversation'
+import AskBar from './AskBar'
+import Conversation, { useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
+import { preparePhoto } from './Editor'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
 import Moves, { moveOf } from './Moves'
@@ -16,7 +18,7 @@ import { RestMap } from './Training'
 import { AddFoods, Foods, LOOK, TooMuch } from './Vitamins'
 import { findExercise, groupOf } from './catalog'
 import { SETS, SMALL, sets, wayToSummer } from './coach.js'
-import { days, fmt, monday, num, recall, remember, total } from './day'
+import { days, monday, num, recall, remember, total } from './day'
 import { dayName } from './deadline'
 import { groupNames, joinNames, plural, trainingDays } from './gym'
 import { facts } from './microText'
@@ -747,7 +749,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
       send={(text, image) => ask(text, { image })}
       busy={turns.at(-1)?.busy}
       stop={talk.stop}
-      photo={claude && online && !place.minor}
+      photo={claude && online && !place.minor && preparePhoto}
     />
   )
   const notYet = (

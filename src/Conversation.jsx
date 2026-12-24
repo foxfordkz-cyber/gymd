@@ -1,10 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowUp, Camera, Check, Square, Undo2, X } from 'lucide-react'
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Camera, Check, Undo2 } from 'lucide-react'
 import { dayWith, freshRows, writeCard } from './alone.js'
 import { num } from './day'
-import { preparePhoto } from './Editor'
+import { dayName } from './deadline'
 import { mealFrom, titleOf } from './foodSaid.js'
 import { mealNow } from './nutrition'
+import { dayNames, weekday } from './schedule'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
 import { SENT_WITH_QUESTION } from './sentToClaude'
@@ -12,102 +13,6 @@ import './talk.css'
 
 const whole = (n) => num(Math.round(n))
 const small = (name) => name[0].toLowerCase() + name.slice(1)
-
-// --- the field ---
-
-// The one place for questions: on the page of the day and at the lower edge of the helper.
-export function AskBar({ send, busy, stop, photo, dock }) {
-  const [text, type] = useState('')
-  const [image, take] = useState(null)
-  const [error, err] = useState('')
-  const file = useRef(null)
-  const bar = useRef(null)
-  function ask(event) {
-    event?.preventDefault()
-    if (!text.trim() && !image) return
-    send(text, image)
-    type('')
-    take(null)
-    err('')
-    // The keyboard goes away, the answer needs the room.
-    document.activeElement?.blur()
-  }
-  async function choose(event) {
-    const chosen = event.target.files?.[0]
-    event.target.value = ''
-    if (!chosen) return
-    err('')
-    try {
-      take(await preparePhoto(chosen))
-    } catch (e) {
-      err(e.message)
-    }
-  }
-  // The keyboard of a phone covers the lower half of a full sheet: the sheet becomes shorter by it.
-  useEffect(() => {
-    const view = window.visualViewport
-    const sheet = dock && bar.current.closest('dialog')
-    if (!view || !sheet) return
-    const fit = () => {
-      const keyboard = innerHeight - view.height > 120 && view.scale < 1.05
-      sheet.style.height = keyboard ? view.height + 'px' : ''
-      sheet.style.marginTop = keyboard ? view.offsetTop + 'px' : ''
-    }
-    view.addEventListener('resize', fit)
-    view.addEventListener('scroll', fit)
-    return () => {
-      view.removeEventListener('resize', fit)
-      view.removeEventListener('scroll', fit)
-      sheet.style.height = sheet.style.marginTop = ''
-    }
-  }, [dock])
-  return (
-    <form className={'talk-bar' + (dock ? ' dock' : '')} ref={bar} onSubmit={ask}>
-      {image && (
-        <span className="talk-shot">
-          <img src={image} alt="Снимок к вопросу" />
-          <button type="button" aria-label="Убрать снимок" onClick={() => take(null)}>
-            <X />
-          </button>
-        </span>
-      )}
-      <ErrorMsg value={error} />
-      <div>
-        {photo && (
-          <button
-            type="button"
-            className="icon"
-            aria-label="Снимок к вопросу"
-            onClick={() => file.current.click()}
-          >
-            <Camera />
-          </button>
-        )}
-        <textarea
-          aria-label="Спроси своими словами"
-          placeholder={dock ? 'Спроси что угодно' : 'Можно ещё картошку фри?'}
-          rows={1}
-          maxLength={6000}
-          enterKeyHint="send"
-          autoComplete="off"
-          value={text}
-          onChange={(e) => type(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ask(e)}
-        />
-        {busy ? (
-          <button type="button" className="primary" aria-label="Остановить ответ" onClick={stop}>
-            <Square />
-          </button>
-        ) : (
-          <button className="primary" aria-label="Спросить" disabled={!text.trim() && !image}>
-            <ArrowUp />
-          </button>
-        )}
-      </div>
-      {photo && <input ref={file} type="file" accept="image/*" hidden onChange={choose} />}
-    </form>
-  )
-}
 
 // --- what a tap does and what takes it back ---
 
@@ -134,8 +39,10 @@ async function save(card, rows, { goals, items, today, hour }, hands) {
     const keys = [
       ...Object.keys(card.patch),
       ...('weight' in card.patch && goals.weight ? ['pace'] : []),
+      // Another weight can move the date too.
+      ...('weight' in card.patch && goals.until ? ['until'] : []),
     ]
-    const before = Object.fromEntries(keys.map((key) => [key, goals[key] ?? null]))
+    const before = Object.fromEntries([...new Set(keys)].map((key) => [key, goals[key] ?? null]))
     await hands.saveGoals(card.patch)
     return { goals: before }
   }
@@ -173,14 +80,26 @@ async function takeBack(saved, { items }, hands) {
   const { id, previous, pending, ...rest } = saved.prior
   return hands.write(rest, entry, crypto.randomUUID())
 }
-const canUndo = (saved, items) =>
-  saved.entry ? !!recordNow(saved, items) : saved.steps !== null || 'ml' in saved
+// A date that has passed cannot be set once more.
+const canUndo = (saved, items, today) =>
+  saved.goals?.until
+    ? saved.goals.until > today
+    : saved.entry
+      ? !!recordNow(saved, items)
+      : saved.steps !== null || 'ml' in saved
 
 // --- one question and its answer ---
 
 const TONE = {
   ...{ training: 'training', rest: 'training', plan: 'training', exercise: 'training' },
-  ...{ muscles: 'muscles', vitamins: 'vitamins', coach: 'week', sleep: 'week', water: 'week' },
+  ...{
+    sets: 'training',
+    muscles: 'muscles',
+    vitamins: 'vitamins',
+    coach: 'week',
+    sleep: 'week',
+    water: 'week',
+  },
   ...{
     steps: 'week',
     weight: 'summer',
@@ -193,9 +112,12 @@ const TONE = {
 const FOOD = ['eat', 'write', 'day', 'week', 'pair', 'idea']
 const toneOf = (card) => (FOOD.includes(card?.kind) ? 'eat' : (TONE[card?.kind] ?? 'muscles'))
 
-function headOf({ head, card }) {
+function headOf({ head, card }, today) {
   if (card?.kind === 'eat') return card.is.verdict
   if (head) return head
+  // A meal of another day says which one before the tap.
+  if (card?.kind === 'write' && card.date !== today)
+    return `За ${dayName(card.date, today)} (${small(dayNames[weekday(card.date)])}), ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'write')
     return `На ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'note') return noteText(card)
@@ -252,7 +174,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
     card?.kind === 'eat' ? [...fresh, ...card.wanted] : card?.kind === 'write' ? card.rows : null
   const less = card?.kind === 'eat' && card.is.state === 'over' && card.is.less
   const waits = !turn.busy && (rows || ['note', 'plan', 'goal'].includes(card?.kind))
-  const head = headOf(turn)
+  const head = headOf(turn, place.diary.today)
   return (
     <article className="talk-turn" id={'turn-' + id}>
       <p className="talk-me" translate={turn.chip ? undefined : 'no'}>
@@ -273,7 +195,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         )}
         {card?.is?.reason && <p>{card.is.reason}</p>}
         {rows ? (
-          (card.is || card.kind === 'eat') && <EatCard card={card} change={!saved && !busy && change} />
+          <EatCard card={card} change={!saved && !busy && change} />
         ) : card ? (
           <Card {...{ card, answers, hands, saved }} place={{ ...place.diary, ...place }} />
         ) : null}
@@ -297,7 +219,9 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {waits && !saved && (
           <div className="talk-keys">
             <button className="primary" disabled={busy} onClick={() => store(rows)}>
-              {PRESS[card.kind] ??
+              {(card.kind === 'goal' && !('weight' in card.patch) && 'until' in card.patch
+                ? 'Перенести дату'
+                : PRESS[card.kind]) ??
                 (rows?.length === 2 ? 'Записать оба' : rows?.length > 2 ? 'Записать всё' : 'Записать')}
             </button>
             {less && (
@@ -319,7 +243,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
               {DONE[card.kind] ?? 'Записано'}
               {saved.names && saved.names.length < (rows?.length ?? 0) && `: ${saved.names.join(', ')}`}
             </span>
-            {canUndo(saved, place.diary.items) && (
+            {canUndo(saved, place.diary.items, place.diary.today) && (
               <button className="text-btn" disabled={busy} onClick={undo}>
                 <Undo2 />
                 Отменить

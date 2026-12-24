@@ -7,12 +7,18 @@ import { compared, weekOf } from './mayEat.js'
 import { DayPlate, FoodPic, MacroRings, SmallPlate } from './Plate'
 import { stepOf } from './plateFoods'
 import { receipt } from './products'
-import { dayNames, plannedOn, shortDays, weekday } from './schedule'
+import { dayNames, planChange, plannedOn, shortDays, weekday } from './schedule'
 import { Dial, Glasses, Moon, NightCity, NormPlate, Peaks, Person, RestDay, Road } from './Scenes'
 import { Coins, Receipt } from './Shelf'
 import { GOAL, setText } from './alone.js'
 import { completedSets, sameExercise, strengthProgress } from './lifting'
 import { weightWay } from './weightWay.js'
+import WayRoad from './WayRoad'
+import { MarkedSets } from './SetFeel'
+import { dayName, planOn } from './deadline.js'
+import { isWay } from './goalTalk.js'
+import { standing } from './standing.js'
+import { latestWeight } from './weight.js'
 
 // The coaching cards come with the first question about them.
 const TaskAnswer = lazy(() => import('./TaskAnswer.jsx').catch(() => ({ default: () => null })))
@@ -116,7 +122,7 @@ export function EatCard({ card, change }) {
   const noted = (row) => (row.guess ? 'примерно' : row.usual ? 'обычная порция' : null)
   return (
     <>
-      <MorePlate is={is} eaten={eaten} wanted={wanted} />
+      {is && <MorePlate is={is} eaten={eaten} wanted={wanted} />}
       <ul className="talk-foods">
         {eaten.map((row, i) => (
           <Portion
@@ -286,6 +292,31 @@ function Stairs({ card, place: { items } }) {
 
 // --- weight, habits, money ---
 
+// The road of the goal page, with the place of the person on it.
+function DatedWay({ at: { from, until, kg, goal, place, part, state, aim }, goals, today }) {
+  const start = planOn(goals, from)
+  const due = aim === 'keep' || !kg || ['there', 'today', 'over'].includes(state) ? null : part
+  return (
+    <>
+      <WayRoad from={from} to={until} change={goal - start} place={place} due={due} />
+      <div className="talk-ends">
+        <span>
+          <small>сейчас</small>
+          <b>{kg ? kilos(kg) : '–'}</b>
+        </span>
+        <span>
+          <small>цель</small>
+          <b>{kilos(goal)}</b>
+        </span>
+        <span>
+          <small>дата</small>
+          <b>{dayName(until, today)}</b>
+        </span>
+      </div>
+    </>
+  )
+}
+
 function WeightCard({ place: { items, goals, today } }) {
   const is = weightWay(items, goals, today)
   if (!is) return <Dial kg={0} />
@@ -295,6 +326,8 @@ function WeightCard({ place: { items, goals, today } }) {
     .sort((a, b) => a.date.localeCompare(b.date))[0]
   const start = first?.kg ?? last.kg
   if (!goals.weight) return <Dial kg={last.kg} />
+  const at = goals.until && standing(items, goals, today)
+  if (at) return <DatedWay at={at} goals={goals} today={today} />
   const way = goals.weight - start
   const part = way ? Math.max(0, Math.min(1, (last.kg - start) / way)) : 1
   return (
@@ -427,12 +460,17 @@ function NoteCard({ card: { note, value }, place, saved }) {
   )
 }
 
-function PlanCard({ card: { week, changed }, answers: { Lifts, inDay } }) {
+// Also the training that gives its day away: a tap must not take anything that nobody has seen.
+// What changes is counted from the plan of this phone, whatever the offer says about itself.
+function PlanCard({ card, saved, place: { goals }, answers: { Lifts, inDay } }) {
+  const { week } = card
+  const { changed, was = [] } = saved ? card : planChange(goals.week, week)
   return changed.map((at) => (
     <div key={at} className="helper-step talk-planned">
       <h4>
         {dayNames[at]}
         <small>{week[at] ? week[at].name : 'Отдых'}</small>
+        {was[at] && was[at] !== week[at]?.name && <s>{was[at]}</s>}
       </h4>
       {week[at]?.lifts.length > 0 && (
         <Lifts names={week[at].lifts.map(({ name }) => name)} aim={inDay(week[at])} />
@@ -442,13 +480,40 @@ function PlanCard({ card: { week, changed }, answers: { Lifts, inDay } }) {
 }
 
 const GOAL_PICTURE = {
-  weight: (value) => <Dial kg={value} />,
   water: (value) => <Glasses ml={value} goal={value} />,
   sleep: () => <Moon part={1} />,
   kcal: (_, goals) => <NormPlate goals={goals} />,
   protein: () => <Food of="chicken" />,
 }
-function GoalCard({ card: { patch, was }, place: { goals } }) {
+// A goal of the weight carries its date, its pace and the food for it. They are shown as one change.
+function WeightAimCard({ patch, goals, items, today }) {
+  const kg = latestWeight(items, today)?.kg
+  const weight = patch.weight ?? goals.weight
+  const { until } = patch
+  const lines = [
+    ['Вес', kilos, goals.weight, weight],
+    ['Дата', (date) => (date ? dayName(date, today) : 'без даты'), goals.until, until],
+    ['Норма', (n) => num(n) + '\u00a0ккал', goals.kcal, patch.kcal],
+  ].filter(([, , , now]) => now !== undefined)
+  return (
+    <>
+      {until ? <WayRoad from={today} to={until} change={weight - kg} /> : <Dial kg={kg} goal={weight} />}
+      <ul className="talk-way">
+        {lines.map(([name, say, old, now]) => (
+          <li key={name}>
+            <small>{name}</small>
+            {old != null && old !== now && <s>{say(old)}</s>}
+            <strong>{say(now)}</strong>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+const kilos = (n) => num(n) + '\u00a0кг'
+
+function GoalCard({ card: { patch, was }, place: { goals, items, today } }) {
+  if (isWay(patch)) return <WeightAimCard {...{ patch, items, today }} goals={{ ...goals, ...was }} />
   return Object.entries(patch).map(([key, value]) => {
     const [name, say] = GOAL[key]
     const old = was ? was[key] : goals[key]
@@ -465,10 +530,19 @@ function GoalCard({ card: { patch, was }, place: { goals } }) {
   })
 }
 
+// The hills of the marks, one line for every exercise.
+function SetsCard({ card: { of }, place: { items } }) {
+  const rows = of.flatMap(({ date, name }) =>
+    items.filter((e) => e.type === 'workouts' && e.date === date && e.name === name && e.setsData),
+  )
+  return <MarkedSets rows={rows} />
+}
+
 const OWN = {
   ...{ day: DayCard, week: WeekCard, pair: PairCard, exercise: Stairs, weight: WeightCard },
   ...{ sleep: SleepCard, steps: StepsCard, water: WaterCard, money: MoneyCard, cheap: CheapCard },
-  ...{ note: NoteCard, plan: PlanCard, goal: GoalCard, rest: RestDay, tasks: TasksCard },
+  ...{ note: NoteCard, plan: PlanCard, goal: GoalCard, rest: RestDay, sets: SetsCard },
+  tasks: TasksCard,
 }
 // The big answers of the ready questions stand in the talk as they are.
 const READY = {

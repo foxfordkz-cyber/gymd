@@ -5,6 +5,7 @@ import {
   completedSets,
   lastWorkout,
   remembered,
+  rowsOf,
   sameExercise,
   strengthNames,
   strengthProgress,
@@ -221,7 +222,7 @@ export const daySummary = remembered((items, date) => {
     sets += done.length
     if (!inSeconds(row)) volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
     const { sessions, seconds } = strengthProgress(
-      items.filter((x) => x.date <= date),
+      rowsOf(items, row.name).filter((x) => x.date <= date),
       row.name,
       !inSeconds(row),
     )

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Activity, ArrowRight, Check, ChevronRight, CircleHelp, Flag, Plus, X } from 'lucide-react'
-import Body from './Body'
+import { Body } from './later'
 import Figure from './Figure'
 import { came, display, label } from './Lift'
 import { FeelMark } from './SetFeel'

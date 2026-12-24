@@ -46,6 +46,55 @@ for (const [file, name] of [
       assert.deepEqual(wrongOf(list), [])
     })
 
+// The sentences that a check of this reader found wrong, with the weights of docs/portions.md.
+test('halves, spoons, sizes and names with numbers are what the person means', () => {
+  const right = [
+    // Half of a pizza is half of the whole one, not of a slice.
+    ['половина пиццы пепперони', { pizza: 426.5 }],
+    ['половина маленькой пиццы', { pizza: 210.5 }],
+    ['2 куска большой пиццы', { pizza: 214 }],
+    // A spoon is never a plate.
+    ['салат оливье 3 ложки', { olivie: 90 }],
+    ['рис вареный 5 ложек', { 169757: 175 }],
+    ['плов 4 ложки', { plov: 140 }],
+    ['борщ 10 ложек', { borsch: 150 }],
+    // One dish has one row.
+    ['суп лагман большая тарелка', { lagman: 400 }],
+    ['ролл цезарь', { 170778: 200 }],
+    ['рамен доширак', { 171177: 90 }],
+    ['фри средняя', { 170698: 117 }],
+    ['маленькая фри', { 170698: 71 }],
+    ['картошка фри большая', { 170698: 154 }],
+    // Numbers that belong to the name.
+    ['кофе 3 в 1', { 171898: 16 }],
+    ['кофе 3в1 2 пакетика', { 171898: 32 }],
+    ['творог 5%', { 172182: 150 }],
+    ['йогурт 2,5', { 171284: 150 }],
+    ['молоко 0,5', { 172217: 500 }],
+    // Butter on bread, dough and porridge.
+    ['4 баурсака с маслом', { baursak: 100, 173410: 10 }],
+    ['каша с маслом', { 173905: 234, 173410: 10 }],
+    ['салат с маслом', { 169249: 100, 171025: 13.6 }],
+    // The leg with its skin, not the fillet.
+    ['курица гриль ножка', { 173617: 91 }],
+    ['2 куриные ножки', { 173617: 182 }],
+    // What people count goes by the piece.
+    ['3 яйца жареных на масле', { glazunya: 161.3 }],
+    ['3 яйца', { 173424: 150 }],
+    ['3 котлеты', { kotleta: 225 }],
+    ['2 сосиски', { 172968: 104 }],
+    ['5 сырников', { syrniki: 250 }],
+    ['4 блина', { bliny: 152 }],
+    ['мороженое пломбир стаканчик', { 167575: 80 }],
+    ['протеин 1 скуп на молоке', { 173180: 32, 172217: 244 }],
+    ['чай с молоком и сахаром 2 ложки', { 173227: 200, 172217: 30.5, 169655: 8.4 }],
+  ]
+  assert.deepEqual(wrongOf(right), [])
+  assert.equal(readFood('фри средняя').rows[0].said, undefined)
+  assert.equal(noteOf(readFood('половина пиццы').rows[0]), '0,5\u00a0пиццы, считаю целиком 853\u00a0г')
+  assert.equal(noteOf(readFood('3 жареных яйца').rows[0]), '3\u00a0яйца, считаю по 53,8\u00a0г')
+})
+
 const porridge = 'я ел кашу 40г добрый день и 2 ломтика хлеба'
 const label = { name: 'Каша «Добрый день»', kcal: 361, protein: 11, fat: 6, carbs: 62, grams: 40 }
 const names = ({ rows }) => rows.map((row) => row.food?.name ?? row.id)

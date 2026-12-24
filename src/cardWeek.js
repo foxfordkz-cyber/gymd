@@ -211,6 +211,9 @@ export const thisWeek = (kept, today) =>
 export function offers({ items, saved, today, files, told, kept }) {
   const all = [...files.training, ...files.food]
   const signals = signalsOf(items, saved, today, { cards: all })
+  // An empty diary has its first steps and nothing that a card could be chosen by.
+  if (!items.length && !saved.week?.some(Boolean))
+    return { training: null, food: null, doctor: false, signals }
   const { person } = signals
   const doctor = forDoctor(person)
   const now = thisWeek(kept, today)

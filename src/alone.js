@@ -2,17 +2,19 @@
 // the answer in a few words, `card` the picture that a question gets, `next` what may be asked after it. Everything
 // is Russian here, the page turns it into Kazakh.
 import { askedAbout, careOf, unknownFood } from './askedAbout.js'
-import { findExercise } from './catalog.js'
 import { days, fmt, lasting, monday, money, num, shift, total } from './day.js'
+import { dayName } from './deadline.js'
 import { foodSaid, mealFrom, ownFood, titleOf } from './foodSaid.js'
 import { changeGoals } from './goalChanges.js'
+import { goalAnswer } from './goalTalk.js'
 import { plural } from './gym.js'
-import { exercise as plainName, strengthNames, strengthProgress } from './lifting.js'
-import { mayEat, reasonOf, verdictOf, weekOf } from './mayEat.js'
-import { formula, minimumWeight, young } from './norms.js'
+import { strengthProgress } from './lifting.js'
+import { mayEat, reasonOf, verdictOf, restOfWeek, weekOf } from './mayEat.js'
+import { formula, lowestNorm, minimumWeight, young } from './norms.js'
 import { mealNow } from './nutrition.js'
 import { packProtein, proteinPrice, receipt } from './products.js'
-import { agenda, plannedOn, shortDays, weekday } from './schedule.js'
+import { agenda, planChange, plannedOn, shortDays, weekday } from './schedule.js'
+import { named, setsAnswer } from './setsTalk.js'
 import { latestWeight } from './weight.js'
 import { weightWay } from './weightWay.js'
 
@@ -36,6 +38,15 @@ const CARE = {
   skip: [
     'Нет, пропускать еду не нужно.',
     'Быстрее от этого не станет, а вечером захочется больше. Лучше обычный ужин.',
+  ],
+  life: [
+    'Позови сейчас того, кому доверяешь.',
+    'Тебе не нужно справляться с этим в одиночку, с этим помогают. Если опасно прямо сейчас, звони 112.',
+  ],
+  alarm: ['Звони 103 прямо сейчас.', 'Остановись, сядь и попроси кого-нибудь побыть рядом.'],
+  doctor: [
+    'С этим лучше к врачу.',
+    'Причин бывает много, гадать не стоит. До приёма ешь досыта и не прибавляй нагрузку.',
   ],
   baby: [
     'Худеть сейчас не нужно.',
@@ -225,18 +236,11 @@ function calories({ ask }, { goals, items, today }) {
       text: ['С записями будет видно среднее за день.'],
     }
   if (free) return { ...base, head: `В среднем ${kcal(week.mean)} в день.`, text: [] }
-  const since = days(monday(today), 7).filter((date) => date <= today)
-  const meals = items.filter((e) => e.type === 'meals' && since.includes(e.date))
-  const gaps = since.filter((date) => !meals.some((e) => e.date === date)).length
-  const left = goals.kcal * (7 - gaps) - total(meals, 'kcal')
-  const ahead = 8 - since.length
-  // A week above the norm is never paid back with small days.
-  const perDay = Math.min(goals.kcal, Math.max(goals.kcal * 0.9, left / ahead))
   return {
     ...base,
     head: `В среднем ${kcal(week.mean)} в день.`,
     text: [
-      `Норма ${kcal(goals.kcal)}. До воскресенья можно около ${kcal(Math.round(perDay / 10) * 10)} в день.`,
+      `Норма ${kcal(goals.kcal)}. До воскресенья можно около ${kcal(restOfWeek(goals, items, today))} в день.`,
     ],
   }
 }
@@ -331,16 +335,6 @@ function rest(_, { goals, today }) {
   }
 }
 
-// «Подтягиваний» is «Подтягивания»: the names of the diary first, then those that the site knows.
-function named(words, items) {
-  const said = plainName(words)
-    .split(' ')
-    .filter((word) => word.length > 2)
-    .map((word) => word.slice(0, Math.max(4, Math.min(7, word.length - 2))))
-  if (!said.length) return null
-  const fits = (name) => said.every((word) => plainName(name).includes(word))
-  return strengthNames(items).find(fits) ?? findExercise(words)?.name ?? null
-}
 export const setText = ({ kg: load, reps }, { loaded, seconds }) => {
   const count = seconds ? lasting(reps) : String(reps)
   return loaded && load ? `${num(load)}\u00a0кг × ${count}` : count
@@ -420,7 +414,7 @@ function move({ from, to }, { goals, today }) {
   const swapped = week[b]
   ;[week[a], week[b]] = [week[b] ?? null, week[a]]
   return {
-    card: { kind: 'plan', week, changed: [b, a] },
+    card: { kind: 'plan', week, ...planChange(goals.week, week) },
     head: `«${name}» встанет на ${ON_DAY[b]}.`,
     text: [
       swapped ? `«${swapped.name}» займёт её место, ничего не пропадёт.` : `${BY_DAY[a]} будет отдых.`,
@@ -432,21 +426,7 @@ function move({ from, to }, { goals, today }) {
 
 // --- weight and habits ---
 
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'ма', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-function dateOf(word, today) {
-  if (!word) return null
-  const month = /^лет/.test(word)
-    ? 5
-    : /^нов/.test(word)
-      ? 0
-      : MONTHS.findIndex((m) => word.startsWith(m))
-  if (month < 0) return null
-  const year = Number(today.slice(0, 4))
-  const at = (y) => `${y}-${String(month + 1).padStart(2, '0')}-01`
-  return at(year) > today ? at(year) : at(year + 1)
-}
-
-function weight({ ask, by, kg: wanted }, { goals, items, today }) {
+function weight({ ask, until = null, kg: wanted }, { goals, items, today }) {
   const about = { kind: 'weight' }
   const next = ['Когда я дойду до цели?', 'Как прошла неделя?']
   if (young(goals.about, Number(today.slice(0, 4))))
@@ -524,11 +504,14 @@ function weight({ ask, by, kg: wanted }, { goals, items, today }) {
         head: 'Дату пока не назвать.',
         text: ['Вес сейчас не идёт к цели, это видно за две недели.'],
       }
-    const until = dateOf(by, today)
     const late = until && date > until
     const near = late && date <= shift(until, 21)
     return {
-      ...{ card, about, next: ['Как прошла неделя?', 'Что поесть?'] },
+      ...{ card, about },
+      next: [
+        until ? `Поставь цель ${num(goals.weight)} кг к ${dayName(until, today)}` : 'Как прошла неделя?',
+        'Что поесть?',
+      ],
       head: until
         ? late
           ? near
@@ -659,23 +642,14 @@ function goal({ patch }, { goals, items, today }) {
   const [, say, least, most] = GOAL[key]
   const value = patch[key]
   const base = { card: null, about, next: [] }
-  if (young(goals.about, Number(today.slice(0, 4))) && ['weight', 'kcal'].includes(key))
+  if (young(goals.about, Number(today.slice(0, 4))) && key === 'kcal')
     return {
       ...base,
       head: 'До 18 лет эта цель здесь не ставится.',
       text: ['О весе и питании лучше спросить врача.'],
     }
-  const healthy = goals.about?.height ? Math.ceil(minimumWeight(goals.about.height) * 10) / 10 : null
-  if (key === 'weight' && healthy && value < healthy)
-    return {
-      ...base,
-      head: `${say(value)} мало для твоего роста.`,
-      text: [`Здоровый вес начинается с ${kg(healthy)}. Цель ниже Gymd не ставит.`],
-      next: ['Когда я дойду до цели?'],
-    }
   if (key === 'kcal') {
-    const lowest = formula(goals, latestWeight(items, today)?.kg, today).least
-    if (value < Math.max(lowest ?? 0, 1200))
+    if (value < lowestNorm(formula(goals, latestWeight(items, today)?.kg, today)))
       return {
         ...base,
         head: `${kcal(value)} слишком мало.`,
@@ -713,6 +687,8 @@ const only =
   () => ({ card: { kind }, head: null, text: [], next, about: { kind } })
 const MAKE = {
   ...{ eat, write, pair, day, calories, training, rest, exercise, move, weight, goal, note },
+  way: (asked, diary) => goalAnswer(asked, diary, (until) => weight({ ask: 'goal', until }, diary)),
+  sets: setsAnswer,
   ...{ sleep: habit('sleep'), water: habit('water'), steps: habit('steps'), money: spent },
   idea: ({ meal }) => ({ ...only('idea', ['Сколько мне ещё можно?'])(), card: { kind: 'idea', meal } }),
   week: only('coach', ['Какие мышцы отстают?', 'Чего мне не хватает?']),

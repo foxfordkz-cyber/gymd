@@ -334,15 +334,16 @@ function readable(card, person, signals) {
 // { cards: [{ card, lift, amount, facts, open }], doctor, coach } or null when the question is about something else.
 // `facts` are numbers of the diary, `open` what only the person knows, `coach` that the coach speaks of it,
 // `early` that all cards of the subject are for people with more training, `about` the exercise.
-export function answerCards(question, { items, saved, today, cards, told }) {
+// `noGoal`: somebody has said in the talk that they are pregnant or under 18. The diary does not know it.
+export function answerCards(question, { items, saved, today, cards, told, noGoal = false }) {
   const asked = cardTopics(question)
   if (!asked) return null
   const { said, topics } = asked
   const { person, common, lifts, situations } = signalsOf(items, saved, today, { cards })
   const byId = new Map(cards.map((card) => [card.id, card]))
-  const calm = mustStayCalm({ items, saved, today, person, told })
+  const calm = noGoal || mustStayCalm({ items, saved, today, person, told })
   const lift = liftIn(said, lifts)
-  const doctor = forDoctor(person)
+  const doctor = noGoal || forDoctor(person)
   // A new norm of the coach and «change nothing for a week» would contradict each other.
   const norm = told?.step?.kind === 'norm'
   let coach = false,

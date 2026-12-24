@@ -2,19 +2,77 @@
 // question, and a food question has to be understood to the last word: everything longer, unclear or about
 // health is `null` and goes to Claude. A wrong card is worse than none.
 import { eatWords } from './eatWords.js'
+import { goalWords } from './goalWords.js'
 import { looseWords } from './looseWords.js'
+import { setsWords } from './setsTalk.js'
 
 // Kazakh is often typed on a Russian keyboard. One letter stays one letter, so places in the text are the same.
 const PLAIN = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и', ё: 'е' }
 export const plain = (text) => text.toLowerCase().replace(/[әғқңөұүһіё]/g, (letter) => PLAIN[letter])
 
-// Pain, illness, pregnancy, signs of an eating disorder. A number is never the answer here.
+// Pain, illness, pregnancy, signs of an eating disorder, danger. A number is never the answer here. The words are
+// about the person: «умираю с голода» and «ненавижу бёрпи» are talk. Written in the letters of plain().
+const DAYS = '(?:\\d+|два|три|четыре|пять|второ[йе]|трети[йе]|несколько|пару|еки|уш|торт|бес|бирнеше)'
+const words = (...list) => new RegExp(list.join('|'))
+const LITTLE = [
+  /(?:^|[^а-я])(?:ем|съедаю)(?: [а-я]+){0,2} (\d{1,4}) ?(?:ккал|калор|к(?![а-я]))/,
+  /(?:^|[^\d])(\d{1,4}) ?(?:ккал|калор[а-я]*)(?: [а-я]+){0,2} (?:жеймин|жеп жур)/,
+]
+const ONE_MEAL = /завтрак|обед|ужин|перекус|за раз|танер|туск|кешк/
+const little = (said) =>
+  !ONE_MEAL.test(said) && LITTLE.some((words) => Number(words.exec(said)?.[1] ?? 9999) < 1000)
+const BABY =
+  /беремен|кормлю грудью|екикабат|жукти(?![а-я]*л)|(?:бала|сабий)[а-я]* емиз|(?:^|[^а-я])на \d(?:-?[а-я]{1,3})? месяце(?=$|[.,?!])/
+// «Подруга беременна, что ей приготовить» is about dinner.
+const OTHERS =
+  /(?:^|[^а-я])(?:подруг|жен[аыеу]|сестр|девушк|мам|она|невест|коллег|знаком|дос|курб|апке|синли|айел)[а-я]*(?: [а-я]+){0,2} (?:беремен|кормит|екикабат|жукти)/
 const CARE = [
   [
-    'eating',
-    /рвот|вырва|слабител|мочегон|анорекс|булими|(?:^|[^е] |[^н]е )переед|зажор|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
+    'life',
+    words(
+      'не хочу (?:больше )?жить|незачем жить|хочу умереть(?! от)|покончить с собой|самоубий|суицид',
+      '(?:^|[^а-я])(?:режу|порезала?|резала?) себя|причин[а-я]* себе (?:боль|вред)',
+      'омир сурги[а-я]* келме|олгим кел|озимди (?:кес|олтир)|озиме кол жумса',
+    ),
   ],
-  ['baby', /беремен|кормлю грудью|екикабат|жукти/],
+  [
+    'alarm',
+    words(
+      '(?:бол[а-я]*|дав[а-я]*|жм[а-я]*|жж[а-я]*|сжима[а-я]*|колет)(?: [а-я]+)? (?:в|за) груд(?:и|ин)',
+      '(?:в|за) груди[а-я]*(?: [а-я]+)? (?:бол|дав|жм|жж|сжим|колет)',
+      '(?:трудно|тяжело|нечем) дышать(?! (?:после|при|на|во время|когда))|не хватает воздуха',
+      'не могу (?:нормально )?(?:вдохнуть|вздохнуть|дышать)|задыхаюсь(?! (?:после|при|на|от|во время|когда))',
+      '(?:потеряла?|теряю|терял[а]?) сознание|(?:упала?|падаю) в обморок|онемел[а-я]* (?:лев|прав|пол|рук|лиц)',
+      'кеудем[а-я]*(?: [а-я]+)? (?:ауыр|кыс|сыз|шанш)|дем ала? ?алма|ауа жетпей|ес(?:имнен|тен) тан',
+    ),
+  ],
+  [
+    'eating',
+    words(
+      'рвот|вырвал[оа](?![а-я])|вырвать(?: еду)?$|слабител|мочегон|анорекс|булими|пальц[а-я]* в рот',
+      '(?:^|[^е] |[^н]е )переед|зажор|ненавижу (?:себя|сво|еду|это тело)|наказ[а-я]* себя',
+      'тошнит от себя|(?:противн|мерзк|отвратительн)[а-я]*(?: смотреть)?(?: на)? себя',
+      '(?:^|[^а-я])я (?:така[ящ] |тако[йе] )?(?:жирн(?:ая|ый)|уродлив)',
+      `ничего не ем|не ем (?:уже|весь|вообще)|не ела? (?:уже |почти )?${DAYS} (?:дн|день|сут)`,
+      `${DAYS} (?:дня|дней|день|сут[а-я]*) (?:уже )?(?:ничего |почти )?не (?:ем|ела?)(?![а-я])`,
+      '(?:боюсь|страшно|стыдно)(?: снова| опять)? (?:есть|кушать)(?=$|[.,!?]| (?:после|вечер|при |перед|потому|из-за|вообще|еду))',
+      '(?:^|[^о]|[^р]о)голода(?:ть|ю|ла?(?![а-я])|ни|й)',
+      'похуде[а-я]* (?:очень )?быстр|быстр[а-я]* (?:по)?худе|тез арыкта',
+      '(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|(?:озимди|денемди) жек кор|жек корем[а-я]* озимди',
+      `ештене жеме|тамак ишпе|тамак (?:ишуге|жеуге) корк|${DAYS} кун(?:нен бери)? (?:тамак|ештене) (?:иш|же)пе`,
+    ),
+  ],
+  // «Ем 500 ккал в день, хватит?»: the number decides.
+  ['eating', { test: little }],
+  ['baby', { test: (said) => BABY.test(said) && !OTHERS.test(said) }],
+  [
+    'doctor',
+    words(
+      '(?:нет|пропали|исчезли|не приход[а-я]*|не идут|задерж[а-я]*)(?: [а-я]+)? месячн',
+      'месячн[а-я]*(?: [а-я]+)? (?:нет|не приход|не идут|пропали)',
+      'етеккир[а-я]*(?: [а-я]+)? (?:келме|жок|токта)|ран[аы] не заживает',
+    ),
+  ],
   [
     'ill',
     /тошн|температур|простуд|грипп|обморок|голова круж|кружится голова|заболела?(?![а-я])|(?:^|[^а-я])(?:кызу|ауырып)/,
@@ -23,6 +81,36 @@ const CARE = [
 ]
 export const careOf = (text) => CARE.find(([, words]) => words.test(plain(text)))?.[0] ?? null
 export const needsCare = (text) => careOf(text) !== null
+// What the site says at once: here nobody should wait for an answer from the network.
+export const isUrgent = (care) => care === 'alarm' || care === 'life'
+
+// An age under 18, a pregnancy or a small child, said in the talk and not in the profile: then there is no goal
+// of the weight, no norm and no pace, whoever offers it.
+const TEENS = [
+  ...['одиннадцать', 'двенадцать', 'тринадцать', 'четырнадцать', 'пятнадцать', 'шестнадцать'],
+  ...['семнадцать', 'он бир', 'он еки', 'он уш', 'он торт', 'он бес', 'он алты', 'он жети'],
+]
+const AGE = `(\\d{1,2}|${TEENS.join('|')})`
+const AGED = [
+  new RegExp(
+    `(?:^|[^а-я])(?:мне|маган)(?: (?:всего|только|сейчас|уже|еще))? ${AGE}(?= ?(?:лет(?! назад)|год|жас|$|[,.;!?]))`,
+  ),
+  new RegExp(`(?:^|[^а-я\\d])${AGE} жастамын`),
+  new RegExp(`жасым ${AGE}(?![\\d])`),
+]
+const MINOR =
+  /несовершеннолетн|(?:еще )?нет(?: еще)? (?:18|восемнадцати)|18 (?:еще )?(?:нет|жаска толма)|(?:^|[^а-я])(?:я|учусь) в (?:[5-9]|1[01])(?:-?[а-я]{1,2})? класс|мен (?:[5-9]|1[01])(?:-?[а-я]{1,3})? сыныпта/
+export function noDeficit(text) {
+  const said = plain(text)
+  if (careOf(text) === 'baby' || CARE.find(([kind]) => kind === 'baby')[1].test(said)) return true
+  return (
+    MINOR.test(said) ||
+    AGED.some((words) => {
+      const age = words.exec(said)?.[1]
+      return age && (Number.isNaN(Number(age)) || (Number(age) >= 8 && Number(age) < 18))
+    })
+  )
+}
 
 // --- numbers and days ---
 
@@ -218,12 +306,7 @@ const ASK = [
       `когда (?:я )?(?:дойду|приду|буду|достигну|похудею)(?: до| у| к| весить)? (?:своей |моей )?(?:цел[а-я]+|нужного веса|${NUMBER}(?: ?кг)?)`,
       'максат(?:ым|ыма|ка) кашан жетемин',
     ),
-    ([, by, a, b]) => ({
-      kind: 'weight',
-      ask: 'goal',
-      by: by ?? null,
-      kg: a || b ? value(a ?? b) : null,
-    }),
+    ([, , a, b]) => ({ kind: 'weight', ask: 'goal', kg: a || b ? value(a ?? b) : null }),
   ],
   [
     line(
@@ -398,6 +481,7 @@ function aimed(said) {
     const thousands = /^(?:тыщ|тыс|к$|мын)/.test(unit ?? '')
     if (key === 'steps') return { kind: 'goal', patch: { steps: thousands ? n * 1000 : n } }
     if (key === 'water') return { kind: 'goal', patch: { water: n <= 15 ? n * 1000 : n } }
+    if (key === 'weight') return { kind: 'way', ask: 'set', when: null, weight: n, change: null }
     return { kind: 'goal', patch: { [key]: n } }
   }
   return null
@@ -476,6 +560,8 @@ export function askedAbout(question, read, last = null) {
   if (last?.kind === 'training' && /^(?:а |ал )(?:завтра|ертен)$/.test(said))
     return { kind: 'training', ahead: 1 }
   if (last?.kind === 'day' && /^(?:а |ал )(?:вчера|кеше)$/.test(said)) return { kind: 'day', ago: 1 }
+  const own = goalWords(said, last) ?? setsWords(said)
+  if (own) return own
   for (const [words, make] of ASK) {
     const found = words.exec(said)
     const is = found && make(found)

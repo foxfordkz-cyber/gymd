@@ -81,6 +81,7 @@ export function wordsOf(file, source) {
 // Texts that only the program reads: patterns of pasted plans and of questions, instructions and tools for
 // Claude, food data.
 const unseen = new Set([
+  'goalWords.js',
   'weekText.js',
   'kazakh.js',
   'kazakhLifts.js',

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Bell,
@@ -32,6 +32,7 @@ import './plate-kk.css'
 import './style.css'
 import './gym.css'
 import './week.css'
+import './looks'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
@@ -39,24 +40,58 @@ import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
-import ClaudeKey from './ClaudeKey'
-import Editor from './Editor'
 import ExportData from './Export'
-import Finish from './Finish'
 import { Morning } from './Feeling'
-import { EaseLine, Relief } from './Change'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
-import Vitamins from './Vitamins'
-import Story, { StoryCard, StoryRow } from './Story'
-import { CoachCard, Summer, useCoach } from './Coach.jsx'
+import {
+  ClaudeCost,
+  ClaudeKey,
+  CoachCard,
+  DayPlan,
+  EaseLine,
+  Editor,
+  Finish,
+  FoodMark,
+  GoalNote,
+  Helper,
+  Money,
+  Month,
+  Product,
+  Progress,
+  Protein,
+  Relief,
+  ReminderSheet,
+  Setup,
+  Story,
+  Suggest,
+  Summer,
+  TaskList,
+  Usual,
+  Vitamins,
+  WeekImport,
+  WeekMaker,
+  WeekPage,
+  WeekTask,
+  WeightGoal,
+  dayHeading,
+  fetchFood,
+  fetchHelper,
+  fetchLater,
+  fetchRest,
+  forgetTalk,
+  pages,
+  sheets,
+  titleOf,
+  useArrived,
+} from './later'
+import { StoryCard, StoryRow } from './StoryCards'
+import { useCoach } from './useCoach'
 import { toldOn } from './weekStory'
-import Suggest from './Suggest'
 import Together from './Together'
-import Usual from './Usual'
-import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
-import { formula, normForWeek, visibleGoals } from './norms'
+import { formula, normForWeek, visibleGoals, young } from './norms'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import FirstSteps from './FirstSteps'
 import Language from './Language'
 import { prepare, t } from './lang'
@@ -66,31 +101,18 @@ import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Traini
 import Install from './Install'
 import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
-import Month from './Month'
-import Progress from './Progress'
-import ReminderSheet from './ReminderSheet'
 import { keep, leave, tapped } from './push'
-import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
-// Without a network the page stands as before, only without the task.
-const WeekTask = lazy(() => import('./WeekTask.jsx').catch(() => ({ default: () => null })))
 import { RestBar, useRest } from './Rest'
-import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
-import ClaudeCost from './ClaudeCost'
-import { AskBar } from './Conversation'
-import Helper, { titleOf } from './Helper'
-import { forgetTalk } from './talk'
-import TaskList from './TaskList'
+import AskBar from './AskBar'
 import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
-import WeekImport from './WeekImport'
-import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
-import { useSession, cachePacks } from './offlineSession'
+import { activeAccount, useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
@@ -260,8 +282,9 @@ function Dashboard({ session, exit }) {
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
     [year, setYear] = useState(null),
-    [modal, show] = useState(null),
+    [sheet, show] = useState(null),
     [told, tell] = useState(null)
+  const modal = useArrived(sheet, sheets[sheet?.kind])
   const [error, err] = useState(''),
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
@@ -401,7 +424,8 @@ function Dashboard({ session, exit }) {
     const from = shift(start, -62),
       to = shift(month(start, 1), 13)
     Promise.all([api('people'), api('history?from=' + from + '&to=' + to + '&owner=' + owner)])
-      .then(([users, h]) => {
+      .then(async ([users, h]) => {
+        if (h.feelings && mustRest(h.feelings, savedGoals.ease, iso())) await fetchRest()
         if (active) {
           failed(false)
           people(users)
@@ -468,6 +492,9 @@ function Dashboard({ session, exit }) {
   }, [toast])
   const loaded = data?.mark === fetchKey
   const ready = loaded || (own && (!online || unreachable || me.local))
+  useEffect(() => {
+    if (ready || error) fetchLater()
+  }, [ready, error])
   const { week } = savedGoals
   const read = (entries) => (own ? underPlan(overlay(entries, rows), week) : entries)
   const items = useMemo(() => read(loaded ? data.entries : []), [loaded, data, own, rows, week])
@@ -818,7 +845,8 @@ function Dashboard({ session, exit }) {
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
   const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
-  const page = pageIn(menu, tab)
+  const wanted = pageIn(menu, tab)
+  const page = useArrived(wanted, pages[wanted])
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
   // One answer for the last full week. It is counted only where somebody sees it.
@@ -848,19 +876,16 @@ function Dashboard({ session, exit }) {
       aim: () => setAim(),
     },
   })
-  // The cards of the task are a large file, so it comes after the page.
   const weekTask = own && stories?.whole && date === now && (
-    <Suspense fallback={null}>
-      <WeekTask
-        items={history}
-        saved={savedGoals}
-        goals={goals}
-        today={now}
-        id={me.demo ? null : user.id}
-        day={page === 'day'}
-        hands={{ saveGoals, saveWeek }}
-      />
-    </Suspense>
+    <WeekTask
+      items={history}
+      saved={savedGoals}
+      goals={goals}
+      today={now}
+      id={me.demo ? null : user.id}
+      day={page === 'day'}
+      hands={{ saveGoals, saveWeek }}
+    />
   )
   const calendar = {
     api,
@@ -1112,7 +1137,11 @@ function Dashboard({ session, exit }) {
         {!queue.length && morning}
         {!queue.length && story}
         {ready && own && page === 'day' && (
-          <AskBar send={(text) => show({ kind: 'coach', first: { text } })} />
+          <AskBar
+            wake={fetchHelper}
+            note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
+            send={(text) => show({ kind: 'coach', first: { text } })}
+          />
         )}
         {ready && page === 'day' && (
           <div className="columns">
@@ -1832,6 +1861,12 @@ function Dashboard({ session, exit }) {
 }
 function App() {
   const { session, exit, enter, offline, warning, connect } = useSession()
+  useEffect(() => {
+    if (activeAccount()) fetchFood()
+  }, [])
+  useEffect(() => {
+    if (session === null) fetchLater()
+  }, [session])
   if (session === undefined)
     return (
       <div className="loading">
@@ -1861,4 +1896,3 @@ const root = createRoot(document.getElementById('root'))
 prepare()
   .catch(() => {})
   .finally(() => root.render(<App />))
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')

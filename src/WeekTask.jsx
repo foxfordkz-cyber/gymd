@@ -25,8 +25,6 @@ import { fmt, lasting, num, recall, remember, shift } from './day'
 import { plural, trainingDays } from './gym'
 import { shortDays, weekday } from './schedule'
 import { takeBack, undoable } from './undo'
-import './food.css'
-import './weekTask.css'
 
 // THE DRAWING: every kind of task has its own thing that fills up.
 

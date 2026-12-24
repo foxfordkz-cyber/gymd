@@ -481,7 +481,8 @@ function serviceWorker({ answer, lang, windows = [] }) {
     clients: { matchAll: async () => windows, openWindow: async (url) => opened.push(url) },
   }
   const caches = { match: async () => lang && new Response(lang) }
-  const source = "const VERSION = 'test', FILES = ['/'], LATER = []\n" + readFileSync(file('src/sw.js'), 'utf8')
+  const source =
+    "const VERSION = 'test', FILES = ['/'], LATER = []\n" + readFileSync(file('src/sw.js'), 'utf8')
   vm.runInNewContext(source, { self, caches, fetch: answer, URL, Request })
   const fire = async (name, event) => {
     let work
