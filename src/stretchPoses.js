@@ -119,9 +119,9 @@ const poses = {
     every: HELD,
     prop: 'wall',
     side: (t) => ({
-      hip: [-0.05 + 0.03 * ease(t), 0.8],
-      lean: 14,
-      legs: [{ to: [-0.44, 0.07] }, { to: [0.2, 0.07] }],
+      hip: [-0.04, 0.8],
+      lean: 13 + 5 * ease(t),
+      legs: [{ to: [-0.495, 0.07] }, { to: [0.2, 0.07] }],
       arms: [{ to: [0.58, 1.3] }, { to: [0.58, 1.22] }],
       feet: 90,
     }),
@@ -139,12 +139,16 @@ const poses = {
   },
   triceps: {
     every: HELD,
-    side: (t) => ({
-      lean: 0,
-      legs: [straight, [-3, 0]],
-      arms: [[176 - 6 * ease(t), 156], { points: [null, [0.17, 1.62], [0, 1.7]] }],
-      ground: true,
-    }),
+    front: (t) => {
+      const elbow = [-0.13 + 0.05 * ease(t), 1.69]
+      return {
+        behind: true,
+        arms: () => [
+          [-1, elbow, [0.03, 1.47]],
+          [1, [0.24, 1.65], [elbow[0] + 0.03, elbow[1]]],
+        ],
+      }
+    },
   },
   shoulder: {
     every: HELD,
@@ -205,14 +209,11 @@ const poses = {
   },
   swing: {
     every: 1.8,
-    prop: 'wall',
+    prop: 'rail',
     side: (t) => ({
       lean: -5 * wave(t),
       legs: [[8 + 40 * wave(t), 8], straight],
-      arms: [
-        [-14, 20],
-        [80, 6],
-      ],
+      arms: [[-14, 20], { to: [0.44, 1.18] }],
       hip: [0, 0.92],
     }),
   },
@@ -279,7 +280,8 @@ function fromSide(p) {
   ]
 }
 
-function fromFront({ sway = [0, 0], lift = 0, nod = 0, low = 0, arms, legs }) {
+// `behind` is for hands behind the head.
+function fromFront({ sway = [0, 0], lift = 0, nod = 0, low = 0, behind, arms, legs }) {
   const hip = [sway[0], 0.92 + sway[1] - low]
   const chest = [sway[0] * 0.3, 1.4 - low]
   const shoulder = (side) => [chest[0] + side * 0.17, chest[1] + lift]
@@ -295,16 +297,19 @@ function fromFront({ sway = [0, 0], lift = 0, nod = 0, low = 0, arms, legs }) {
     ]
   })
   const head = [chest[0] + nod * 0.15, chest[1] + 0.27 - Math.abs(nod) * 0.04]
+  const hands = arms(shoulder).flatMap(([side, ...points]) => [
+    ['halo arm', path(shoulder(side), ...points)],
+    ['near arm', path(shoulder(side), ...points)],
+  ])
   return [
     ...limbs,
-    ['near trunk', path(hip, [chest[0], chest[1] - 0.06])],
+    ...(behind ? hands : []),
+    ['near trunk', path(hip, [chest[0], chest[1] - 0.08])],
     ['near yoke', path(shoulder(-1), shoulder(1))],
     ['near neck', path(chest, head)],
+    ...(behind ? [['halo head', path(head, [head[0] + 0.001, head[1]])]] : []),
     ['near head', path(head, [head[0] + 0.001, head[1]])],
-    ...arms(shoulder).flatMap(([side, ...points]) => [
-      ['halo arm', path(shoulder(side), ...points)],
-      ['near arm', path(shoulder(side), ...points)],
-    ]),
+    ...(behind ? [] : hands),
   ]
 }
 

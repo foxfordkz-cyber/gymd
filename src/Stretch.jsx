@@ -23,6 +23,7 @@ export default function Stretch({ id, side, still }) {
       <g transform={side === 'left' ? 'translate(390) scale(-1 1)' : undefined}>
         {prop === 'mat' && <path d="M112 172h166" className="mv-mat" />}
         {prop === 'wall' && <path d="M247 6v166" className="mv-wall" />}
+        {prop === 'rail' && <path d="M220 70h24M232 70v102" className="mv-wall" />}
         {prop === 'post' && <path d="M172 24v148" className="mv-wall" />}
         <g className="mv-body">
           {list.map(([kind, d], i) => (

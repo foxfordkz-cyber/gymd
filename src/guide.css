@@ -1,6 +1,9 @@
 /* The stretches of Stretch.jsx */
 .mv-body .trunk {
-  stroke-width: 28px;
+  stroke-width: 24px;
+}
+.mv-body .halo.head {
+  stroke-width: 22px;
 }
 .mv-body .yoke {
   stroke-width: 14px;
