@@ -45,7 +45,7 @@ const DAY_NAMES = [
   'среда|ср|wednesday|wed|с[әаэ]рсенб[іи]',
   'четверг|чт|thursday|thurs|thu|бейсенб[іи]|бс',
   'пятница|пт|friday|fri|ж[ұуү]ма|жм(?=\\s*(?:[:.,;–—-]|$))',
-  'суббота|сб|saturday|sat|сенб[іи]',
+  'суббота|сб|saturday|sat|сенб[іи]|сн',
   'воскресенье|вс|sunday|sun|жексенб[іи]|жс',
 ]
 const WEEKDAYS = DAY_NAMES.map(
@@ -158,6 +158,9 @@ const ONCE = new RegExp(
 )
 const ROUNDS =
   /^(\D{0,40}?)(\d{1,6})(?:\s*[-–—]\s*\d{1,6})?\s*(?:круг(?:а|ов)?|раунд(?:а|ов)?|айналым[а-я]*|ше[ңн]бер[а-я]*|rounds?|circuits?)(?![а-яёa-z])|^(повтор[а-я]*\s+\D{0,20}?)(\d{1,6})\s*раза?(?![а-яёa-z])/i
+const MARKER = /^[\s#>*_]*([-–—•·▪◦+*](?=\s)|\d{1,6}[.)])/
+// "Рабочие подходы 4x8" below "1. Жим лёжа" is no exercise of its own.
+const NO_NAME = /^(?:рабоч|подход|сет|повтор|темп|отдых|пауз|об[ъь][её]м|work|sets?|reps?|tempo|rest)/i
 const within = (n, max) => Math.min(max, Math.max(1, Number(n)))
 
 const plain = (line) =>
@@ -251,14 +254,22 @@ function naming(before, after) {
   return name.length < 3 || !/\p{L}{3}/u.test(name) ? null : { name, leads }
 }
 
+// "3 × 10–15 повт. Плавное движение": the point also ends the sentence.
+const ENDS = /^(\s*(?:повт[а-я]*|раза?|рет(?:тен)?|[қк]айталау[а-я]*|reps?))\.?\s+(?=(\S))/i
+const parted = (after) => after.replace(ENDS, (all, word, next) => (/\p{Lu}/u.test(next) ? '. ' : all))
+
 // `volume` keeps the words of the plan where a pair of numbers is not enough, `note` what else the line
 // says: "2–3 × 10–20 на руку", "отдых 2 мин".
 function wording(line, numbers, after, loaded) {
-  const [first, ...more] = inOrder(after).split(/\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\(/)
+  const text = inOrder(parted(after))
+  // The amount ends at the first sign, and the rest keeps its own commas.
+  const [first, sign = '', ...more] = text.split(/(\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\()/)
   const words = inOrder(numbers + (/^\s/.test(after) ? ' ' : '') + first)
   const kg = /\d{1,6}(?:[.,]\d{1,6})?\s*(?:кг|kg)(?![а-яa-z])/i.exec(line)?.[0]
   const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
-  const note = joined(...more.map((m) => m.replace(/\)$/, '')).filter((m) => m !== kg))
+  const rest = more.join('').replace(/\s*\|\s*/g, '. ')
+  const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).match(/.*?[;,.]\s|.+$/g) ?? []
+  const note = joined(pieces.filter((m) => trimmed(m) || !kg).join(''))
   return { ...((loaded || SPECIAL.test(volume)) && { volume }), ...(note && { note }) }
 }
 
@@ -663,19 +674,22 @@ export function readWeek(text) {
   }
   // Exercises under a timetable belong to the training it names, not to its last line: "Вт, Чт, Сб:
   // полная тренировка / Ср: лёгкий день / Вс: отдых", then one list.
+  const free = () =>
+    days.filter(
+      (d) => empty(d) && !(REST.test(d.name) || isLight(d.name) || kindOf(d.name) === 'cardio'),
+    )
   const awaited = () => {
-    const off = (name) => REST.test(name) || isLight(name) || kindOf(name) === 'cardio'
-    const free = days.filter((d) => empty(d) && !off(d.name))
-    const same = free.map((d) => free.filter((o) => exercise(o.name) === exercise(d.name)))
+    const waiting = free()
+    const same = waiting.map((d) => waiting.filter((o) => exercise(o.name) === exercise(d.name)))
     const rank = (list) => (WHOLE.test(list[0].name) ? 10 : 0) + list.flatMap((d) => d.days).length
     const best = same.reduce((a, b) => (a && rank(a) > rank(b) ? a : b), null)
     return best && merge(best)
   }
+  const timetable = () => run.length > 1 && run.every(empty)
+  const resting = () =>
+    current && empty(current) && REST.test(current.name) && !/^(?:актив|белсенд)/i.test(current.name)
   const close = () => {
-    const timetable = run.length > 1 && run.every(empty)
-    const off =
-      current && empty(current) && REST.test(current.name) && !/^(?:актив|белсенд)/i.test(current.name)
-    if (timetable || off) current = null
+    if (timetable() || resting()) current = null
     run = []
     last = null
     reading.gap()
@@ -792,7 +806,15 @@ export function readWeek(text) {
       else if (part.trim()) skipped.push(part.trim())
     })
   }
-  for (const raw of lines) {
+  // "3. Верх тела" and a list of exercises with another marker below it.
+  const overList = (at, marker, indent) => {
+    const next = lines.slice(at + 1).find((l) => l.trim())
+    const own = next && MARKER.exec(next)?.[1].replace(/\d{1,6}/, '')
+    if (!own || (own === marker && /^\s*/.exec(next)[0].length <= indent)) return false
+    const lift = readLift(plain(next.split(/[|\t]/)[0]))
+    return !!lift && !NO_NAME.test(lift.name)
+  }
+  for (const [at, raw] of lines.entries()) {
     // A table copied from a chat comes with tabs instead of lines.
     const parts = raw
       .split(/[|\t]/)
@@ -827,7 +849,7 @@ export function readWeek(text) {
       else if (days.length) skipped.push(pause)
       continue
     }
-    const marker = /^[\s#>*_]*([-–—•·▪◦+*](?=\s)|\d{1,6}[.)])/.exec(raw)?.[1].replace(/\d{1,6}/, '')
+    const marker = MARKER.exec(raw)?.[1].replace(/\d{1,6}/, '')
     const indent = /^\s*/.exec(raw)[0].length
     if (cells.length > 1) {
       last = null
@@ -911,12 +933,12 @@ export function readWeek(text) {
       rounds = 0
       superset = null
     }
-    const timetable = readLift(line) ? null : DAYS_LAST.exec(line)
-    if (timetable && !REST.test(timetable[1]) && !kindOf(timetable[1])) {
-      const title = neat(timetable[1])
+    const dated = readLift(line) ? null : DAYS_LAST.exec(line)
+    if (dated && !REST.test(dated[1]) && !kindOf(dated[1])) {
+      const title = neat(dated[1])
       const named = title.length <= 40 && !/[.!?]/.test(title) ? title : ''
       last = null
-      open({ ...readHeading(timetable[2]), rest: named, full: named })
+      open({ ...readHeading(dated[2]), rest: named, full: named })
       current.timetable = line
       continue
     }
@@ -926,6 +948,12 @@ export function readWeek(text) {
       last = null
       continue
     }
+    // A timetable may end without an empty line: "Вс: отдых" and then "1. Разминка".
+    const section = (bold || /^[.)]$/.test(marker ?? '')) && !readLift(line)
+    const ends = resting()
+      ? section || readLift(line) || kindOf(line) === 'warm'
+      : timetable() && section
+    if (ends && free().some((d) => d !== current)) close()
     const same = days.filter(
       (d) => empty(d) && !isLight(d.name) && exercise(d.name) === exercise(trimmed(line)),
     )
@@ -953,6 +981,12 @@ export function readWeek(text) {
       last = null
       continue
     }
+    const holder = current ?? free()[0]
+    if (!lone && section && !/\d/.test(line) && holder?.days.length && overList(at, marker, indent)) {
+      close()
+      unread.push(line)
+      continue
+    }
     const lift = lone ? null : put(line)
     if (lift) {
       if (pause) lift.note = joined(lift.note, pause)
@@ -964,11 +998,11 @@ export function readWeek(text) {
       continue
     }
     if (marker && circuit(line)) continue
-    const resting = /^(?:отдых|rest|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с)(?!\p{L})/iu.test(line)
-    if (!days.length || resting) {
+    const pausing = /^(?:отдых|rest|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с)(?!\p{L})/iu.test(line)
+    if (!days.length || pausing) {
       // "Отдых" alone says nothing new. Advice about it is shown to the person.
       if (days.length ? line.split(' ').length > 2 : early.length) skipped.push(line)
-      else if (!resting) unread.push(line)
+      else if (!pausing) unread.push(line)
       continue
     }
     // "2. БАЛАНС" is a chapter of the plan.

@@ -464,7 +464,12 @@ function build({ part, sure, items }, withSets = true) {
   // The only line gives its words to the note and its time to the part.
   const alone = lines.length === 1 && timed.length === 1 && timed[0]
   const words = lines.map(({ line }) =>
-    alone ? tidy(even(line).slice(0, alone.time.at)) + ' ' + even(line).slice(alone.time.end) : line,
+    alone
+      ? (tidy(even(line).slice(0, alone.time.at)) + ' ' + even(line).slice(alone.time.end)).replace(
+          /\s+\.\s*|\s{2,}(?=\p{Lu})/u,
+          '. ',
+        )
+      : line,
   )
   const volume = own.volume ?? (alone && alone.time.volume)
   return [makePart(own.part, own.name, { minutes, volume, note: notes([own.note ?? '', ...words]) })]
@@ -500,6 +505,9 @@ export function follow({ home, put, read, skip, known }) {
     const deeper = (marker && marker !== now.marker) || indent > now.indent
     const { open, soft, items } = now
     if (/ккал|kcal/i.test(line) || (STEPS.test(line) && !lift && /\d{3}/.test(line))) return false
+    // "1. Разминка" with its own list, and then "2. Баланс".
+    if (marker && marker === now.marker && indent <= now.indent && items.length && marker !== now.last)
+      return false
     if (found?.sure && !deeper && !(open && found.part.part === now.part.part)) return false
     // "Растяжка груди 2×30 сек" below "Заминка"
     const stretch = !!lift?.sec && !!sortOf(line)

@@ -194,3 +194,29 @@ test('the ten plans that were kept aside are read no worse than before', () => {
   const { wrong } = score(aside, modules)
   assert.ok(wrong.length <= 2, wrong.join('\n'))
 })
+
+test('a schedule with a day of rest at its end leaves the exercises below to the training', () => {
+  const plan = (mark) => `График на неделю
+${mark}Вт, Чт, Сб: полная тренировка (~50 минут)
+${mark}Ср, Пт: лёгкий день (10 минут мобильности)
+${mark}Вс: полный отдых
+1. Разминка
+${mark}Суставная разминка — 5 мин
+2. Верх тела
+${mark}Отжимания — 3 × 10–15 повт. | отдых 60 сек. Держи спину ровно.
+3. Низ тела
+${mark}Болгарские выпады — 3 × 8–12 на ногу | отдых 90 сек`
+  const intro = 'Вот твой план. Сегодня четверг, день полной тренировки.\n'
+  for (const text of [plan(' * '), plan('- '), plan(''), plan('- ').toUpperCase(), intro + plan(' * ')]) {
+    const { days, things } = readWeek(text)
+    assert.deepEqual(
+      days.map((d) => [d.days, d.lifts.length]),
+      [[[1, 3, 5], 3]],
+      text,
+    )
+    assert.deepEqual(
+      things.map((t) => t.days),
+      [[2, 4]],
+    )
+  }
+})
