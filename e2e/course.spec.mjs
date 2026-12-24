@@ -240,79 +240,87 @@ test('two taps start the warm-up, the clock leads through it and through the str
   expect(await page.evaluate(() => localStorage.getItem('gymd-guide-timer'))).toBeNull()
 })
 
-test('the big screen fits a small phone and a laptop, nothing is cut and nothing overlaps', async ({
-  page,
-}) => {
-  await open(page, { own: wednesday() })
-  const screen = page.locator('.guide-screen')
-  const later = async (seconds) =>
-    page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + seconds * 1000))
-  const fits = async (what) => {
-    for (const [width, height] of [
-      [320, 568],
-      [390, 844],
-      [1280, 800],
-    ]) {
-      await page.setViewportSize({ width, height })
-      const faults = await screen.evaluate((root) => {
-        const { innerWidth, innerHeight } = window
-        const own = root.getBoundingClientRect()
-        const list = [
-          ...root.querySelectorAll(
-            '.guide-top button, .part-stage, .pace dd, .pace dt, .guide-move, .rest-clock span, .rest-clock p, .guide-next, .rest-keys button',
-          ),
-        ].map((el) => [el.className || el.textContent, el.getBoundingClientRect(), el])
-        const out = list.filter(
-          ([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1,
-        )
-        const over = list.flatMap(([a, r], i) =>
-          list
-            .slice(i + 1)
-            .filter(
-              ([, s]) =>
-                r.left < s.right - 1 &&
-                s.left < r.right - 1 &&
-                r.top < s.bottom - 1 &&
-                s.top < r.bottom - 1,
-            )
-            .map(([b]) => `${a} × ${b}`),
-        )
-        const wide = [...root.querySelectorAll('.pace dl > div')].filter(
-          (el) => el.scrollWidth > el.clientWidth + 1,
-        )
-        return [
-          ...(Math.round(own.width) < innerWidth || Math.round(own.height) < innerHeight
-            ? ['small']
-            : []),
-          ...out.map(([name]) => 'out: ' + name),
-          ...over,
-          ...wide.map((el) => 'wide: ' + el.textContent),
-        ]
-      })
-      expect(faults, `${what} ${width}`).toEqual([])
+for (const lang of ['ru', 'kk'])
+  test(`the big screen fits a small phone and a laptop, nothing is cut or overlaps, ${lang}`, async ({
+    page,
+  }) => {
+    const say = lang === 'kk' ? kk : (x) => x
+    if (lang === 'kk') await page.addInitScript(() => localStorage.setItem('gymd-lang', '"kk"'))
+    await open(page, { own: wednesday() })
+    const screen = page.locator('.guide-screen')
+    const later = async (seconds) =>
+      page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + seconds * 1000))
+    const fits = async (what) => {
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [1280, 800],
+      ]) {
+        await page.setViewportSize({ width, height })
+        const faults = await screen.evaluate((root) => {
+          const { innerWidth, innerHeight } = window
+          const own = root.getBoundingClientRect()
+          const list = [
+            ...root.querySelectorAll(
+              '.guide-top button, .part-stage, .pace dd, .pace dt, .guide-move, .rest-clock span, .rest-clock p, .guide-next, .rest-keys button',
+            ),
+          ].map((el) => [el.className || el.textContent, el.getBoundingClientRect(), el])
+          const out = list.filter(
+            ([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1,
+          )
+          const over = list.flatMap(([a, r], i) =>
+            list
+              .slice(i + 1)
+              .filter(
+                ([, s]) =>
+                  r.left < s.right - 1 &&
+                  s.left < r.right - 1 &&
+                  r.top < s.bottom - 1 &&
+                  s.top < r.bottom - 1,
+              )
+              .map(([b]) => `${a} × ${b}`),
+          )
+          const wide = [...root.querySelectorAll('.pace dl > div')].filter(
+            (el) => el.scrollWidth > el.clientWidth + 1,
+          )
+          return [
+            ...(Math.round(own.width) < innerWidth || Math.round(own.height) < innerHeight
+              ? ['small']
+              : []),
+            ...out.map(([name]) => 'out: ' + name),
+            ...over,
+            ...wide.map((el) => 'wide: ' + el.textContent),
+          ]
+        })
+        expect(faults, `${what} ${width}`).toEqual([])
+      }
     }
-  }
-  const start = async (name) => {
-    await page.locator('.session-line.planned', { hasText: name }).locator('.go').click()
+    const start = async (name) => {
+      await page
+        .locator('.session-line.planned', { hasText: say(name) })
+        .locator('.go')
+        .click()
+      await dialog(page)
+        .getByRole('button', { name: say('Начать') })
+        .click()
+    }
+    await start('Беговая дорожка')
+    await fits('the first minutes')
+    await later(121)
+    await expect(screen.locator('.pace')).toContainText('5,5–6')
+    await fits('the long part')
+    await screen.getByRole('button', { name: say('Свернуть') }).click()
     await dialog(page)
-      .getByRole('button', { name: /^Начать/ })
+      .getByRole('button', { name: say('Закрыть') })
       .click()
-  }
-  await start('Беговая дорожка')
-  await fits('the first minutes')
-  await later(121)
-  await expect(screen.locator('.pace')).toContainText('5,5–6')
-  await fits('the long part')
-  await screen.getByRole('button', { name: 'Свернуть' }).click()
-  await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
-  await start('Растяжка')
-  await later(6)
-  await fits('a stretch')
-  await screen.getByRole('button', { name: 'Пропустить' }).click()
-  await screen.getByRole('button', { name: 'Пропустить' }).click()
-  await expect(screen.getByRole('heading', { name: 'Круги тазом' })).toBeVisible()
-  await fits('repetitions')
-})
+    await start('Растяжка')
+    await later(6)
+    await fits('a stretch')
+    await screen.getByRole('button', { name: say('Пропустить') }).click()
+    await screen.getByRole('button', { name: say('Пропустить') }).click()
+    await expect(screen.getByRole('heading', { name: say('Круги тазом') })).toBeVisible()
+    await fits('repetitions')
+  })
 
 test('the plan can end on the day of the goal, and waits while the coach has a lighter week', async ({
   page,
