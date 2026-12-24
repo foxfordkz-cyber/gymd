@@ -1,12 +1,14 @@
-"""Writes src/foodTable.js from answers of the USDA FoodData Central API (SR Legacy, public domain).
+"""Writes src/foodTable.js from the USDA FoodData Central download "SR Legacy" (CSV, public domain).
 
-    python tools/foodTable.py answers.json > src/foodTable.js
+    python tools/foodTable.py FoodData_Central_sr_legacy_food_csv_2018-04.zip > src/foodTable.js
 
-answers.json is {fdcId: food} as /fdc/v1/foods/search returns the foods. A value that the database does
-not have becomes null, never zero.
+The archive is on https://fdc.nal.usda.gov/download-datasets. A value that the database does not have
+becomes null, never zero.
 """
-import json
+import csv
+import io
 import sys
+import zipfile
 
 # The order of the numbers in every row.
 KEYS = [
@@ -17,13 +19,21 @@ KEYS = [
 ]
 # American foods differ from ours in a few numbers, those come from a closer food. Buttermilk has added
 # vitamin D and salt, kefir has not: plain milk. Cottage cheese is salted, tvorog is not: the kind without salt.
-SAME_AS = {(172225, 1114): 172217, (172225, 1093): 172217, (172182, 1093): 168114}
+SAME_AS = {
+    (172225, 1114): 172217,
+    (172225, 1093): 172217,
+    (172182, 1093): 168114,
+    # Dry milk here has no vitamin D added either.
+    (170876, 1114): 170877,
+}
 # fdcId, name in the diary, beginnings of the words by which a meal is recognised. Two words go first:
 # "Греческий йогурт" must not become plain yogurt. Foods with the same words are forms of one food (dry
 # and cooked): the calories of the meal tell which one was eaten.
 FOODS = [
     (172182, "Творог 2%", "творо"),
     (172217, "Молоко 3,25%", "молок"),
+    (170876, "Молоко сухое цельное", "сух[а-я]* молок|молок[а-я]* сух"),
+    (170877, "Молоко сухое обезжиренное", "сух[а-я]* молок|молок[а-я]* сух"),
     (172225, "Кефир, айран", "кефир|айран|кумыс|катык"),
     (171284, "Йогурт натуральный", "йогурт"),
     (171304, "Йогурт греческий", "греческ[а-я]* йогурт|йогурт греческ"),
@@ -36,7 +46,7 @@ FOODS = [
     (173424, "Яйцо варёное", "(?:яйц|яиц)[а-я]* курин|курин[а-я]* (?:яйц|яиц)|яйц|яиц|яичн|омлет|глазунь"),
     (171077, "Куриное филе сырое", "филе|грудк|куриц|курин|кур[аы](?![а-я])"),
     (171477, "Куриное филе запечённое", "филе|грудк|куриц|курин|кур[аы](?![а-я])"),
-    (172388, "Куриное бедро запечённое", "бедр|окороч|голен"),
+    (172388, "Куриное бедро запечённое", "(?:кур[а-я]* )?(?:бедр|окороч|голен)[а-я]*(?: кур[а-я]*)?"),
     (171496, "Индейка", "индейк|индюш"),
     (174030, "Говяжий фарш 10% сырой", "говядин|говяж|фарш|котлет|мяс"),
     (171797, "Говяжий фарш 20% жареный", "говядин|говяж|фарш|котлет|мяс"),
@@ -64,6 +74,8 @@ FOODS = [
     (168928, "Макароны варёные", "макарон|паст[аыуе]|спагетти|лапш"),
     (170285, "Перловка варёная", "перлов"),
     (168871, "Пшено варёное", "пшен"),
+    (169702, "Пшено сухое", "пшен"),
+    (171177, "Лапша быстрого приготовления", "лапш[а-я]* быстр[а-я]*|быстр[а-я]* лапш|доширак|роллтон|рамен"),
     (170287, "Булгур варёный", "булгур"),
     (172420, "Чечевица сухая", "чечевиц"),
     (172421, "Чечевица варёная", "чечевиц"),
@@ -76,10 +88,12 @@ FOODS = [
     (174924, "Хлеб белый", "хлеб|батон|лепешк|лаваш|булк|булоч|тост"),
     (169761, "Мука, тесто", "мук|тест"),
     (170440, "Картофель варёный", "картоф|картош|пюре"),
+    (170698, "Картофель фри", "(?:картоф|картош)[а-я]* фри|фри(?![а-я])"),
     (170393, "Морковь", "морков"),
     (170000, "Лук", "лук"),
     (170457, "Помидоры", "помидор|томат"),
     (168409, "Огурцы", "огур"),
+    (168558, "Огурцы солёные", "(?:солен|марин)[а-я]* огур|огур[а-я]* (?:солен|марин)"),
     (169975, "Капуста", "капуст"),
     (169279, "Капуста квашеная", "квашен[а-я]* капуст|капуст[а-я]* квашен"),
     (169146, "Свёкла варёная", "свекл"),
@@ -129,7 +143,9 @@ FOODS = [
     (169640, "Мёд", "мед(?:ом|а|у)?(?![а-я])"),
     (169655, "Сахар", "сахар"),
     (170273, "Шоколад тёмный", "шоколад"),
-    (169098, "Сок апельсиновый", "сок(?:а|ом)?(?![а-я])"),
+    (167587, "Шоколад молочный", "молочн[а-я]* шоколад|шоколад[а-я]* молочн"),
+    (167575, "Мороженое", "морожен(?:ое|ого|ым)|пломбир|эскимо"),
+    (169098, "Сок апельсиновый", "апельсинов[а-я]* сок(?:а|ом)?(?![а-я])|сок[а-я]* (?:из )?апельсин[а-я]*|сок(?:а|ом)?(?![а-я])"),
     (173180, "Сывороточный протеин", "протеин"),
     (172968, "Сосиски, варёная колбаса", "сосиск|колбас|сардел"),
     (173468, "Соль", "соль(?![а-я])"),
@@ -139,23 +155,35 @@ FOODS = [
 
 
 def number(value):
-    return None if value is None else float(f"{value:.4g}")
+    return None if value is None else float(f"{value:.3g}")
+
+
+def read(path, wanted):
+    """{fdcId: (description, {nutrientId: amount})} for the wanted foods."""
+    with zipfile.ZipFile(path) as archive:
+        def rows(table):
+            name = next(n for n in archive.namelist() if n.endswith("/" + table))
+            return csv.DictReader(io.TextIOWrapper(archive.open(name), encoding="utf-8"))
+
+        known = {int(r["fdc_id"]): (r["description"], {}) for r in rows("food.csv") if int(r["fdc_id"]) in wanted}
+        for r in rows("food_nutrient.csv"):
+            if int(r["fdc_id"]) in known:
+                known[int(r["fdc_id"])][1][int(r["nutrient_id"])] = float(r["amount"])
+    return known
 
 
 def main(path):
-    with open(path, encoding="utf-8") as file:
-        known = json.load(file)
+    known = read(path, {food[0] for food in FOODS} | set(SAME_AS.values()))
     rows = []
     two_words_first = sorted(FOODS, key=lambda food: " " not in food[2])
     for fdc, name, stems in two_words_first:
-        food = known[str(fdc)]
-        have = {n["nutrientId"]: n.get("value") for n in food["foodNutrients"]}
+        description, have = known[fdc][0], dict(known[fdc][1])
         for (own, key), other in SAME_AS.items():
             if own == fdc:
-                have[key] = next(n["value"] for n in known[str(other)]["foodNutrients"] if n["nutrientId"] == key)
+                have[key] = known[other][1][key]
         values = [number(have.get(key)) for _, key in KEYS]
         shown = ", ".join("null" if v is None else f"{v:g}" for v in values)
-        rows.append(f"  [{fdc}, '{name}', '{stems}', [{shown}]], // {food['description']}")
+        rows.append(f"  [{fdc}, '{name}', '{stems}', [{shown}]], // {description}")
     print("// Written by tools/foodTable.py from USDA FoodData Central, SR Legacy, public domain. Do not edit.")
     print("// https://fdc.nal.usda.gov/food-details/<first number>. For 100 g of the edible part, null: no data.")
     print("export const keys = [" + ", ".join(f"'{key}'" for key, _ in KEYS) + "]")

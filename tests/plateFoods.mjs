@@ -37,9 +37,9 @@ test('every food of the shelf exists once, has a picture and a sensible first po
     assert.ok(stepOf(id) <= firstGrams(id), shortName(id))
     assert.ok(shortName(id).length >= 3 && !/\d|,/.test(shortName(id)), shortName(id))
   }
-  // Only dishes without a drawing of their own get the common plate.
+  // Every food has a drawing of its own, nothing gets the common plate.
   const common = all.filter((id) => picture(id) === 'meal').map(shortName)
-  assert.deepEqual(common, ['Бешбармак', 'Куырдак', 'Лагман'])
+  assert.deepEqual(common, [])
   assert.equal(picture(170273), 'chocolate')
 })
 
@@ -137,7 +137,8 @@ test('the foods of a meal are kept, halved with the portion and lead to its vita
   assert.ok(Math.abs(half.kcal - entry.kcal / 2) < 0.1)
   const { eaten, unknown } = count([entry])
   assert.equal(unknown.length, 0)
-  assert.equal(eaten.get(RICE), 165)
+  // The recipe of plov counts its rice dry.
+  assert.equal(eaten.get(169756), 99)
   assert.equal(eaten.get(EGG), 50)
   // Meals of before stay exactly as they were.
   assert.equal(
