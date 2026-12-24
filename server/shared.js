@@ -239,6 +239,37 @@ function ease(v) {
   }
 }
 
+// The tasks of the week that were taken, and the ones that are over. Only ids, dates and the exercise:
+// the words of a card never come from the page.
+const CARD = /^[a-z0-9]+(-[a-z0-9]+){1,7}$/
+const HOW = ['worked', 'not', 'no']
+function cards({ on = [], past = [] }) {
+  const wrong = 'Проверьте задачу недели.'
+  requireValue(Array.isArray(on) && on.length <= 2 && Array.isArray(past) && past.length <= 60, wrong)
+  const id = (row) => {
+    requireValue(typeof row?.id === 'string' && row.id.length <= 60 && CARD.test(row.id), wrong)
+    return row.id
+  }
+  return {
+    on: on.map((row) => {
+      const { ticks = [] } = row
+      requireValue(Array.isArray(ticks) && ticks.length <= 40, wrong)
+      return {
+        id: id(row),
+        since: dateKey(row.since),
+        ...(row.name == null ? {} : { name: text(row.name, 120) }),
+        // The number before the task, for example the steps of a day.
+        ...(row.from == null ? {} : { from: number(row.from, 200000) }),
+        ...(ticks.length && { ticks: [...new Set(ticks.map(dateKey))] }),
+      }
+    }),
+    past: past.map((row) => {
+      requireValue(HOW.includes(row?.how), wrong)
+      return { id: id(row), date: dateKey(row.date), how: row.how }
+    }),
+  }
+}
+
 export function goals(v) {
   return {
     ...macros(v, true),
@@ -260,6 +291,7 @@ export function goals(v) {
     goal: text(v.goal, 500, false),
     ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
     ...(v.ease == null ? {} : { ease: ease(v.ease) }),
+    ...(v.cards == null ? {} : { cards: cards(v.cards) }),
   }
 }
 
