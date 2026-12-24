@@ -311,6 +311,7 @@ function main() {
   if (day && !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Refused('День пишется так: --day 2026-12-24')
   // Read first: the new copy may push the old one out of the folder.
   const old = back && readFileSync(back, 'utf8')
+  console.log('Копирую и проверяю. Это займёт минуту или две.')
   const copy = makeCopy(folder, { remote, config })
   console.log(`Копия готова и проверена: ${copy.file}\n${list(copy.rows)}`)
   if (copy.gone) console.log(`Удалено старых копий: ${copy.gone}. Остаются последние ${KEEP}.`)
