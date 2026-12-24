@@ -1,0 +1,189 @@
+// What has to hold before people who do not know each other use one installation.
+import assert from 'node:assert/strict'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+
+if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
+const { default: worker } = await import('../server/index.js')
+
+const site = 'https://example.test'
+const code = 'synthetic code for this test'
+const password = 'just-for-local-tests'
+const day = '2026-12-23'
+
+// The whole Worker with a database in memory. The clock stands at three in the afternoon in Almaty.
+function fixture(t, start = Date.parse(day + 'T10:00:00Z')) {
+  let now = start
+  t.mock.method(Date, 'now', () => now)
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec('PRAGMA foreign_keys = ON')
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
+  const bound = (stmt, args) => ({
+    first: () => stmt.get(...args) ?? null,
+    run: () => stmt.run(...args),
+    all: () => ({ results: stmt.all(...args) }),
+  })
+  const env = {
+    OWNER_INVITE_HASH: createHash('sha256').update(code).digest('hex'),
+    DB: {
+      prepare(sql) {
+        const stmt = db.prepare(sql)
+        return { bind: (...args) => bound(stmt, args), ...bound(stmt, []) }
+      },
+      batch: (list) => list.map((query) => query.all()),
+    },
+  }
+  const person = (ip = '203.0.113.1') => ({
+    cookie: '',
+    async call(route, method = 'GET', data, status = 200, from = ip) {
+      const request = new Request(site + '/api/' + route, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: site,
+          Cookie: this.cookie,
+          'CF-Connecting-IP': from,
+        },
+        body: data === undefined ? null : JSON.stringify(data),
+      })
+      const response = await worker.fetch(request, env)
+      const body = await response.json()
+      assert.equal(response.status, status, route + ' ' + JSON.stringify(body))
+      const cookie = response.headers.get('Set-Cookie')
+      if (cookie) this.cookie = cookie.split(';')[0]
+      return body
+    },
+    async join(username, invite = code) {
+      const body = { username, password, invite, name: username }
+      this.id = (await this.call('register', 'POST', body)).user.id
+      return this
+    },
+    login(username, status, from, word = password) {
+      return this.call('login', 'POST', { username, password: word }, status, from)
+    },
+    async invite() {
+      return (await this.call('invites', 'POST', {})).invite
+    },
+    async record(type, data) {
+      return (await this.call('entries', 'POST', { type, date: day, ...data })).entry
+    },
+    async today(more = '') {
+      return (await this.call('day?date=' + day + more)).entries
+    },
+  })
+  const pair = async () => {
+    const owner = await person().join('owner')
+    return [owner, await person('203.0.113.2').join('guest', await owner.invite())]
+  }
+  return { db, env, person, pair, wait: (ms) => (now += ms) }
+}
+
+test('wrong passwords from a foreign network do not keep a person out', async (t) => {
+  const { person, pair } = fixture(t)
+  await pair()
+  const stranger = person('198.51.100.7')
+  for (let i = 0; i < 12; i++) await stranger.login('guest', 401, undefined, 'a wrong password ' + i)
+  for (let i = 0; i < 100; i++) await stranger.login('guest', 429, undefined, 'a wrong password')
+  await person('203.0.113.2').login('guest')
+})
+
+test('guesses from many networks together have a limit too', async (t) => {
+  const { person, pair, wait } = fixture(t)
+  await pair()
+  for (let i = 0; i < 100; i++)
+    await person().login('guest', 401, `198.51.100.${Math.floor(i / 10)}`, 'a wrong password')
+  await person('203.0.113.2').login('guest', 429)
+  wait(15 * 60000)
+  await person('203.0.113.2').login('guest')
+})
+
+test('one IPv6 network counts as one address', async (t) => {
+  const { person, pair } = fixture(t)
+  await pair()
+  const at = (i) => '2001:db8:1:2::' + i.toString(16)
+  for (let i = 1; i <= 35; i++) await person().login('nobody' + i, 401, at(i))
+  await person().login('nobody', 429, at(99))
+  await person().login('guest', 200, '2001:db8:1:3::1')
+})
+
+test('wrong reset codes from a foreign network do not spoil the right one', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const reset = await owner.call('resets', 'POST', { user: guest.id })
+  const send = (who, value, status) =>
+    who.call('reset', 'POST', { username: 'guest', code: value, password }, status)
+  const stranger = person('198.51.100.7')
+  for (let i = 0; i < 12; i++) await send(stranger, 'wrong', 403)
+  await send(stranger, 'wrong', 429)
+  await send(person('203.0.113.2'), reset.code, 200)
+})
+
+test('the note of a training stays with its writer', async (t) => {
+  const { pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const note = 'болит колено'
+  const set = { kg: 40, reps: 8, done: true }
+  await guest.record('workouts', { name: 'Присед', setsData: [set], note })
+  await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['workouts'] })
+  const [seen] = await owner.today('&owner=' + guest.id)
+  assert.equal(seen.name, 'Присед')
+  assert.equal(seen.note, '')
+  assert.equal((await guest.today())[0].note, note)
+})
+
+test('a person sees who may read the diary', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const third = await person('203.0.113.3').join('third', await owner.invite())
+  assert.deepEqual((await guest.call('people')).shares, [])
+  await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'] })
+  await owner.call('shares', 'POST', { owner: third.id, viewer: owner.id, types: ['meals'] })
+  assert.deepEqual((await guest.call('people')).shares, [
+    { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'], name: 'owner' },
+  ])
+  // Being read opens nothing of the reader.
+  assert.equal((await guest.call('people')).people.length, 1)
+})
+
+test('a weight corrected on one phone keeps what another one has added', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const old = await guest.record('weight', { kg: 70 })
+  await guest.record('weight', { waist: 80 })
+  const { entry } = await guest.call('entries/' + old.id, 'PUT', { ...old, kg: 71, previous: old })
+  assert.equal(entry.kg, 71)
+  assert.equal(entry.waist, 80)
+  // A value that this phone knew and took out goes.
+  const { waist, ...rest } = entry
+  await guest.call('entries/' + old.id, 'PUT', { ...rest, previous: entry })
+  assert.equal('waist' in (await guest.today())[0], false)
+  // Two phones that each take out what the other one keeps never leave an empty record.
+  await guest.call('entries/' + old.id, 'PUT', { ...rest, kg: undefined, waist, previous: entry }, 409)
+  assert.equal((await guest.today())[0].kg, 71)
+})
+
+test('a list changed on another device is not written over', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const food = (name) => ({ name, protein: 10, fat: 5, carbs: 3 })
+  const save = (patch, status) => guest.call('goals', 'PUT', patch, status)
+  const first = (await save({ foods: [food('Творог')] })).goals.foods
+  const laptop = (await save({ foods: [...first, food('Рис')], previous: { foods: first } })).goals.foods
+  // The phone has been open since the morning and knows only the first product.
+  await save({ foods: [...first, food('Яйца')], previous: { foods: first } }, 409)
+  assert.deepEqual((await guest.call('me')).goals.foods, laptop)
+  // The same request again after a lost answer.
+  await save({ foods: laptop, previous: { foods: first } })
+  await save({ kcal: null, foods: [...laptop, food('Яйца')], previous: { foods: laptop } })
+})
+
+test('a traveller records the steps of the day that has begun there', async (t) => {
+  // Two in the morning of the 24th in Seoul.
+  const { pair } = fixture(t, Date.parse('2026-12-23T17:00:00Z'))
+  const [, guest] = await pair()
+  await guest.call('steps', 'PUT', { date: '2026-12-24', count: 300 })
+  await guest.call('steps', 'PUT', { date: '2026-12-25', count: 300 }, 400)
+})
