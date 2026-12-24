@@ -70,6 +70,7 @@ for (const width of [320, 390])
     expect(saved.pace).toBeCloseTo(0.57, 2)
     const goal = page.locator('.weight-goal')
     await expect(goal).toContainText('63 кг к 1 мая')
+    await expect(goal).toContainText('Около 400 г в неделю, спокойно')
     await expect(goal).toContainText('Не хватает взвешиваний: 2')
     expect(await extra(page)).toBeLessThanOrEqual(0)
   })
@@ -159,12 +160,26 @@ test('three weeks behind bring one new date, the norm stays', async ({ page }) =
   expect(saved.kcal).toBe(1530)
 })
 
-test('the helper and the way on the charts name the day of the goal', async ({ page }) => {
+test('the road, the helper and the story name the day of the goal', async ({ page }) => {
   const items = days(shift(now, -20), 21).map((date) => weigh(date, 70))
   await open(page, { ...dated, weightSince: now }, items)
   await tab(page, 'Тело')
   await expect(page.getByRole('heading', { name: 'Путь к 1 мая' })).toBeVisible()
   await expect(page.locator('.summer')).toContainText('63 кг к 1 мая')
+
+  await page.getByRole('button', { name: 'Помощник' }).click()
+  const questions = dialog(page).getByRole('group', { name: 'Готовые вопросы' })
+  await expect(questions.getByRole('button', { name: /к лету/ })).toHaveCount(0)
+  await questions.getByRole('button').filter({ hasText: 'Успею ли я к 1 мая?' }).click()
+  await expect(dialog(page).getByRole('region')).toContainText('63 кг к 1 мая')
+  await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+
+  await tab(page, 'Прогресс')
+  await page.getByRole('button', { name: 'Итоги недели 14 – 20 декабря' }).click()
+  const story = page.getByRole('dialog', { name: /^Итоги недели/ })
+  const words = story.getByText('До цели 7 кг: 63 кг к 1 мая.')
+  for (let i = 0; i < 6 && !(await words.count()); i++) await page.keyboard.press('ArrowRight')
+  await expect(words).toBeVisible()
 })
 
 test('in Kazakh the goal reads as one language at 320px', async ({ page }) => {

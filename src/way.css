@@ -52,17 +52,23 @@
   font-weight: 600;
 }
 .way-when > div {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
   gap: 8px;
+}
+.way-when > div > * {
+  grid-column: span 2;
+}
+.way-when > div > :nth-last-child(-n + 2) {
+  grid-column: span 3;
 }
 .way-when button,
 .way-when label {
   display: grid;
-  flex: 1 0 auto;
   place-items: center;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 8px;
+  text-align: center;
   border-radius: 12px;
   font-weight: 500;
   background: var(--soft);

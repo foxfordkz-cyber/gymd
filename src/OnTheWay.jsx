@@ -35,6 +35,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
   const at = useMemo(() => standing(items, goals, today, a), [items, goals, today, a])
   if (!at) return null
   const { aim, from, until, goal, kg, place, part, state, offer } = at
+  const start = planOn(goals, from)
   const says = sentence(at, a, today)
   // A date that passed without a new one to offer, and a kept weight that moved away.
   const ask = !offer && ['over', 'out'].includes(state)
@@ -54,7 +55,7 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
       <WayRoad
         from={from}
         to={until}
-        change={goal - planOn(goals, from)}
+        change={goal - start}
         place={place}
         due={aim === 'keep' || state === 'none' ? null : part}
       />
@@ -62,7 +63,8 @@ export default function OnTheWay({ items, goals, today, a, save, edit }) {
         <strong>{goalName(aim, goal, until, today)}</strong>
         {aim !== 'keep' && state !== 'over' && (
           <p>
-            <PaceWords kg={kg ?? goal} aim={aim} pace={goals.pace} />
+            {/* Counted from the start of the way, so the words stay those of the form. */}
+            <PaceWords kg={start} aim={aim} pace={goals.pace} />
           </p>
         )}
         <ul className="way-key">
