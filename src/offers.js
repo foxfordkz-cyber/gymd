@@ -74,8 +74,7 @@ const doctor = ({ days, long }) =>
 
 // NHS: these signs do not wait for two weeks. The diary cannot see them, so every answer about pain
 // names them.
-const URGENT =
-  'Если боль резкая или очень сильная, есть отёк или онемение или была травма, не тренируйся и сразу обратись к врачу.'
+const URGENT = 'Резкая или очень сильная боль, отёк, онемение, травма: сразу к врачу.'
 
 function painAnswer(facts, pain) {
   const { place, days } = pain

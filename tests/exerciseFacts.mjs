@@ -132,7 +132,10 @@ test('every answer about pain names the signs that need a doctor at once', () =>
   for (const place of Object.keys(PLACES))
     for (const goals of plans) {
       const answer = restAnswer({ items: [felt(today, place)], goals, today })
-      assert.match(answer.urgent, /резкая.*отёк.*онемение.*травма.*сразу обратись к врачу/)
+      assert.match(
+        answer.urgent,
+        /^Резкая или очень сильная боль, отёк, онемение, травма: сразу к врачу\.$/,
+      )
       // Pain is answered with a pause and never with another exercise.
       assert.ok(['rest', 'ease'].includes(answer.step.kind))
     }
