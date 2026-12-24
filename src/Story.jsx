@@ -217,7 +217,7 @@ function Eaten({ story, goals }) {
 }
 
 function Weight({ story: { weight } }) {
-  const { kg, was, change, goal, left } = weight
+  const { kg, was, change, goal, left, until } = weight
   return (
     <>
       <Big of="кг в среднем за неделю">{num(kg)}</Big>
@@ -236,7 +236,15 @@ function Weight({ story: { weight } }) {
               : `${change > 0 ? '+' : '−'}${num(Math.abs(change))} кг к прошлой неделе.`}
           </p>
         )}
-        {left != null && <p>{left === 0 ? 'Вес на цели.' : `До цели ${num(left)} кг.`}</p>}
+        {left != null && (
+          <p>
+            {left === 0
+              ? 'Вес на цели.'
+              : until
+                ? `До цели ${num(left)} кг: ${num(goal)} кг к ${fmt(until)}.`
+                : `До цели ${num(left)} кг.`}
+          </p>
+        )}
       </div>
     </>
   )

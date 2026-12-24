@@ -21,7 +21,7 @@ export const read = (value) => {
 }
 const between = (n, min, max) => Math.min(max, Math.max(min, n))
 
-function Slide({ label, says, value, min, max, step, jump = step, set }) {
+export function Slide({ label, says, value, min, max, step, jump = step, set }) {
   const put = (n) => set(between(n, min, max))
   const thumb = between(min + Math.round((value - min) / step) * step, min, max)
   return (
