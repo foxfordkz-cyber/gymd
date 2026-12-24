@@ -77,7 +77,7 @@ function painAnswer(facts, pain) {
   const { name, on } = PLACES[place]
   const { ease, until, before, after } = easeStep(facts, { place })
   const gone = before.length - after.length
-  const hurts = `${name} болит${days > 1 ? `, уже ${times(days)} за 4 недели` : ''}`
+  const hurts = `${name} болит${days > 1 ? `, уже ${times(days)} за 4\u00a0недели` : ''}`
   const note = doctor(pain)
   const answer = (verdict, step) => ({
     ...{ topic: 'pain', place, date: pain.date, verdict },
@@ -471,7 +471,7 @@ export function whyStill(facts, make) {
     const { often } = facts.training
     const found = answer(
       'training',
-      `${what}: за 4 недели ${made} из ${some(planned, 'тренировки', 'тренировок', 'тренировок')}.`,
+      `${what}: за 4\u00a0недели ${made} из ${some(planned, 'тренировки', 'тренировок', 'тренировок')}.`,
       [often && missed[often.day] >= all * 0.7 && make.move(), fewerStep(facts), make.train()],
     )
     if (found) return found
