@@ -172,10 +172,14 @@ function Row({ item, change, words, scanFor }) {
       >
         <Plus />
       </button>
-      <RowNotes
-        {...{ item, words, scanFor }}
-        turn={(id) => change((items) => items.map((row) => (keyOf(row) === key ? { ...row, id } : row)))}
-      />
+      {words && (
+        <RowNotes
+          {...{ item, words, scanFor }}
+          turn={(id) =>
+            change((items) => items.map((row) => (keyOf(row) === key ? { ...row, id } : row)))
+          }
+        />
+      )}
     </li>
   )
 }
@@ -196,7 +200,7 @@ export default function Builder({
   const sum = mealOf(items)
   const goal = day?.goals.kcal
   const left = goal ? Math.round(goal - day.kcal - sum.kcal) : null
-  const { choosing } = words
+  const choosing = words?.choosing
   const rows = items.length > 0 && (
     <ul className="builder-rows" aria-label="На тарелке">
       {items.map((item) => (
@@ -205,7 +209,7 @@ export default function Builder({
     </ul>
   )
   // What came out of a sentence stands right under it, what is tapped stands under the shelf.
-  const spoken = !!words.last || items.some(({ key }) => key)
+  const spoken = !!words?.last || items.some(({ key }) => key)
   return (
     <div className="builder">
       <div className="builder-top" aria-live="polite" aria-atomic="true">
@@ -234,9 +238,9 @@ export default function Builder({
                 : 'Это выше цели дня на ' + num(-left) + '\u00a0ккал'}
         </p>
       </div>
-      <Words words={words} />
+      {words && <Words words={words} />}
       {spoken && rows}
-      <Left {...{ words, scanFor, claude, busy }} />
+      {words && <Left {...{ words, scanFor, claude, busy }} />}
       <Shelf
         key={choosing?.key ?? 'shelf'}
         asked={choosing}
