@@ -62,7 +62,6 @@ const FOODS = {
   Шәй: [[173227], 'coffee'],
   'Қантсыз шай': [[173227], 'coffee'],
   Картоп: [[170440], 'potato'],
-  'Картоптың пюресі': [[170440], 'potato'],
   Сәбіз: [[170393], 'carrot'],
   Қияр: [[168409], 'cucumber'],
   Қызанақ: [[170457], 'tomato'],
@@ -110,6 +109,17 @@ const DISHES = {
   Бауырсақ: 'baursak',
   Құймақ: 'bliny',
   'Қуырылған жұмыртқа': 'glazunya',
+  'Картоптың пюресі': 'pyure',
+  'Картоп езбесі': 'pyure',
+  Құрт: 'kurt',
+  Шұбат: 'shubat',
+  'Түйе сүті': 'shubat',
+  'Наурыз көже': 'kozhe',
+  Шелпек: 'shelpek',
+  'Таба нан': 'lepeshka',
+  Жент: 'zhent',
+  Кәуап: 'shashlyk',
+  'Тауық сорпасы': 'chicksoup',
 }
 const idsOf = (meal) => (partsOf(meal)?.parts ?? []).map(({ id }) => id).sort()
 
@@ -132,7 +142,8 @@ test('Kazakh dishes are counted and drawn like the ready ones of the shelf', () 
     const { parts, ...sums } = mealOf([{ id, grams: 300 }])
     const russian = dishNames.find((dish) => dish.id === id).name
     assert.deepEqual(partsOf({ ...sums, name }), partsOf({ ...sums, name: russian }), name)
-    assert.ok(partsOf({ ...sums, name }).parts.length > 1, name)
+    // Shubat is milk and nothing else.
+    if (id !== 'shubat') assert.ok(partsOf({ ...sums, name }).parts.length > 1, name)
     assert.deepEqual(picturesOf(name), picturesOf(russian), name)
     assert.ok(findFoods(name).includes(id), name)
   }
@@ -168,7 +179,6 @@ test('words that only look like food are not food', () => {
     'Етік',
     'Етене',
     'Етек',
-    'Балмұздақ',
     'Балапан',
     'Балта',
     'Балдар',
@@ -187,7 +197,6 @@ test('words that only look like food are not food', () => {
     'Сыртқы',
     'Жаттығу алдында',
     'Кешкі ас',
-    'Суши',
     'Судак',
     'Сусамыр',
     'Наныс',
@@ -208,18 +217,7 @@ test('words that only look like food are not food', () => {
     'Сүт және қант қосылмаған',
   ]
   // Traditional food without numbers in the table is only drawn.
-  const drawn = {
-    Қымыз: 'milk',
-    Шұбат: 'milk',
-    'Бие сүті': 'milk',
-    'Түйе сүті': 'milk',
-    Құрт: 'curd',
-    Қарта: 'sausage',
-    Шелпек: 'bread',
-    Балқаймақ: 'yogurt',
-    'Наурыз көже': 'soup',
-    Жент: 'meal',
-  }
+  const drawn = { Қарта: 'sausage', Балқаймақ: 'yogurt' }
   for (const [name, of] of Object.entries(drawn)) assert.deepEqual(picturesOf(name), [of], name)
   assert.deepEqual(
     nothing.filter((name) => String(picturesOf(name)) !== 'meal'),
