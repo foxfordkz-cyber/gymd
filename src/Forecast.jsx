@@ -1,6 +1,6 @@
 import React from 'react'
 import { fmt, num, shift } from './day'
-import { paces, weekly } from './norms'
+import { daysTo, paces, weekly } from './norms'
 
 export const percent = (n) => String(n).replace('.', ',') + '%'
 // Tens of grams: nobody can weigh more exactly.
@@ -25,10 +25,7 @@ export default function Forecast({ kg, weight, aim, pace, today, review }) {
     )
   }
   const [low, , high] = paces[aim]
-  const dateAt = (speed) => {
-    const weeks = Math.log(weight / kg) / Math.log(1 + weekly(1, aim, speed))
-    return shortDate(shift(today, Math.ceil(weeks * 7)))
-  }
+  const dateAt = (speed) => shortDate(shift(today, daysTo(kg, weight, aim, speed)))
   return (
     <div className="forecast">
       <b>

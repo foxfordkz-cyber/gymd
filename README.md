@@ -2,7 +2,7 @@
 
 A training and food diary for the phone, for a small group of people who invite each other. It works for a person who gains muscle with barbells or on a pull-up bar and for a person who loses weight, and counts for each of them separately.
 
-[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
+[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [Every number and its source](docs/numbers.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
 The interface is in Russian or in Kazakh (**Қазақша** on the first page), never mixed on one screen. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
