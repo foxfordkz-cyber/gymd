@@ -22,12 +22,11 @@ export function withWeights(goals, items, date) {
       return !homeLift(day, name) && !unloaded(name) && !!load && load !== 'body'
     }),
   )
-  const done = items.filter(
-    (e) => e.type === 'workouts' && e.date <= date && e.date > shift(date, -28) && !kindOf(e.name),
-  )
+  const since = shift(date, -28)
   const heavy = planned.length
     ? planned
-    : done
+    : items
+        .filter((e) => e.type === 'workouts' && e.date <= date && e.date > since && !kindOf(e.name))
         .filter((e) => !e.setsData || e.setsData.some((set) => set.done))
         .map((e) => (e.setsData ? e.setsData.some((set) => set.done && set.kg > 0) : e.kg > 0))
   // A plan of warm-up and cardio needs no barbell. Nothing is known about a new diary, there the

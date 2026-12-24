@@ -1,0 +1,194 @@
+/* How a set was: four hills under it, the same hills small in the history. */
+.set-feel {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.feel-choice {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.feel-choice button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 88px;
+  padding: 4px 4px 8px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 16px;
+  text-align: center;
+}
+.feel-choice button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.feel-art {
+  display: block;
+  width: 100%;
+  max-width: 88px;
+  height: auto;
+  border-radius: 9px;
+}
+.feel-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 4px;
+}
+.feel-count > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 20px;
+  font-weight: 500;
+}
+.feel-count button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.feel-count button:disabled {
+  opacity: 0.4;
+}
+.feel-count output {
+  min-width: 72px;
+  text-align: center;
+  white-space: nowrap;
+}
+.feel-count small {
+  color: inherit;
+  opacity: 0.8;
+}
+.feel-count strong {
+  margin-right: 4px;
+  font: 800 36px/36px var(--plate);
+}
+
+/* The way that was done is dark, the rest of it pale. */
+.feel-mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: var(--ink);
+}
+.feel-mark.easy {
+  fill: var(--blue);
+}
+.feel-mark.hard {
+  fill: var(--red);
+}
+.feel-mark .ahead {
+  fill: #b4bac3;
+}
+.feel-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.strength-list .feel-marks {
+  width: 100%;
+  margin-top: 4px;
+}
+.feel-marks > i,
+.feel-open {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: #b4bac3;
+  clip-path: polygon(4% 92%, 96% 56%, 96% 92%);
+}
+.feel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.feel-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hint.said {
+  margin: 0;
+  gap: 0 6px;
+  min-height: 44px;
+  text-align: left;
+}
+.lift-why {
+  margin: 0 0 12px;
+  text-align: center;
+  color: var(--mute);
+}
+.set-tags .feel-mark {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  vertical-align: -3px;
+}
+.marked-sets li {
+  align-items: center;
+}
+.marked-sets > ul:first-child > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.marked-sets > ul:first-child > li:first-child {
+  border-top: 0;
+}
+.marked-sets small {
+  display: block;
+}
+.marked-sets .feel-marks {
+  flex: none;
+  justify-content: flex-end;
+  max-width: 50%;
+}
+
+/* On the blue screen of the rest the clock makes room. */
+.rest-screen.asks .rest-clock strong {
+  font-size: min(200px, 50vw, 22dvh);
+}
+.rest-screen.asks .rest-keys {
+  margin-bottom: 12px;
+}
+.rest-screen .set-feel {
+  margin-bottom: auto;
+}
+.rest-screen :is(.feel-choice, .feel-count) button {
+  background: rgb(255 255 255 / 0.16);
+}
+.rest-screen .feel-choice button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--card);
+}
+@media (max-width: 359px) {
+  .feel-choice {
+    gap: 4px;
+  }
+  .feel-choice button {
+    padding: 3px 1px 8px;
+    font-size: 13px;
+  }
+  .feel-art {
+    max-width: calc(100% - 4px);
+  }
+}
+/* The buttons at the bottom of the sheet must not cover the choice when it is scrolled to. */
+.feel-under {
+  scroll-margin: 16px 0 180px;
+}

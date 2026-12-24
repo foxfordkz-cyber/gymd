@@ -125,10 +125,14 @@ export function useRest() {
   }
 }
 
-export function RestScreen({ rest }) {
+// `children` ask how the set was that has just ended.
+export function RestScreen({ rest, children }) {
   const over = rest.left === 0
   return (
-    <section className={'rest-screen' + (over ? ' over' : '')} aria-label="Отдых">
+    <section
+      className={'rest-screen' + (over ? ' over' : '') + (children ? ' asks' : '')}
+      aria-label="Отдых"
+    >
       <i className="level" style={{ transform: `scaleY(${rest.part})` }} />
       <button className="rest-fold" onClick={() => rest.resize(false)}>
         <ChevronDown />К подходам
@@ -146,6 +150,7 @@ export function RestScreen({ rest }) {
         </button>
         <button onClick={() => rest.add(15)}>+15</button>
       </div>
+      {children}
       {rest.next && (
         <button className="rest-next" onClick={rest.stop}>
           <small>{rest.next.label}</small>
