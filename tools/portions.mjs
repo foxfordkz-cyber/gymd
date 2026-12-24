@@ -2,7 +2,7 @@
 import { pathToFileURL } from 'node:url'
 import { dishNames, foodNames, onPlate } from '../src/micro.js'
 import { firstGrams } from '../src/plateFoods.js'
-import { SIZES, SPOON, SPOONS, WEIGHTS } from '../src/foodWords.js'
+import { PLATES, SIZES, SPOON, SPOONS, WEIGHTS } from '../src/foodWords.js'
 import { HEAVY, LINKS, sourceOf } from './portionSources.mjs'
 
 const num = (n) => String(n).replace('.', ',')
@@ -35,6 +35,8 @@ ${rows.join('\n')}
 - Ложка сухой крупы ${SPOONS.get(169756)} г (<https://www.vesti.ru/article/4711296>). Ложка супа ${SPOONS.get('borsch')} г, это её объём. Ложка любой другой еды ${SPOON} г, это оценка.
 - Картофель фри: ${SIZES[170698].join(', ')} г, маленький, средний и большой (USDA 170698).
 - Бургер: ${SIZES.burger.join(', ')} г (USDA 170694, обычная порция, меню B for, Miko и Sharbaq).
+- Донер и шаурма: ${SIZES.doner.join(', ')} г, маленький, обычный и большой (донер 380 г в Doner.kz, Актобе, большая шаурма 600 г в MC Doners, Усть-Каменогорск). Маленький это оценка.
+- Маленькая тарелка ${num(PLATES[0])} обычной порции, большая ${num(PLATES[2])}. Это оценка.
 - Пицца целиком: ${SIZES.pizza.join(', ')} г для 25, 30 и 35 см. Взвешена только большая (USDA 173292), две другие посчитаны по площади. В кафе Алматы пицца 30 см весит от 380 до 550 г.
 - Яичница: ${num(WEIGHTS.glazunya.egg)} г на каждое яйцо, вместе с маслом.
 - Газировка и холодный чай: стакан из кафе ${SIZES[174852].join(', ')} мл, банка ${WEIGHTS[174852].can} мл, бутылка ${WEIGHTS[174852].bottle} мл. Банка взята с этикетки, стаканы из кафе это оценка.

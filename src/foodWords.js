@@ -616,11 +616,16 @@ export const SODAS = [174852, 175099, 174854, 173206, 173217, 174847]
 export const SIZES = {
   170698: [71, 117, 154],
   burger: [97, 220, 350],
+  // Doner.kz in Aktobe 380 g, a large one of MC Doners in Oskemen 600 g, a small one is an estimate.
+  doner: [275, 385, 600],
   pizza: [421, 607, 853],
   latte: [200, 300, 400],
   kapuchino: [200, 300, 400],
   ...Object.fromEntries(SODAS.map((id) => [id, [300, 400, 500]])),
 }
+
+// A small and a large plate against the usual one, an estimate.
+export const PLATES = [0.7, 1, 1.4]
 
 // A heaped tablespoon of food from a plate, in grams. Cooked rice and pasta: 10 g of carbohydrate in one heaped
 // tablespoon (NHS West Suffolk, leaflet 7052-1, https://www.wsh.nhs.uk) and 28.2 or 30.9 g in 100 g (USDA 169757,

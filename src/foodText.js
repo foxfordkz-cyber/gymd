@@ -38,6 +38,7 @@ import {
   OTHER,
   OWN_ENDING,
   PLAIN,
+  PLATES,
   RAW,
   SALADS,
   SIZE,
@@ -666,7 +667,7 @@ function readChunk(things, mentions, rest, before) {
     const isEach = things[at - 1]?.kind === 'per'
     // «2 по 100» are grams, «2 по 3» are pieces.
     const bare = isEach && one.kind === 'amount' && !one.measure && one.digits && one.number > 15
-    const thing = bare ? { ...one, measure: 'g' } : one
+    const thing = { ...one, ...(bare && { measure: 'g' }), ...(isEach && { each: true }) }
     if (thing.kind === 'food') {
       // «Плов с бараниной салат»: only the first word is added to the pilaf.
       if (role === 'with' && last?.role === 'with' && !isInstrumental(thing.words.at(-1))) role = null
@@ -786,8 +787,8 @@ function weigh(id, measure, mention) {
     case 'plate':
       if (size && !own.whole) return size
       return typeof id === 'number' && cup && !LIQUIDS.has(id)
-        ? Math.max(cup, firstGrams(id))
-        : firstGrams(id)
+        ? round(Math.max(cup, firstGrams(id)) * (PLATES[mention?.size] ?? 1))
+        : round(firstGrams(id) * (PLATES[mention?.size] ?? 1))
     case 'slice':
       // A lump of sugar and a piece of meat, but not a whole apple.
       if (size && own.whole) return (own.slice * size) / own.whole
@@ -841,6 +842,8 @@ function splitAmount(mention, _, all) {
   })
 }
 
+const isCups = (amount) => amount?.number > 1 && /^(?:cup|mug)$/.test(amount.measure)
+
 // An amount at the end may belong to everything before it: "самса с мясом 2 шт", «кофе с молоком 250 мл»,
 // «гречка с курицей 300 г».
 function shareAmount(mention) {
@@ -874,6 +877,11 @@ function shareAmount(mention) {
   } else if (!amount && SANDWICH.test(main.words[0]) && main.amount && !main.amount.measure)
     // Two sandwiches with cheese have cheese twice.
     mention.times = main.amount.number
+  // Three cups of tea with milk have milk three times, and so has «по 2 ложки» of sugar.
+  else if (DRINKS.has(main.id) && isCups(main.amount)) {
+    if (!amount) mention.times = main.amount.number
+    else if (amount.each) mention.amount = { ...amount, number: amount.number * main.amount.number }
+  }
 }
 
 // { grams, note } of a food. The note says which weight was taken when the person gave none.
@@ -887,7 +895,7 @@ function gramsOf(id, mention) {
       const cup = weigh(id, 'cup')
       const milk =
         !main || DRINKS.has(main.id) ? portions[id].splash : GLASS.has(main.id) ? cup : cup / 2
-      return { grams: milk, note: { usual: true } }
+      return { grams: round(milk * (mention.times ?? 1)), note: { usual: true } }
     }
     if (added && id === 167746) return { grams: portions[id].slice, note: { usual: true } }
     // One sausage lies on a slice of bread, not a plate of them.
