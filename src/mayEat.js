@@ -82,7 +82,7 @@ function lessOf(wanted, room) {
   return sumOf(rows).kcal <= room + 25 ? rows : null
 }
 
-const kcal = (n) => String(whole(n)).replace(/(?<=\d)(?=(?:\d{3})+$)/g, '\u00a0') + '\u00a0ккал'
+const kcal = (n) => String(whole(n)).replace(/\B(?=(?:\d{3})+$)/g, '\u00a0') + '\u00a0ккал'
 const grams = (rows) => rows.map(({ grams }) => whole(grams) + '\u00a0г').join(' и ')
 
 // The answer first, in a few words. Russian, the page turns it into Kazakh.

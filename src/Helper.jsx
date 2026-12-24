@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, CalendarRange, Check, KeyRound, ListPlus, SendHorizontal } from 'lucide-react'
+import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
+import Conversation, { AskBar, useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
@@ -32,7 +33,7 @@ import {
 } from './questions.js'
 import { amount, onDay, plannedOn } from './schedule'
 import { young } from './norms'
-import { readWeek } from './weekText'
+import { talkOf } from './talk'
 import { span } from './weekStory'
 import './helper.css'
 
@@ -43,7 +44,7 @@ const QUESTIONS = {
   muscles: 'Какие мышцы отстают?',
   vitamins: 'Чего мне не хватает?',
   training: 'Что тренировать сегодня?',
-  claude: 'Ответ Claude',
+  talk: 'Помощник',
 }
 export const titleOf = (id, goals, today) =>
   id === 'training' && restsToday(goals, today) ? 'Когда следующая тренировка?' : QUESTIONS[id]
@@ -662,77 +663,40 @@ function Paper({ id, from, children }) {
   )
 }
 
-// OWN WORDS
+// What the conversation takes from here for its own answers.
+const FOR_TALK = { ...ANSWERS, Lifts, inDay }
 
-function Ask({ date, online, text, type, send, busy }) {
-  return (
-    <form
-      className="helper-ask"
-      onSubmit={(e) => {
-        e.preventDefault()
-        send()
-      }}
-    >
-      <label>
-        Спроси своими словами
-        <textarea
-          value={text}
-          onChange={(e) => type(e.target.value)}
-          rows={2}
-          maxLength={600}
-          required
-          placeholder="Например, составь план на вт, чт и сб"
-        />
-      </label>
-      <button className="primary" disabled={busy || !online} aria-label="Спросить Claude">
-        <SendHorizontal />
-      </button>
-      <small>
-        {online
-          ? `В Claude отправятся вопрос, твои цели и сводка за 14 дней до ${fmt(date)}, включая шаги и личные задачи. Чужие дневники не используются.`
-          : 'Для вопроса Claude нужен интернет. Ответы выше работают и без него.'}
-      </small>
-    </form>
-  )
-}
-
-function Talk({ talk: { question, answer, error, busy }, toWeek }) {
-  // An answer with a plan can go straight into the week.
-  const week = answer && readWeek(answer).days.some((d) => d.lifts.length)
-  return (
-    <div className="helper-talk">
-      <p className="mine" translate="no">
-        {question}
-      </p>
-      {busy && (
-        <p className="theirs waits" role="status">
-          Claude пишет ответ…
-        </p>
-      )}
-      {answer && (
-        <div className="theirs" role="status">
-          {answer}
-        </div>
-      )}
-      {week && (
-        <button className="primary full" onClick={() => toWeek(answer)}>
-          <CalendarRange />
-          Поставить в план недели
-        </button>
-      )}
-      <ErrorMsg value={error} />
-    </div>
-  )
-}
-
-// Six questions as drawn tiles. `asked` is the open one, `pick` opens another one or, without an id, the
-// tiles again. The answers come from the diary on this phone, only Claude needs the internet.
-export default function Helper({ asked, pick, id, items, goals, today, ready, ...rest }) {
-  const { claude, connect, online, date, api, day, hands, toWeek } = rest
+// Six questions as drawn tiles and a field for all others. `asked` is the open answer or the talk, `pick`
+// opens another one or, without an id, the tiles again. `first` is a question from the page of the day.
+export default function Helper({ asked, pick, first, id, items, goals, today, ready, ...rest }) {
+  const { claude, connect, online, day, hands, coach } = rest
   const from = useRef(null),
     left = useRef(null)
-  const [text, type] = useState('')
-  const [talk, say] = useState(null)
+  const talk = talkOf(id ?? 'demo', !id)
+  const turns = useTalk(talk)
+  // A question that came before the diary was read.
+  const [waits, wait] = useState(null)
+  const place = {
+    diary: { goals, items, today, hour: new Date().getHours() },
+    ...{ claude, online, id, day, coach },
+    ...{ minor: young(goals.about), account: id },
+  }
+  const ask = (text, more) => {
+    from.current = left.current = null
+    if (ready.eat) talk.ask(text, place, more)
+    else wait({ text, more })
+    if (asked !== 'talk') pick('talk')
+  }
+  useEffect(() => {
+    if (!first || first.asked) return
+    first.asked = true
+    ask(first.text)
+  }, [first])
+  useEffect(() => {
+    if (!waits || !ready.eat) return
+    wait(null)
+    talk.ask(waits.text, place, waits.more)
+  }, [waits, ready.eat])
   // The answer is one step in the history of the browser, so its back button leads to the tiles.
   useEffect(() => {
     if (!asked) return
@@ -758,26 +722,35 @@ export default function Helper({ asked, pick, id, items, goals, today, ready, ..
     left.current = { id: next, top: tile.closest('.inner').scrollTop }
     pick(next)
   }
-  async function send() {
-    const question = text.trim()
-    if (!question) return
-    from.current = left.current = null
-    say({ question, busy: true })
-    pick('claude')
-    try {
-      const { answer, note } = await api('ai', { mode: 'coach', date, text: question })
-      say({ question, answer: answer || note })
-      type('')
-    } catch (e) {
-      say({ question, error: e.message })
-    }
-  }
-  const own = claude && <Ask {...{ date, online, text, type, send }} busy={!!talk?.busy} />
-  if (asked === 'claude' && talk)
+  const bar = (
+    <AskBar
+      dock
+      send={(text, image) => ask(text, { image })}
+      busy={turns.at(-1)?.busy}
+      stop={talk.stop}
+      photo={claude && online && !place.minor}
+    />
+  )
+  const notYet = (
+    <p>
+      {online
+        ? 'Загружаю дневник…'
+        : 'Дневник ещё не загружен. Открой Gymd с интернетом, дальше ответы работают и без него.'}
+    </p>
+  )
+  if (asked === 'talk')
     return (
       <div className="helper">
-        <Talk talk={talk} toWeek={toWeek} />
-        {own}
+        <Conversation {...{ talk, place, hands, ask, connect }} answers={FOR_TALK} />
+        {waits && (
+          <div className="talk">
+            <p className="talk-me" translate="no">
+              {waits.text}
+            </p>
+            <div className="talk-it tone-muscles">{notYet}</div>
+          </div>
+        )}
+        {bar}
       </div>
     )
   const Answer = ANSWERS[asked]
@@ -785,30 +758,39 @@ export default function Helper({ asked, pick, id, items, goals, today, ready, ..
     return (
       <div className="helper">
         <Paper key={asked} id={asked} from={from.current}>
-          {ready[asked] ? (
-            <Answer {...{ items, goals, today, id, day, hands }} coach={rest.coach} />
-          ) : (
-            <p>
-              {online
-                ? 'Загружаю дневник…'
-                : 'Дневник ещё не загружен. Открой Gymd с интернетом, дальше ответы работают и без него.'}
-            </p>
-          )}
+          {ready[asked] ? <Answer {...{ items, goals, today, id, day, hands, coach }} /> : notYet}
         </Paper>
+        {bar}
       </div>
     )
   return (
     <div className="helper">
+      {turns.length > 0 && (
+        <button className="helper-back" onClick={() => pick('talk')}>
+          <MessagesSquare />
+          <span>
+            <b>Вернуться к разговору</b>
+            <small translate={turns.at(-1).chip ? undefined : 'no'}>{turns.at(-1).me}</small>
+          </span>
+          <ArrowRight />
+        </button>
+      )}
       <Tiles
         {...{ items, goals, today, open }}
         list={questionsFor(goals.about?.aim)}
         next={day.queue[0]}
       />
-      {own}
       <div className="helper-more">
-        {talk && (
-          <button className="text-btn" onClick={() => pick('claude')}>
-            Вернуться к ответу Claude
+        {claude && !place.minor && (
+          <small>
+            Обычные вопросы сайт решает сам. Остальные уходят в Claude вместе с нужными записями
+            дневника. Чужие дневники не используются.
+          </small>
+        )}
+        {turns.length > 0 && (
+          <button className="text-btn" onClick={talk.clear}>
+            <Trash2 />
+            Удалить разговор
           </button>
         )}
         {!claude && connect && (
@@ -822,6 +804,7 @@ export default function Helper({ asked, pick, id, items, goals, today, ready, ..
           Вставить список дел
         </button>
       </div>
+      {bar}
     </div>
   )
 }

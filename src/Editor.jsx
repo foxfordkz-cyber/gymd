@@ -32,7 +32,7 @@ import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
 const meals = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
-async function preparePhoto(file) {
+export async function preparePhoto(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error('Выберите фото до 20 МБ.')
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) {
     throw new Error('Выберите фотографию в формате JPEG, PNG или WebP.')

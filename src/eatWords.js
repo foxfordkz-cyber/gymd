@@ -17,7 +17,8 @@ const LATER = list('потом затем теперь еще ище исчо т
 const WRITE = list('запиши записать записывай запишите добавь внеси занеси отметь жаз жазып жазшы')
 const FILL = list(
   'я мне уже тоже ну вот щас сейчас сегодня только ли это то бы же просто пожалуйста плиз будет было маган бугин казир гана ма ме ба бе па пе ' +
-    'екен ше шыгар кой койдым алдым коймен койшы рахмет ок окей ладно туда сверху',
+    'екен ше шыгар кой койдым алдым коймен койшы рахмет ок окей ладно туда сверху ' +
+    'его ее их осыны соны оны',
 )
 // Between two foods they stay for the reader, elsewhere they say nothing. «Мен» is «and» or «I».
 const JOINTS = list('и да та де те мен пен бен')
@@ -81,19 +82,21 @@ export function eatWords(text, plain, read, last = null) {
     judged = true
     return /после|только что/.test(part) ? blank(part) : '?' + ' '.repeat(part.length - 1)
   })
+  // A whole word, without looking behind: an old Safari cannot read such an expression.
+  const whole = (words) => RegExp(`(^|[^а-я])(${words.source})(?![а-я])`)
+  const has = (words) => whole(words).test(said)
+  const without = (words) => said.replace(whole(words), (_, before, part) => before + blank(part))
   let meal = null
   for (const [name, words] of MEALS) {
-    const at = RegExp(`(?<![а-я])(?:${words.source})(?![а-я])`).exec(said)
-    if (!at) continue
+    if (!has(words)) continue
     meal ??= name
-    said = said.slice(0, at.index) + blank(at[0]) + said.slice(at.index + at[0].length)
+    said = without(words)
   }
   let ago = 0
   for (const [days, words] of PAST) {
-    const at = RegExp(`(?<![а-я])(?:${words.source})(?![а-я])`).exec(said)
-    if (!at) continue
+    if (!has(words)) continue
     ago = days
-    said = said.slice(0, at.index) + blank(at[0]) + said.slice(at.index + at[0].length)
+    said = without(words)
     break
   }
 
@@ -150,7 +153,11 @@ export function eatWords(text, plain, read, last = null) {
     rest.push(...is.rest)
     ;(kind === 'want' ? wanted : eaten).push(...is.rows)
   }
-  if (!eaten.length && !wanted.length && !rest.length) return null
+  if (!eaten.length && !wanted.length && !rest.length) {
+    // «Можно мне это сегодня?» after «Сколько калорий в плове?»
+    if (!before || !wanting || ago) return null
+    return { kind: 'eat', eaten: before.eaten ?? [], wanted: before.wanted, rest: [], sure: true }
+  }
   if (ago && (wanted.length || !eaten.length)) return null
   // «Самса» alone asks as well, «съела самсу» tells.
   const told = write || clauses.some((clause) => clause.kind === 'ate')
