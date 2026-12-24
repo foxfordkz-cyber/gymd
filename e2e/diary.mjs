@@ -102,7 +102,7 @@ export async function signIn(
     }
     if (feelings && path === 'goals') {
       const body = route.request().postDataJSON()
-      const { decision, foodDay, ...patch } = body
+      const { decision, foodDay, previous, ...patch } = body
       own = changeGoals(own, { ...own, ...patch }, body, entries, await now())
       return json({ goals: own })
     }
