@@ -106,6 +106,7 @@ function Explain({ goals, a, api, today, claude }) {
           {busy ? 'Жду ответ…' : 'Объяснить с Claude'}
         </button>
       )}
+      {claude && <p>В Claude отправятся числа нормы, средние калории и названия твоих продуктов.</p>}
       <ErrorMsg value={error} />
     </details>
   )
