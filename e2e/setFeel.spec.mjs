@@ -9,13 +9,7 @@ import { tab } from './menu.mjs'
 // WebKit sends the requests of a page through its service worker, past the answers of page.route.
 test.use({ serviceWorkers: 'block' })
 const kk = translator(words)
-const NAMES = [
-  'Приседания',
-  'Жим лёжа',
-  'Тяга штанги в наклоне',
-  'Подъём штанги на бицепс',
-  'Скручивания',
-]
+const NAMES = ['Приседания', 'Жим лёжа', 'Тяга штанги в наклоне', 'Сгибания на бицепс', 'Скручивания']
 const MARKS = ['Легко', 'В самый раз', 'Тяжело', 'Не вышло']
 const plan = {
   ...goals,
@@ -114,7 +108,8 @@ async function train(page, say) {
       await tap(ready(page, n))
       await expect(dialog(page).getByLabel('Снять отметку · подход ' + n)).toBeAttached()
       if (say) await tap(mark(page, n, say))
-      if (n < 3) await tap(back(page))
+      // The big card on the screen of the rest goes on to the next set.
+      if (n < 3) await tap(rest(page).getByRole('button', { name: /^Дальше подход/ }))
     }
     if (i < NAMES.length - 1)
       await tap(dialog(page).getByRole('button', { name: /^Следующее упражнение/ }))
@@ -208,6 +203,8 @@ test('what did not work out says the truth: 8 of 12, and nothing at all is no co
   await expect(dialog(page).getByLabel('Повторы · подход 1')).toHaveValue('8')
 
   await ready(page, 2).click()
+  // The timer was folded away, so it stays folded and the choice stands under the set.
+  await expect(rest(page)).toHaveCount(0)
   await mark(page, 2, 'Не вышло').click()
   const second = row(page, 2).getByRole('group', { name: 'Сколько вышло' })
   for (let i = 0; i < 11; i++) await second.getByRole('button', { name: 'Меньше' }).click()
@@ -216,7 +213,6 @@ test('what did not work out says the truth: 8 of 12, and nothing at all is no co
   await expect
     .poll(() => sets('Приседания')[1])
     .toEqual({ kg: 60, reps: null, done: false, feel: 'failed', aim: 12 })
-  await back(page).click()
   // The training goes on with the third set.
   await expect(ready(page, 3)).toBeVisible()
   await expect(dialog(page).getByLabel('Выполнить подход 2')).toHaveAttribute('aria-pressed', 'false')

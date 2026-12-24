@@ -3,6 +3,7 @@
 import React from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Somebody } from './Feeling'
+import { inSeconds } from './catalog'
 import { lasting } from './day'
 import { FEEL, outOf, setMark } from './feel.js'
 import './setFeel.css'
@@ -11,7 +12,7 @@ import './setFeel.css'
 const HILLS = {
   easy: { hill: 'M0 50 72 44v12H0z', at: [30, 47.5], flag: [58, 45], pose: 'easy' },
   right: { hill: 'M0 54C16 53 24 38 40 36l32-1v21H0z', at: [48, 36], flag: [65, 35], pose: 'right' },
-  hard: { hill: 'M0 55l14-2 24-26 34-1v30H0z', at: [48, 27], flag: [66, 26], pose: 'hard' },
+  hard: { hill: 'M0 55l8-2 20-25 44-1v29H0z', at: [38, 27.8], flag: [65, 27], pose: 'hard' },
   failed: {
     hill: 'M0 55l10-2 10-12h16l14-19 22-1v35H0z',
     at: [27, 41],
@@ -37,7 +38,7 @@ export const FeelArt = ({ of }) => {
 }
 
 // The end of the slope for every mark, the higher the harder.
-const TOP = { easy: 18, right: 12, hard: 4, failed: 4 }
+const TOP = { easy: 18, right: 13, hard: 7.5, failed: 7.5 }
 export function FeelMark({ set }) {
   const mark = setMark(set)
   if (!mark) return null
@@ -50,7 +51,7 @@ export function FeelMark({ set }) {
     <svg className={'feel-mark ' + mark} viewBox="0 0 24 24" role="img" aria-label={FEEL[mark]}>
       {part < 1 && <path className="ahead" d={`M1 22 23 ${top}v18z`} />}
       <path d={`M1 22 ${x} ${y}V22z`} />
-      <circle cx={dot} cy={22 - ((22 - top) * (dot - 1)) / 22 - 4.4} r="3.4" />
+      <circle cx={dot} cy={22 - ((22 - top) * (dot - 1)) / 22 - 4} r="3" />
     </svg>
   )
 }
@@ -72,6 +73,10 @@ export function Legend({ sets }) {
   )
 }
 
+// "8 из 12", "40 сек из 1 мин".
+export const howFar = (set, timed) =>
+  timed ? lasting(set.reps ?? 0) + ' из ' + lasting(set.aim) : outOf(set)
+
 // At the end of a training: every exercise with its marks. `rows` are the records that have some.
 export function MarkedSets({ rows }) {
   if (!rows.length) return null
@@ -84,7 +89,9 @@ export function MarkedSets({ rows }) {
             <li key={row.id}>
               <span>
                 {row.name}
-                {stopped.length > 0 && <small>{stopped.map((set) => outOf(set)).join(', ')}</small>}
+                {stopped.length > 0 && (
+                  <small>{stopped.map((set) => howFar(set, inSeconds(row))).join(', ')}</small>
+                )}
               </span>
               <span className="feel-marks">
                 {row.setsData.map((set, i) =>

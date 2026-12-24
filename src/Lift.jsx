@@ -4,7 +4,7 @@ import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
 import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
-import { FeelMark, SetFeel } from './SetFeel'
+import { FeelMark, SetFeel, howFar } from './SetFeel'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
 import { inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
@@ -20,7 +20,7 @@ import {
   seconds,
   stretch,
 } from './day'
-import { FEEL, outOf, passed, setMark, stepMark, tapMark } from './feel.js'
+import { FEEL, passed, setMark, stepMark, tapMark } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
@@ -34,10 +34,7 @@ export const label = (s, timed) =>
   (timed ? lasting(s.reps) : s.reps + (s.kg > 0 ? '' : ' повт.'))
 // The same for a set that did not work out: "60 × 8 из 12".
 export const came = (s, timed) =>
-  setMark(s) !== 'failed'
-    ? label(s, timed)
-    : (s.kg > 0 ? display(s.kg) + ' × ' : '') +
-      (timed ? lasting(s.reps ?? 0) + ' из ' + lasting(s.aim) : outOf(s))
+  setMark(s) !== 'failed' ? label(s, timed) : (s.kg > 0 ? display(s.kg) + ' × ' : '') + howFar(s, timed)
 // A time in a field: "40" or "1:30". Text that is not a time stays as it was typed.
 const tidy = (value) => {
   const n = seconds(value)

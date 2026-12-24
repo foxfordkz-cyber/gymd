@@ -43,6 +43,7 @@
 .feel-count > span {
   flex: 1;
   min-width: 0;
+  line-height: 20px;
   font-weight: 500;
 }
 .feel-count button {
@@ -60,6 +61,10 @@
   min-width: 72px;
   text-align: center;
   white-space: nowrap;
+}
+.feel-count small {
+  color: inherit;
+  opacity: 0.8;
 }
 .feel-count strong {
   margin-right: 4px;
@@ -87,6 +92,10 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+.strength-list .feel-marks {
+  width: 100%;
+  margin-top: 4px;
+}
 .feel-marks > i,
 .feel-open {
   flex: none;
@@ -110,7 +119,7 @@
 }
 
 .hint.said {
-  align-self: stretch;
+  margin: 0;
   gap: 0 6px;
   min-height: 44px;
   text-align: left;
@@ -121,6 +130,7 @@
   color: var(--mute);
 }
 .set-tags .feel-mark {
+  display: inline-block;
   width: 18px;
   height: 18px;
   margin-left: 4px;
@@ -165,6 +175,18 @@
 .rest-screen .feel-choice button[aria-pressed='true'] {
   color: var(--ink);
   background: var(--card);
+}
+@media (max-width: 359px) {
+  .feel-choice {
+    gap: 4px;
+  }
+  .feel-choice button {
+    padding: 3px 1px 8px;
+    font-size: 13px;
+  }
+  .feel-art {
+    max-width: calc(100% - 4px);
+  }
 }
 /* The buttons at the bottom of the sheet must not cover the choice when it is scrolled to. */
 .feel-under {
