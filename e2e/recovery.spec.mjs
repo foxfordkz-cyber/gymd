@@ -1,0 +1,290 @@
+// How a training felt, how the next day is, and the offers of the coach with their way back.
+import { expect, test } from '@playwright/test'
+import { diaryOf, gains, people } from '../tests/made-up/eightWeeks.mjs'
+import { entry } from '../tests/made-up/summer.mjs'
+import { goals, signIn } from './diary.mjs'
+import { tab } from './menu.mjs'
+
+test.use({ serviceWorkers: 'block' })
+const feeling = (date, answers) => entry('feeling', date, answers)
+const card = (page) => page.getByRole('region', { name: 'Что дальше' })
+const changed = (page) => page.getByRole('region', { name: 'Изменение плана' })
+const rest = (page) => page.getByRole('region', { name: 'Отдых' })
+const morning = (page) => page.getByRole('region', { name: 'Как сегодня силы?' })
+const back = (region) => region.getByRole('button', { name: 'Вернуть' })
+const bench = (page) => page.locator('.session').getByText('Жим лёжа', { exact: true })
+// What was sent to a route of the API, in order.
+const watch = (page, path) => {
+  const sent = []
+  page.on('request', (r) => r.url().endsWith('/api/' + path) && sent.push(r.postDataJSON()))
+  return sent
+}
+// Eight weeks of one made-up person, the clock stands on the Monday after them.
+async function open(page, person, { day = '2026-12-21', feelings = [] } = {}) {
+  const items = diaryOf(person)
+  await signIn(page, {
+    own: { ...person.goals, sleep: 8 },
+    entries: items.filter((e) => e.type !== 'feeling'),
+    feelings: [...items.filter((e) => e.type === 'feeling'), ...feelings],
+  })
+  await page.clock.setFixedTime(new Date(day + 'T10:00:00'))
+  await page.reload()
+}
+const fits = async (page) => {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  expect(wide).toBeLessThanOrEqual(0)
+}
+
+test('after a training one tap says how it went, a second one takes it back, nobody has to', async ({
+  page,
+}) => {
+  const trained = entry('workouts', '2026-12-23', {
+    name: 'Приседания',
+    setsData: [{ kg: 60, reps: 8, done: true }],
+  })
+  const { december } = await import('./diary.mjs')
+  await signIn(page, { entries: [...december, trained], feelings: [] })
+  const sent = watch(page, 'feeling')
+  const finish = page.getByRole('dialog', { name: 'Итог тренировки' })
+  const enter = () => page.getByRole('button', { name: /^Итог/ }).click()
+  await enter()
+  await expect(finish.getByRole('heading', { name: 'Как прошла тренировка?' })).toBeVisible()
+  const answer = (name) => finish.getByRole('button', { name, exact: true })
+  await answer('Тяжело').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await answer('В самый раз').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'false')
+  await answer('В самый раз').click()
+  await expect(answer('В самый раз')).toHaveAttribute('aria-pressed', 'false')
+  const date = '2026-12-23'
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      { date, after: 'hard' },
+      { date, after: 'right' },
+      { date, after: null },
+    ])
+  // The places are asked for only by the one who says that something hurts.
+  await expect(answer('Колено')).toHaveCount(0)
+  await answer('Что-то болит').click()
+  for (const name of ['Шея', 'Плечо', 'Локоть', 'Кисть', 'Поясница', 'Бедро', 'Колено', 'Стопа']) {
+    const { height, width } = await answer(name).boundingBox()
+    expect(Math.min(height, width), name).toBeGreaterThanOrEqual(44)
+  }
+  await answer('Колено').click()
+  await expect(finish.locator('.place-map .hurts')).toHaveCount(2)
+  // The offer stands under the answer, squats are on Tuesday next week.
+  const offer = finish.getByRole('region', { name: 'Отдых' })
+  await expect(offer).toContainText('Колено болит, а в плане недели 1 упражнение на колено.')
+  await offer.getByRole('button', { name: 'Убрать их на неделю' }).click()
+  await expect(offer).toContainText('До 30 декабря без упражнений на колено')
+  await expect(finish).toBeVisible()
+  await finish.getByRole('button', { name: 'Закрыть' }).click()
+  await page.reload()
+  await enter()
+  await expect(answer('Колено')).toHaveAttribute('aria-pressed', 'true')
+  await fits(page)
+})
+
+test('the next day asks once: answered or skipped, it stays quiet until another training', async ({
+  page,
+}) => {
+  await signIn(page, { feelings: [] })
+  const sent = watch(page, 'feeling')
+  await expect(morning(page).getByRole('button')).toHaveText([
+    'Пропустить',
+    'Есть силы',
+    'Так себе',
+    'Сил нет',
+  ])
+  await morning(page).getByRole('button', { name: 'Так себе' }).click()
+  const said = page.getByRole('region', { name: 'Самочувствие' })
+  await expect(said).toContainText('Так себе')
+  // A wrong tap can be corrected at once.
+  await said.getByRole('button', { name: 'Изменить' }).click()
+  await morning(page).getByRole('button', { name: 'Есть силы' }).click()
+  await expect(said).toContainText('Есть силы')
+  expect(sent.map((x) => x.morning)).toEqual(['soso', 'strong'])
+  await page.reload()
+  await expect(page.locator('.week')).toBeVisible()
+  await expect(morning(page)).toHaveCount(0)
+  await expect(said).toHaveCount(0)
+
+  await signIn(page, { feelings: [] })
+  await morning(page).getByRole('button', { name: 'Пропустить' }).click()
+  await expect(morning(page)).toHaveCount(0)
+  expect(sent.at(-1)).toEqual({ date: '2026-12-23', morning: 'skip' })
+  await page.reload()
+  await expect(page.locator('.week')).toBeVisible()
+  await expect(morning(page)).toHaveCount(0)
+})
+
+test('without a training yesterday, on another day and on an older server nobody is asked', async ({
+  page,
+}) => {
+  await signIn(page, { feelings: [] })
+  await expect(morning(page)).toBeVisible()
+  await page.locator('.week button[aria-pressed]').first().click()
+  await expect(morning(page)).toHaveCount(0)
+  await page.clock.setFixedTime(new Date('2026-12-25T10:00:00'))
+  await page.reload()
+  await expect(page.locator('.week')).toBeVisible()
+  await expect(morning(page)).toHaveCount(0)
+  await signIn(page)
+  await expect(page.locator('.week')).toBeVisible()
+  await expect(morning(page)).toHaveCount(0)
+})
+
+test('the diary of a friend shows no question, no answer and no pause', async ({ page }) => {
+  const felt = feeling('2026-12-23', { pain: 'shoulder', morning: 'empty' })
+  await signIn(page, { shared: ['workouts', 'meals'], feelings: [felt] })
+  await expect(rest(page)).toBeVisible()
+  await page.getByRole('button', { name: /Женя/ }).first().click()
+  await expect(page.locator('.week')).toBeVisible()
+  await expect(rest(page)).toHaveCount(0)
+  await expect(morning(page)).toHaveCount(0)
+  await expect(page.getByText(/болит|Сил нет/)).toHaveCount(0)
+})
+
+test('pain: the pause takes the exercises away for a week and one tap brings them back', async ({
+  page,
+}) => {
+  await open(page, people.shoulder, { day: '2026-12-22' })
+  const verdict = 'Плечо болит, а в плане недели 7 упражнений на плечо.'
+  await expect(rest(page)).toContainText(verdict)
+  await expect(rest(page).locator('.turn b')).toHaveText(['14', '7'])
+  await expect(bench(page)).toBeVisible()
+  await rest(page).getByRole('button', { name: 'Убрать их на неделю' }).click()
+  await expect(rest(page)).toContainText('До 28 декабря без упражнений на плечо')
+  await expect(bench(page)).toHaveCount(0)
+  await expect(page.locator('.session').getByText('Приседания')).toBeVisible()
+  await page.reload()
+  await expect(bench(page)).toHaveCount(0)
+  await back(rest(page)).click()
+  await expect(bench(page)).toBeVisible()
+  // The same answer does not bring the offer again.
+  await expect(rest(page)).toHaveCount(0)
+  await fits(page)
+})
+
+test('tired three times: a lighter week, or it stays as it is', async ({ page }) => {
+  const feelings = [
+    feeling('2026-12-19', { after: 'hard' }),
+    feeling('2026-12-20', { morning: 'empty' }),
+    feeling('2026-12-21', { morning: 'empty' }),
+  ]
+  await open(page, people.same, { day: '2026-12-22', feelings })
+  await expect(rest(page)).toContainText('Уже 3 ответа подряд «тяжело» или «сил нет».')
+  await rest(page).getByRole('button', { name: 'Сделать неделю легче' }).click()
+  await expect(rest(page)).toContainText('Вдвое меньше подходов до 28 декабря')
+  await expect(page.locator('.session .planned').first()).toContainText('2 × 8')
+  await back(rest(page)).click()
+  await expect(page.locator('.session .planned').first()).toContainText('4 × 8')
+
+  await open(page, people.same, { day: '2026-12-22', feelings })
+  await rest(page).getByRole('button', { name: 'Оставить как есть' }).click()
+  await expect(rest(page)).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.session .planned').first()).toContainText('4 × 8')
+  await expect(rest(page)).toHaveCount(0)
+})
+
+test('the same load for weeks: before and after, one tap changes the plan, one tap brings it back', async ({
+  page,
+}) => {
+  await open(page, people.same)
+  const sent = watch(page, 'goals')
+  await tab(page, 'Тело')
+  await expect(card(page).locator('.coach-verdict')).toHaveText(/60 кг × 8 уже 8 недель/)
+  await expect(card(page).locator('.turn b')).toHaveText(['4 × 8', '5 × 6'])
+  await expect(card(page).locator('.turn')).toContainText('62,5 кг')
+  await expect(changed(page)).toHaveCount(0)
+  expect(sent).toEqual([])
+  await card(page).getByRole('button', { name: 'Поставить 5 × 6, 62,5 кг' }).click()
+  await expect(card(page).getByText('Сделано, следующий шаг через неделю')).toBeVisible()
+  await expect(changed(page)).toBeVisible()
+  // The way back is still there after a visit elsewhere.
+  await page.reload()
+  await tab(page, 'Тело')
+  await back(changed(page)).click()
+  await expect(changed(page)).toHaveCount(0)
+  await expect(card(page).getByRole('button', { name: 'Поставить 5 × 6, 62,5 кг' })).toBeVisible()
+  expect(sent).toHaveLength(2)
+  expect(sent[1].week).toEqual(gains.week)
+  expect(sent[1].weekSince).toBe(gains.weekSince)
+  await fits(page)
+})
+
+test('the new weight stands in the fields on the day of the training', async ({ page }) => {
+  const week = gains.week.map(
+    (day) =>
+      day && {
+        ...day,
+        lifts: day.lifts.map((l) => (l.name === 'Жим лёжа' ? { ...l, sets: 5, reps: 6, kg: 62.5 } : l)),
+      },
+  )
+  const person = { ...people.same, goals: { ...gains, week } }
+  await open(page, person, { day: '2026-12-22' })
+  await page
+    .locator('.session')
+    .getByRole('button', { name: /^Начать/ })
+    .click()
+  await expect(page.locator('.lift-note')).toContainText('5 подходов по 6 с весом 62,5 кг')
+  await expect(
+    page.getByRole('textbox', { name: /Вес/ }).or(page.locator('input[aria-label*="кг"]')).first(),
+  ).toHaveAttribute('placeholder', '62,5')
+})
+
+test('another portion of food: a habit is added and removed with one tap', async ({ page }) => {
+  await open(page, people.hungry)
+  const sent = watch(page, 'goals')
+  await tab(page, 'Тело')
+  await expect(card(page).locator('.turn')).toContainText('ккал в день')
+  await card(page).getByRole('button', { name: 'Поставить в дела' }).click()
+  await back(changed(page)).click()
+  await expect(changed(page)).toHaveCount(0)
+  expect(sent.map((x) => x.habits.length)).toEqual([1, 0])
+  expect(sent[0].habits[0].name).toMatch(/^Ещё порция: Гречка с курицей/)
+})
+
+test('a new norm goes back to the old one from the card and from the page of the goal', async ({
+  page,
+}) => {
+  const weeks = people.same.weeks.map((w) => ({ ...w, kg: 74 }))
+  await open(page, { ...people.same, weeks })
+  const before = '2 630',
+    accept = card(page).getByRole('button', { name: /^Поставить 2/ })
+  await tab(page, 'Тело')
+  await accept.click()
+  await back(changed(page)).click()
+  await expect(accept).toBeVisible()
+  await accept.click()
+  await expect(changed(page)).toBeVisible()
+  await tab(page, 'Цель')
+  await page.getByRole('button', { name: new RegExp(`^Вернуть ${before} ккал`) }).click()
+  await expect(page.getByText('Норма без изменений')).toBeVisible()
+  // The card does not offer to undo what is undone already.
+  await tab(page, 'Тело')
+  await expect(changed(page)).toHaveCount(0)
+})
+
+test('who is doing well gets no offer: the next training and nothing to undo', async ({ page }) => {
+  await open(page, people.good)
+  await tab(page, 'Тело')
+  await expect(card(page).locator('.coach-verdict')).toHaveText(/^Тренировки по плану, белка хватает/)
+  await expect(card(page).locator('.turn, .turn-week')).toHaveCount(0)
+  await expect(card(page)).toContainText('Следующая завтра: «Всё тело А»')
+  await expect(changed(page)).toHaveCount(0)
+  await tab(page, 'День')
+  await expect(rest(page)).toHaveCount(0)
+})
+
+test('a refused answer says so, the buttons stay', async ({ page }) => {
+  await signIn(page, { own: goals, feelings: [] })
+  await page.route('**/api/feeling', (route) =>
+    route.fulfill({ status: 500, json: { error: 'Не получилось сохранить.' } }),
+  )
+  await morning(page).getByRole('button', { name: 'Сил нет' }).click()
+  await expect(morning(page).getByRole('alert')).toHaveText('Не получилось сохранить.')
+  await expect(morning(page).getByRole('button', { name: 'Сил нет' })).toBeEnabled()
+})

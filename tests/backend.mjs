@@ -817,7 +817,14 @@ test('answers about well-being are one row a day and nobody else ever reads them
   assert.deepEqual((await b.call(range)).feelings, [felt])
 
   for (const wrong of [
-    ...[{}, { after: 'great' }, { morning: 1 }, { pain: 'heart' }, { pain: ['neck'] }, { after: 'toString' }],
+    ...[
+      {},
+      { after: 'great' },
+      { morning: 1 },
+      { pain: 'heart' },
+      { pain: ['neck'] },
+      { after: 'toString' },
+    ],
     { date: '2025-02-30', after: 'easy' },
   ])
     await b.call('feeling', 'PUT', { date: day, ...wrong }, 400)
@@ -825,7 +832,10 @@ test('answers about well-being are one row a day and nobody else ever reads them
 
   db.prepare('DELETE FROM users WHERE id=?').run(b.id)
   assert.deepEqual(
-    db.prepare('SELECT DISTINCT owner FROM feelings').all().map((r) => r.owner),
+    db
+      .prepare('SELECT DISTINCT owner FROM feelings')
+      .all()
+      .map((r) => r.owner),
     [a.id],
   )
 })
@@ -845,7 +855,9 @@ test('a lighter week, a pause and the weight of the plan are checked and outlive
     { ...ease, until: 'soon' },
   ])
     await put({ ease: wrong }, 400)
-  const day1 = (lift) => ({ week: [{ name: 'Верх', lifts: [lift] }, null, null, null, null, null, null] })
+  const day1 = (lift) => ({
+    week: [{ name: 'Верх', lifts: [lift] }, null, null, null, null, null, null],
+  })
   const press = { name: 'Жим лёжа', sets: 5, reps: 6 }
   const { goals } = await put(day1({ ...press, kg: 62.5 }))
   assert.equal(goals.week[0].lifts[0].kg, 62.5)

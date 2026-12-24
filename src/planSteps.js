@@ -8,7 +8,8 @@ import { usualMeals } from './nutrition.js'
 import { basics, portion } from './products.js'
 import { onDay } from './schedule.js'
 
-export const some = (n, ...forms) => `${num(n)}\u00a0${Number.isInteger(n) ? plural(n, ...forms) : forms[1]}`
+export const some = (n, ...forms) =>
+  `${num(n)}\u00a0${Number.isInteger(n) ? plural(n, ...forms) : forms[1]}`
 export const sets = (n) => some(n, 'подход', 'подхода', 'подходов')
 export const quoted = (name) => `«${name}»`
 export const kcals = (n) => num(Math.round(n)) + '\u00a0ккал'

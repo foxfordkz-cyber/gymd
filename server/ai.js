@@ -111,11 +111,11 @@ function workoutHistory({ date, data, created }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals(saved) {
+function shortGoals(saved, today) {
   const { week, weekSince, habits, about, foodDays, review, weightSince, packs, reminders, ...rest } =
     saved
   const { ease, ...goals } = rest
-  const now = easeOn(ease, currentDay())
+  const now = easeOn(ease, today)
   return {
     ...goals,
     aim: about?.aim,
@@ -207,7 +207,7 @@ async function diary(db, owner, date) {
     start,
     date,
     minor: young(saved.about, Number(currentDay().slice(0, 4))),
-    goals: shortGoals(visibleGoals(saved, kg, currentDay())),
+    goals: shortGoals(visibleGoals(saved, kg, currentDay()), date),
     days: daily.results,
     water: water.results,
     steps: steps.results,

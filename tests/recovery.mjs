@@ -113,7 +113,10 @@ test('everything goes well: no offer at all', () => {
 
 const line = (person, change) => ({
   ...person,
-  weeks: person.weeks.map((week, n) => ({ ...week, ...(typeof change === 'function' ? change(n) : change) })),
+  weeks: person.weeks.map((week, n) => ({
+    ...week,
+    ...(typeof change === 'function' ? change(n) : change),
+  })),
 })
 const hungry = { food: [2150, 130], kg: 74 }
 const badly = { sleep: 5.5 }
@@ -147,10 +150,13 @@ test('fewer days: two that happen, the muscles keep their exercises', () => {
   const a = answer(line(people.same, (n) => ({ train: n % 2 ? [1, 5] : [1] })))
   assert.equal(a.topic, 'training')
   const { from, to } = a.step.turn
-  assert.deepEqual([from, to], [
-    [1, 3, 5],
-    [1, 5],
-  ])
+  assert.deepEqual(
+    [from, to],
+    [
+      [1, 3, 5],
+      [1, 5],
+    ],
+  )
   const names = (week) => new Set(week.flatMap((day) => day?.lifts ?? []).map((l) => l.name))
   assert.deepEqual([...names(a.step.week)].sort(), [...names(gains.week)].sort())
   assert.ok(checkedGoals({ ...gains, week: a.step.week }).week)
@@ -170,7 +176,14 @@ test('a diary younger than six weeks is not judged by it', () => {
   const young = items.filter((e) => e.date >= shift(start, -28))
   assert.equal(readWeek(young, gains, start, today).long, null)
   assert.ok(readWeek(items, gains, start, today).long)
-  assert.ok(readWeek(items.filter((e) => e.date >= shift(start, -35)), gains, start, today).long)
+  assert.ok(
+    readWeek(
+      items.filter((e) => e.date >= shift(start, -35)),
+      gains,
+      start,
+      today,
+    ).long,
+  )
 })
 
 // THE LOAD
@@ -202,7 +215,14 @@ test('without weights the movement gets harder', () => {
     weekSince: shift(start, -49),
     week: [null, ...Array(6).fill(null)].map((_, i) =>
       [1, 3, 5].includes(i)
-        ? { name: 'Дома', lifts: [lift('Отжимания', 4, 10), lift('Скручивания', 4, 15), lift('Выпады без веса', 4, 12)] }
+        ? {
+            name: 'Дома',
+            lifts: [
+              lift('Отжимания', 4, 10),
+              lift('Скручивания', 4, 15),
+              lift('Выпады без веса', 4, 12),
+            ],
+          }
         : null,
     ),
   }
@@ -241,12 +261,19 @@ test('the weight of the plan stands in the fields until it was lifted once', () 
     entry('workouts', '2026-12-22', { name: plan.name, setsData: [{ kg: 62.5, reps: 5, done: true }] }),
   ]
   assert.deepEqual(guide(done, '2026-12-26')[0].suggestion, { kg: 62.5, reps: 5 })
-  assert.deepEqual(fromPlan(targets(items, today, plan.name), items, today, plan.name, null), targets(items, today, plan.name))
+  assert.deepEqual(
+    fromPlan(targets(items, today, plan.name), items, today, plan.name, null),
+    targets(items, today, plan.name),
+  )
 })
 
 // REST BEFORE PROGRESS
 
-const tired = [felt(tuesday, { after: 'hard' }), felt('2026-12-16', { morning: 'empty' }), felt('2026-12-18', { morning: 'empty' })]
+const tired = [
+  felt(tuesday, { after: 'hard' }),
+  felt('2026-12-16', { morning: 'empty' }),
+  felt('2026-12-18', { morning: 'empty' }),
+]
 
 test('three tired answers in a row bring a lighter week before anything else', () => {
   const items = [...diaryOf(people.same), ...tired]
@@ -256,7 +283,12 @@ test('three tired answers in a row bring a lighter week before anything else', (
   assert.deepEqual(a.step.ease, { since: today, until: '2026-12-27', light: true })
   // 18 + 15 + 18 sets in the plan. Half of them, exercise by exercise, are 10 + 8 + 10.
   assert.deepEqual([a.step.turn.from, a.step.turn.to], [51, 28])
-  const slept = coach([...diaryOf(people.sleepless).filter((e) => e.type !== 'feeling'), ...tired], gains, start, today)
+  const slept = coach(
+    [...diaryOf(people.sleepless).filter((e) => e.type !== 'feeling'), ...tired],
+    gains,
+    start,
+    today,
+  )
   assert.match(plain(slept.verdict), /подряд «тяжело» или «сил нет», а сна 5 ч 48 мин за ночь\.$/)
 })
 
@@ -297,7 +329,10 @@ test('pain that comes back names the number and the doctor, a long one sends the
     restAnswer({ items: dates.map((d) => felt(d, { pain: 'knee' })), goals: gains, today })
   assert.equal(says(saturday).note, undefined)
   const twice = says(thursday, saturday)
-  assert.equal(plain(twice.verdict), 'Колено болит, уже 2 раза за 4 недели, а в плане недели 3 упражнения на колено.')
+  assert.equal(
+    plain(twice.verdict),
+    'Колено болит, уже 2 раза за 4 недели, а в плане недели 3 упражнения на колено.',
+  )
   assert.equal(twice.note, 'Если за две недели не пройдёт или станет хуже, покажи врачу.')
   assert.match(says('2026-12-03', thursday, saturday).note, /с ней пора к врачу/)
   // Another place is another pain.
@@ -311,8 +346,14 @@ test('pain that comes back names the number and the doctor, a long one sends the
 
 test('a place that the plan does not load, and no plan at all, need no change', () => {
   const says = (goals, pain) => restAnswer({ items: [felt(saturday, { pain })], goals, today })
-  const upper = { ...gains, week: gains.week.map((day) => day && { ...day, lifts: day.lifts.slice(0, 1) }) }
-  assert.equal(says({ ...upper, week: [null, upper.week[1], ...Array(5).fill(null)] }, 'ankle').step.kind, 'rest')
+  const upper = {
+    ...gains,
+    week: gains.week.map((day) => day && { ...day, lifts: day.lifts.slice(0, 1) }),
+  }
+  assert.equal(
+    says({ ...upper, week: [null, upper.week[1], ...Array(5).fill(null)] }, 'ankle').step.kind,
+    'rest',
+  )
   const none = says({ ...gains, week: null }, 'shoulder')
   assert.equal(none.step.kind, 'rest')
   assert.equal(none.step.button, undefined)
@@ -342,7 +383,10 @@ test('after eighteen and before: the limits of today stay', () => {
   const rest = coach(diaryOf(people.shoulder), young, start, today)
   assert.equal(rest.topic, 'pain')
   // Low weight: nothing asks to eat less or to lose.
-  const thin = eightWeeks(gains, people.same.weeks.map((w) => ({ ...w, kg: w.kg - 18 })))
+  const thin = eightWeeks(
+    gains,
+    people.same.weeks.map((w) => ({ ...w, kg: w.kg - 18 })),
+  )
   const low = coach(thin, { ...gains, weight: 60, about: { ...gains.about, aim: 'gain' } }, start, today)
   assert.doesNotMatch(low.verdict + low.step.text, /Опусти|меньше есть/)
 })
@@ -384,7 +428,12 @@ test('the words of a plan follow, a warm-up and cardio stay', () => {
     ],
   }
   const light = eased({ since: today, until: today, light: true }, today, day)
-  assert.deepEqual(light.lifts.map(amount), ['10 мин', '2 × 8–10', '12–10', 'по 10 на ногу', '20 мин'].map((s, i) => (i === 0 || i === 4 ? amount(day.lifts[i]) : s)))
+  assert.deepEqual(
+    light.lifts.map(amount),
+    ['10 мин', '2 × 8–10', '12–10', 'по 10 на ногу', '20 мин'].map((s, i) =>
+      i === 0 || i === 4 ? amount(day.lifts[i]) : s,
+    ),
+  )
   assert.deepEqual(light.lifts[4], day.lifts[4])
 })
 
@@ -493,7 +542,9 @@ test('every sentence of the seven people and of rest is whole in Kazakh', () => 
         [['2026-12-03', saturday], gains],
         [[saturday], none],
         [[thursday, saturday], none],
-      ].map(([dates, goals]) => restAnswer({ items: dates.map((d) => felt(d, { pain })), goals, today })),
+      ].map(([dates, goals]) =>
+        restAnswer({ items: dates.map((d) => felt(d, { pain })), goals, today }),
+      ),
     ),
     ...[gains, none].map((goals) => restAnswer({ items: tired, goals, today })),
   ]

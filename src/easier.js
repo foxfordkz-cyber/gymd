@@ -18,7 +18,8 @@ const WORK = {
   ankle: { main: ['calves', 'quadriceps'], help: [] },
 }
 // Running and jumping hit the foot, the knee and the hip. A bicycle does not.
-const JUMPS = /бег|дорож|пробеж|скакал|прыж|бёрпи|берпи|футбол|баскетбол|волейбол|жүгір|секір|run|jog|jump|rope|treadmill|burpee|football|basketball/i
+const JUMPS =
+  /бег|дорож|пробеж|скакал|прыж|бёрпи|берпи|футбол|баскетбол|волейбол|жүгір|секір|run|jog|jump|rope|treadmill|burpee|football|basketball/i
 const LEGS = ['hip', 'knee', 'ankle']
 
 // Does this exercise load the place? Of a name that the site does not know nothing can be said.
@@ -29,7 +30,10 @@ export function loads(name, place) {
   const { main, help } = WORK[place]
   // Holding the trunk is no work for the legs.
   if (LEGS.includes(place) && item.main.every((m) => TRUNK.includes(m))) return false
-  return item.main.some((m) => main.includes(m) || help.includes(m)) || item.help.some((m) => help.includes(m))
+  return (
+    item.main.some((m) => main.includes(m) || help.includes(m)) ||
+    item.help.some((m) => help.includes(m))
+  )
 }
 
 const fewer = (sets) => Math.ceil(sets / 2)
@@ -50,7 +54,9 @@ function lighter(lift) {
 const without = (day, places) => {
   const hurts = (name) => places.some((place) => loads(name, place))
   if (!day.lifts.length) return hurts(day.name) ? null : day
-  const lifts = day.lifts.filter((lift) => lift.part === 'warm' || lift.part === 'cool' || !hurts(lift.name))
+  const lifts = day.lifts.filter(
+    (lift) => lift.part === 'warm' || lift.part === 'cool' || !hurts(lift.name),
+  )
   return lifts.some((lift) => !lift.part || lift.part === 'cardio') ? { ...day, lifts } : null
 }
 const under = remembered((day, light, places) => {

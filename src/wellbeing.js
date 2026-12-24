@@ -65,7 +65,8 @@ export function painNow(items, ease, today) {
 // The last answers one after the other, the morning of a day before its evening.
 export function tiredNow(items, ease, today) {
   const rows = felt(items, today).filter(
-    (e) => (e.morning || e.after) && e.date > shift(today, -FRESH) && !(ease?.light && e.date <= ease.since),
+    (e) =>
+      (e.morning || e.after) && e.date > shift(today, -FRESH) && !(ease?.light && e.date <= ease.since),
   )
   const answers = rows
     .flatMap(({ morning, after }) => [morning, after])

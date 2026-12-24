@@ -203,7 +203,9 @@ const cell = (side, of) =>
         ? side.toFixed(1) + ' ч'
         : String(side)
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  console.log('| Человек | Что говорит тренер | Предложение | Было | Стало |\n| --- | --- | --- | --- | --- |')
+  console.log(
+    '| Человек | Что говорит тренер | Предложение | Было | Стало |\n| --- | --- | --- | --- | --- |',
+  )
   for (const person of Object.values(people)) {
     const { verdict, note, step } = told(person)
     const { turn } = step

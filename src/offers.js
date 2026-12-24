@@ -90,26 +90,23 @@ function painAnswer(facts, pain) {
       text: `Неделю обходись без упражнений ${on}, остальное можно.`,
     })
   if (!gone)
-    return answer(
-      `${hurts}, но в плане недели нет упражнений ${on}.`,
-      { kind: 'rest', text: 'Тренируйся по плану и следи, не станет ли хуже.' },
-    )
-  return answer(
-    `${hurts}, а в плане недели ${exerciseCount(gone)} ${on}.`,
-    {
-      kind: 'ease',
-      ease,
-      text: `До ${fmt(until)} без упражнений ${on}, остальное по плану. Спокойные движения без веса оставь.`,
-      button: 'Убрать их на неделю',
-      turn: {
-        of: 'pause',
-        place,
-        from: before.length,
-        to: after.length,
-        names: [...new Set(before.map((l) => l.name))].filter((lift) => loads(lift, place)),
-      },
+    return answer(`${hurts}, но в плане недели нет упражнений ${on}.`, {
+      kind: 'rest',
+      text: 'Тренируйся по плану и следи, не станет ли хуже.',
+    })
+  return answer(`${hurts}, а в плане недели ${exerciseCount(gone)} ${on}.`, {
+    kind: 'ease',
+    ease,
+    text: `До ${fmt(until)} без упражнений ${on}, остальное по плану. Спокойные движения без веса оставь.`,
+    button: 'Убрать их на неделю',
+    turn: {
+      of: 'pause',
+      place,
+      from: before.length,
+      to: after.length,
+      names: [...new Set(before.map((l) => l.name))].filter((lift) => loads(lift, place)),
     },
-  )
+  })
 }
 
 function tiredAnswer(facts, tired) {
@@ -234,7 +231,10 @@ export function portionStep(facts, of) {
   const show = of === 'kcal' ? kcals : (n) => num(Math.round(n)) + '\u00a0г белка'
   return {
     kind: 'habit',
-    habit: { name: (PORTION + [meal.name, size].filter(Boolean).join(', ')).slice(0, 120), days: everyDay },
+    habit: {
+      name: (PORTION + [meal.name, size].filter(Boolean).join(', ')).slice(0, 120),
+      days: everyDay,
+    },
     meal,
     text: `Добавь каждый день ${what}: выйдет около ${show(then)}.`,
     button: 'Поставить в дела',
@@ -260,8 +260,7 @@ function fewerStep({ goals, long: { training } }) {
         .filter((d) => week[d].lifts.length && size(d) < ROOM)
         .filter((d) => !week[d].lifts.some((l) => sameExercise(l.name, lift.name)))
         .sort((a, b) => size(a) - size(b))
-      if (open !== undefined)
-        week[open] = { ...week[open], lifts: addExercise(week[open].lifts, lift) }
+      if (open !== undefined) week[open] = { ...week[open], lifts: addExercise(week[open].lifts, lift) }
     }
   return {
     kind: 'week',
@@ -289,7 +288,9 @@ function standing({ goals, known, end }) {
       const best = Math.max(0, ...now.map((s) => s.value))
       if (now.length < 3 || !before.length) return []
       if (best > Math.max(...before.map((s) => s.value)) * (1 + BETTER)) return []
-      const reached = sessions.find((s) => s.date >= shift(from, -HALF) && s.value * (1 + BETTER) >= best)
+      const reached = sessions.find(
+        (s) => s.date >= shift(from, -HALF) && s.value * (1 + BETTER) >= best,
+      )
       // The plan was done to the end in the last two trainings.
       const whole = now.slice(-2).every(({ date }) => {
         const done = known
@@ -454,8 +455,7 @@ export function whyStill(facts, make) {
   if (!long || easeOn(goals.ease, facts.today)) return null
   const { rate, plan, old, waist } = weight
   const flat = aim === 'gain' && rate != null && rate < plan * 0.25
-  const stays =
-    aim === 'lose' && rate != null && old && rate > plan * 0.25 && !(waist?.change <= -2)
+  const stays = aim === 'lose' && rate != null && old && rate > plan * 0.25 && !(waist?.change <= -2)
   const falls = aim === 'lose' && rate < 0 && long.strength.falls
   const still = aim !== 'lose' && long.strength.stands
   if (!(flat || stays || falls || still)) return null
@@ -504,7 +504,9 @@ export function whyStill(facts, make) {
 
   const { nights, hours } = long.sleep
   if (nights >= NIGHTS && hours < need - 0.5) {
-    const found = answer('sleep', `${what}, а сна в среднем ${hoursOf(hours)} за ночь.`, [make.sleep(hours)])
+    const found = answer('sleep', `${what}, а сна в среднем ${hoursOf(hours)} за ночь.`, [
+      make.sleep(hours),
+    ])
     if (found) return found
   }
   return still && !mustRest(facts.items, goals.ease, facts.today) ? loadReason(facts) : null

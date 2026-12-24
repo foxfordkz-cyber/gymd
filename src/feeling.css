@@ -191,7 +191,10 @@
   border-radius: 50%;
   background: var(--soft);
   color: var(--mute);
-  font: 600 12px/12px 'Onest Variable', system-ui, sans-serif;
+  font:
+    600 12px/12px 'Onest Variable',
+    system-ui,
+    sans-serif;
 }
 .turn-days .on {
   color: #fff;

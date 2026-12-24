@@ -7,7 +7,9 @@ import { easeOn } from './wellbeing.js'
 const kept = ['name', 'sets', 'reps', 'sec', 'kg', 'volume', 'note', 'part', 'minutes']
 const lines = (week) =>
   JSON.stringify(
-    (week ?? []).map((day) => day && [day.name, day.lifts.map((l) => kept.map((key) => l[key] ?? null))]),
+    (week ?? []).map(
+      (day) => day && [day.name, day.lifts.map((l) => kept.map((key) => l[key] ?? null))],
+    ),
   )
 export const sameWeek = (a, b) => lines(a) === lines(b)
 

@@ -21,7 +21,16 @@ const Columns = ({ sets, reps, most, heavy }) => (
   <svg className={'turn-sets' + (heavy ? ' heavy' : '')} viewBox="0 0 72 40" aria-hidden="true">
     {Array.from({ length: Math.min(sets, 6) }, (_, i) => {
       const high = Math.max(6, (36 * reps) / most)
-      return <rect key={i} x={36 - Math.min(sets, 6) * 6 + i * 12 + 1} y={38 - high} width="9" height={high} rx="2.5" />
+      return (
+        <rect
+          key={i}
+          x={36 - Math.min(sets, 6) * 6 + i * 12 + 1}
+          y={38 - high}
+          width="9"
+          height={high}
+          rx="2.5"
+        />
+      )
     })}
     <path d="M0 39h72" />
   </svg>
@@ -35,7 +44,13 @@ const Ring = ({ part, children }) => (
   <span className="coach-ring">
     <svg viewBox="0 0 80 80" aria-hidden="true">
       <circle cx="40" cy="40" r="37" />
-      <circle cx="40" cy="40" r="37" pathLength="100" strokeDasharray={`${Math.min(1, part) * 100} 100`} />
+      <circle
+        cx="40"
+        cy="40"
+        r="37"
+        pathLength="100"
+        strokeDasharray={`${Math.min(1, part) * 100} 100`}
+      />
     </svg>
     {children}
   </span>

@@ -106,7 +106,7 @@ export const fromPlan = (guide, items, date, name, lift) => {
     completedSets(row).some((set) => set.kg >= lift.kg)
   return !lift?.kg || items.some(lifted)
     ? guide
-    : guide.map((row) => row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row)
+    : guide.map((row) => (row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row))
 }
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)

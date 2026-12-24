@@ -94,9 +94,7 @@ const Figure = ({ pose }) => {
         <path d={limb(arms[1], neck)} stroke="#b8202c" strokeWidth="4" />
         <path d={`M${neck}L${hip}`} stroke={COAT} strokeWidth="11" />
         <path d={limb(arms[0], neck)} stroke={COAT} strokeWidth="4" />
-        {pose === 'hard' && (
-          <path d="M56 24l2 4M53 34l3 3" stroke="#2f62b5" strokeWidth="2.5" />
-        )}
+        {pose === 'hard' && <path d="M56 24l2 4M53 34l3 3" stroke="#2f62b5" strokeWidth="2.5" />}
       </g>
       <circle cx={x} cy={y} r="6" fill="#f0c39c" />
       <path d={`M${x - 6} ${y}c0-5 2-7 6-7s6 2 6 6z`} fill="#17181b" />
@@ -165,7 +163,13 @@ export const PlaceMap = ({ place }) => (
     ))}
     {Object.entries(DOTS).flatMap(([id, list]) =>
       list.map(([x, y]) => (
-        <circle key={x + ' ' + y} cx={x} cy={y} r={place === id ? 62 : 26} className={place === id ? 'hurts' : 'spot'} />
+        <circle
+          key={x + ' ' + y}
+          cx={x}
+          cy={y}
+          r={place === id ? 62 : 26}
+          className={place === id ? 'hurts' : 'spot'}
+        />
       )),
     )}
   </svg>
