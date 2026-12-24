@@ -102,6 +102,17 @@ test('a talk goes on: more of it, half of it, both, instead of it', () => {
   assert.deepEqual([write.card.kind, write.card.rows.length, write.card.date], ['write', 2, today])
 })
 
+test('«how much did I eat» and «how much is left» are two questions', () => {
+  const [head, text] = [/^Сегодня съедено 760\u00a0ккал\.$/, /^Можно ещё 1\s080\u00a0ккал\.$/]
+  for (const question of ['сколько я съела сегодня', 'что я сегодня ела', 'бүгін не жедім']) {
+    const answer = ask(question)
+    assert.match(answer.head, head, question)
+    assert.match(answer.text[0], text, question)
+  }
+  for (const question of ['сколько мне ещё можно сегодня', 'сколько осталось', 'бүгін қанша калды'])
+    assert.match(ask(question).head, text, question)
+})
+
 test('what already stands in the diary is not offered for writing once more', () => {
   const burger = { id: 'x', type: 'meals', date: today, name: 'Бургер', kcal: 534, protein: 30 }
   const { card } = ask('съела бургер, можно фри?', 'she', { items: [burger] })

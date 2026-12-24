@@ -145,7 +145,7 @@ function pair({ rows, by }) {
   }
 }
 
-function day({ ago }, { goals, items, today }) {
+function day({ ago, eaten }, { goals, items, today }) {
   const date = shift(today, -ago)
   const meals = items.filter((e) => e.type === 'meals' && e.date === date)
   const sum = (key) => total(meals, key)
@@ -182,6 +182,12 @@ function day({ ago }, { goals, items, today }) {
       text: ['Сейчас важнее есть достаточно, чем считать.'],
     }
   const protein = Math.round((goals.protein ?? 0) - sum('protein'))
+  if (eaten)
+    return {
+      ...{ card, about, next },
+      head: meals.length ? `Сегодня съедено ${kcal(sum('kcal'))}.` : 'Сегодня еда ещё не записана.',
+      text: [left >= 50 ? `Можно ещё ${kcal(left)}.` : 'Норма дня набрана.'],
+    }
   return {
     ...{ card, about, next },
     head: left >= 50 ? `Можно ещё ${kcal(left)}.` : 'Норма дня набрана.',
