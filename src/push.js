@@ -2,7 +2,6 @@
 import { iso, recall, remember } from './day.js'
 import { lang } from './lang.js'
 
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 // The person who said yes on this phone. Nobody else is signed up by it, not even after signing in here.
@@ -20,10 +19,10 @@ const encode = (buffer) =>
     .replaceAll('/', '_')
     .replaceAll('=', '')
 
-// 'on', 'off' or what stands in the way: 'icon' for an iPhone outside its home screen, 'missing' and
-// 'refused'.
+// 'on', 'off' or what stands in the way: 'icon' for an iPhone, which can do it only from its home screen
+// and since iOS 16.4, 'missing' for another browser that cannot, and 'refused'.
 export async function phoneState(api, id) {
-  if (!(await registration())) return iPhone() && !installed() ? 'icon' : 'missing'
+  if (!(await registration())) return iPhone() ? 'icon' : 'missing'
   if (Notification.permission === 'denied') return 'refused'
   if (Notification.permission !== 'granted' || !recall(yes(id), null)) return 'off'
   return (await api('device')).on ? 'on' : 'off'

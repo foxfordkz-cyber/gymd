@@ -1604,7 +1604,7 @@ function Dashboard({ session, exit }) {
               }}
             />
           )}
-          {modal.kind === 'reminders' && own && (
+          {modal.kind === 'reminders' && (
             <Reminders
               api={api}
               id={user.id}
