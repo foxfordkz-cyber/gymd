@@ -1,0 +1,231 @@
+// The pet of the two: the way to it, feeding, stroking, an empty day, a phone without movement, Kazakh.
+import { expect, test } from '@playwright/test'
+import { invite, newborn, pet, petServer } from '../tests/made-up/pets.mjs'
+import { signIn } from './diary.mjs'
+
+test.use({ serviceWorkers: 'block' })
+
+const card = (page) => page.locator('.pet-card')
+const says = (page) => page.locator('.pet-home .pet-says')
+const sheet = (page) => page.getByRole('dialog')
+const button = (page, name) => sheet(page).getByRole('button', { name })
+// A pet that this phone has seen before, so nothing about it is news.
+async function visit(page, data, { seen = data.pet, lang = 'ru', hour = 10 } = {}) {
+  const server = petServer(data)
+  await page.addInitScript(
+    ([seen, lang]) => {
+      localStorage.setItem('gymd-lang', JSON.stringify(lang))
+      globalThis.untranslated = new Set()
+      const key = seen && 'gymd-pet-seen-' + seen.id
+      if (seen && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(seen))
+    },
+    [seen && { id: seen.id, stage: seen.stage, days: seen.days }, lang],
+  )
+  await signIn(page, { pet: server.answer })
+  if (hour !== 10) {
+    await page.clock.setFixedTime(new Date(`2026-12-23T${hour}:00:00`))
+    await page.reload()
+  }
+  return server
+}
+const fits = async (page) => {
+  const wide = await page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollWidth - innerWidth,
+      ...[...document.querySelectorAll('dialog[open]')].map((e) => e.scrollWidth - e.clientWidth),
+    ),
+  )
+  expect(wide).toBeLessThanOrEqual(0)
+}
+const posts = (server, path) => server.asked.filter((it) => it[1] === path).map((it) => it[2])
+
+test('two cards, a name and one of the people make a pet', async ({ page }) => {
+  const server = petServer()
+  await signIn(page, { pet: server.answer, shared: ['workouts'] })
+  await page.getByRole('button', { name: 'Завести питомца' }).click()
+  await expect(sheet(page)).toHaveAccessibleName('Кто будет жить здесь?')
+  await button(page, /Капибара/).click()
+  await expect(button(page, 'Дальше')).toBeDisabled()
+  await button(page, 'Булка').click()
+  await expect(sheet(page).getByLabel('Имя', { exact: true })).toHaveValue('Булка')
+  await button(page, 'Дальше').click()
+  // What the other one will see stands there before anybody is asked.
+  await expect(sheet(page).getByText('Калории, вес, еда и тренировки не видны.')).toBeVisible()
+  await button(page, 'Назад').click()
+  await expect(sheet(page).getByLabel('Имя', { exact: true })).toHaveValue('Булка')
+  await button(page, 'Дальше').click()
+  await button(page, /Женя/).click()
+  await expect(sheet(page)).toHaveAccessibleName('Булка')
+  expect(posts(server, 'pet')[0]).toMatchObject({ kind: 'capy', name: 'Булка', invite: 'friend' })
+  await expect(button(page, 'Записать еду').first()).toBeVisible()
+  await button(page, /Приглашение ждёт ответа/).click()
+  await button(page, 'Отозвать').click()
+  await expect(button(page, /Приглашение ждёт ответа/)).toHaveCount(0)
+  await button(page, 'Закрыть').click()
+  await expect(card(page)).toContainText('Булка')
+})
+
+test('the quiet row can be put away for good, the profile still leads to it', async ({ page }) => {
+  await signIn(page, { pet: petServer().answer })
+  await page.getByRole('button', { name: 'Больше не предлагать питомца' }).click()
+  await expect(page.locator('.pet-none')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('.pet-none')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await button(page, 'Питомец').click()
+  await expect(button(page, /Котёнок/)).toBeVisible()
+})
+
+for (const yes of [true, false])
+  test(`an invitation says what will be seen, the answer is ${yes ? 'yes' : 'no'}`, async ({ page }) => {
+    const server = await visit(page, { invites: [invite] })
+    await expect(card(page)).toContainText('Женя')
+    await card(page).click()
+    await expect(sheet(page)).toHaveAccessibleName('Приглашение')
+    await expect(sheet(page).getByText('Есть ли у тебя сегодня хоть одна запись')).toBeVisible()
+    await button(page, yes ? 'Растить вместе' : 'Не сейчас').click()
+    await expect(sheet(page)).toHaveAccessibleName(yes ? 'Булка' : 'Кто будет жить здесь?')
+    expect(posts(server, 'pet/answer')).toMatchObject([{ id: 'invite-1', yes }])
+  })
+
+test('a meal of today is pulled to the pet, the next one is tapped', async ({ page }) => {
+  const server = await visit(page, { pet: pet() })
+  await card(page).click()
+  await expect(button(page, 'Съедено: Яйцо')).toBeVisible()
+  const from = await button(page, 'Покормить: Овсяная каша').boundingBox()
+  const to = await button(page, 'Погладить питомца').boundingBox()
+  const middle = (box) => [box.x + box.width / 2, box.y + box.height / 2]
+  const [x, y] = middle(from)
+  // Dropped beside it nothing happens.
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 20, y - 4, { steps: 4 })
+  await page.mouse.up()
+  expect(posts(server, 'pet/care')).toEqual([])
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(...middle(to), { steps: 8 })
+  await page.mouse.up()
+  await expect(sheet(page).locator('.pet-do-eat')).toHaveCount(1)
+  await expect(says(page)).toHaveText(/^Ням/)
+  await expect(button(page, 'Съедено: Овсяная каша')).toBeVisible()
+  await button(page, 'Покормить: Гречка с курицей').click()
+  await expect(button(page, 'Съедено: Гречка с курицей')).toBeVisible()
+  expect(posts(server, 'pet/care').map((body) => body.meal)).toEqual(['meal-1', 'meal-3'])
+})
+
+test('it looks at the finger, hops at a tap and purrs when it is stroked', async ({ page }) => {
+  const server = await visit(page, { pet: pet() })
+  await card(page).click()
+  const touch = button(page, 'Погладить питомца')
+  await expect(sheet(page).locator('.pet-do-hop')).toHaveCount(0)
+  await touch.click()
+  await expect(sheet(page).locator('.pet-do-hop')).toHaveCount(1)
+  const box = await touch.boundingBox()
+  await page.mouse.move(box.x + 40, box.y + 80)
+  await page.mouse.down()
+  for (const x of [120, 60, 130]) await page.mouse.move(box.x + x, box.y + 90, { steps: 5 })
+  await expect(sheet(page).locator('.pet-do-purr')).toHaveCount(1)
+  await expect(says(page)).toHaveText(/^Мур/)
+  await page.mouse.up()
+  // The keyboard has the same way.
+  await touch.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => posts(server, 'pet/care').length).toBe(2)
+})
+
+test('an empty day has an empty bowl that leads to the food', async ({ page }) => {
+  await visit(page, { pet: newborn() })
+  await expect(card(page)).toContainText(/тарелке|записи/)
+  await card(page).click()
+  await expect(says(page)).not.toBeEmpty()
+  await sheet(page).locator('.pet-bowls').getByRole('button', { name: 'Записать еду' }).click()
+  await expect(page.locator('.pet-home')).toHaveCount(0)
+  await expect(sheet(page)).toBeVisible()
+})
+
+test('it has grown: small first, then bigger, and only once', async ({ page }) => {
+  await visit(page, { pet: pet({ days: 21 }) }, { seen: { id: 'pet-1', stage: 1, days: 20 } })
+  await expect(card(page)).toContainText('Есть новость')
+  await card(page).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Питомец подрос' })).toBeVisible()
+  await expect(sheet(page).getByText('Новая вещь: Накидка с орнаментом')).toBeVisible()
+  await button(page, 'Посмотреть').click()
+  await expect(says(page)).toBeVisible()
+  await button(page, 'Закрыть').click()
+  await expect(card(page)).not.toContainText('Есть новость')
+})
+
+test('a rest, another name, clothes and the way out', async ({ page }) => {
+  const server = await visit(page, { pet: pet() })
+  await card(page).click()
+  await button(page, 'Шарф').click()
+  await expect(button(page, 'Шарф')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, /^Отдых/).click()
+  await button(page, '3 дня').click()
+  await expect(says(page)).toHaveText(/^Отдыхаем/)
+  await button(page, 'Закончить отдых').click()
+  await button(page, /^Имя/).click()
+  await sheet(page).getByLabel('Имя', { exact: true }).fill('Уголёк')
+  await button(page, 'Сохранить').click()
+  await expect(sheet(page)).toHaveAccessibleName('Уголёк')
+  expect(server.asked.filter(([method]) => method === 'PUT').map((it) => it[2])).toMatchObject([
+    { wears: 'scarf' },
+    { rest: 3 },
+    { rest: 0 },
+    { name: 'Уголёк' },
+  ])
+  await button(page, 'Дальше по отдельности').click()
+  await expect(sheet(page).getByText('У каждого останется свой питомец')).toBeVisible()
+  await button(page, 'Разделить').click()
+  await expect(button(page, /Вернуть: Уголёк/)).toBeVisible()
+})
+
+test('nothing moves for a person who asked for that, every pose is still there', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await visit(page, { pet: pet({ mood: 'hungry' }) })
+  await card(page).click()
+  await button(page, 'Покормить: Овсяная каша').click()
+  await expect(sheet(page).locator('.pet-do-eat')).toHaveCount(1)
+  await expect(says(page)).toHaveText(/^Ням/)
+  const moving = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running' && a.effect.target?.closest('.pet, .pet-world')).length,
+  )
+  expect(moving).toBe(0)
+})
+
+test('without an answer about the pet the diary is as it was', async ({ page }) => {
+  await signIn(page)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('.pet-card, .pet-none')).toHaveCount(0)
+})
+
+for (const lang of ['ru', 'kk'])
+  for (const width of [320, 390])
+    test(`everything fits ${width} px in ${lang}, all targets are big enough`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 })
+      const days = pet({ days: 60, today: { find: 'cone', trained: true, both: true } })
+      await visit(page, { pet: days, invites: [] }, { lang })
+      await expect(card(page)).toBeVisible()
+      expect((await card(page).boundingBox()).height).toBeLessThanOrEqual(150)
+      await fits(page)
+      await card(page).click()
+      for (const row of await sheet(page).locator('.pet-row').all()) {
+        await row.click()
+        await fits(page)
+      }
+      await fits(page)
+      const small = await sheet(page)
+        .getByRole('button')
+        .evaluateAll((list) =>
+          list
+            .map((e) => [e.ariaLabel ?? e.textContent, e.offsetWidth, e.offsetHeight])
+            .filter(([, w, h]) => Math.min(w, h) < 44),
+        )
+      expect(small).toEqual([])
+      if (lang === 'kk') expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
+    })

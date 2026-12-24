@@ -181,7 +181,7 @@ export function Clothes({ pet, busy, change }) {
   const next = [...THINGS, ...HABITS].filter(({ at }) => at > pet.days).sort((a, b) => a.at - b.at)[0]
   return (
     <section className="card pet-clothes">
-      <h3>{'Вместе ' + daysWord(pet.days)}</h3>
+      <h3>{pet.days ? `Вместе ${daysWord(pet.days)}` : 'Первый день вместе'}</h3>
       <p>
         {pet.next
           ? `Подрастёт через ${daysWord(pet.next - pet.days)}.`
@@ -219,18 +219,20 @@ export function News({ pet, news, done }) {
   return (
     <section className="card pet-news">
       <h3>{pet.stage > news.from ? 'Питомец подрос' : 'Есть новость'}</h3>
-      <ul>
-        {news.fresh.map((it) => (
-          <li key={it.id}>
-            <Check />
-            <span>
-              {it.text
-                ? `Новая привычка: ${thingName(it, pet.kind)}`
-                : `Новая вещь: ${thingName(it, pet.kind)}`}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {news.fresh.length > 0 && (
+        <ul>
+          {news.fresh.map((it) => (
+            <li key={it.id}>
+              <Check />
+              <span>
+                {it.text
+                  ? `Новая привычка: ${thingName(it, pet.kind)}`
+                  : `Новая вещь: ${thingName(it, pet.kind)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <button className="primary" onClick={done}>
         Посмотреть
       </button>

@@ -75,7 +75,7 @@ export function full() {
 const all = ['meals', 'workouts', 'weight', 'sleep', 'steps']
 export async function signIn(
   page,
-  { entries = december, own = goals, shared = null, pushKey = null, feelings = null } = {},
+  { entries = december, own = goals, shared = null, pushKey = null, feelings = null, pet = null } = {},
 ) {
   await page.clock.setFixedTime(new Date(today + 'T10:00:00'))
   const user = { id: 'me', name: 'Саша', username: 'sasha', admin: false }
@@ -87,6 +87,8 @@ export async function signIn(
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/', '')
     const json = (body) => route.fulfill({ json: body })
+    // tests/made-up/pets.mjs answers for the pet.
+    if (pet && /^pet(\/|$)/.test(path)) return json(pet(path, route.request()))
     if (path === 'me') return json({ user, goals: own, aiConfigured: false, pushKey })
     if (path === 'people')
       return json({ people: [{ ...user, types: all }, ...(shared ? [friend] : [])], shares: [] })
