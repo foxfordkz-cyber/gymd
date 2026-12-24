@@ -453,6 +453,49 @@ test('a training survives an offline reload and two tabs reconnect without dupli
   expect(paths.filter((path) => path.startsWith('/api/'))).toEqual([])
 })
 
+test('answers about a training wait without a network, reach the server together and stay', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  await newPhone(page, browser, 'answers_offline')
+  await tab(page, 'Зал')
+  await page.getByPlaceholder('Найти или ввести своё').fill('Жим в подвале')
+  await page.getByRole('button', { name: 'Добавить «Жим в подвале»' }).click()
+  await tick(page, 1)
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await close(page)
+  await tab(page, 'День')
+  const answer = (name) => dialog(page).getByRole('button', { name, exact: true })
+  const finish = () => page.getByRole('button', { name: 'Итог', exact: true }).click()
+  await finish()
+  await context.setOffline(true)
+  await answer('Тяжело').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await answer('Что-то болит').click()
+  await answer('Плечо').click()
+  await expect(answer('Плечо')).toHaveAttribute('aria-pressed', 'true')
+  await close(page)
+  // Both answers are one row of the day.
+  await expect(waiting(page)).toContainText('Ждут отправки · 1')
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText('Самочувствие')
+  await waiting(page).click()
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual([])
+  await page.reload()
+  await finish()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await expect(answer('Плечо')).toHaveAttribute('aria-pressed', 'true')
+  await answer('Тяжело').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'false')
+  const { feelings } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  expect(feelings).toEqual([{ date: expect.any(String), pain: 'shoulder' }])
+})
+
 test('seconds stay seconds in the offline queue and on the server', async ({
   page,
   context,

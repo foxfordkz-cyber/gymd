@@ -86,7 +86,7 @@ export const sideOf = ({ name, sets, reps, kg, ...lift }) => ({
   ...{ name, sets, reps, value: volumeOf({ name, sets, reps, ...lift }) },
   ...(kg > 0 && { kg }),
 })
-export const turnOf = (lift, next) => ({ of: 'lift', from: lift && sideOf(lift), to: sideOf(next) })
+export const turnOf = (lift, next) => ({ of: 'lift', from: sideOf(lift), to: sideOf(next) })
 export const addSet = (goals, lift) => {
   const next = { ...lift, sets: lift.sets + 1 }
   return {

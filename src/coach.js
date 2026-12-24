@@ -368,7 +368,6 @@ export function moreFor({ goals, items, today }, group, gap) {
       raises: true,
       name: lift.name,
       week: inWeek(goals, (day, i) => (i === row.i ? { ...day, lifts } : day)),
-      turn: turnOf(null, lift),
       text: `Добавь ${quoted(lift.name)}, ${volumeOf(lift)}, ${onWeekday(row.i)}.`,
       button: 'Поставить ' + onWeekday(row.i),
     }

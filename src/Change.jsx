@@ -60,17 +60,16 @@ const Ring = ({ part, children }) => (
 function Side({ turn, side, then }) {
   const { of, from, to, goal } = turn
   if (of === 'lift') {
-    if (!side) return <b className="turn-none">Нет в плане</b>
-    const most = Math.max(from?.reps ?? 0, to.reps)
+    const most = Math.max(from.reps, to.reps)
     return (
       <>
-        {from && from.name !== to.name && (
+        {from.name !== to.name && (
           <>
             <Thumb item={findExercise(side.name)} name={side.name} />
             <small>{side.name}</small>
           </>
         )}
-        <Columns sets={side.sets} reps={side.reps} most={most} heavy={then && to.kg > (from?.kg ?? 0)} />
+        <Columns sets={side.sets} reps={side.reps} most={most} heavy={then && to.kg > (from.kg ?? 0)} />
         <b>{side.value}</b>
         {side.kg > 0 && <small>{display(side.kg)} кг</small>}
       </>
@@ -162,6 +161,20 @@ function useTap(act) {
   return { busy, error, tap }
 }
 
+// The way back, one tap.
+export function Back({ act }) {
+  const { busy, error, tap } = useTap(act)
+  return (
+    <>
+      <button className="text-btn" disabled={busy} onClick={tap}>
+        <Undo2 />
+        Вернуть
+      </button>
+      <ErrorMsg value={error} />
+    </>
+  )
+}
+
 // What the body asked for: a pause for a place or a lighter week. `hide` puts it away until the next
 // answer.
 function RestOffer({ answer, accept, hide }) {
@@ -196,7 +209,6 @@ function RestOffer({ answer, accept, hide }) {
 // While the pause or the lighter week lasts: until when, and the way back.
 export function EaseLine({ goals, today, save }) {
   const ease = easeOn(goals.ease, today)
-  const { busy, error, tap } = useTap(() => save({ ease: endEase(ease, today) }))
   if (!ease) return null
   const places = (ease.places ?? []).map((id) => PLACES[id].on)
   return (
@@ -210,11 +222,7 @@ export function EaseLine({ goals, today, save }) {
           </small>
         )}
       </span>
-      <button className="text-btn" disabled={busy} onClick={tap}>
-        <Undo2 />
-        Вернуть
-      </button>
-      <ErrorMsg value={error} />
+      <Back act={() => save({ ease: endEase(ease, today) })} />
     </section>
   )
 }
@@ -241,18 +249,13 @@ export function Relief({ items, goals, today, id, save }) {
 
 // Under a step that was done with one tap.
 export function UndoLine({ undo }) {
-  const { busy, error, tap } = useTap(undo)
   return (
     <section className="card ease-line" aria-label="Изменение плана">
       <span>
         <b>План изменён</b>
         <small>Можно вернуть как было</small>
       </span>
-      <button className="text-btn" disabled={busy} onClick={tap}>
-        <Undo2 />
-        Вернуть
-      </button>
-      <ErrorMsg value={error} />
+      <Back act={undo} />
     </section>
   )
 }
