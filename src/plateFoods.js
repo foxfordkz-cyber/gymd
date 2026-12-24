@@ -64,6 +64,13 @@ const SMALL = {
   168165: 30,
   168191: 30,
   170000: 30,
+  // A medium portion of fries (USDA, 170698: 117 g) and one pack of instant noodles, which is weighed dry.
+  170698: 117,
+  171177: 90,
+  // A few squares, three spoons of powder.
+  167587: 30,
+  170876: 30,
+  170877: 30,
 }
 const groups = [
   [

@@ -23,11 +23,19 @@ function Pills({ list, value, change, label }) {
   )
 }
 
-function Result({ result, ask }) {
+// What the norm cannot be counted without. The weight and the height alone say nothing.
+const NEEDED = { sex: 'Выбери пол', age: 'Впиши возраст', height: 'Впиши рост', kg: 'Впиши вес' }
+
+function Result({ result, missing, ask }) {
   if (result.reason === 'empty')
     return (
       <div className="tip stack">
         <p>Чтобы посчитать норму калорий, нужны пол, возраст, рост и вес.</p>
+        {missing.map((key) => (
+          <p key={key}>
+            <strong>{NEEDED[key]}</strong>
+          </p>
+        ))}
         <button type="button" className="secondary" onClick={ask}>
           Заполнить
         </button>
@@ -85,7 +93,9 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
     [choice, change] = useState(() => firstChoice(goals)),
     [sample, offer] = useState(null),
     [error, err] = useState(''),
+    [asked, mark] = useState(false),
     [busy, lock] = useState(false)
+  const missing = Object.keys(NEEDED).filter((key) => !values[key]?.trim())
   const put = (patch) => {
     set({ ...values, ...patch })
     err('')
@@ -120,6 +130,12 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
     err('')
     try {
       const { age, height, kg: weight } = read()
+      // Someone who came for the norm needs all four. In the first minutes the second tap goes on without it.
+      if (name === 'about' && missing.length && (only === 'norm' || (!untouched && !asked))) {
+        mark(true)
+        const form = e.currentTarget
+        return form.elements[missing.find((key) => key !== 'sex')]?.focus()
+      }
       if (step < steps.length - 1) {
         // The aim was chosen with one tap, so its number is already there to be changed.
         if (steps[step + 1] === 'aim' && !values.wanted && !sample) {
@@ -152,10 +168,13 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
       lock(false)
     }
   }
+  const lacks = (key) => asked && missing.includes(key)
   const input = (key, label, placeholder) => (
     <label>
       {label}
       <input
+        name={key}
+        aria-invalid={lacks(key) || undefined}
         inputMode="decimal"
         maxLength={6}
         autoComplete="off"
@@ -188,10 +207,17 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
             change={(sex) => put({ sex })}
           />
           <div className="three">
-            {input('age', 'Возраст', '20')}
-            {input('height', 'Рост, см', '175')}
-            {input('kg', 'Вес, кг', '70')}
+            {input('age', 'Возраст')}
+            {input('height', 'Рост, см')}
+            {input('kg', 'Вес, кг')}
           </div>
+          {asked && missing.length > 0 && (
+            <div role="alert" className="error">
+              {missing.map((key) => (
+                <div key={key}>{NEEDED[key]}</div>
+              ))}
+            </div>
+          )}
         </>
       )}
       {name === 'week' && <WeekChoice choice={choice} change={change} />}
@@ -229,7 +255,16 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
               )}
             </>
           )}
-          {(result.reason || !tooLow) && <Result result={result} ask={() => go(0)} />}
+          {(result.reason || !tooLow) && (
+            <Result
+              result={result}
+              missing={missing}
+              ask={() => {
+                mark(true)
+                go(0)
+              }}
+            />
+          )}
         </>
       )}
       <ErrorMsg value={error} />
@@ -242,7 +277,13 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
         <button className="primary" disabled={busy}>
           {step < steps.length - 1 ? (
             <>
-              {name === 'about' && untouched ? 'Пропустить' : 'Дальше'}
+              {name !== 'about' || only === 'norm' || !missing.length
+                ? 'Дальше'
+                : untouched
+                  ? 'Пропустить'
+                  : asked
+                    ? 'Дальше без нормы'
+                    : 'Дальше'}
               <ArrowRight />
             </>
           ) : (

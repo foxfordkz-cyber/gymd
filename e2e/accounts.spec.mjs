@@ -186,6 +186,9 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(guest).getByLabel('Возраст').fill('21')
   await dialog(guest).getByLabel('Рост, см').fill('180')
   await dialog(guest).getByRole('button', { name: 'Дальше' }).click()
+  // Without the weight there is no norm: it says so, the second tap goes on.
+  await expect(dialog(guest).getByRole('alert')).toContainText('Впиши вес')
+  await dialog(guest).getByRole('button', { name: 'Дальше без нормы' }).click()
   for (const day of ['Вторник', 'Воскресенье'])
     await dialog(guest).getByRole('button', { name: day }).click()
   await dialog(guest).getByRole('button', { name: 'Дальше' }).click()
