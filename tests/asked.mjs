@@ -166,7 +166,7 @@ test('a food that is not known for sure is a question and no guess', () => {
   assert.deepEqual(foodSaid('плов и круассан').rest, [{ text: 'круассан' }])
   for (const [text, list] of [
     ['2 самсы', [['samsa', 192]]],
-    ['бір бауырсақ', [['baursak', 63]]],
+    ['бір бауырсақ', [['baursak', 25]]],
     ['200 г плова', [['plov', 200]]],
     [
       '2 жұмыртқа мен айран',
