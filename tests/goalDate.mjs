@@ -260,6 +260,15 @@ test('one bad week offers nothing, three weeks offer one new date and never a lo
   assert.equal(refused.kcal, start.kcal)
   assert.deepEqual([refused.until, refused.pace], [may, 0.5745])
   assert.ok(standing(eaten, refused, on).offer.until > may)
+  // A date almost three years away cannot move past the last day that is accepted.
+  const last = shift(today, deadline.LAST)
+  const slowly = set(start, { until: last, pace: paceFor(70, 63, deadline.LAST) }, [weigh(today, 70)])
+  const far = standing(
+    diary(slowly, today, on, () => 1.2, null),
+    slowly,
+    on,
+  )
+  assert.deepEqual([far.state, far.offer], ['behind', null])
 })
 
 test('a goal that is there, a day that has passed and a weight that is kept', () => {

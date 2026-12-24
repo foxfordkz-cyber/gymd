@@ -2,7 +2,7 @@
 // days: one weigh-in after a salty dinner says nothing. It never touches the norm, that belongs to the
 // check every two weeks in weight.js.
 import { days, shift } from './day.js'
-import { between, fastest, paceFor, planOn, wayOf } from './deadline.js'
+import { LAST, between, fastest, paceFor, planOn, wayOf } from './deadline.js'
 import { bodyOf, daysTo } from './norms.js'
 import { assessment, median } from './weight.js'
 
@@ -73,7 +73,7 @@ export function standing(items, goals, today, a = assessment(items, goals, today
   const fresh = goals.review?.accepted && goals.review.decided > shift(today, -14)
   const quiet = a.rapid || a.unstable || a.checkFood || a.proposal || fresh
   const offer = (date) =>
-    quiet || between(today, date) < 7 || wayOf(kg, weight) !== aim
+    quiet || between(today, date) < 7 || between(today, date) > LAST || wayOf(kg, weight) !== aim
       ? null
       : { until: date, pace: paceFor(kg, weight, between(today, date)) }
   const rate = a.unstable ? null : a.rate
