@@ -708,8 +708,8 @@ test('the pet is quiet in a rest, on a visit, about food for who eats too little
   assert.equal(await day(3, { steps: 9000, kcal: 300 }), title('food', 0))
   assert.equal(await day(4, { steps: 9000, kcal: 300 }), title('food', 1))
   assert.equal(await day(5, { steps: 9000, kcal: 300 }), title('food', 2))
-  for (const n of [6, 7, 8, 9, 10, 11, 12])
-    assert.equal(await day(n, { steps: 9000, kcal: 1900 }), '', String(n))
+  // Nothing written on these days: usually it would ask.
+  for (const n of [6, 7, 8, 9, 10, 11, 12]) assert.equal(await day(n, { steps: 9000 }), '', String(n))
   assert.equal(await day(13, { steps: 9000 }), title('food', 3))
   await me.call('pet', 'PUT', { foodless: true })
   assert.equal(await day(14, { steps: 9000 }), '')
