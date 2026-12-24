@@ -272,9 +272,10 @@ export const lastOf = (items, name) => {
 // WHAT IS SAVED: goals.cards = { on: [{ id, since, name, from, ticks }], past: [{ id, date, how }] }.
 
 const parts = ({ cards }) => ({ on: cards?.on ?? [], past: cards?.past ?? [] })
+export const MOST_TASKS = 2
 export const take = (saved, run) => {
   const { on, past } = parts(saved)
-  return { cards: { on: [...on.filter(({ id }) => id !== run.id), run].slice(-2), past } }
+  return { cards: { on: [...on.filter(({ id }) => id !== run.id), run].slice(-MOST_TASKS), past } }
 }
 // `how`: worked, not, or no when the person did not want it.
 export const finish = (saved, id, how, today) => {

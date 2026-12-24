@@ -214,6 +214,19 @@ const pausedDays = (run, ease) =>
 
 // What the task looks like today:
 // { rule, week, weeks, over, cells, made, need, before, after, better, timed }.
+export const LIFTS = ['lift', 'training']
+// What is saved with the tap: { id, since, name?, from? }.
+export function runOf(card, lift, steps, items, today) {
+  const { by } = ruleOf(card)
+  // What is already trained today belongs to the time before the task.
+  const done = LIFTS.includes(by) && trainingDays(items).has(today)
+  return {
+    ...{ id: card.id, since: done ? shift(today, 1) : today },
+    ...(lift && { name: lift }),
+    ...(by === 'walkMore' && steps && { from: steps }),
+  }
+}
+
 export function follow(card, run, items, saved, today) {
   const rule = ruleOf(card)
   const kg = latestWeight(items, today)?.kg

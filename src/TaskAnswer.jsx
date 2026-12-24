@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { Sources, plain, wordsOf } from './CardWords'
-import { Amount, Picture } from './WeekTask.jsx'
+import { Amount, Picture, useTap } from './WeekTask.jsx'
+import { ErrorMsg } from './Tools'
 import { ASKED, FACTS, openText } from './cardAnswer.js'
+import { runOf } from './cardFollow'
 import { loadCards, loadedCards } from './cardLoad'
+import { MOST_TASKS, take } from './cardWeek'
 import { num } from './day'
 import { latestWeight } from './weight'
 
@@ -19,7 +22,35 @@ const Open = ({ open }) =>
     </ul>
   )
 
-function Task({ row, card, kg }) {
+// The task then stands on the day and the diary follows it. A skill that was chosen here brings its next
+// steps as tasks of the week.
+function Take({ row, card, items, goals, today, hands }) {
+  const { busy, error, tap } = useTap()
+  const on = goals.cards?.on ?? []
+  if (on.some(({ id }) => id === card.id))
+    return (
+      <p className="task-taken">
+        <Check />
+        Теперь это задача недели
+      </p>
+    )
+  if (on.length >= MOST_TASKS) return <small>У тебя уже две задачи недели.</small>
+  const run = runOf(card, row.lift, row.steps, items, today)
+  return (
+    <>
+      <button
+        className="secondary full"
+        disabled={busy}
+        onClick={tap(() => hands.saveGoals(take(goals, run)))}
+      >
+        Взять задачу
+      </button>
+      <ErrorMsg value={error} />
+    </>
+  )
+}
+
+function Task({ row, card, kg, ...more }) {
   const { lift, amount, facts, open } = row
   const words = wordsOf(card)
   return (
@@ -64,13 +95,14 @@ function Task({ row, card, kg }) {
         <dt>Засчитано, когда</dt>
         <dd translate="no">{plain(words.success)}</dd>
       </dl>
+      <Take {...{ row, card, ...more }} />
       <Sources card={card} />
     </>
   )
 }
 
 // At most three coaching cards for a question. The best one is open, the others wait under their name.
-export default function TaskAnswer({ card: { cards }, items, today }) {
+export default function TaskAnswer({ card: { cards }, items, goals, today, hands }) {
   const [all, fill] = useState(loadedCards)
   useEffect(() => {
     let active = true
@@ -98,11 +130,11 @@ export default function TaskAnswer({ card: { cards }, items, today }) {
               <span translate="no">{wordsOf(card).title}</span>
               <ChevronDown />
             </summary>
-            <Task {...{ row, card, kg }} />
+            <Task {...{ row, card, kg, items, goals, today, hands }} />
           </details>
         ) : (
           <section key={card.id}>
-            <Task {...{ row, card, kg }} />
+            <Task {...{ row, card, kg, items, goals, today, hands }} />
           </section>
         ),
       )}

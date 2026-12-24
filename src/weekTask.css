@@ -313,6 +313,17 @@
   gap: 4px;
   overflow-wrap: anywhere;
 }
+.task-taken {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.task-taken svg {
+  flex: none;
+  width: 18px;
+}
 .task-answer > section,
 .task-answer > details[open] {
   display: grid;

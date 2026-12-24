@@ -10,6 +10,8 @@ import { cardTopics } from '../src/cardTopics.js'
 import * as week from '../src/cardWeek.js'
 import { days, shift } from '../src/day.js'
 import kk from '../src/kk.js'
+import { pickAll } from '../src/pickCard.js'
+import { signalsOf } from '../src/signals.js'
 import { translator } from '../src/translate.js'
 import { diaryOf, people, told } from './made-up/eightWeeks.mjs'
 import { entry } from './made-up/summer.mjs'
@@ -168,6 +170,41 @@ test('the card stays all week, another one comes with a tap, and an old one rest
   // A taken task leaves its place free of offers.
   const on = week.take(person.goals, { id: first.food.card.id, since: today })
   assert.equal(offersOf(person, { goals: on }).food, null)
+})
+
+test('a skill taken from an answer brings its next step, and only for its own exercise', () => {
+  const past = (how) => ({
+    cards: { on: [], past: [{ id: 'training-pullup-hang', date: shift(today, -1), how }] },
+  })
+  const pullups = (reps) =>
+    [16, 13, 9, 6, 2].map((n) =>
+      entry('workouts', shift(today, -n), {
+        name: 'Подтягивания',
+        setsData: [reps, reps].map((reps) => ({ kg: 0, reps, done: true })),
+      }),
+    )
+  for (const person of [people.good, people.losing])
+    for (const more of [[], pullups(2)]) {
+      const list = pickAll(
+        files.training,
+        signalsOf([...diaryOf(person), ...more], { ...person.goals, ...past('worked') }, today, {
+          cards: allCards,
+        }),
+      )
+      const skills = list.filter(({ card }) => card.when.some(({ signal }) => signal === 'wants'))
+      assert.deepEqual(
+        skills.map(idOf),
+        more.length ? [['training-pullup-singles', 'Подтягивания']] : [],
+      )
+    }
+  // Who said no does not want it any more.
+  const no = signalsOf(
+    [...diaryOf(people.good), ...pullups(2)],
+    { ...people.good.goals, ...past('no') },
+    today,
+    { cards: allCards },
+  )
+  assert.ok(no.lifts.every(({ signals }) => !signals.wants))
 })
 
 test('the numbers are those of the person, and the plan changes only for this exercise', () => {

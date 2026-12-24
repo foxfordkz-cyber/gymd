@@ -4,7 +4,7 @@ import { Sources, plain, wordsOf } from './CardWords'
 import { Dial, Glass, Moon, Peak, Person } from './Scenes'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
-import { follow, outcome, ruleOf, weeksOf } from './cardFollow'
+import { LIFTS, follow, outcome, ruleOf, runOf, weeksOf } from './cardFollow'
 import { loadCards, loadedCards } from './cardLoad'
 import {
   SLOTS,
@@ -21,8 +21,8 @@ import {
 import { findExercise } from './catalog'
 import { answerNow } from './coachNow'
 import { Food } from './foodArt'
-import { fmt, lasting, num, recall, remember, shift } from './day'
-import { plural, trainingDays } from './gym'
+import { fmt, lasting, num, recall, remember } from './day'
+import { plural } from './gym'
 import { shortDays, weekday } from './schedule'
 import { takeBack, undoable } from './undo'
 
@@ -73,7 +73,6 @@ const Tap = ({ full }) => (
     )}
   </svg>
 )
-const LIFTS = ['lift', 'training']
 const Thing = ({ by, full, id }) => {
   if (LIFTS.includes(by)) return <Disc full={full} />
   if (by === 'sleep')
@@ -171,7 +170,7 @@ export const Amount = ({ amount: { sets, reps, kg, timed } }) => (
   </b>
 )
 
-function useTap() {
+export function useTap() {
   const [busy, lock] = useState(false)
   const [error, err] = useState('')
   const alive = useRef(true)
@@ -469,16 +468,7 @@ export default function WeekTask({ items, saved, goals, today, id, day, hands })
   }
   const accept = (offer) => async () => {
     const { card, lift, plan, signals } = offer
-    const { by } = ruleOf(card)
-    // What is already trained today belongs to the time before the task.
-    const done = LIFTS.includes(by) && trainingDays(items).has(today)
-    const run = {
-      id: card.id,
-      since: done ? shift(today, 1) : today,
-      ...(lift && { name: lift }),
-      ...(by === 'walkMore' && signals.stepsPerDay && { from: signals.stepsPerDay }),
-    }
-    await hands.saveGoals(take(saved, run))
+    await hands.saveGoals(take(saved, runOf(card, lift, signals.stepsPerDay, items, today)))
     if (!plan) return
     save({
       ...now,

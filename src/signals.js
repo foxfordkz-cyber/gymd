@@ -417,20 +417,36 @@ function takenOf(cards, byId, today) {
 // EVERYTHING TOGETHER
 // { person, common, lifts: [{ lift, signals }], situations: [{ lift, signals }] }. The signals of a lift
 // hold the common ones too: a card is asked about one exercise at a time.
+// The exercise that a wished skill is trained with. The wish says nothing about the bench press.
+export const SKILLS = {
+  ...{ pullup: 'Подтягивания', dip: 'Отжимания на брусьях', pushup: 'Отжимания' },
+  ...{ handstand: 'Стойка на руках', pistol: 'Приседания без веса', lsit: 'Уголок' },
+  ...{ lever: 'Передний вис', planche: 'Планш', muscleup: 'Подтягивания' },
+}
+
 export function signalsOf(items, saved, today, { cards } = {}) {
   const kg = latestWeight(items, today)?.kg
   const goals = visibleGoals(saved, kg, today)
   const training = trainingOf(items, saved, today)
+  const { wants, ...taken } = takenOf(
+    saved.cards,
+    cards && new Map(cards.map((card) => [card.id, card])),
+    today,
+  )
   const common = known({
     ...training,
     ...foodOf(items, saved, goals, today, kg),
     ...bodyOf(items, saved, goals, today, kg),
     ...restOf(items, saved.ease, today),
-    ...takenOf(saved.cards, cards && new Map(cards.map((card) => [card.id, card])), today),
+    ...taken,
     month: Number(today.slice(5, 7)),
     ageKnown: saved.about?.born ? 'yes' : null,
   })
-  const lifts = liftsOf(items, saved, today)
+  const lifts = liftsOf(items, saved, today).map((row) =>
+    wants && sameExercise(row.lift, SKILLS[wants])
+      ? { ...row, signals: { ...row.signals, wants } }
+      : row,
+  )
   return {
     person: personOf(items, saved, today, training.trainingWeeks),
     common,

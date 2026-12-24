@@ -186,6 +186,19 @@ test('without a key the helper answers the typical questions with tasks and the 
   expect(await page.getByRole('dialog').getByRole('article').count()).toBe(3)
 })
 
+test('a task from an answer goes to the day with one tap', async ({ page }) => {
+  const sent = await open(page, 'good')
+  const answer = await ask(page, 'как научиться подтягиваться')
+  await button(answer.locator('section').first(), 'Взять задачу').click()
+  await expect(answer.getByText('Теперь это задача недели')).toBeVisible()
+  expect(sent.at(-1).cards.on).toMatchObject([{ id: 'training-pullup-hang' }])
+  await page.reload()
+  await expect(tasks(page).getByRole('heading', { level: 3 })).toHaveText([
+    'Первое подтягивание: шаг 1',
+    'Две порции овощей в день',
+  ])
+})
+
 for (const lang of ['ru', 'kk'])
   test(`nothing sticks out at 320 px: ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 })

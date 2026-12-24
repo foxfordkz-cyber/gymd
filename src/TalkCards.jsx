@@ -22,9 +22,9 @@ import { latestWeight } from './weight.js'
 
 // The coaching cards come with the first question about them.
 const TaskAnswer = lazy(() => import('./TaskAnswer.jsx').catch(() => ({ default: () => null })))
-const TasksCard = ({ card, place }) => (
+const TasksCard = ({ card, place, hands }) => (
   <Suspense fallback={null}>
-    <TaskAnswer card={card} items={place.items} today={place.today} />
+    <TaskAnswer {...{ card, hands }} items={place.items} goals={place.goals} today={place.today} />
   </Suspense>
 )
 
@@ -556,7 +556,7 @@ const READY = {
 export function Card({ card, place, answers, saved, hands }) {
   if (card.kind === 'training' && card.date) return <PlannedDay {...{ card, place, answers }} />
   const Own = OWN[card.kind]
-  if (Own) return <Own {...{ card, place, answers, saved }} />
+  if (Own) return <Own {...{ card, place, answers, saved, hands }} />
   const Ready = answers[READY[card.kind]]
   if (!Ready) return null
   const { goals, items, today, id, day, coach } = place

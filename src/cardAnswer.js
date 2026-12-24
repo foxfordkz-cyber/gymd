@@ -5,7 +5,7 @@ import { cardTopics } from './cardTopics.js'
 import { amountOf, coachOnSame, lastOf, mustStayCalm, raises } from './cardWeek.js'
 import { num } from './day.js'
 import { aboutLift, aboutWeight, forDoctor, holds, meant, scoreOf } from './pickCard.js'
-import { familyOf, muscleOf, signalsOf } from './signals.js'
+import { SKILLS, familyOf, muscleOf, signalsOf } from './signals.js'
 
 const MANY = 3
 // Subjects about the weight of the body.
@@ -18,7 +18,7 @@ const FIRST_WRITE = ['food-weigh-three-mornings', 'food-log-full-week']
 // What a subject says for sure (`signals`), which exercise it is about, its cards and what may stand beside them.
 const SUBJECT = {
   pullup: {
-    ...{ wants: 'pullup', name: 'Подтягивания' },
+    wants: 'pullup',
     ids: line(
       'pullup-',
       ...['hang', 'lowering', 'singles', 'three-to-ten', 'ten-to-twenty', 'daily-steps'],
@@ -26,12 +26,12 @@ const SUBJECT = {
     also: ['training-form-pull-up'],
   },
   dip: {
-    ...{ wants: 'dip', name: 'Отжимания на брусьях' },
+    wants: 'dip',
     ids: line('dip-', 'support', 'lowering', 'every-minute'),
     also: ['training-form-dip'],
   },
   pushup: {
-    ...{ wants: 'pushup', name: 'Отжимания' },
+    wants: 'pushup',
     ids: line(
       '',
       ...['push-up-from-knees', 'push-up-five-to-fifteen', 'push-up-fifteen-to-thirty'],
@@ -39,29 +39,26 @@ const SUBJECT = {
     ),
   },
   handstand: {
-    ...{ wants: 'handstand', name: 'Стойка на руках' },
+    wants: 'handstand',
     ids: line('', 'handstand-wall', 'handstand-float', 'hold-stalled'),
     also: ['training-warm-up-wrists'],
   },
   pistol: {
     wants: 'pistol',
-    name: 'Приседания без веса',
     ids: line('', 'pistol-bottom', 'pistol-pause'),
   },
-  lsit: { wants: 'lsit', name: 'Уголок', ids: line('', 'l-sit-start', 'l-sit-one-leg', 'hold-stalled') },
+  lsit: { wants: 'lsit', ids: line('', 'l-sit-start', 'l-sit-one-leg', 'hold-stalled') },
   lever: {
     wants: 'lever',
-    name: 'Передний вис',
     ids: line('', 'front-lever-tuck', 'front-lever-next', 'hold-stalled'),
   },
   planche: {
-    ...{ wants: 'planche', name: 'Планш' },
+    wants: 'planche',
     ids: line('planche-', 'lean', 'next'),
     also: ['training-warm-up-wrists'],
   },
   muscleup: {
     wants: 'muscleup',
-    name: 'Подтягивания',
     ids: line('', 'muscle-up-base', 'muscle-up-transition'),
   },
   // Whoever asks about the movement gets it, also after years of training.
@@ -352,7 +349,8 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
     early = false
   const found = new Map()
   topics.forEach((topic, order) => {
-    const { ids: main, also = [], signals: sure = {}, wants, name, ignore = [] } = SUBJECT[topic]
+    const { ids: main, also = [], signals: sure = {}, wants, ignore = [] } = SUBJECT[topic]
+    const name = SKILLS[wants]
     const ids = [...main, ...also]
     const before = found.size
     // The exercise of the subject, that of the question, or every exercise of the diary.
@@ -414,6 +412,7 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
         const mine = aboutLift(card) ? place.lift : null
         found.set(id, {
           ...{ card, lift: mine, open, at },
+          steps: common.stepsPerDay ?? null,
           facts: factsOf(card, signals, open),
           amount: amountOf(card, signals, lastOf(items, mine)),
         })
@@ -472,7 +471,7 @@ export function openText({ signal, op, value }) {
 // What the page needs to draw a card: its words lie in the file.
 export const shownCard = ({ cards }) => ({
   kind: 'tasks',
-  cards: cards.map(({ card, lift, amount, facts, open }) => ({
-    ...{ id: card.id, name: card.ru.title, lift, amount, facts, open },
+  cards: cards.map(({ card, lift, amount, facts, open, steps }) => ({
+    ...{ id: card.id, name: card.ru.title, lift, amount, facts, open, steps },
   })),
 })
