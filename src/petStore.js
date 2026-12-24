@@ -58,8 +58,6 @@ export function useFresh(api, owner, date, changed) {
   }, [owner, date])
 }
 
-export const known = (owner) => recall('pet-' + owner, null)
-
 // What happened since this phone looked the last time: it has grown, there is a new thing or a habit.
 export function newsOf(pet, all) {
   const seen = recall('pet-seen-' + pet.id, null)

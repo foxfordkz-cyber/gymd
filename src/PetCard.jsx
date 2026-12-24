@@ -5,7 +5,8 @@ import PetArt from './petArt'
 import PetRoom, { seasonOf, timeOf } from './PetRoom'
 import { drawn } from './PetWorld'
 import { answerTo, useActs } from './petActs'
-import { known, newsOf, useFresh, usePet } from './petStore'
+import { PetPlace } from './petLater'
+import { newsOf, useFresh, usePet } from './petStore'
 import { HABITS, THINGS, knows, lineOf, says, sleepOf } from './petWords'
 
 // The pet on the day: a look into its room and one sentence. `changed` is anything that is new after
@@ -24,11 +25,8 @@ export default function PetCard({ api, id, date, changed, open }) {
 
   const hour = new Date().getHours()
   const time = timeOf(hour)
-  if (!data) {
-    const last = known(id)
-    // Without a network it stays where it was, without its sentence.
-    return last && !error ? <div className="card pet-card" /> : null
-  }
+  // Without a network there is nothing to show.
+  if (!data) return error ? null : <PetPlace id={id} />
   if (!pet) return <NoPet id={id} invites={data.invites ?? []} open={open} />
   const news = newsOf(pet, [...THINGS, ...HABITS])
   const line = news

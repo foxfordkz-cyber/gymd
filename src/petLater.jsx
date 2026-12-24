@@ -21,13 +21,16 @@ export const Pet = (props) => (
     <Screen {...props} />
   </Suspense>
 )
-// Who has a pet sees its place from the beginning, so nothing on the day moves down.
+// Its place is there from the beginning, so nothing on the day moves down: a card for who has a pet, a
+// row for who may get one and nothing for who has put the row away.
+export const PetPlace = ({ id }) =>
+  recall('pet-' + id, null) ? (
+    <div className="card pet-card" />
+  ) : recall('pet-off-' + id, false) ? null : (
+    <div className="card pet-none" />
+  )
 export const PetCard = (props) => (
-  <Suspense
-    fallback={
-      recall('pet-' + props.id, null) && <div className="card pet-card" style={{ height: 128 }} />
-    }
-  >
+  <Suspense fallback={<PetPlace id={props.id} />}>
     <Card {...props} />
   </Suspense>
 )

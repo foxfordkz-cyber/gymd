@@ -3,7 +3,6 @@ import { d } from './petPath'
 import * as cat from './petCat'
 import * as capy from './petCapy'
 import * as things from './petThings'
-import './pet.css'
 
 // The pet of two people. Both kinds share the poses, the moods and the timing, petCat.jsx and
 // petCapy.jsx hold the parts they are made of. The ground lies at y = 280, the middle at x = 160.

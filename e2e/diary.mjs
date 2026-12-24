@@ -87,8 +87,9 @@ export async function signIn(
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/', '')
     const json = (body) => route.fulfill({ json: body })
-    // tests/made-up/pets.mjs answers for the pet.
+    // tests/made-up/pets.mjs answers for the pet. Without it nobody has one yet.
     if (pet && /^pet(\/|$)/.test(path)) return json(pet(path, route.request()))
+    if (path === 'pet') return json({ pet: null, invites: [], gone: null })
     if (path === 'me') return json({ user, goals: own, aiConfigured: false, pushKey })
     if (path === 'people')
       return json({ people: [{ ...user, types: all }, ...(shared ? [friend] : [])], shares: [] })

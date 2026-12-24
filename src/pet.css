@@ -683,7 +683,6 @@
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 128px;
   padding: 0 14px 0 0;
   overflow: hidden;
   text-align: left;
@@ -719,10 +718,6 @@
   padding: 12px 0;
   font-size: 15px;
   line-height: 21px;
-}
-/* On a day of rest it stands right under the weekdays. */
-.week ~ .columns .col > :is(.pet-card, .pet-none):first-child {
-  margin-top: 12px;
 }
 .pet-line b {
   overflow: hidden;

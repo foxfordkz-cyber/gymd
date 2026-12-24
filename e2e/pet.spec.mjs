@@ -209,9 +209,38 @@ test('on a day of training the start of it stays above the pet', async ({ page }
 
 test('without an answer about the pet the diary is as it was', async ({ page }) => {
   await signIn(page)
+  await expect(page.locator('.pet-none')).toBeVisible()
+  await page.route('**/api/pet?**', (route) => route.fulfill({ status: 404, json: { error: 'Нет.' } }))
+  await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('.pet-card, .pet-none')).toHaveCount(0)
 })
+
+for (const [who, data] of [
+  ['with a pet', { pet: pet() }],
+  ['without a pet', {}],
+])
+  test(`the day does not move when the drawing arrives, ${who}`, async ({ page }) => {
+    const server = petServer(data)
+    await signIn(page, { pet: server.answer })
+    await expect(page.locator('.pet-card b, .pet-none b')).toBeVisible()
+    let send
+    const held = new Promise((done) => (send = done))
+    // The file of the pet is on its way for as long as the test wants.
+    await page.route('**/assets/pet-*.js', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.reload()
+    const title = page.getByRole('heading', { level: 1 })
+    const place = page.locator('.pet-card, .pet-none')
+    await expect(place).toBeVisible()
+    const before = [await place.boundingBox(), await title.boundingBox()]
+    await expect(place.locator('b')).toHaveCount(0)
+    send()
+    await expect(place.locator('b')).toBeVisible()
+    expect([await place.boundingBox(), await title.boundingBox()]).toEqual(before)
+  })
 
 for (const lang of ['ru', 'kk'])
   for (const width of [320, 390])
