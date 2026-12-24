@@ -55,8 +55,9 @@ export async function stepKeys(db, owner, request) {
   return json({ device, key })
 }
 
-// The shared diary has no per-account time zone. Cut off future dates at midnight in Kazakhstan.
-const today = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10)
+// An account has no time zone and people travel, so a date is in the future only when that day has not
+// begun even in the far east (UTC+13).
+const today = () => new Date(Date.now() + 13 * 3600000).toISOString().slice(0, 10)
 
 function reading(row, last) {
   const date = dateKey(row?.date)
