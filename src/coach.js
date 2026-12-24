@@ -7,7 +7,7 @@ import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
-import { paces, weekly } from './norms.js'
+import { enoughProtein, paces, weekly } from './norms.js'
 import { usualMeals } from './nutrition.js'
 import { exercises } from './parts.js'
 import { basics, portion } from './products.js'
@@ -187,7 +187,7 @@ export function readWeek(items, goals, start, today) {
     norm: young ? null : goals.kcal || null,
     protein: mean(full.map((day) => day.protein)),
     goal: goalProtein,
-    near: full.filter((day) => day.protein >= goalProtein * 0.9).length,
+    near: full.filter((day) => enoughProtein(day.protein, goalProtein)).length,
   }
 
   const since = goals.weight ? goals.weightSince : null
@@ -699,7 +699,7 @@ function problems(facts) {
   const fewProtein =
     food.days >= FOOD_DAYS &&
     food.goal > 0 &&
-    (food.protein < food.goal * 0.9 || food.near < food.days / 2)
+    (!enoughProtein(food.protein, food.goal) || food.near < food.days / 2)
   const raised = live.proposal?.kcal > goals.kcal,
     lowered = live.proposal?.kcal < goals.kcal
   const { made, planned, often, marks } = training
@@ -799,7 +799,7 @@ function problems(facts) {
         : planned && made >= planned
           ? 'Тренировки по плану, а белка'
           : 'Белка'
-    const few = food.protein < food.goal * 0.9
+    const few = !enoughProtein(food.protein, food.goal)
     add(
       'protein',
       few
@@ -1065,7 +1065,7 @@ const signs = {
     value: food.days ? num(Math.round(food.protein)) + '\u00a0г' : '',
     note: `в день, нужно ${num(food.goal ?? 0)}`,
     part: food.protein / food.goal,
-    low: food.protein < food.goal * 0.9,
+    low: food.goal > 0 && !enoughProtein(food.protein, food.goal),
   }),
   food: ({ food }) => ({
     name: 'Еда',

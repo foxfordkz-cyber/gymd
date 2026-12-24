@@ -11,6 +11,9 @@ export function shift(s, n) {
   d.setDate(d.getDate() + n)
   return iso(d)
 }
+// A training of an evening goes on after midnight: until four in the morning yesterday can still be trained.
+export const goesOn = (date, now = new Date()) =>
+  date === iso(now) || (now.getHours() < 4 && date === shift(iso(now), -1))
 // Making a formatter takes a phone far longer than using it, so each one is made once.
 const formats = new Map()
 export function fmt(s, opts = { day: 'numeric', month: 'long' }) {

@@ -45,6 +45,81 @@ export function Track({ done, goal, move, treadmill }) {
   )
 }
 
+// A dumbbell seen from the side, its middle at 0 0.
+const Dumbbell = ({ color, order, ghost }) => (
+  <g className={ghost ? 'bell ghost' : 'bell'} style={{ '--order': order }}>
+    {!ghost && <rect x="-9" y="-2.5" width="18" height="5" fill="url(#steel)" />}
+    {[-1, 1].map((side) => (
+      <path
+        key={side}
+        fill={ghost ? 'none' : color}
+        d={side < 0 ? 'M-18-7l4-4h5v22h-5l-4-4z' : 'M18-7l-4-4h-5v22h5l4-4z'}
+      />
+    ))}
+    {!ghost && <path d="M-9-11h3v22h-3zM6-11h3v22H6z" fill="#17181b" opacity=".35" />}
+  </g>
+)
+
+// The week of a person who trains with dumbbells and machines: a room with two racks where every
+// training puts one more dumbbell on a shelf. In front of the window stands the exercise of the day.
+export function Rack({ done, goal, item }) {
+  const slots = Math.min(7, Math.max(done, goal))
+  // Left and right in turn, the upper shelves first.
+  const at = (i) => {
+    const left = i % 2 === 0,
+      n = i >> 1
+    const x = n % 2 ? 84 : 40
+    return [left ? x : 390 - x, n < 2 ? 60 : 97]
+  }
+  return (
+    <div className="week-bar ground">
+      <svg viewBox="0 0 390 168" aria-hidden="true">
+        <rect x="128" y="8" width="134" height="96" rx="6" fill="#dce8f6" />
+        <circle cx="232" cy="38" r="13" fill="#f7b04a" />
+        <path
+          d="M128 92l30-34 18 16 26-32 34 38 12-10 14 14v14a6 6 0 0 1-6 6H134a6 6 0 0 1-6-6z"
+          fill="#9db4d6"
+        />
+        <path d="M202 42l12 13-6 4-6-4-5 4-6-4z" fill="#fff" />
+        <path d="M195 8v96M128 56h134" stroke="#fff" strokeWidth="4" />
+        <rect x="128" y="8" width="134" height="96" rx="6" fill="none" stroke="#fff" strokeWidth="5" />
+        <path d="M-10 124h410v60H-10z" fill="#dc9a5e" />
+        <path d="M-10 124h410v4H-10z" fill="#c67f43" />
+        <path
+          d="M-10 146h410M70 128l-26 56M195 128v56M320 128l26 56"
+          stroke="#c67f43"
+          strokeWidth="1.5"
+        />
+        <ellipse cx="195" cy="150" rx="80" ry="7" fill="#b06a33" />
+        {[62, 328].map((x) => (
+          <g key={x} fill="#2f3237">
+            <ellipse cx={x} cy="142" rx="54" ry="4" fill="#b06a33" />
+            <rect x={x - 48} y="34" width="6" height="108" rx="2" />
+            <rect x={x + 42} y="34" width="6" height="108" rx="2" />
+            <rect x={x - 48} y="72" width="96" height="6" rx="2" />
+            <rect x={x - 48} y="109" width="96" height="6" rx="2" />
+          </g>
+        ))}
+        {Array.from({ length: slots }, (_, i) => (
+          <g key={i} transform={`translate(${at(i)})`}>
+            <Dumbbell color={BANDS[i]} order={i} ghost={i >= done} />
+          </g>
+        ))}
+        {!item && (
+          <g transform="translate(195 150) scale(2.1)">
+            <Person />
+          </g>
+        )}
+      </svg>
+      {item && (
+        <div className="ground-figure">
+          <Figure item={item} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 // The week of a person who trains without weights: a pull-up bar where every training hangs up one
 // more band. Between the posts stands the exercise of the day.
 export default function Ground({ done, goal, item }) {

@@ -29,6 +29,11 @@
 .ground-figure .figure-pair {
   width: 100%;
 }
+.bell.ghost path {
+  stroke: #8a909a;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
 .track {
   position: relative;
   margin-bottom: 12px;
@@ -53,6 +58,16 @@
   stroke-dasharray: 4 4;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .bell:not(.ghost) {
+    animation: put-down 0.5s var(--ease) backwards;
+    animation-delay: calc(0.15s + var(--order) * 90ms);
+  }
+  @keyframes put-down {
+    from {
+      opacity: 0;
+      transform: translateY(-26px);
+    }
+  }
   .flag:not(.ghost) {
     transform-box: fill-box;
     transform-origin: 50% 0;
