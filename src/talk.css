@@ -203,7 +203,10 @@
     animation: talk-in 300ms var(--ease) backwards;
     animation-delay: calc(var(--order) * 40ms);
   }
-  .talk-waits i {
+  .talk-sent {
+  color: var(--mute);
+}
+.talk-waits i {
     animation: talk-dot 1.2s ease-in-out infinite;
   }
   .talk-waits i + i {

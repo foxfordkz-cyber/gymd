@@ -381,12 +381,18 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
   )
 }
 
+// Everything that a question can take along, and nothing else: tests/sent.mjs reads what really goes out.
+export const SentToClaude = () =>
+  'Обычные вопросы сайт решает сам. Остальные уходят в Claude вместе с разговором, фото и нужными записями: еда и траты, тренировки и план, вес и замеры, сон, вода, шаги, цели. Чужие дневники не используются.'
+
 export const useTalk = (talk) => useSyncExternalStore(talk.hear, talk.get)
 
 export default function Conversation({ talk, place, hands, answers, ask, connect }) {
   const turns = useTalk(talk)
   const last = turns.at(-1)?.id
   const first = useRef(true)
+  // Said under the first question that goes there, not under every one.
+  const told = turns.filter(({ by }) => by === 'claude').length === 1 && turns.at(-1).by === 'claude'
   // A new question goes to the upper edge, its answer grows below it and nothing jumps any more.
   useLayoutEffect(() => {
     const calm = first.current || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -400,6 +406,11 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
       {turns.map((turn) => (
         <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
       ))}
+      {told && (
+        <small className="talk-sent">
+          <SentToClaude />
+        </small>
+      )}
     </div>
   )
 }

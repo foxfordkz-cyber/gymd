@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
-import Conversation, { AskBar, useTalk } from './Conversation'
+import Conversation, { AskBar, SentToClaude, useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
@@ -783,8 +783,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
       <div className="helper-more">
         {claude && !place.minor && (
           <small>
-            Обычные вопросы сайт решает сам. Остальные уходят в Claude вместе с нужными записями
-            дневника. Чужие дневники не используются.
+            <SentToClaude />
           </small>
         )}
         {turns.length > 0 && (
