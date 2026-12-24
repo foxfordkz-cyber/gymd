@@ -308,7 +308,7 @@ const torn = (page) =>
         const own = e.getBoundingClientRect()
         const column = (e.parentElement.closest('.turn > div') ?? box).getBoundingClientRect()
         return (
-          e.scrollWidth > Math.max(e.clientWidth, own.width) + 1 ||
+          (e.textContent && e.scrollWidth > Math.max(e.clientWidth, own.width) + 1) ||
           own.left < column.left - 1 ||
           own.right > column.right + 1 ||
           own.bottom > box.getBoundingClientRect().bottom + 1

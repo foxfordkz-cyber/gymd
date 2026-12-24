@@ -127,7 +127,7 @@
 .turn b {
   font: 800 28px/28px var(--plate);
 }
-.turn > div:last-child b {
+.turn > div:last-of-type b {
   color: var(--red);
 }
 .turn .thumb,
