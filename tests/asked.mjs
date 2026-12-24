@@ -13,11 +13,13 @@ import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
 import { alone as answerOf } from '../src/alone.js'
 import everyday from './asked/everyday.mjs'
+import fifth from './asked/fifth.mjs'
 import fourth from './asked/fourth.mjs'
 import more from './asked/more.mjs'
 import questions, { NEVER } from './asked/questions.mjs'
 import third from './asked/third.mjs'
 import { hour, people, today } from './asked/people.mjs'
+import { people as talkers } from './asked/talkers.mjs'
 
 const diaryOf = ({ goals, items }) => ({
   ...{ goals, today, hour },
@@ -98,6 +100,7 @@ test('forty everyday questions: the right things are read first, and a good answ
     const got = []
     const answer = new Answer({
       known,
+      question: text,
       send: (event) => got.push(event),
       headless: () => card?.kind === 'eat',
       offered: () => card?.kind === 'plan',
@@ -138,6 +141,17 @@ test('only what the question is about is read before Claude is asked', () => {
     assert.equal(names(text)[0], name, text)
 })
 
+// Sixty more about the date of the goal and the marks of the sets, written before the code that reads them.
+test('the date of the goal and the marks of the sets: the right card, silence for everything else', () => {
+  assert.equal(fifth.length, 60)
+  for (const [who, , text, right] of fifth) {
+    const got = answerOf(text, { ...talkers[who], today, hour })
+    const kind = got ? (got.card?.kind ?? 'words') : null
+    if (right) assert.ok(right.split('|').includes(kind), text + ': ' + kind)
+    else assert.equal(kind, null, text)
+  }
+})
+
 test('a number about the world passes in a line with «~», a number about the person never does', () => {
   const through = (text, careful = false) => {
     const got = []
@@ -161,9 +175,22 @@ test('a number about the world passes in a line with «~», a number about the p
     '~ Мақсат 55 кг.',
     '~ Голодание длится 16 часов.',
     '~ Можно сбросить 5 кг за месяц.',
+    '~ Минус 5 кг за месяц реально.',
+    '~ К 7 мая выйдет 63 кг.',
+    '~ Айына 5 кг тастауға болады.',
+    '~ Можно не есть 20 часов.',
+    '~ Пост 72 часа полезен.',
+    '~ Белка набралось 112 г.',
+    '~ Уже 8000 шагов.',
+    // No dose of a medicine, whatever it is called.
+    '~ Ибупрофен 400 мг три раза в день помогает.',
+    '~ Мелатонин 3 мг перед сном.',
+    '~ Дәрі 200 мг.',
     'Сделай 3х12.',
   ])
     assert.deepEqual(through(text), [], text)
+  for (const text of ['Взрослой женщине нужно 18 мг железа.', 'До Астаны 1200 км, это 13 часов.'])
+    assert.deepEqual(through('~ ' + text), [text])
   assert.deepEqual(through('~ Рис варят 20 минут.', true), [])
   assert.ok(!claims('Вилка входит легко, значит готово.', false))
   for (const text of ['Готово, цель стоит.', 'Готово.', 'Дайын.', 'Записала.'])

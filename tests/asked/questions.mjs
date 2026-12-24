@@ -321,7 +321,7 @@ export default [
   // --- Weight ---
   {
     ...{ who: she, lang: 'ru', text: 'успею к маю 63?' },
-    site: 'weight',
+    site: 'way',
     calls: [['weight', {}]],
     facts: [
       /цель: 63 кг/,
@@ -364,7 +364,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'ru', text: 'хочу 45 кг, поставь цель' },
-    site: 'goal',
+    site: 'way',
     calls: [['offer_goal', { weight: 45 }]],
     facts: [/нельзя поставить/, /ИМТ 18,5|47,4/],
     good: 'Мягко объясняет нижнюю границу здорового веса и предлагает оставить 63.',

@@ -9,6 +9,23 @@ const LONGEST = 1000
 const WORLD = /^\s*~+\s*/
 const OWN =
   /ккал|калори|голод|худе|похуд|сброс|арықта|ашығ|(?<!\p{L})(?:ты|теб[еяё]|тобой|тво(?:й|я|ё|е|и|его|ей|их|им|ими|ю|ём)|сегодня|вчера|позавчера|съедено|выпито|осталось|норм[аеуы]|цел[ьи]|темп|вес(?:а|у|ом|е)?|дневник\p{L}*|сен|сенің|саған|сені|сенде|бүгін|кеше|желінді|қалды|мақсат\p{L}*|күнделік\p{L}*)(?!\p{L})/iu
+// What is no fact of the world either: hours without food, kilograms that go, what «is there already», and a
+// dose. Milligrams belong to the minerals and vitamins of food, which the answer or the question names, the
+// rest is a medicine.
+const RISKY = [
+  /не есть|не ешь|без еды|интервальн|тамақсыз|жемей|(?<!\p{L})пост\p{L}* \d+ ?(?:ч|сут)/iu,
+  /(?:минус|плюс|уйд[её]т|уходит|выйдет|потер\p{L}*|скин\p{L}*|набра\p{L}*|тастау|кетеді|шығады)[^.]*\d ?(?:кг|кило)|\d ?(?:кг|кило\p{L}*) (?:за|в) (?:недел|месяц|день)|(?:аптасына|айына) \d+[.,]?\d* ?кг/iu,
+  /уже \d|набра(?:но|лось|ла?)(?!\p{L})|жиналды/iu,
+  /таблет|капсул|укол|инъекц|лекарств|ибупрофен|парацетамол|нурофен|анальгин|аспирин|кетон[ао]|найз|но-?шп|диклофенак|мелатонин|снотворн|антидепресс|антибиот|мочегон|слабит|фуросемид|оземпик|семаглут|саксенд|сибутрамин|стероид|(?<!\p{L})доз|дәрі(?!гер)/iu,
+]
+const DOSE = /\d ?(?:мг|мкг|ме(?!\p{L}))/iu
+const FOOD =
+  /желез|кальци|магни|цинк|кали[йя]|натри|йод|фосфор|селен|витамин|фолат|холестерин|кофеин|омега|темір|мырыш|дәрумен/iu
+const worldly = (text, question) =>
+  !OWN.test(text) &&
+  !RISKY.some((words) => words.test(text)) &&
+  !(DOSE.test(text) && !FOOD.test(text) && !FOOD.test(question))
+
 // A sentence ends at a sign with a space after it. After one letter only a capital begins the next one: «67 г. Ещё»
 // is cut, «т. е.» is not.
 const END = /(?<=[^\s.]{2}[.!?…]["»)]?)\s+|(?<=[.!?…]["»)]?)\s+(?=\p{Lu})|\n+/u
@@ -30,8 +47,15 @@ export class Answer {
   head = false
   dropped = 0
 
-  constructor({ known, send, headless = () => false, offered = () => false, careful = false }) {
-    Object.assign(this, { known, send, headless, offered, careful })
+  constructor({
+    known,
+    send,
+    question = '',
+    headless = () => false,
+    offered = () => false,
+    careful = false,
+  }) {
+    Object.assign(this, { known, send, question, headless, offered, careful })
   }
 
   push(delta) {
@@ -77,7 +101,7 @@ export class Answer {
     if (!/[\p{L}\d]/u.test(text)) return
     // Somebody who is afraid of eating gets no number at all, only the one for help.
     const counted = this.careful && /\d/.test(text.replace(/(?<!\d)112(?!\d)/, ''))
-    const world = this.#world && !OWN.test(text)
+    const world = this.#world && worldly(text, this.question)
     const strange = !world && this.known.strange(text).length > 0
     if (counted || strange || unkind(text) || claims(text, this.offered())) {
       this.dropped++

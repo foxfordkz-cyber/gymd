@@ -168,6 +168,7 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
   const answer = new Answer({
     known,
     send,
+    question,
     // The card of a food says yes or how much by itself.
     headless: () => card?.kind === 'eat',
     offered: () => offered,
