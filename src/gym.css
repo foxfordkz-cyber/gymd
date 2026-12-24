@@ -259,8 +259,14 @@
   flex: 1 1 100%;
   min-width: 0;
 }
+.session > .primary {
+  margin: 8px 0;
+}
+.session > .primary + .session-line {
+  border-top: 0;
+}
 /* A long name takes a second line instead of making the page wider. */
-.session-keys .primary small {
+:is(.session, .session-keys) > .primary small {
   flex: 1;
   min-width: 0;
   hyphens: auto;
@@ -1094,6 +1100,7 @@
   gap: 12px;
   width: 100%;
   min-height: 64px;
+  padding: 8px 0;
   border-radius: 0;
 }
 .records li span {
@@ -1111,6 +1118,28 @@
 .daily p b {
   color: var(--ink);
   font-weight: 600;
+}
+/* A set stays on one line, "Разгибания" stays one word. */
+@media (max-width: 359px) {
+  .strength-list li {
+    grid-template-columns: 72px auto minmax(0, 1fr);
+  }
+  .strength-list b {
+    display: grid;
+    justify-items: start;
+  }
+  .strength-list b span {
+    white-space: nowrap;
+  }
+  .strength-list small {
+    text-align: right;
+  }
+  .records li button {
+    gap: 8px;
+  }
+  .records li strong {
+    font-size: 28px;
+  }
 }
 
 /* A set for time. Red is work, the way blue is rest. */

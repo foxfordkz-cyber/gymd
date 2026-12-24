@@ -97,7 +97,7 @@ dialog.full .tabs {
   border-bottom: 1px solid var(--line);
   border-radius: 0;
 }
-.plan-day.busy {
+.plan-day:is(.busy, .extra) {
   padding-block: 12px;
 }
 .plan-week > .secondary {
