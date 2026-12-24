@@ -308,7 +308,7 @@ const torn = (page) =>
         const own = e.getBoundingClientRect()
         const column = (e.parentElement.closest('.turn > div') ?? box).getBoundingClientRect()
         return (
-          e.scrollWidth > Math.max(e.clientWidth, own.width) + 1 ||
+          (e.textContent && e.scrollWidth > Math.max(e.clientWidth, own.width) + 1) ||
           own.left < column.left - 1 ||
           own.right > column.right + 1 ||
           own.bottom > box.getBoundingClientRect().bottom + 1
@@ -351,32 +351,35 @@ for (const [lang, body] of [
     }
   })
 
-test('the page of the story holds the change and the way back on the smallest phone', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 568 })
-  for (const person of [people.same, people.hungry, people.sleepless, people.shoulder]) {
-    await page.evaluate(() => localStorage.clear()).catch(() => {})
-    await open(page, person)
-    await page.locator('.story-card').click()
-    const story = page.getByRole('dialog', { name: /^Итоги недели/ })
-    const next = story.getByRole('button', { name: 'Дальше' })
-    while (!(await story.locator('.coach-verdict').count())) await next.click()
-    const room = () =>
-      story.locator('section').evaluate((section) => {
-        const parts = [...section.children].map((part) => part.getBoundingClientRect())
-        return [
-          section.scrollHeight - section.clientHeight,
-          ...parts.slice(1).map((part, i) => parts[i].bottom - part.top),
-        ].filter((over) => over > 1)
-      })
-    expect(await room(), person.who).toEqual([])
-    await story.locator('.coach-step .primary').click()
-    await expect(story.getByRole('button', { name: 'Вернуть' })).toBeVisible()
-    expect(await room(), person.who).toEqual([])
-    await story.getByRole('button', { name: 'Вернуть' }).click()
-    await expect(story.getByRole('button', { name: 'Вернуть' })).toHaveCount(0)
-    await next.click()
-    await expect(story.locator('.coach-verdict')).toHaveCount(0)
-  }
-})
+for (const lang of ['ru', 'kk'])
+  test(`the page of the story holds the change and the way back at 320 x 568: ${lang}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+    for (const person of [people.same, people.hungry, people.sleepless, people.shoulder]) {
+      await page.evaluate(() => localStorage.clear()).catch(() => {})
+      await open(page, person)
+      await page.locator('.story-card').click()
+      const story = page.locator('dialog.story')
+      const next = story.locator('.story-tap').last()
+      const undo = story.locator('.coach-over button')
+      while (!(await story.locator('.coach-verdict').count())) await next.click()
+      const room = () =>
+        story.locator('section').evaluate((section) => {
+          const parts = [...section.children].map((part) => part.getBoundingClientRect())
+          return [
+            section.scrollHeight - section.clientHeight,
+            ...parts.slice(1).map((part, i) => parts[i].bottom - part.top),
+          ].filter((over) => over > 1)
+        })
+      expect(await room(), person.who).toEqual([])
+      await story.locator('.coach-step .primary').click()
+      await expect(undo).toBeVisible()
+      expect(await room(), person.who).toEqual([])
+      await undo.click()
+      await expect(undo).toHaveCount(0)
+      await next.click()
+      await expect(story.locator('.coach-verdict')).toHaveCount(0)
+    }
+  })

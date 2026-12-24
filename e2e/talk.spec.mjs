@@ -117,7 +117,7 @@ test('a goal waits for the tap, the old one comes back, a harmful one is not off
 // Some scenes lie in the background of a card of the day. Here they would cover the other answers.
 const outside = (page) =>
   turn(page)
-    .getByRole('group')
+    .locator('.talk-it')
     .evaluate((card) => {
       const box = card.getBoundingClientRect()
       return [...card.querySelectorAll('svg')].filter((svg) => {
@@ -137,8 +137,20 @@ const ASKED = {
   ],
 }
 const MORE = {
-  ru: ['что сегодня тренить', 'как я сплю', 'вешу 69.4 запиши', 'колено болит после выпадов', 'расскажи анекдот'],
-  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'салмағым 69,4', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
+  ru: [
+    'что сегодня тренить',
+    'как я сплю',
+    'вешу 69.4 запиши',
+    'колено болит после выпадов',
+    'расскажи анекдот',
+  ],
+  kk: [
+    'бүгін қандай жаттығу',
+    'ұйқым қалай',
+    'салмағым 69,4',
+    'Мақсатқа қашан жетемін?',
+    'неге ақуыз керек',
+  ],
 }
 for (const lang of ['ru', 'kk'])
   test(`nine questions on a small phone, ${lang}`, async ({ page }) => {
