@@ -1,0 +1,240 @@
+import React, { useMemo, useState } from 'react'
+import { ArrowRight, HeartPulse, Undo2 } from 'lucide-react'
+import { PlaceMap } from './Feeling'
+import { FoodPic } from './Plate'
+import { Moon } from './Scenes'
+import Thumb from './Thumb'
+import { ErrorMsg } from './Tools'
+import { findExercise } from './catalog'
+import { display } from './Lift'
+import { fmt, num, recall, remember } from './day'
+import { restAnswer } from './offers'
+import { hoursOf } from './planSteps'
+import { plural } from './gym'
+import { shortDays } from './schedule'
+import { endEase } from './undo'
+import { PLACES, easeOn } from './wellbeing'
+import './feeling.css'
+
+// A column is a set, its height are the repetitions. More weight makes the columns darker.
+const Columns = ({ sets, reps, most, heavy }) => (
+  <svg className={'turn-sets' + (heavy ? ' heavy' : '')} viewBox="0 0 72 40" aria-hidden="true">
+    {Array.from({ length: Math.min(sets, 6) }, (_, i) => {
+      const high = Math.max(6, (36 * reps) / most)
+      return <rect key={i} x={36 - Math.min(sets, 6) * 6 + i * 12 + 1} y={38 - high} width="9" height={high} rx="2.5" />
+    })}
+    <path d="M0 39h72" />
+  </svg>
+)
+const Part = ({ part }) => (
+  <span className="turn-bar" aria-hidden="true">
+    <i style={{ width: Math.max(4, part * 100) + '%' }} />
+  </span>
+)
+const Ring = ({ part, children }) => (
+  <span className="coach-ring">
+    <svg viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="37" />
+      <circle cx="40" cy="40" r="37" pathLength="100" strokeDasharray={`${Math.min(1, part) * 100} 100`} />
+    </svg>
+    {children}
+  </span>
+)
+
+// One side of the change: what stands there now or after the tap.
+function Side({ turn, side, then }) {
+  const { of, from, to, goal } = turn
+  if (of === 'lift') {
+    if (!side) return <b className="turn-none">Нет в плане</b>
+    const most = Math.max(from?.reps ?? 0, to.reps)
+    return (
+      <>
+        {from && from.name !== to.name && (
+          <>
+            <Thumb item={findExercise(side.name)} name={side.name} />
+            <small>{side.name}</small>
+          </>
+        )}
+        <Columns sets={side.sets} reps={side.reps} most={most} heavy={then && to.kg > (from?.kg ?? 0)} />
+        <b>{side.value}</b>
+        {side.kg > 0 && <small>{display(side.kg)} кг</small>}
+      </>
+    )
+  }
+  if (of === 'sleep')
+    return (
+      <>
+        <span className="night-disc">
+          <Moon part={side / 8} />
+        </span>
+        <b>{hoursOf(side)}</b>
+        <small>сна за ночь</small>
+      </>
+    )
+  if (of === 'sets' || of === 'pause')
+    return (
+      <>
+        <Part part={side / from} />
+        <b>{side}</b>
+        <small>
+          {of === 'sets'
+            ? plural(side, 'подход', 'подхода', 'подходов')
+            : plural(side, 'упражнение', 'упражнения', 'упражнений')}
+        </small>
+      </>
+    )
+  return (
+    <>
+      <Ring part={side / (goal ?? to)}>
+        <FoodPic name={of === 'protein' ? 'курица' : (turn.food ?? 'гречка')} />
+      </Ring>
+      <b>{num(side)}</b>
+      <small>{of === 'protein' ? 'г белка' : 'ккал в день'}</small>
+    </>
+  )
+}
+
+const Days = ({ list, then }) => (
+  <span className="turn-days">
+    <small>{then ? 'Станет' : 'Сейчас'}</small>
+    {shortDays.map((name, i) => (
+      <i key={name} className={list.includes(i) ? 'on' : ''}>
+        {name}
+      </i>
+    ))}
+  </span>
+)
+
+// Before and after, drawn next to each other.
+export function Turn({ turn }) {
+  if (turn.of === 'days')
+    return (
+      <div className="turn-week">
+        <Days list={turn.from} />
+        <Days list={turn.to} then />
+      </div>
+    )
+  return (
+    <div className={'turn turn-' + turn.of}>
+      {turn.place && <PlaceMap place={turn.place} />}
+      <div>
+        <small>Сейчас</small>
+        <Side turn={turn} side={turn.from} />
+      </div>
+      <ArrowRight />
+      <div>
+        <small>Станет</small>
+        <Side turn={turn} side={turn.to} then />
+      </div>
+    </div>
+  )
+}
+
+function useTap(act) {
+  const [busy, lock] = useState(false)
+  const [error, err] = useState('')
+  async function tap() {
+    lock(true)
+    err('')
+    try {
+      await act()
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  return { busy, error, tap }
+}
+
+// What the body asked for: a pause for a place or a lighter week. `hide` puts it away until the next
+// answer.
+function RestOffer({ answer, accept, hide }) {
+  const { busy, error, tap } = useTap(accept)
+  const { verdict, note, step } = answer
+  return (
+    <section className="card rest-offer" aria-label="Отдых">
+      <h2 className="coach-verdict">{verdict}</h2>
+      {note && (
+        <p className="doctor">
+          <HeartPulse />
+          {note}
+        </p>
+      )}
+      <div className="coach-step">
+        <p>{step.text}</p>
+        {step.turn && <Turn turn={step.turn} />}
+        {step.button && (
+          <button className="primary full" disabled={busy} onClick={tap}>
+            {step.button}
+          </button>
+        )}
+        <button className="text-btn" disabled={busy} onClick={hide}>
+          {step.button ? 'Оставить как есть' : 'Понятно'}
+        </button>
+        <ErrorMsg value={error} />
+      </div>
+    </section>
+  )
+}
+
+// While the pause or the lighter week lasts: until when, and the way back.
+function EaseLine({ ease, undo }) {
+  const { busy, error, tap } = useTap(undo)
+  const places = (ease.places ?? []).map((id) => PLACES[id].on)
+  return (
+    <section className="card ease-line" aria-label="Отдых">
+      <span>
+        <b>{ease.light ? 'Лёгкая неделя' : 'Пауза'}</b>
+        <small>
+          До {fmt(ease.until)}
+          {places.length > 0 && ' без упражнений ' + places.join(', ')}
+        </small>
+      </span>
+      <button className="text-btn" disabled={busy} onClick={tap}>
+        <Undo2 />
+        Вернуть
+      </button>
+      <ErrorMsg value={error} />
+    </section>
+  )
+}
+
+// What the body asks for, on the page of the day and under a finished training. An offer that was put
+// away comes back only with a new answer.
+export function Relief({ items, goals, today, id, save }) {
+  const [last, put] = useState(() => (id ? recall('relief-' + id, null) : null))
+  const answer = useMemo(() => restAnswer({ items, goals, today }), [items, goals, today])
+  const key = answer && [answer.topic, answer.place, answer.date].join(' ')
+  const now = easeOn(goals.ease, today)
+  if (answer && key !== last)
+    return (
+      <RestOffer
+        answer={answer}
+        accept={() => save({ ease: answer.step.ease })}
+        hide={() => {
+          put(key)
+          if (id) remember('relief-' + id, key)
+        }}
+      />
+    )
+  return now && <EaseLine ease={now} undo={() => save({ ease: endEase(now, today) })} />
+}
+
+// Under a step that was done with one tap.
+export function UndoLine({ undo }) {
+  const { busy, error, tap } = useTap(undo)
+  return (
+    <section className="card ease-line" aria-label="Изменение плана">
+      <span>
+        <b>План изменён</b>
+        <small>Можно вернуть как было</small>
+      </span>
+      <button className="text-btn" disabled={busy} onClick={tap}>
+        <Undo2 />
+        Вернуть
+      </button>
+      <ErrorMsg value={error} />
+    </section>
+  )
+}

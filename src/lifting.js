@@ -1,5 +1,5 @@
 import { inSeconds, isTimed, plannedInSeconds, weighed } from './catalog.js'
-import { stretch } from './day.js'
+import { shift, stretch } from './day.js'
 import { exercise } from './names.js'
 
 export { exercise }
@@ -95,6 +95,19 @@ export const targets = remembered((items, date, name, count = 3, inReps = !isTim
     }
   })
 })
+
+// A weight in the plan goes before the last time until it was lifted once.
+export const fromPlan = (guide, items, date, name, lift) => {
+  const lifted = (row) =>
+    row.type === 'workouts' &&
+    row.date < date &&
+    row.date > shift(date, -28) &&
+    sameExercise(row.name, name) &&
+    completedSets(row).some((set) => set.kg >= lift.kg)
+  return !lift?.kg || items.some(lifted)
+    ? guide
+    : guide.map((row) => row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row)
+}
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
 
