@@ -458,9 +458,10 @@ export function Lift({
   // written down now or last time brings the kilograms back.
   const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
   // Under the last set of an exercise the choice may lie behind the button at the bottom.
+  const resting = rest.active && rest.big
   useEffect(() => {
-    if (marking !== null && !rest.active) choice.current?.scrollIntoView({ block: 'nearest' })
-  }, [marking])
+    if (marking !== null && !resting) choice.current?.scrollIntoView({ block: 'nearest' })
+  }, [marking, resting])
   // The button is gone after the tap, the keyboard goes on with the weight.
   useEffect(() => {
     if (weighted === 'now') dial.current?.focus({ preventScroll: true })
@@ -689,7 +690,11 @@ export function Lift({
                     <Check />
                   </button>
                 </div>
-                {over && marking === i && <div ref={choice}>{feelOf(i)}</div>}
+                {over && marking === i && !resting && (
+                  <div className="feel-under" ref={choice}>
+                    {feelOf(i)}
+                  </div>
+                )}
               </Fragment>
             )
           })}
@@ -810,8 +815,7 @@ export function Lift({
           close={() => celebrate(null)}
         />
       ) : (
-        rest.active &&
-        rest.big && (
+        resting && (
           <RestScreen rest={rest}>
             {rested !== null && rows[rested] && passed(rows[rested]) && (
               <>

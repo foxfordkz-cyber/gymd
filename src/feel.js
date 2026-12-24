@@ -163,7 +163,7 @@ export function guessAfter(rows) {
 // For the coach and the helper: how hard an exercise was in its last trainings up to `today`.
 // `easy`, `right`, `hard` and `failed` are shares of the marked sets from 0 to 1, `marked` says how many
 // there are. `failedInRow` counts the last trainings in a row where something did not work out, `last` is the
-// lowest such set of the latest one: { date, did, aim }. Null when the exercise was never trained.
+// lowest such set of the latest one: { date, did, aim, kg }. Null when the exercise was never trained.
 export function effort(items, name, today, trainings = 3) {
   const key = exercise(name)
   const byDate = new Map()

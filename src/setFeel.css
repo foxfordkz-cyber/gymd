@@ -166,3 +166,7 @@
   color: var(--ink);
   background: var(--card);
 }
+/* The buttons at the bottom of the sheet must not cover the choice when it is scrolled to. */
+.feel-under {
+  scroll-margin: 16px 0 180px;
+}
