@@ -53,7 +53,10 @@ export function tapMark({ kept, ...set }, feel, plan, timed) {
   const plain = { ...own, feel: null, aim: null }
   if (feel === set.feel) return plain
   if (feel !== 'failed') return { ...plain, done: true, reps: plain.done ? own.reps : set.aim, feel }
-  const aim = Math.max(plan || 0, own.reps || 0) || 1
+  // A number that is not the one of the plan was typed: that is what came out, the aim was higher.
+  const typed = own.reps > 0 && own.reps !== plan
+  const more = typed ? Math.min(MOST, timed ? stretch(own.reps, 1) : own.reps + 1) : 0
+  const aim = Math.max(plan || 0, more) || 1
   const reps = own.reps > 0 && own.reps < aim ? own.reps : oneLess(aim, timed)
   return { ...plain, ...some(reps), feel, aim, kept: own.reps }
 }
@@ -152,10 +155,13 @@ export function whyMarks({ by, tired, loaded }, timed) {
 
 const marksOf = (rows) => rows.flatMap((row) => (row.setsData ?? []).map(setMark)).filter(Boolean)
 
-// How the training went by its marks: what more than half of the marked sets say, otherwise "right".
+// How the training went by its marks: what more than half of the marked sets say, otherwise "right". `rows`
+// are all exercises of the day. Null when fewer than half of the sets have a mark: they do not speak for
+// the others.
 export function guessAfter(rows) {
   const marks = marksOf(rows)
-  if (!marks.length) return null
+  const all = rows.flatMap((row) => (row.setsData ?? []).filter(passed)).length
+  if (!marks.length || marks.length < all / 2) return null
   const more = (list) => marks.filter((mark) => list.includes(mark)).length > marks.length / 2
   return more(['easy']) ? 'easy' : more(['hard', 'failed']) ? 'hard' : 'right'
 }
