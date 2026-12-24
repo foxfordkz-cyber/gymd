@@ -65,8 +65,23 @@ const SMALL = {
   168191: 30,
   170000: 30,
 }
+const soups = [
+  'borsch',
+  'schi',
+  'kuriny',
+  'myasnoy',
+  'gorohovy',
+  'solyanka',
+  'rassolnik',
+  'harcho',
+  'okroshka',
+]
+const sides = ['pure', 'zharenaya', 'kapusta', 'risovaya']
+const drinks = ['latte', 'kapuchino', 'kakao']
+const elsewhere = new Set([...soups, ...sides, ...drinks])
 const groups = [
-  ['Блюда', 250, dishNames.map(({ id }) => id)],
+  ['Блюда', 250, dishNames.map(({ id }) => id).filter((id) => !elsewhere.has(id))],
+  ['Супы', 350, soups],
   [
     'Мясо и рыба',
     150,
@@ -79,8 +94,23 @@ const groups = [
     'Гарнир и хлеб',
     150,
     [
-      170686, 169757, 168928, 173905, 170440, 172684, 172688, 174924, 170287, 170285, 168871, 172421,
-      173740, 173757, 172429, 173904,
+      170686,
+      169757,
+      168928,
+      173905,
+      170440,
+      172684,
+      172688,
+      174924,
+      170287,
+      170285,
+      168871,
+      172421,
+      173740,
+      173757,
+      172429,
+      ...sides,
+      173904,
     ],
   ],
   [
@@ -115,7 +145,7 @@ const groups = [
       171009,
     ],
   ],
-  ['Напитки', 200, [173227, 171890, 169098]],
+  ['Напитки', 200, [173227, 171890, ...drinks, 169098]],
 ]
 export const groupNames = groups.map(([name]) => name)
 
@@ -163,24 +193,42 @@ export function ownFoods(meals, many = 12) {
 
 const RAW = /сух|сыр(?:ое|ой)$/
 
-// By the name in both languages, by the words of the table ("курица" is a fillet too) and by the picture.
+// A word for many foods finds all of them.
+const group = (name) => groups.find(([own]) => own === name)[2]
+const kinds = [
+  ['суп|супы|супчик', soups],
+  ['мясо', group('Мясо и рыба').slice(0, 8)],
+  ['рыба|рыбка', [175168, 175120, 171956, 173681, 171986, 175117, 175139]],
+  ['каша|каши|крупа|крупы', [173905, 'risovaya', 170686, 169757, 168871, 170285, 170287]],
+  ['сыр|сыры', [171241, 170845, 173420]],
+  ['орех|орехи|орешки', [170187, 170567, 172430, 170162]],
+  ['овощи|овощ', group('Овощи')],
+  ['фрукты|фрукт', group('Фрукты')],
+  ['ягода|ягоды', [167762]],
+  ['салат|салаты', ['olivie', 'vinegret', 'kapustny', 'grecheskiy', 'cezar', 169249]],
+  ['напиток|напитки', group('Напитки')],
+].map(([words, ids]) => [new RegExp(`^(?:${words})$`), ids])
+
+// By the name in both languages, by the words of the table ("курица" is a fillet too) and by the kind.
+// Never by the picture: cake and samsa are drawn alike.
 function search(q) {
   if (q.length < 2) return []
-  const drawn = picturesOf(q).filter((of) => of !== 'meal')
   // Only the beginnings of words: "ет" is meat, not "котлеты". "Сырое" is not a cheese.
   const at = (name) =>
-    (' ' + name.replace(/ сыр(?:ое|ой)$/, ''))
+    (' ' + name.replace(/ сыр(?:ое|ой)$| в (?:собственном соку|масле)$| на (?:воде|молоке)$/, ''))
       .toLowerCase()
       .replaceAll('ё', 'е')
       .indexOf(' ' + q)
+  const whole = (id) => foodsNamed(q).includes(id)
   const byName = [...dishNames, ...foodNames]
     .map(({ id, name }) => ({ id, place: Math.max(at(name), at(t(name))) }))
     .filter(({ id, place }) => id !== 0 && place >= 0)
-    .sort((a, b) => a.place - b.place)
+    // "Рис" is rice before it is the beginning of a rice porridge.
+    .sort((a, b) => a.place - b.place || whole(b.id) - whole(a.id))
   return [
     ...byName.map(({ id }) => id),
     ...foodsNamed(q),
-    ...[...usual.keys()].filter((id) => drawn.includes(picture(id))),
+    ...kinds.flatMap(([words, ids]) => (words.test(q) ? ids : [])),
   ]
 }
 

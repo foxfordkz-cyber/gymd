@@ -85,6 +85,7 @@ const unseen = new Set([
   'kazakhLifts.js',
   'outline.js',
   'foodTable.js',
+  'dishes.js',
   'kazakhFoods.js',
   'sw.js',
   'ai.js',
