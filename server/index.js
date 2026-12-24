@@ -1,6 +1,7 @@
 import { handleAI } from './ai.js'
 import { lookup } from './lookup.js'
 import { validCode, putPack } from '../src/barcode.js'
+import { wind } from './clock.js'
 import { claudeKey, handleKey } from './key.js'
 import {
   DAY,
@@ -740,8 +741,11 @@ async function route(request, env, url, headers) {
       return stepKeys(db, user.id, request)
     case 'GET device':
     case 'PUT device':
-    case 'DELETE device':
-      return phone(request, env, session, url.origin)
+    case 'DELETE device': {
+      const answer = await phone(request, env, session, url.origin)
+      if (method !== 'DELETE') await wind(env)
+      return answer
+    }
     case 'GET reminder':
       return current(db, session)
     case 'POST device/test':
@@ -781,6 +785,8 @@ async function route(request, env, url, headers) {
   throw new UserError('Неизвестный запрос.', 404)
 }
 
+export { Clock } from './clock.js'
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -805,7 +811,8 @@ export default {
     result.headers.set('Cross-Origin-Resource-Policy', 'same-origin')
     return result
   },
-  // The time of the clock counts and not the planned one: a late run must not wake anybody at night.
+  // For an installation with a cron trigger. The time of the clock counts and not the planned one: a late
+  // run must not wake anybody at night.
   async scheduled(event, env) {
     await remind(env)
   },

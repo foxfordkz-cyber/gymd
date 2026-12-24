@@ -112,7 +112,7 @@ Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute 
 
 When upgrading an existing installation for steps, apply the additive `schema.sql` before rolling out the Worker. Existing shares do not include steps.
 
-Reminders on the phone are off until the installation has a key. Apply `schema.sql`, run `node tools/pushKey.mjs | npx wrangler secret put VAPID_PRIVATE_KEY`, copy the line `triggers` from `wrangler.example.jsonc` to your `wrangler.jsonc` and deploy. The private key goes straight to Cloudflare and is never shown. [How reminders work](docs/api.md#reminders).
+Reminders on the phone are off until the installation has a key. Apply `schema.sql`, run `node tools/pushKey.mjs | npx wrangler secret put VAPID_PRIVATE_KEY`, copy the lines `durable_objects` and `migrations` from `wrangler.example.jsonc` to your `wrangler.jsonc` and deploy. The private key goes straight to Cloudflare and is never shown. [How reminders work](docs/api.md#reminders).
 
 ## Deploy a separate installation
 
