@@ -17,6 +17,7 @@
       "database_id": "YOUR_D1_DATABASE_ID",
     },
   ],
-  // Reminders are looked through every quarter of an hour. Nothing runs without VAPID_PRIVATE_KEY.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // The clock of the reminders, it wakes every quarter of an hour. Nothing is sent without VAPID_PRIVATE_KEY.
+  "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
+  "migrations": [{ "tag": "clock", "new_sqlite_classes": ["Clock"] }],
 }
