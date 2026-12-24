@@ -1,4 +1,4 @@
-import { findExercise, groupOf, groups, inSeconds, isTimed } from './catalog.js'
+import { findExercise, groupOf, groups, inSeconds, isTimed, muscleNames, tires } from './catalog.js'
 import { days, lasting, monday, shift } from './day.js'
 import {
   completedSets,
@@ -40,6 +40,14 @@ export function warmup(kg, bar = 20) {
   return sets
 }
 
+// What is still open on a day: `left` of the plan, the exercise in the middle of its sets and the next one.
+export function openWork(entries, queue) {
+  const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
+  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
+  const started = entries.some((e) => !e.setsData || completedSets(e).length > 0)
+  return { left, open, next: open?.name ?? left[0], started }
+}
+
 // A saved plan without a single finished set is not a training day yet.
 export const trained = (row) =>
   row.type === 'workouts' && (!Array.isArray(row.setsData) || completedSets(row).length > 0)
@@ -79,7 +87,7 @@ export const recovery = remembered((items, date) => {
     const ago = between(row.date, date)
     const base = ago <= 1 ? 2 : ago <= 3 ? 1 : 0
     for (const [muscles, main] of [
-      [found.main, !found.cardio],
+      [found.main, tires(found)],
       [found.help, false],
     ])
       for (const muscle of muscles) {
@@ -118,11 +126,12 @@ export const nextWorkout = remembered((items, date) => {
   return latest
 })
 
-// Muscle groups of the given exercises, in the order they were trained. Cardio belongs to none.
+// Muscle groups of the given exercises, in the order they were trained. Cardio and light exercises
+// belong to none.
 export function trainedGroups(rows) {
   const ids = []
   for (const item of rows.map((row) => findExercise(row.name)))
-    for (const muscle of item && !item.cardio ? item.main : []) {
+    for (const muscle of item && tires(item) ? item.main : []) {
       const id = groupOf(muscle)
       if (id && !ids.includes(id)) ids.push(id)
     }
@@ -134,13 +143,18 @@ export function joinNames(names) {
   return list.length < 2 ? (list[0] ?? '') : list.slice(0, -1).join(', ') + ' и ' + list.at(-1)
 }
 
-// "Грудь и спина" or "Кардио" for a training without anything else.
-export const groupNames = (rows, most) =>
-  joinNames(
-    trainedGroups(rows)
-      .slice(0, most)
-      .map((id) => groups[id][0]),
-  ) || (rows.some((row) => findExercise(row.name)?.cardio) ? 'Кардио' : '')
+// "Грудь и спина". A training without anything else is called "Кардио" or after its small muscles:
+// "Шея и предплечья".
+export function groupNames(rows, most) {
+  const names = trainedGroups(rows).map((id) => groups[id][0])
+  if (names.length) return joinNames(names.slice(0, most))
+  const items = rows.map((row) => findExercise(row.name)).filter(Boolean)
+  if (items.some((item) => item.cardio)) return 'Кардио'
+  const small = joinNames(
+    [...new Set(items.flatMap((item) => item.main))].slice(0, most).map((m) => muscleNames[m]),
+  )
+  return small && small[0].toUpperCase() + small.slice(1)
+}
 
 // One set in words: "60 кг × 8", "8 повт.", "40 сек", "24 кг × 40 сек".
 export const inWords = ({ kg, reps }, seconds) =>

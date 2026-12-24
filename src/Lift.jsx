@@ -6,12 +6,12 @@ import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
-import { findExercise, inSeconds, isTimed, plannedInSeconds, weighed } from './catalog'
+import { findExercise, inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
 import {
   LONGEST,
   clock,
   fmt,
-  iso,
+  goesOn,
   lasting,
   num,
   recall,
@@ -141,7 +141,8 @@ export function Lift({
   // knows, follows the plan.
   const [timed] = useState(() =>
     initial
-      ? inSeconds(initial) || !!(initial.sec === undefined && aim?.sec && !isTimed(name))
+      ? inSeconds(initial) ||
+        !!(initial.sec === undefined && aim?.sec && (!isTimed(name) || wasUnknown(name)))
       : nextInSeconds(items, date, name, aim),
   )
   const inReps = !timed
@@ -179,7 +180,7 @@ export function Lift({
     tapped = useRef(false),
     table = useRef(null),
     dial = useRef(null)
-  useAwake(date === iso())
+  useAwake(goesOn(date))
 
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
@@ -263,7 +264,7 @@ export function Lift({
     const parsed = all.map(quietly(timed))
     celebrate(newRecord(items, date, name, parsed, i, inReps))
     const after = all.findIndex((r) => !r.done)
-    if (date !== iso() || after < 0) return
+    if (!goesOn(date) || after < 0) return
     const target = guide[after].suggestion ?? {
       ...parsed[i],
       reps: ladder[after] || next.goal || parsed[i].reps,
@@ -507,12 +508,12 @@ export function Lift({
           </div>
         )}
         {light && (
-          <button className="text-btn add-weight" onClick={() => weigh('now')}>
+          <button className="text-btn lift-weight" onClick={() => weigh('now')}>
             <Plus />
             Добавить вес
           </button>
         )}
-        {timed && current >= 0 && date === iso() && (
+        {timed && current >= 0 && goesOn(date) && (
           <button className="primary full time-key" onClick={() => start()}>
             <Timer />
             Засечь

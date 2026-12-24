@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useMemo, useRef } from 'react'
-import { box, ease, motions, shapes } from './motions'
+import { ease } from './limbs'
+import { box, motions, shapes } from './motions'
 
 // Exercises that begin by lowering the weight. The rest begin by lifting it.
 const LOWER_FIRST =

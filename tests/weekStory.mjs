@@ -169,8 +169,17 @@ test('the dates of a week name the month once', () => {
   assert.equal(days(start, 7).at(-1), on(20))
 })
 
-test('the label under a circle never runs from 30 to 6', () => {
-  assert.equal(shortSpan('2026-12-14'), '14–20 дек.')
-  assert.equal(shortSpan('2026-11-30'), 'с 30 нояб.')
-  assert.equal(shortSpan('2026-12-28'), 'с 28 дек.')
+test('the label under a small circle is right for a week of two months', () => {
+  assert.equal(shortSpan('2026-12-14').replaceAll('\u00a0', ' '), '14–20 дек.')
+  assert.equal(shortSpan('2026-11-30'), '30.11–6.12')
+  assert.equal(shortSpan('2026-12-28'), '28.12–3.01')
+})
+
+test('protein is enough from nine tenths of the norm on', () => {
+  const items = [
+    meal(15, 'Плов', 108, 2200),
+    meal(16, 'Плов', 107, 2200),
+    { type: 'sleep', date: on(15), hours: 8 },
+  ]
+  assert.equal(weekStory(items, { protein: 120 }, start, today).food.enough, 1)
 })

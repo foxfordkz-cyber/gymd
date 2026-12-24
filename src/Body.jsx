@@ -5,6 +5,7 @@ import { groupOf } from './catalog'
 const VIEW = { front: '120 110 484 1240', back: '844 110 484 1240' }
 
 // `tone(muscle)` returns main, help or nothing. With `pick` a tap on a muscle selects its group.
+// `chosen` is one group or a list of them.
 export default function Body({ tone, pick, chosen, label }) {
   return (
     <div className="body-map" role="img" aria-label={label}>
@@ -18,7 +19,7 @@ export default function Body({ tone, pick, chosen, label }) {
             const name = [
               muscle === 'hair' ? 'hair' : (tone(muscle) ?? ''),
               pick && group ? 'can' : '',
-              chosen && group === chosen ? 'chosen' : '',
+              group && [chosen].flat().includes(group) ? 'chosen' : '',
             ].join(' ')
             return (
               <g key={i} className={name} onClick={pick && group ? () => pick(group) : undefined}>

@@ -18,10 +18,13 @@ test('a week is told page by page, up to a picture without food and weight', asy
   await next(page).click()
   // The 14th to the 20th have food on every day, four of them with enough protein.
   await expect(shown.getByText('ккал в среднем за день')).toBeVisible()
-  await expect(shown.getByText(/Белок набран в 4 днях из 7/)).toBeVisible()
+  await expect(shown.getByText(/Белка хватило в 4 днях из 7/)).toBeVisible()
   await shown.getByRole('button', { name: 'Назад' }).click()
   await expect(shown.getByText('тренировки за неделю, цель 3')).toBeVisible()
   await page.keyboard.press('ArrowRight')
+  // What the coach says about the week stands before the last page.
+  await page.keyboard.press('ArrowRight')
+  await expect(shown.locator('.coach-verdict')).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(shown.getByRole('heading')).toHaveText('Вот такая неделя')
   await expect(next(page)).toHaveCount(0)
@@ -101,7 +104,17 @@ test('nothing sticks out of the pages on a small phone', async ({ page }) => {
       ),
     )
   }
-  expect(pages).toEqual(['cover', 'training', 'food', 'weight', 'sleep', 'steps', 'money', 'end'])
+  expect(pages).toEqual([
+    'cover',
+    'training',
+    'food',
+    'weight',
+    'sleep',
+    'steps',
+    'money',
+    'coach',
+    'end',
+  ])
 })
 
 test('on Monday the page of the day offers the last week until it was opened', async ({ page }) => {

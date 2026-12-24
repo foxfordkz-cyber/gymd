@@ -3,6 +3,7 @@ import { inSeconds } from './catalog.js'
 import { days, fmt, monday, shift, total } from './day.js'
 import { daySummary, joinNames, plural, trainedGroups } from './gym.js'
 import { completedSets, sameExercise } from './lifting.js'
+import { enoughProtein } from './norms.js'
 import { partOfEntry } from './parts.js'
 import { receipt } from './products.js'
 import { weekday } from './schedule.js'
@@ -19,14 +20,13 @@ export const span = (start) => {
   return `${fmt(start, { day: 'numeric', month })} – ${fmt(end)}`
 }
 
-// "14–20 дек.", and "с 30 нояб." for a week that ends in the next month: both months do not fit under
-// a circle.
+// The same under a small circle: "14–20 дек.", and "30.11–6.12" when two months do not fit.
 export function shortSpan(start) {
   const end = shift(start, 6)
-  const short = (date) => fmt(date, { day: 'numeric', month: 'short' })
+  const digits = (date) => Number(date.slice(8)) + '.' + date.slice(5, 7)
   return start.slice(0, 7) === end.slice(0, 7)
-    ? `${fmt(start, { day: 'numeric' })}–${short(end)}`
-    : 'с ' + short(start)
+    ? `${Number(start.slice(8))}–${fmt(end, { day: 'numeric', month: 'short' })}`
+    : `${digits(start)}–${digits(end)}`
 }
 
 // The week that waits to be told: this one from Sunday evening, the last one on Monday and Tuesday.
@@ -89,7 +89,9 @@ function food(items, goals, dates, today) {
     counted: counted.length,
     kcal: Math.round(mean(counted.map((day) => day.kcal))),
     enough:
-      goals.protein > 0 ? counted.filter(({ protein }) => protein >= goals.protein - 0.5).length : null,
+      goals.protein > 0
+        ? counted.filter(({ protein }) => enoughProtein(protein, goals.protein)).length
+        : null,
     often: often.count > 1 ? often : null,
   }
 }

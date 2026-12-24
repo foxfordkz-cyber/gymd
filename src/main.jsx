@@ -27,14 +27,15 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/onest/index.css'
 import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
+import './plate-kk.css'
 import './style.css'
 import './gym.css'
 import './week.css'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
-import Ground, { Track } from './Ground'
-import { homeLift, shown, withWeights } from './gear.js'
+import Ground, { Rack, Track } from './Ground'
+import { homeLift, shown, withBarbell, withWeights } from './gear.js'
 import { cardioOf } from './Moves'
 import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
@@ -45,12 +46,16 @@ import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import Vitamins from './Vitamins'
 import Story, { StoryCard, StoryRow } from './Story'
+import { CoachCard, Summer, useCoach } from './Coach.jsx'
+import { toldOn } from './weekStory'
 import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
 import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, normForWeek, visibleGoals } from './norms'
 import FirstSteps from './FirstSteps'
+import Language from './Language'
+import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
@@ -67,7 +72,9 @@ import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
-import { Assistant, ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import Helper, { titleOf } from './Helper'
+import TaskList from './TaskList'
+import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
 import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
@@ -77,7 +84,21 @@ import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
 import { OutboxLine, Pending } from './OutboxView'
-import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
+import {
+  days,
+  fmt,
+  goesOn,
+  iso,
+  labels,
+  local,
+  monday,
+  month,
+  num,
+  recall,
+  remember,
+  shift,
+  total,
+} from './day'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
@@ -276,7 +297,7 @@ function Dashboard({ session, exit }) {
       if (['lift', 'planDay'].includes(modal?.kind) && guard.current) {
         if (
           guard.current === 'saving' ||
-          !window.confirm('Есть несохранённые изменения. Закрыть без сохранения?')
+          !window.confirm(t('Есть несохранённые изменения. Закрыть без сохранения?'))
         )
           return
         guard.current = null
@@ -308,6 +329,7 @@ function Dashboard({ session, exit }) {
     setYear(change)
   }
   const store = (entry, gone) => {
+    if (entry.type === 'workouts' && entry.date === today.current) trained.current = Date.now()
     if (entry.pending) return
     place(entry, gone)
     reload()
@@ -368,14 +390,18 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
-  // Coming back the next morning opens the new day, unless a window is still open.
+  // Coming back the next morning opens the new day, unless a window is still open or a training of this
+  // evening is going on: the next exercise belongs to the same training.
   const today = useRef(iso()),
+    trained = useRef(0),
     windowOpen = useRef(false)
   windowOpen.current = !!modal
+  const stays = () =>
+    windowOpen.current || (goesOn(today.current) && Date.now() - trained.current < 5400000)
   useEffect(() => {
     const fn = () => {
       if (document.hidden) return
-      if (!windowOpen.current) {
+      if (!stays()) {
         const before = today.current
         today.current = iso()
         pick((shown) => (shown === before ? today.current : shown))
@@ -384,7 +410,7 @@ function Dashboard({ session, exit }) {
     }
     document.addEventListener('visibilitychange', fn)
     const timer = setInterval(() => {
-      if (!windowOpen.current && today.current !== iso()) fn()
+      if (!stays() && today.current !== iso()) fn()
     }, 60000)
     return () => {
       clearInterval(timer)
@@ -434,6 +460,7 @@ function Dashboard({ session, exit }) {
   const lastKg = latestWeight(history, now)?.kg
   const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
+  const whole = loaded && year?.mark === yearKey
   const stories = own &&
     ready &&
     online &&
@@ -442,7 +469,7 @@ function Dashboard({ session, exit }) {
       goals,
       today: now,
       seen: 'stories-' + user.id,
-      whole: loaded && year?.mark === yearKey,
+      whole,
       open: tell,
     }
   const schedule = useMemo(
@@ -523,7 +550,7 @@ function Dashboard({ session, exit }) {
       if (e.status) reload()
       throw e
     }
-    close()
+    if (!helping) close()
   }
   async function markPart({ name, minutes }) {
     lock(true)
@@ -591,12 +618,14 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
+  // The helper stays open after a save, its answer says that it is done.
+  const helping = modal?.kind === 'coach'
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const { goals: saved } = await api('goals', patch, 'PUT')
     setGoals(saved)
     guard.current = null
-    show((active) => (active === modal ? null : active))
+    if (!helping) show((active) => (active === modal ? null : active))
     return saved
   }
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
@@ -693,7 +722,7 @@ function Dashboard({ session, exit }) {
     maker: 'План недели',
     import: 'План от ИИ',
     planDay: modal?.kind === 'planDay' && dayHeading(modal.index, now),
-    coach: 'Помощник',
+    coach: modal?.ask ? titleOf(modal.ask, goals, now) : 'Помощник',
     calendar: 'Календарь',
     goals: 'Мои цели',
     stepEdit: 'Шаги',
@@ -717,6 +746,33 @@ function Dashboard({ session, exit }) {
   const page = pageIn(menu, tab)
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
+  // One answer for the last full week. It is counted only where somebody sees it.
+  const coach = useCoach({
+    on:
+      (own && whole && modal?.ask === 'week') ||
+      (!!stories?.whole &&
+        (!!told ||
+          ['body', 'progress'].includes(page) ||
+          (page === 'day' && !!toldOn(now, new Date().getHours())))),
+    items: history,
+    goals,
+    today: now,
+    id: me.demo ? null : user.id,
+    hands: {
+      saveWeek,
+      saveGoals,
+      write,
+      train,
+      open,
+      pick,
+      go,
+      build,
+      edit,
+      record,
+      habits,
+      aim: () => setAim(),
+    },
+  })
   const calendar = {
     api,
     owner,
@@ -857,7 +913,7 @@ function Dashboard({ session, exit }) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   // On the day of a training its main button comes first, the card of the week stands below it.
-  const story = stories && page === 'day' && date === now && <StoryCard {...stories} />
+  const story = stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   return (
     <>
@@ -882,7 +938,7 @@ function Dashboard({ session, exit }) {
               </button>
             )}
             <button className="avatar" aria-label="Профиль и доступ" onClick={() => open('account')}>
-              {user.name[0].toUpperCase()}
+              <span translate="no">{user.name[0].toUpperCase()}</span>
             </button>
           </div>
         </div>
@@ -936,6 +992,7 @@ function Dashboard({ session, exit }) {
           note={['gym', 'food', 'money', 'body'].includes(page) && date !== now && fmt(date)}
         />
         {stories && ['body', 'progress'].includes(page) && <StoryRow {...stories} />}
+        {coach && page === 'body' && <CoachCard coach={coach} />}
         {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
@@ -973,7 +1030,11 @@ function Dashboard({ session, exit }) {
                       {restful ? (
                         <RestDay />
                       ) : withWeights(own ? goals : null, history, date) ? (
-                        <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                        withBarbell(own ? goals : null, history, date) ? (
+                          <WeekBar key={monday(date) + owner} done={doneWeek} goal={goal} />
+                        ) : (
+                          <Rack key={monday(date) + owner} done={doneWeek} goal={goal} item={item} />
+                        )
                       ) : !item && cardio ? (
                         <Track key={monday(date) + owner} done={doneWeek} goal={goal} {...cardio} />
                       ) : (
@@ -1099,6 +1160,9 @@ function Dashboard({ session, exit }) {
             record={record}
             drink={drink}
             open={open}
+            road={
+              stories?.whole && <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
+            }
           />
         )}
         {ready && page === 'gym' && (
@@ -1119,7 +1183,7 @@ function Dashboard({ session, exit }) {
                 <Muscles items={history} date={date} chosen={group} choose={choose} />
               </div>
             </div>
-            {own && <Programs choose={chooseSet} />}
+            {own && <Programs choose={chooseSet} iron={withWeights(goals, history, date)} />}
             {own && (
               <Library
                 items={history}
@@ -1128,6 +1192,7 @@ function Dashboard({ session, exit }) {
                 teach={teach}
                 group={group}
                 choose={choose}
+                free={!withWeights(goals, history, date)}
               />
             )}
           </>
@@ -1276,6 +1341,7 @@ function Dashboard({ session, exit }) {
           start={told}
           today={now}
           seen={'stories-' + user.id}
+          coach={coach}
           close={() => tell(null)}
         />
       )}
@@ -1299,7 +1365,9 @@ function Dashboard({ session, exit }) {
           key={modal.kind + (modal.name ?? '')}
           title={titles[modal.kind]}
           close={close}
+          back={modal.ask && (() => window.history.back())}
           full={[
+            'coach',
             'lift',
             'technique',
             'finish',
@@ -1386,6 +1454,7 @@ function Dashboard({ session, exit }) {
               date={date}
               start={begin}
               teach={teach}
+              free={!withWeights(goals, history, date)}
               other={() => edit('workouts')}
             />
           )}
@@ -1454,6 +1523,7 @@ function Dashboard({ session, exit }) {
               <p>
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
+              <Language />
               <button className="secondary" onClick={() => open('goals')}>
                 <Target />
                 Мои цели
@@ -1486,9 +1556,9 @@ function Dashboard({ session, exit }) {
           )}
           {!online &&
             !me.demo &&
-            ['coach', 'plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(
-              modal.kind,
-            ) && <p className="tip">{needConnection}</p>}
+            ['plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(modal.kind) && (
+              <p className="tip">{needConnection}</p>
+            )}
           {modal.kind === 'password' && (
             <Password
               save={async (body) => {
@@ -1532,18 +1602,34 @@ function Dashboard({ session, exit }) {
               remove={modal.food?.index == null ? null : () => saveFood(modal.food.index)}
             />
           )}
-          {['coach', 'plan'].includes(modal.kind) && own && (
-            <Assistant
-              api={api}
-              date={date}
-              configured={claude}
-              aim={goals.about?.aim}
-              connect={connect}
-              plan={modal.kind === 'plan'}
-              onAdded={reload}
+          {modal.kind === 'coach' && own && (
+            <Helper
+              {...{ api, date, claude, connect, goals, coach }}
+              asked={modal.ask}
+              // The answers are about today, so is the page behind them.
+              pick={(ask) => {
+                if (ask && ask !== 'claude') pick(now)
+                show({ kind: 'coach', ask })
+              }}
+              id={me.demo ? null : user.id}
+              items={history}
+              today={now}
+              online={me.demo || online}
+              ready={{
+                ...{ eat: loaded, muscles: loaded, vitamins: loaded, training: loaded },
+                ...{ week: !!coach, summer: whole },
+              }}
+              day={{ queue, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
+              hands={{
+                ...{ write, saveWeek, open, start, build, record, launch, close },
+                edit: editWorkout,
+                aim: () => setAim(),
+              }}
               toWeek={(text) => show({ kind: 'import', text })}
-              close={close}
             />
+          )}
+          {modal.kind === 'plan' && own && (
+            <TaskList {...{ api, date, connect, close }} configured={claude} onAdded={reload} />
           )}
           {modal.kind === 'edit' && own && (
             <>
@@ -1626,5 +1712,8 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+prepare()
+  .catch(() => {})
+  .finally(() => root.render(<App />))
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')

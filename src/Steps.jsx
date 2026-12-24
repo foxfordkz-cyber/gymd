@@ -4,6 +4,7 @@ import { days, fmt, iso, num, shift } from './day'
 import { StepsDrag } from './Drag'
 import { number } from './nutrition'
 import { Peaks, Road } from './Scenes'
+import { t } from './lang'
 import { ErrorMsg } from './Tools'
 
 export const stepGoal = (goals) => goals.steps || 8000
@@ -265,7 +266,7 @@ export function Phone({ api, demo }) {
                 className="text-btn"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm('Отозвать ключ «' + name + '»?')) change({ id }, 'DELETE')
+                  if (window.confirm(t('Отозвать ключ «' + name + '»?'))) change({ id }, 'DELETE')
                 }}
               >
                 Отозвать

@@ -12,10 +12,11 @@ import {
   Trash2,
   Wind,
 } from 'lucide-react'
+import NameField from './NameField'
 import Moves, { moveOf, onTreadmill } from './Moves'
 import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
-import { clock, iso } from './day'
+import { clock, goesOn } from './day'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
 import { MAX_PARTS, PARTS, addPart, kindOf, partAmount, usualPart, withMinutes } from './parts'
@@ -156,7 +157,7 @@ export function PartForm({ part, initial, date, save, drop }) {
   // "10 мин" already stands on the dial.
   const amount = part && partAmount(part)
   const about = [amount !== partAmount({ minutes: from.minutes }) && amount, part?.note].filter(Boolean)
-  const today = date === iso()
+  const today = goesOn(date)
   return (
     <>
       <form
@@ -218,12 +219,7 @@ export function PartForm({ part, initial, date, save, drop }) {
           </summary>
           <label>
             Название
-            <input
-              maxLength={120}
-              autoComplete="off"
-              value={v.name}
-              onChange={(e) => change('name', e.target.value)}
-            />
+            <NameField maxLength={120} value={v.name} change={(name) => change('name', name)} />
           </label>
           <label>
             Заметка

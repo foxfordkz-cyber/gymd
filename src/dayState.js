@@ -1,6 +1,7 @@
 import { days, fmt, monday, month, num, shift, total } from './day.js'
 import { groupNames, joinNames, plural, trained, trainingDays } from './gym.js'
 import { remembered, sameExercise } from './lifting.js'
+import { enoughProtein } from './norms.js'
 import { makePart, namesOf, partOfEntry } from './parts.js'
 import { owed, plannedOn } from './schedule.js'
 
@@ -161,11 +162,11 @@ export function monthLine(list, goals, types) {
   }
   if (seesFood && !fed.length) missing.push('записей о еде')
   if (fed.length && seesFood) {
-    const enough = fed.filter((day) => goals.protein > 0 && day.food.protein >= goals.protein).length
+    const enough = fed.filter((day) => enoughProtein(day.food.protein, goals.protein)).length
     const inDays = (n) => 'в ' + n + ' ' + plural(n, 'дне', 'днях', 'днях')
     parts.push(
       goals.protein > 0
-        ? `белок набран ${inDays(enough)} из ${fed.length} ${plural(fed.length, 'записанного', 'записанных', 'записанных')}`
+        ? `белка хватило ${inDays(enough)} из ${fed.length} ${plural(fed.length, 'записанного', 'записанных', 'записанных')}`
         : 'еда записана ' + inDays(fed.length),
     )
   }

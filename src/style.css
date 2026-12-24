@@ -14,7 +14,7 @@
   --yellow: #edb51c;
   --muscle: #c5cad1;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --plate: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --plate: 'Sofia Sans Extra Condensed Variable', 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
   color: var(--ink);
   background: var(--floor);
   font:

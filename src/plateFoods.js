@@ -1,7 +1,9 @@
 // A meal put together from foods: the person taps what is on the plate, the table counts the rest.
 import { dishNames, foodNames, foodsNamed, onPlate, partsOf } from './micro.js'
 import { picturesOf } from './foodPictures.js'
+import { begunInKazakh, inRussian } from './kazakhFoods.js'
 import { plural } from './gym.js'
+import { t } from './lang.js'
 
 export const MOST = 12
 const round = (n) => Math.round(n * 10) / 10
@@ -161,11 +163,8 @@ export function ownFoods(meals, many = 12) {
 
 const RAW = /сух|сыр(?:ое|ой)$/
 
-// The dry and the raw go last: people weigh what is on the plate.
-// By the name, by the words of the table ("курица" is a fillet too) and by the picture, which also knows
-// Kazakh words.
-export function findFoods(query, many = 24) {
-  const q = query.trim().toLowerCase().replaceAll('ё', 'е')
+// By the name in both languages, by the words of the table ("курица" is a fillet too) and by the picture.
+function search(q) {
   if (q.length < 2) return []
   const drawn = picturesOf(q).filter((of) => of !== 'meal')
   // Only the beginnings of words: "ет" is meat, not "котлеты". "Сырое" is not a cheese.
@@ -175,13 +174,22 @@ export function findFoods(query, many = 24) {
       .replaceAll('ё', 'е')
       .indexOf(' ' + q)
   const byName = [...dishNames, ...foodNames]
-    .filter(({ id, name }) => id !== 0 && at(name) >= 0)
-    .sort((a, b) => at(a.name) - at(b.name))
-  const ids = [
+    .map(({ id, name }) => ({ id, place: Math.max(at(name), at(t(name))) }))
+    .filter(({ id, place }) => id !== 0 && place >= 0)
+    .sort((a, b) => a.place - b.place)
+  return [
     ...byName.map(({ id }) => id),
     ...foodsNamed(q),
     ...[...usual.keys()].filter((id) => drawn.includes(picture(id))),
   ]
+}
+
+// The dry and the raw go last: people weigh what is on the plate.
+export function findFoods(query, many = 24) {
+  const q = query.trim().toLowerCase().replaceAll('ё', 'е')
+  // "Май" begins "майонез" and is butter in Kazakh, so both are found.
+  const whole = [...new Set([q, inRussian(q)])].flatMap(search)
+  const ids = whole.length ? whole : begunInKazakh(q).flatMap(search)
   const raw = (id) => RAW.test(onPlate(id).name)
   return [...new Set(ids)].sort((a, b) => raw(a) - raw(b)).slice(0, many)
 }

@@ -1,10 +1,12 @@
+import calisthenics from './calisthenics.js'
 import videos from './videos.js'
+import { kazakhLift } from './kazakhLifts.js'
 import { exercise } from './names.js'
 
 // Muscle names follow the shapes in src/body.js.
 export const groups = {
   chest: ['Грудь', ['chest']],
-  back: ['Спина', ['upper-back', 'trapezius', 'lower-back']],
+  back: ['Спина', ['upper-back', 'trapezius', 'lower-back', 'neck']],
   shoulders: ['Плечи', ['deltoids']],
   biceps: ['Бицепс', ['biceps', 'forearm']],
   triceps: ['Трицепс', ['triceps']],
@@ -16,6 +18,7 @@ export const muscleNames = {
   chest: 'грудь',
   'upper-back': 'широчайшие и середина спины',
   trapezius: 'трапеция',
+  neck: 'шея',
   'lower-back': 'поясница',
   deltoids: 'плечи',
   biceps: 'бицепс',
@@ -34,10 +37,11 @@ export const groupOf = (muscle) =>
 
 // `load` says what the weight field means: the whole barbell, one dumbbell, a stack or added weight.
 // `timed` exercises are counted in seconds, and then the repetitions of a set hold the seconds. `aim`
-// is the usual number of sets and seconds. `cardio` hardly tires a muscle for the next training.
+// is the usual number of sets and seconds. `cardio` hardly tires a muscle for the next training, and
+// neither does a `light` exercise for the neck, the grip or the balance.
 // `match` runs on a lower-case name where ё is already е. The order matters: narrow names go first.
 // Words in a leading (?!...) mean that the name belongs to another exercise.
-export const catalog = [
+const gym = [
   {
     id: 'burpee',
     name: 'Бёрпи',
@@ -55,7 +59,8 @@ export const catalog = [
   {
     id: 'pushup',
     name: 'Отжимания',
-    match: /отжим(?!.*брус)|push.?up/,
+    match:
+      /^(?!.*(стойк\S* на руках|hand.?stand)).*(отжим(?!.*брус)|push.?up|разгиб\S* рук в упоре леж)/,
     main: ['chest', 'triceps'],
     help: ['deltoids', 'abs'],
     load: 'body',
@@ -607,7 +612,8 @@ export const catalog = [
   {
     id: 'goblet',
     name: 'Гоблет-приседания',
-    match: /гоблет|goblet|кубков|присед\S* с (одной )?(гантелью|гирей) (у груди|на груди|к груди|перед)/,
+    match:
+      /гоблет|goblet|кубков|^(?!.*(болгар|сплит|казач|ноге)).*присед\S* с (одной )?(гантелью|гирей)/,
     main: ['quadriceps', 'gluteal'],
     help: ['adductors', 'abs'],
     load: 'dumbbell',
@@ -808,7 +814,10 @@ export const catalog = [
       'Толкай и тяни ручки вместе с ногами',
     ],
   },
-].map((item) => ({ ...item, video: videos[item.id] ?? null }))
+]
+const described = (item) => ({ ...item, video: videos[item.id] ?? null })
+export const catalog = [...gym, ...calisthenics].map(described)
+const byWidth = [...calisthenics, ...gym].map(({ id }) => catalog.find((item) => item.id === id))
 
 // Finds the technique and muscles for a name the person typed. Unknown names simply have none.
 const found = new Map()
@@ -817,9 +826,13 @@ export function findExercise(name) {
   if (!key) return null
   if (!found.has(key)) {
     if (found.size > 2000) found.clear()
+    const kazakh = kazakhLift(key)
     const item =
-      catalog.find((item) => exercise(item.name) === key) ?? catalog.find((item) => item.match.test(key))
-    found.set(key, item ?? null)
+      catalog.find((item) => exercise(item.name) === key) ??
+      (kazakh ? byId(kazakh) : byWidth.find((item) => item.match.test(key)))
+    // A press with dumbbells has no bar to load with plates.
+    const light = item?.load === 'barbell' && /гантел|гир[яеьи]|dumbbell|kettlebell/.test(key)
+    found.set(key, light ? { ...item, load: 'dumbbell' } : (item ?? null))
   }
   return found.get(key)
 }
@@ -831,6 +844,10 @@ export function findExercise(name) {
 const COUNTDOWN_SINCE = Date.parse('2027-01-01T00:00:00+05:00')
 export const wasInReps = (name, created) =>
   findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
+
+// The exercises of calisthenics.js were unknown when plans began to say `sec`. A set of theirs that was
+// written down without a mark followed the plan, as the sets of any unknown exercise do.
+export const wasUnknown = (name) => calisthenics.some(({ id }) => id === findExercise(name)?.id)
 
 // Does the catalogue count the exercise in seconds? It decides only where nothing else is said.
 export const isTimed = (name) => !!findExercise(name)?.timed
@@ -864,6 +881,9 @@ export const isMachine = (item) => !!item?.cardio && item.aim[0] === 1
 // A walk with dumbbells gets harder with their weight, a plank or a run with its length.
 export const weighed = (name) => findExercise(name)?.load !== 'body'
 
+// Do its main muscles need rest before the next training, and do its sets count for them?
+export const tires = (item) => !item.cardio && !item.light
+
 export const byId = (id) => catalog.find((item) => item.id === id)
 
 export const programs = [
@@ -882,4 +902,30 @@ export const programs = [
     note: 'Ноги, ягодицы, пресс',
     list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'],
   },
+  // The same without iron: a mat, a wall and a pull-up bar.
+  {
+    name: 'Всё тело',
+    note: 'Если ходишь 2–3 раза в неделю',
+    list: ['pushup', 'pullup', 'cossack', 'slrdl', 'plank'],
+    free: true,
+  },
+  {
+    name: 'Верх',
+    note: 'Грудь, спина, плечи, руки',
+    list: ['pullup', 'pushup', 'pike', 'dips', 'hang'],
+    free: true,
+  },
+  {
+    name: 'Низ',
+    note: 'Ноги, ягодицы, пресс',
+    list: ['cossack', 'slrdl', 'wallsit', 'crunch', 'sideplank'],
+    free: true,
+  },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))
+
+// The order of a shelf: what the ready sets for this person use goes first. Without weights everything
+// that needs none goes before the machines.
+const inSets = (free) => new Set(programs.filter((p) => !!p.free === free).flatMap((p) => p.list))
+const common = { true: inSets(true), false: inSets(false) }
+export const shelfPlace = (item, free = false) =>
+  common[free].has(item?.id) ? 0 : free && item?.load !== 'body' ? 2 : 1

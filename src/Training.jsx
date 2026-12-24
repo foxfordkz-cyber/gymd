@@ -5,9 +5,19 @@ import Figure from './Figure'
 import { display, label } from './Lift'
 import Thumb from './Thumb'
 import { Pending } from './OutboxView'
-import { byId, catalog, findExercise, groupOf, groups, inSeconds, programs } from './catalog'
+import {
+  byId,
+  catalog,
+  findExercise,
+  groupOf,
+  groups,
+  inSeconds,
+  programs,
+  shelfPlace,
+  tires,
+} from './catalog'
 import { fmt, lasting, num } from './day'
-import { groupNames, plural, recovery } from './gym'
+import { groupNames, openWork, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
 import {
   lastWorkout,
@@ -18,6 +28,7 @@ import {
   targets,
 } from './lifting'
 import { amount } from './schedule'
+import { t } from './lang'
 import './poses.css'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
@@ -44,10 +55,7 @@ export function Session({
   mark,
   busy,
 }) {
-  const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
-  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
-  const next = open?.name ?? left[0]
-  const started = entries.some((e) => strengthSummary(e.setsData).completed || !e.setsData)
+  const { left, open, next, started } = openWork(entries, queue)
   const fixed = replan && left.length > 0
   if (own && offer && !entries.length && !left.length)
     return (
@@ -209,23 +217,15 @@ const state = (ago, level) =>
         ? ''
         : 'отдохнули'
 
-export function Muscles({ items, date, chosen, choose }) {
+// How rested every muscle is on this day.
+export function RestMap({ items, date, chosen, pick }) {
   const map = recovery(items, date)
-  const about = (id) => {
-    const parts = groups[id][1].map((m) => map[m]).filter(Boolean)
-    const known = parts.filter((p) => p.ago !== null)
-    return {
-      ago: known.length ? Math.min(...known.map((p) => p.ago)) : null,
-      level: Math.max(0, ...parts.map((p) => p.level)),
-    }
-  }
-  const picked = chosen && about(chosen)
   return (
-    <section className="card muscles">
+    <>
       <Body
         label="Карта мышц: красным показано, что ещё отдыхает"
         chosen={chosen}
-        pick={(id) => choose(id === chosen ? null : id)}
+        pick={pick}
         tone={(m) => ['', 'help', 'main'][map[m]?.level ?? 0]}
       />
       <div className="legend">
@@ -242,6 +242,24 @@ export function Muscles({ items, date, chosen, choose }) {
           отдохнули
         </span>
       </div>
+    </>
+  )
+}
+
+export function Muscles({ items, date, chosen, choose }) {
+  const map = recovery(items, date)
+  const about = (id) => {
+    const parts = groups[id][1].map((m) => map[m]).filter(Boolean)
+    const known = parts.filter((p) => p.ago !== null)
+    return {
+      ago: known.length ? Math.min(...known.map((p) => p.ago)) : null,
+      level: Math.max(0, ...parts.map((p) => p.level)),
+    }
+  }
+  const picked = chosen && about(chosen)
+  return (
+    <section className="card muscles">
+      <RestMap {...{ items, date, chosen }} pick={(id) => choose(id === chosen ? null : id)} />
       <p className="muscle-note" aria-live="polite">
         {picked ? (
           <>
@@ -302,25 +320,39 @@ export function Again({ items, date, repeat, start }) {
   )
 }
 
-export function Programs({ choose }) {
+// The sets that fit the person stand first, the others are one tap away.
+export function Programs({ choose, iron }) {
+  const [free, set] = useState(!iron)
   return (
     <section className="programs">
       <h2>Готовые наборы</h2>
-      <div>
-        {programs.map((p) => (
-          <button key={p.name} className="card program" onClick={() => choose(p.names)}>
-            <b>{p.name}</b>
-            <small>{p.note}</small>
-            <span className="strip">
-              {p.list.map((id) => (
-                <Figure key={id} item={byId(id)} still />
-              ))}
-            </span>
-            <small>
-              {p.list.length} {plural(p.list.length, 'упражнение', 'упражнения', 'упражнений')}
-            </small>
+      <div className="tabs" role="group" aria-label="Чем заниматься">
+        {[
+          [false, 'С весом'],
+          [true, 'Без веса'],
+        ].map(([id, label]) => (
+          <button key={label} aria-pressed={free === id} onClick={() => set(id)}>
+            {label}
           </button>
         ))}
+      </div>
+      <div className="program-list">
+        {programs
+          .filter((p) => !!p.free === free)
+          .map((p) => (
+            <button key={p.name} className="card program" onClick={() => choose(p.names)}>
+              <b>{p.name}</b>
+              <small>{p.note}</small>
+              <span className="strip">
+                {p.list.map((id) => (
+                  <Figure key={id} item={byId(id)} still />
+                ))}
+              </span>
+              <small>
+                {p.list.length} {plural(p.list.length, 'упражнение', 'упражнения', 'упражнений')}
+              </small>
+            </button>
+          ))}
       </div>
     </section>
   )
@@ -329,7 +361,7 @@ export function Programs({ choose }) {
 const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е')
 
 // Every exercise with its technique. Own names from the diary come first.
-export function Library({ items, date, start, teach, group, choose, skip = [] }) {
+export function Library({ items, date, start, teach, group, choose, free, skip = [] }) {
   const [text, change] = useState('')
   const known = strengthNames(items.filter((e) => e.date <= date))
   const names = [
@@ -337,19 +369,31 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
     ...catalog.map((x) => x.name).filter((n) => !known.some((k) => sameExercise(k, n))),
   ].filter((n) => text || !skip.some((x) => sameExercise(x, n)))
   // "жим" finds the presses first and the push-ups after them.
-  const place = (n) => (' ' + plain(n)).indexOf(' ' + plain(text)) < 0
+  const place = (n) => ![n, t(n)].some((name) => (' ' + plain(name)).includes(' ' + plain(text)))
   const shown = text
-    ? names.filter((n) => plain(n).includes(plain(text))).sort((a, b) => place(a) - place(b))
-    : names.filter((n) => !group || findExercise(n)?.main.some((m) => groupOf(m) === group))
+    ? names
+        .filter((n) => [n, t(n)].some((name) => plain(name).includes(plain(text))))
+        .sort((a, b) => place(a) - place(b))
+    : names.filter((n) => {
+        const item = findExercise(n)
+        return !group || (!item?.light && item?.main.some((m) => groupOf(m) === group))
+      })
   // Without a search every group has its own row, an exercise stands in the row of its first muscle.
+  // Light exercises have a row of their own: a wrist curl is no exercise for the biceps.
   const own = shown.filter((n) => known.includes(n))
-  const rest = shown.filter((n) => !known.includes(n))
+  const rest = shown
+    .filter((n) => !known.includes(n))
+    .sort((a, b) => (text ? 0 : shelfPlace(findExercise(a), free) - shelfPlace(findExercise(b), free)))
   const rows = [
     ['Из дневника', own],
     ...Object.entries(groups).map(([id, [title]]) => [
       title,
-      rest.filter((n) => !findExercise(n)?.cardio && groupOf(findExercise(n)?.main[0]) === id),
+      rest.filter((n) => {
+        const item = findExercise(n)
+        return item && tires(item) && groupOf(item.main[0]) === id
+      }),
     ]),
+    ['Кисти, шея и баланс', rest.filter((n) => findExercise(n)?.light)],
     ['Кардио', rest.filter((n) => findExercise(n)?.cardio)],
   ].filter(([, list]) => list.length)
   const tile = (name) => {
@@ -360,7 +404,11 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
       <div key={name} className="pose">
         <button className="pose-go" onClick={() => start(name)}>
           <span className="pose-stage">
-            {item ? <Figure item={item} still /> : <i aria-hidden="true">{/\p{L}/u.exec(name)?.[0]}</i>}
+            {item ? (
+              <Figure item={item} still />
+            ) : (
+              <i aria-hidden="true">{/\p{L}/u.exec(t(name))?.[0]}</i>
+            )}
           </span>
           <b>{name}</b>
           <small>
@@ -424,7 +472,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
         <p className="card empty">Такого упражнения нет в списке. Можно добавить своё.</p>
       )}
       {text || group ? (
-        <div className="poses">{shown.map(tile)}</div>
+        <div className="poses">{(text ? shown : [...own, ...rest]).map(tile)}</div>
       ) : (
         rows.map(([title, list]) => (
           <section key={title} className="pose-row" aria-label={title}>
@@ -440,7 +488,7 @@ export function Library({ items, date, start, teach, group, choose, skip = [] })
   )
 }
 
-export function LiftPicker({ items, date, start, other, teach }) {
+export function LiftPicker({ items, date, start, other, teach, free }) {
   const [group, choose] = useState(null)
   return (
     <div className="lift-picker">
@@ -461,6 +509,7 @@ export function LiftPicker({ items, date, start, other, teach }) {
         teach={teach}
         group={group}
         choose={choose}
+        free={free}
         skip={lastWorkout(items, date)?.names}
       />
     </div>

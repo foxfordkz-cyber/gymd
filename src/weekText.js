@@ -2,6 +2,7 @@
 import { catalog, findExercise, isMachine } from './catalog.js'
 import { LONGEST, fmt, lasting, shift } from './day.js'
 import { groupNames, plural } from './gym.js'
+import { counts, letters } from './kazakh.js'
 import { exercise, strengthNames, strengthProgress } from './lifting.js'
 import {
   addPart,
@@ -37,33 +38,53 @@ const WEEKDAYS = [
   'пятница|пт|friday|fri|ж[ұуү]ма|жм(?=\\s*(?:[:.,;–—-]|$))',
   'суббота|сб|saturday|sat|сенб[іи]',
   'воскресенье|вс|sunday|sun|жексенб[іи]|жс',
-].map((names) => new RegExp(`^(?:${names})(?!\\p{L})\\.?(?:\\s+к[үуұ]н[іи](?!\\p{L}))?`, 'iu'))
+].map(
+  (names) =>
+    new RegExp(
+      `^(?:${names})(?:де|да)?(?!\\p{L})\\.?(?:\\s+(?:к[үуұ]н(?:[іи]|дер[іи])|сайын)(?!\\p{L}))?`,
+      'iu',
+    ),
+)
 // "Каждый день: Кор", "По будням". They take the days that no other training asks for.
 const MANY = [
   [
-    /^(?:каждый день|ежедневно|every ?day|daily|к[үуұ]н сайын)(?=\s*(?:[:–—-]|$))/iu,
+    /^(?:каждый день|ежедневно|every ?day|daily|к[үуұ]н сайын|к[үуұ]нде|[әа]р к[үуұ]н[іи]?)(?=\s*(?:[:–—-]|$))/iu,
     [0, 1, 2, 3, 4, 5, 6],
   ],
-  [/^(?:(?:по\s+)?будн(?:и|ям|ие дни)|weekdays?)(?=\s*(?:[:–—-]|$))/iu, [0, 1, 2, 3, 4]],
-  [/^(?:(?:по\s+)?выходны[ем]|weekends?)(?=\s*(?:[:–—-]|$))/iu, [5, 6]],
+  [
+    /^(?:(?:по\s+)?будн(?:и|ям|ие дни)|weekdays?|ж[ұуү]мыс к[үуұ]ндер[іи])(?=\s*(?:[:–—-]|$))/iu,
+    [0, 1, 2, 3, 4],
+  ],
+  [/^(?:(?:по\s+)?выходны[ем]|weekends?|демалыс к[үуұ]ндер[іи])(?=\s*(?:[:–—-]|$))/iu, [5, 6]],
 ]
-const NUMBERED = /^(?:день|тренировка|day|workout|training)\s*(?:№\s*)?(?:\d+|[a-zа-я])(?![a-zа-яё])/i
-const REST = /^(?:полный |активный )?(?:отдых|выходной|восстановление|демалыс|rest|off|recovery)/i
+const NUMBERED =
+  /^(?:(?:день|тренировка|day|workout|training|к[үу]н|жатты[ғг]у)\s*(?:№\s*)?(?:\d+|[a-zа-я])|(?:\d+(?:\s*-?\s*ш[іиы])?|б[іи]р[іи]нш[іи]|ек[іи]нш[іи]|[үу]ш[іи]нш[іи]|т[өо]рт[іи]нш[іи]|бес[іи]нш[іи]|алтыншы)\s*-?\s*(?:к[үу]н|жатты[ғг]у))(?!\p{L})/iu
+const REST =
+  /^(?:полный |активный |толы[қк] |белсенд[іи] )?(?:отдых|выходной|восстановление|демалыс|rest|off|recovery)/i
 // "Полная тренировка (все 21 упражнение)" in a timetable owns the exercises listed below it.
-const WHOLE = /полн|основн|вс[её] тело|силов|трениров|full|workout|training/i
+const WHOLE =
+  /полн|основн|вс[её] тело|силов|трениров|толы[қк]|нег[іи]зг[іи]|б[үу]к[іи]л|к[үу]ш|жатты[ғг]у|full|workout|training/i
 const LIGHT =
-  /^(?:лёгк|легк|разгруз|мобильн|растяж|разминк|зарядк|активн|прогулк|light|mobility|active)/i
-const RUN = /(?:^|\s)(?:бег|пробежк[а-я]*|run|running|jog|jogging)(?![а-яёa-z])/i
+  /^(?:лёгк|легк|разгруз|мобильн|растяж|разминк|зарядк|активн|прогулк|же[ңн][іи]л|созыл|[қк]ызды|бой жаз|серуен|белсенд|light|mobility|active)/i
+const RUN = /(?:^|\s)(?:бег|пробежк\p{L}*|ж[үу]г[іи]р\p{L}*|run|running|jog|jogging)(?!\p{L})/iu
 // An easy run is a training, an easy walk is a thing to do on a day of rest.
 const isLight = (name) => LIGHT.test(name) && !RUN.test(name)
-const PAUSE = /^(?:отдых|пауза|rest)(?![а-яёa-z]).*\d/i
+const PAUSE =
+  /^(?:отдых|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с|rest)(?!\p{L}).*\d|^\D{0,40}\d+(?:\s*[-–—]\s*\d+)?\s*(?:сек|мин)\p{L}*\s+(?:демалыс|[үу]з[іи]л[іи]с|тыны[ғг]у)\p{L}*[.!]?$/iu
+// "Қалған күндері демалыс" says nothing new.
+const OTHERS = /^(?:[қк]ал[ғг]ан|бас[қк]а) к[үу]ндер\p{L}*\s*[:–—-]?\s*демалыс/iu
+// "Сосын 15 минут жүгіру жолында"
+const THEN = /^([\s*•–—-]*)(?:сосын|[со]дан кей[іи]н)\s+/gimu
 // A training that is named without a weekday or a number.
-const TITLE = /^(?:тренировка|план тренировки|workout|training)\s*[:–—-]\s*(?=\p{L})/iu
+const TITLE =
+  /^(?:тренировка|план тренировки|жатты[ғг]у(?: жоспары)?|workout|training)\s*[:–—-]\s*(?=\p{L})/iu
 const TIMES = '\\s*[xх×*]\\s*'
 const RANGE = '(\\d+)(?:\\s*[-–—]\\s*\\d+)?'
+const TILL_FAILURE =
+  'шег[іи]не дей[іи]н|шарша[ғг]анша|болдыр[ғг]анша|барынша|[қк]анша (?:шы[қк]са|келсе)|шама\\S* (?:кел|жет)генше'
 const LOADED = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:кг|kg)?${TIMES}(\\d+)${TIMES}(\\d+)`, 'i')
 const SETS = new RegExp(
-  `(\\d+)(?:\\s*[-–—]\\s*\\d+)?${TIMES}(?:по\\s*)?(?:${RANGE}|(макс|max|до отказа|amrap))`,
+  `(\\d+)(?:\\s*[-–—]\\s*\\d+)?${TIMES}(?:по\\s*)?(?:${RANGE}|(макс|max|до отказа|${TILL_FAILURE}|amrap))`,
   'i',
 )
 const WORDS = new RegExp(
@@ -74,13 +95,13 @@ const WORDS = new RegExp(
 const BY = new RegExp(`(\\d+)\\s*по\\s*${RANGE}(?!\\d|[.,]\\d|\\s*[-–—]\\s*\\d|\\s*(?:кг|kg))`, 'i')
 // "12-10-8-6" and "5/5/5" name every set.
 const LADDER = /(?:^|\s)(\d{1,2})(?:(?:\s*[-–—/]\s*|,)\d{1,2}){2,7}(?!\d|\s*[-–—/]|[.,]\d)/
-const ONLY_SETS = /(\d+)\s*(?:подход[а-я]*|сет[а-я]*|sets?)(?![а-яa-z])/i
+const ONLY_SETS = /(\d+)\s*(?:подход\p{L}*|сет\p{L}*|sets?|жиын\p{L}*|т[әа]с[іи]л\p{L}*)(?!\p{L})/iu
 // What a number counts, by the words right after it. "40 с" is a time, "10 с гантелями" is not.
 const TIME = "(?:сек|sec|мин|min)[а-яa-z]*\\.?|[сs](?![а-яёa-z]|\\s+[а-яёa-z])|''|[′″'\"]"
 const COUNTED = {
   time: new RegExp(`^(?:s(?![a-z])|\\s*(?:${TIME}))`, 'i'),
   way: /^\s*(?:км|km|м(?:етр[а-я]*)?|m(?:et(?:er|re)s?)?)(?![а-яёa-z])/i,
-  reps: /^\s*(?:повт|раз(?![а-яё])|касан|прыж|шаг|reps?(?![a-z])|times|jumps?|steps?|на (?:кажд[а-я]* )?ног|per leg|each leg)/i,
+  reps: /^\s*(?:повт|раз(?![а-яё])|рет(?![а-яё])|[қк]айталау|касан|прыж|шаг|reps?(?![a-z])|times|jumps?|steps?|на (?:кажд[а-я]* )?ног|per leg|each leg)/i,
 }
 const LASTS = new RegExp(`${RANGE}\\s*(${TIME})`, 'i')
 // "40 сек x 3", "1 мин, 3 подхода": the time comes before the sets.
@@ -88,18 +109,20 @@ const TIME_FIRST = new RegExp(
   `${RANGE}\\s*(${TIME})\\s*(?:[xх×*]\\s*(\\d+)|[,–—-]?\\s*(\\d+)\\s*(?:подход|сет|sets?|раз))`,
   'i',
 )
-const BREAK = /отдых|пауз|перерыв|rest|break/i
+const BREAK = /отдых|пауз|перерыв|демалыс|[үу]з[іи]л[іи]с|тыны[ғг]|rest|break/i
 // Words that sets and repetitions alone would lose: "8–12 на ногу", "до отказа", "60 кг", "12, 10, 8".
 const SPECIAL =
-  /\d\s*[-–—/]\s*\d|\d+,\d+,\d+|\d\s*[мm](?![а-яёa-z])|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|each|side|leg|arm|max|amrap|kg/i
-const LENGTH = /\d+\s*(?:[-–—]\s*\d+\s*)?(?:мин|min|км|km|шаг|step)/i
+  /\d\s*[-–—/]\s*\d|\d+,\d+,\d+|\d\s*[мm](?![а-яёa-z])|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|[әа]р ?(?:б[іи]р ?)?(?:ая|[қк]ол|жа[қк]|тарап|б[үу]й)|ек[іи] (?:ая|[қк]ол|жа[қк])|шег[іи]не|шарша|болдыр|барынша|[қк]анша|шама\S* (?:кел|жет)|each|side|leg|arm|max|amrap|kg/i
+// "Кеңес: 7-8 сағат ұйықта" is no thing to tick off.
+const ADVICE = /^(?:ке[ңн]ес|ескерту|ма[ңн]ызды)(?!\p{L})|(?:^|\s)[ұу]й[ықк]/iu
+const LENGTH = /\d+\s*(?:[-–—]\s*\d+\s*)?(?:мин|min|са[ғг]ат|км|km|шаг|[қк]адам|step)|жарты са[ғг]ат/i
 // "Отжимания 15 раз" is one round of a circuit, "3 круга" stands above or below the exercises.
 const ONCE = new RegExp(
-  `${RANGE}\\s*(?:раза?|повтор[а-я]*|reps?|(сек[а-я]*|sec[a-z]*)|(мин[а-я]*|min[a-z]*))(?![а-яёa-z]|\\s+(?:в|per|a)\\s)`,
+  `${RANGE}\\s*(?:раза?|повтор[а-я]*|рет(?:тен)?|[қк]айталау[а-я]*|reps?|(сек[а-я]*|sec[a-z]*)|(мин[а-я]*|min[a-z]*))(?![а-яёa-z]|\\s+(?:в|per|a)\\s)`,
   'i',
 )
 const ROUNDS =
-  /^(\D{0,40}?)(\d+)(?:\s*[-–—]\s*\d+)?\s*(?:круг(?:а|ов)?|раунд(?:а|ов)?|rounds?|circuits?)(?![а-яёa-z])|^(повтор[а-я]*\s+\D{0,20}?)(\d+)\s*раза?(?![а-яёa-z])/i
+  /^(\D{0,40}?)(\d+)(?:\s*[-–—]\s*\d+)?\s*(?:круг(?:а|ов)?|раунд(?:а|ов)?|айналым[а-я]*|ше[ңн]бер[а-я]*|rounds?|circuits?)(?![а-яёa-z])|^(повтор[а-я]*\s+\D{0,20}?)(\d+)\s*раза?(?![а-яёa-z])/i
 const within = (n, max) => Math.min(max, Math.max(1, Number(n)))
 
 const plain = (line) =>
@@ -133,7 +156,7 @@ function titled(name) {
 }
 
 const cut = (s, max) => (s.length > max ? s.slice(0, max).replace(/[\s,.;]+\S*$/, '') + '…' : s)
-const joined = (...parts) =>
+export const joined = (...parts) =>
   cut(
     parts
       .filter(Boolean)
@@ -143,9 +166,9 @@ const joined = (...parts) =>
   )
 const inOrder = (s) =>
   s
-    .replace(/\s*(?:повт[а-я]*|раза?|reps?)(?![а-яa-z])\.?/gi, '')
+    .replace(/\s*(?:повт[а-я]*|раза?|рет(?:тен)?|[қк]айталау[а-я]*|reps?)(?![а-яa-z])\.?/gi, '')
     .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1–')
-    .replace(/(\d|кг|kg)\s*[xх×*]\s*(?=[\dмmпa])/gi, '$1 × ')
+    .replace(/(\d|кг|kg)\s*[xх×*]\s*(?=[\dмmпaшбқк])/gi, '$1 × ')
     .trim()
 
 const toSeconds = (n, unit) => (/^(?:мин|min|[′'](?!'))/i.test(unit) ? n * 60 : Number(n))
@@ -184,7 +207,7 @@ function naming(before, after) {
   const leads = head.length > 2
   // "3x40 сек планка": the unit is not a part of the name.
   const name = leads ? head : trimmed(after.replace(COUNTED.time, '').split(/[,;(]/)[0])
-  return name.length < 3 || !/[a-zа-яё]{3}/i.test(name) ? null : { name, leads }
+  return name.length < 3 || !/\p{L}{3}/u.test(name) ? null : { name, leads }
 }
 
 // `volume` keeps the words of the plan where a pair of numbers is not enough, `note` what else the line
@@ -273,7 +296,7 @@ function readOnce(source, rounds = 0) {
   const found = ONCE.exec(line) ?? (rounds ? new RegExp(RANGE + '$').exec(line) : null)
   if (!found) return null
   const name = trimmed(line.slice(0, found.index)) || trimmed(line.slice(found.index + found[0].length))
-  if (name.length < 3 || !/[a-zа-яё]{3}/i.test(name) || name.split(' ').length > 6) return null
+  if (name.length < 3 || !/\p{L}{3}/u.test(name) || name.split(' ').length > 6) return null
   const item = findExercise(name)
   if (!rounds && !item) return null
   // A plank may take minutes. "Бёрпи 5 минут" is a thing to do.
@@ -290,7 +313,7 @@ function readOnce(source, rounds = 0) {
 // A row of a table: "Жим лёжа | 4 | 8-10" or "Жим лёжа | 4x8".
 function readRow(cells) {
   if (cells.some((c) => c.split(/[;,](?!\d)/).filter(readLift).length > 1)) return null
-  const at = cells.findIndex((c) => /[a-zа-яё]{3}/i.test(c))
+  const at = cells.findIndex((c) => /\p{L}{3}/u.test(c))
   if (at < 0) return null
   const counts = cells.slice(at + 1).filter((c) => /^\d+/.test(c) && !/кг|kg/i.test(c))
   if (counts.length > 1 && counts.every((c) => !SETS.test(c))) {
@@ -311,7 +334,7 @@ function readRow(cells) {
 function readHeading(line) {
   let rest = line
     .replace(
-      /^(?:график|расписание|дни(?: тренировок)?|тренировки|schedule|training days)\s*[:–—-]\s*/i,
+      /^(?:график|расписание|дни(?: тренировок)?|тренировки|кесте|жатты[ғг]у(?:лар| к[үу]ндер[іи])|schedule|training days)\s*[:–—-]\s*/i,
       '',
     )
     .replace(/^(?:в|во|on)\s+/i, '')
@@ -332,7 +355,7 @@ function readHeading(line) {
   const list = []
   let dashes = 0
   for (;;) {
-    const next = rest.replace(/^(?:[\s,/+&(\-–—:.]|и\s|and\s)+/i, '')
+    const next = rest.replace(/^(?:[\s,/+&(\-–—:.]|и\s|and\s|ж[әа]не\s|[мпб]ен\s)+/i, '')
     const day = WEEKDAYS.findIndex((names) => names.test(next))
     if (day < 0) break
     if (list.length && /^\s*[-–—]\s*$/.test(rest.slice(0, rest.length - next.length))) dashes++
@@ -345,12 +368,12 @@ function readHeading(line) {
   if (range) list.splice(0, 2, ...Array.from({ length: to - from + 1 }, (_, i) => from + i))
   if (!numbered && !list.length) return null
   // A sentence that merely begins with a weekday is not a heading.
-  if (list.length && /^\s+[a-zа-яё]/i.test(rest) && rest.length > 40 && !SETS.test(rest)) return null
+  if (list.length && /^\s+\p{L}/u.test(rest) && rest.length > 40 && !SETS.test(rest)) return null
   return {
     list,
     range,
     label: numbered?.[0],
-    rest: trimmed(rest.replace(/\([^()]*(?:мин|min|час|hour)[^()]*\)/gi, '')),
+    rest: trimmed(rest.replace(/\([^()]*(?:мин|min|час|са[ғг]ат|hour)[^()]*\)/gi, '')),
     full: trimmed(rest),
   }
 }
@@ -369,11 +392,14 @@ function readNorm(text) {
   const norm = {
     kcal,
     protein: find(
-      /(?:белк[а-я]*|protein)[\s:–—-]*(\d{2,3})/i,
-      /(\d{2,3})\s*(?:г|g)\s*(?:белк|protein)/i,
+      /(?:белк[а-я]*|а[қк]уыз|protein)[\s:–—-]*(\d{2,3})/i,
+      /(\d{2,3})\s*(?:г|g)\s*(?:белк|а[қк]уыз|protein)/i,
     ),
-    fat: find(/(?:жир[а-я]*|fats?)[\s:–—-]*(\d{2,3})/i, /(\d{2,3})\s*(?:г|g)\s*(?:жир|fat)/i),
-    carbs: find(/(?:углевод[а-я]*|carbs?)[\s:–—-]*(\d{2,3})/i, /(\d{2,3})\s*(?:г|g)\s*(?:углев|carb)/i),
+    fat: find(/(?:жир[а-я]*|май|fats?)[\s:–—-]*(\d{2,3})/i, /(\d{2,3})\s*(?:г|g)\s*(?:жир|май|fat)/i),
+    carbs: find(
+      /(?:углевод[а-я]*|к[өо]м[іи]рсу[а-я]*|carbs?)[\s:–—-]*(\d{2,3})/i,
+      /(\d{2,3})\s*(?:г|g)\s*(?:углев|к[өо]м[іи]рсу|carb)/i,
+    ),
   }
   return Object.fromEntries(Object.entries(norm).filter(([, n]) => n))
 }
@@ -426,7 +452,8 @@ export function readWeek(text) {
   }
   const close = () => {
     const timetable = run.length > 1 && run.every(empty)
-    const off = current && empty(current) && REST.test(current.name) && !/^актив/i.test(current.name)
+    const off =
+      current && empty(current) && REST.test(current.name) && !/^(?:актив|белсенд)/i.test(current.name)
     if (timetable || off) current = null
     run = []
     last = null
@@ -542,13 +569,13 @@ export function readWeek(text) {
       else if (part.trim()) skipped.push(part.trim())
     })
   }
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of letters(text).replace(THEN, '$1').split(/\r?\n/).map(counts)) {
     // A table copied from a chat comes with tabs instead of lines.
     const parts = raw
       .split(/[|\t]/)
       .map(plain)
       .map((c, i) => (columns[i] && /^[~≈]?\s*\d/.test(c) ? columns[i] + ': ' + c : c))
-      .filter((c) => c && !/^(?:[\s:–—-]*|нет|no|none)$/i.test(c))
+      .filter((c) => c && !/^(?:[\s:–—-]*|нет|жо[қк]|no|none)$/i.test(c))
     if (!parts.length) {
       if (!raw.trim()) columns = []
       close()
@@ -568,7 +595,7 @@ export function readWeek(text) {
       last = null
       const heading = readHeading(cells[0])
       const row = heading ? cells.slice(1) : cells
-      if (!heading && /^(?:день|дни|day)/i.test(cells[0]) && !/\d/.test(raw)) {
+      if (!heading && /^(?:день|дни|day|к[үу]н)/i.test(cells[0]) && !/\d/.test(raw)) {
         columns = raw.split(/[|\t]/).map((c) => (kindOf(plain(c)) ? plain(c) : ''))
         continue
       }
@@ -591,10 +618,19 @@ export function readWeek(text) {
       continue
     }
     const [line] = cells
+    if (OTHERS.test(line)) {
+      close()
+      continue
+    }
     const marked = !!marker
     const bold = /^\s*(?:#|\*\*|__)/.test(raw)
     // Only the first week of a longer program fits a week that repeats.
-    if (days.length && /^(?:неделя|week)\s*(?:№\s*)?[2-9]/i.test(line)) {
+    if (
+      days.length &&
+      /^(?:(?:неделя|week|апта)\s*(?:№\s*)?[2-9]|(?:[2-9]\s*-?\s*(?:ш[іиы])?|ек[іи]нш[іи])\s*-?\s*апта)/i.test(
+        line,
+      )
+    ) {
       skipped.push(line + ' и всё после неё')
       break
     }
@@ -645,7 +681,7 @@ export function readWeek(text) {
       continue
     }
     if (/ккал|kcal/i.test(line) || (marker && circuit(line))) continue
-    const resting = /^(?:отдых|rest|пауза)(?![а-яёa-z])/i.test(line)
+    const resting = /^(?:отдых|rest|пауза|демалыс(?! к[үуұ]ндер)|[үу]з[іи]л[іи]с)(?!\p{L})/iu.test(line)
     if (!days.length || resting) {
       // "Отдых" alone says nothing new. Advice about it is shown to the person.
       if (days.length ? line.split(' ').length > 2 : early.length) skipped.push(line)
@@ -667,7 +703,7 @@ export function readWeek(text) {
     // "Держи планку 20 сек" below an exercise is advice, "Планка 40 сек" is the next exercise.
     if (held?.sec && (!advice || exercise(findExercise(held.name).name) === exercise(held.name))) {
       last = { lift: add(single(line)), marked, indent }
-    } else if (line.length <= 60 && (LENGTH.test(line) || metres)) {
+    } else if (line.length <= 60 && (LENGTH.test(line) || metres) && !ADVICE.test(line)) {
       // "Каждый день: прогулка 30 минут"
       const [words, list] = MANY.find(([words]) => words.test(line)) ?? []
       const day = isGeneral(line) ? null : list ? { days: list } : (current ?? awaited())
@@ -724,7 +760,7 @@ export function readWeek(text) {
     (d) => d.lifts.length || (d.name && !REST.test(d.name) && !light(d) && d.days.length),
   )
   for (const day of training) {
-    const own = day.name.replace(/\s*\([^()]*(?:упражн|exercis)[^()]*\)/i, '')
+    const own = day.name.replace(/\s*\([^()]*(?:упражн|жатты[ғг]у|exercis)[^()]*\)/i, '')
     const name = REST.test(own) || !own ? nameOfDay(day.lifts) : own
     day.name = (name[0].toUpperCase() + name.slice(1)).slice(0, 40)
     delete day.full
@@ -829,7 +865,7 @@ export function askWeek({ goals, items, date, days, place, wish }) {
     .filter(Boolean)
   const now = plannedDays(goals).map(
     (i) =>
-      `${shortDays[i]} ${goals.week[i].name} (${goals.week[i].lifts.map((l) => (l.part ? `${l.name} ${amount(l)}`.trim() : l.name)).join(', ')})`,
+      `${shortDays[i]}: ${goals.week[i].name} (${goals.week[i].lifts.map((l) => (l.part ? `${l.name} ${amount(l)}`.trim() : l.name)).join(', ')})`,
   )
   const facts = [
     days.length > 0 && `Дни тренировок: ${dayList(days)}`,
@@ -848,7 +884,7 @@ export function askWeek({ goals, items, date, days, place, wish }) {
           .join(''),
     sleep && `Сплю в среднем ${number(sleep)} ч`,
     lifts.length > 0 && 'Лучшие подходы последних тренировок:\n  ' + lifts.join('\n  '),
-    now.length > 0 && 'Нынешний план: ' + now.join('; '),
+    now.length > 0 && 'Нынешний план:\n  ' + now.join('\n  '),
   ].filter(Boolean)
   const [one, two] = days.length ? days : [1, 3]
   return [

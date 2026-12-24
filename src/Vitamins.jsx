@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ChevronDown, Leaf, Plus, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, Leaf, Plus, TriangleAlert } from 'lucide-react'
 import { Basket, Filling, FoodPic } from './Plate'
 import { num, shift, total } from './day'
 import {
@@ -19,7 +19,7 @@ import { facts } from './microText'
 import './food.css'
 
 // A good source of each, so that the picture is also an answer to "where do I get it".
-const LOOK = {
+export const LOOK = {
   ...{ a: 'carrot', c: 'orange', d: 'salmon', e: 'nuts', k: 'broccoli', b1: 'seeds', b2: 'egg' },
   ...{ b6: 'chicken', b9: 'beans', b12: 'fish', ca: 'cheese', fe: 'lentils', mg: 'pumpkinSeeds' },
   ...{ zn: 'steak', potassium: 'banana', se: 'shrimp', fiber: 'bread', na: 'salt' },
@@ -27,7 +27,41 @@ const LOOK = {
 const amount = (n) => num(n >= 100 ? Math.round(n) : n)
 const short = (name) => name.replace(/^Витамин /, 'Вит. ').replace(/ \(.*/, '')
 
-const Foods = ({ foods, unit }) => (
+export const TooMuch = ({ n, children }) => (
+  <p className="micro-high">
+    <TriangleAlert />
+    <span>
+      <b>Много: {n.name.toLowerCase().replace(/ [a-z]\d*$/, (s) => s.toUpperCase())}.</b> {children}
+    </span>
+  </p>
+)
+
+// Foods that close a gap, a tap writes one down. `eaten` holds the names that are written already.
+export const AddFoods = ({ foods, eat, busy, eaten = [] }) => (
+  <div className="micro-add">
+    {foods.map((f) => {
+      const done = eaten.includes(f.name)
+      return (
+        <button
+          key={f.name}
+          disabled={busy || done}
+          onClick={() => eat(f)}
+          aria-label={(done ? 'Записано: ' : 'Записать: ') + f.name}
+        >
+          <FoodPic name={f.name} />
+          <b>{f.name}</b>
+          <small>
+            {f.grams}&nbsp;г · {num(Math.round(f.kcal))}&nbsp;ккал
+          </small>
+          <small>{f.gives.map(short).join(', ')}</small>
+          {done ? <Check /> : <Plus />}
+        </button>
+      )
+    })}
+  </div>
+)
+
+export const Foods = ({ foods, unit }) => (
   <ul className="micro-foods">
     {foods.map((f) => (
       <li key={f.name}>
@@ -204,30 +238,14 @@ export default function Vitamins({ items, date, today, goals, ask, eat }) {
             </button>
           )}
           {high.map((r) => (
-            <p key={r.n.key} className="micro-high">
-              <TriangleAlert />
-              <span>
-                <b>Много: {r.n.name.toLowerCase().replace(/ [a-z]\d*$/, (s) => s.toUpperCase())}.</b>{' '}
-                Один такой день обычно не страшен. {facts[r.n.key].much}
-              </span>
-            </p>
+            <TooMuch key={r.n.key} n={r.n}>
+              Один такой день обычно не страшен. {facts[r.n.key].much}
+            </TooMuch>
           ))}
           {more.length > 0 && (
             <>
               <h3>Что добавить</h3>
-              <div className="micro-add">
-                {more.map((f) => (
-                  <button key={f.name} onClick={() => eat(f)} aria-label={'Записать: ' + f.name}>
-                    <FoodPic name={f.name} />
-                    <b>{f.name}</b>
-                    <small>
-                      {f.grams}&nbsp;г · {num(Math.round(f.kcal))}&nbsp;ккал
-                    </small>
-                    <small>{f.gives.map(short).join(', ')}</small>
-                    <Plus />
-                  </button>
-                ))}
-              </div>
+              <AddFoods foods={more} eat={eat} />
             </>
           )}
           {counted &&

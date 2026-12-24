@@ -45,6 +45,10 @@
   stroke: var(--stage, #fff);
   stroke-width: 0.012;
 }
+/* A part of the body that melts into the next one, without the thin line between them. */
+.f-skin {
+  fill: #2a2c31;
+}
 .f-far {
   fill: #6b7078;
 }
@@ -253,6 +257,7 @@
 }
 .session-keys .primary {
   flex: 1 1 100%;
+  min-width: 0;
 }
 .session > .primary {
   margin: 8px 0;
@@ -260,12 +265,14 @@
 .session > .primary + .session-line {
   border-top: 0;
 }
+/* A long name takes a second line instead of making the page wider. */
 :is(.session, .session-keys) > .primary small {
   flex: 1;
-  overflow: hidden;
+  min-width: 0;
+  hyphens: auto;
+  line-height: 18px;
+  overflow-wrap: anywhere;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .offer small {
   display: block;
@@ -280,9 +287,13 @@
 .programs h2 {
   margin: 24px 0 12px;
 }
-.programs > div {
+.program-list {
   display: grid;
   gap: 12px;
+}
+.programs .tabs {
+  margin-bottom: 12px;
+  background: #d9dce1;
 }
 .program b {
   display: block;
@@ -1145,7 +1156,7 @@
 .light .lift-grid {
   grid-template-columns: 20px minmax(0, 1fr) 76px 44px;
 }
-.add-weight {
+.lift-weight {
   display: flex;
   justify-content: center;
   min-height: 44px;
@@ -1264,7 +1275,7 @@
   .page-gym .exercise-list > :nth-child(2) {
     border-top: 0;
   }
-  .programs > div {
+  .program-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
   }

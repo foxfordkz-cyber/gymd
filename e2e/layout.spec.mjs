@@ -44,7 +44,7 @@ test('the weekdays do not touch the card below them', async ({ page }) => {
   for (const name of ['Тело', 'Еда', 'Деньги']) {
     await tab(page, name)
     const week = await box(page.locator('.week'))
-    const card = await box(page.locator('.week + .columns .card').first())
+    const card = await box(page.locator('.week ~ .columns .card').first())
     expect(card.top - week.bottom, name).toBeGreaterThanOrEqual(12)
   }
 })
