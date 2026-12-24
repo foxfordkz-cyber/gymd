@@ -186,10 +186,12 @@ function EaseLine({ ease, undo }) {
     <section className="card ease-line" aria-label="Отдых">
       <span>
         <b>{ease.light ? 'Лёгкая неделя' : 'Пауза'}</b>
-        <small>
-          До {fmt(ease.until)}
-          {places.length > 0 && ' без упражнений ' + places.join(', ')}
-        </small>
+        {ease.light && <small>Вдвое меньше подходов до {fmt(ease.until)}</small>}
+        {places.length > 0 && (
+          <small>
+            До {fmt(ease.until)} без упражнений {places.join(', ')}
+          </small>
+        )}
       </span>
       <button className="text-btn" disabled={busy} onClick={tap}>
         <Undo2 />

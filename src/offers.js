@@ -77,7 +77,7 @@ function painAnswer(facts, pain) {
   const { name, on } = PLACES[place]
   const { ease, until, before, after } = easeStep(facts, { place })
   const gone = before.length - after.length
-  const again = days > 1 ? `${name} болит, уже ${times(days)} за 4 недели` : null
+  const hurts = `${name} болит${days > 1 ? `, уже ${times(days)} за 4 недели` : ''}`
   const note = doctor(pain)
   const answer = (verdict, step) => ({
     ...{ topic: 'pain', place, date: pain.date, verdict },
@@ -85,17 +85,17 @@ function painAnswer(facts, pain) {
     step,
   })
   if (!before.length)
-    return answer(again ? `${again}.` : `Болит ${name.toLowerCase()}: дай этому месту неделю отдыха.`, {
+    return answer(days > 1 ? `${hurts}.` : `${hurts}: дай этому месту неделю отдыха.`, {
       kind: 'rest',
       text: `Неделю обходись без упражнений ${on}, остальное можно.`,
     })
   if (!gone)
     return answer(
-      `${again ?? 'Болит ' + name.toLowerCase()}, но в плане недели нет упражнений ${on}.`,
+      `${hurts}, но в плане недели нет упражнений ${on}.`,
       { kind: 'rest', text: 'Тренируйся по плану и следи, не станет ли хуже.' },
     )
   return answer(
-    `${again ?? 'Болит ' + name.toLowerCase()}, а в плане недели ${exerciseCount(gone)} ${on}.`,
+    `${hurts}, а в плане недели ${exerciseCount(gone)} ${on}.`,
     {
       kind: 'ease',
       ease,

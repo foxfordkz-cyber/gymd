@@ -8,7 +8,10 @@ import { restAnswer } from '../src/offers.js'
 import { agenda, aimOf, amount, plannedOn, weekPatch } from '../src/schedule.js'
 import { endEase, sameWeek, takeBack, undoable } from '../src/undo.js'
 import { canUndo } from '../src/weight.js'
-import { painNow, tiredNow } from '../src/wellbeing.js'
+import { PLACES, painNow, tiredNow } from '../src/wellbeing.js'
+import { calendar } from '../src/kkDates.js'
+import words from '../src/kk.js'
+import { translator } from '../src/translate.js'
 import { changeGoals } from '../src/goalChanges.js'
 import { goals as checkedGoals } from '../server/shared.js'
 import { WEEKS, diaryOf, eightWeeks, gains, loses, people, told } from './made-up/eightWeeks.mjs'
@@ -87,7 +90,7 @@ test('a loss that is too fast: food up to the norm', () => {
 test('pain in the shoulder: a pause for it, although the results grow', () => {
   const a = answer(people.shoulder)
   assert.equal(a.topic, 'pain')
-  assert.equal(a.verdict, 'Болит плечо, а в плане недели 7 упражнений на плечо.')
+  assert.equal(a.verdict, 'Плечо болит, а в плане недели 7 упражнений на плечо.')
   assert.equal(a.note, undefined)
   assert.deepEqual(a.signs, [])
   assert.deepEqual(a.step.ease, { since: today, until: '2026-12-27', places: ['shoulder'] })
@@ -452,4 +455,52 @@ test('a norm comes back with its protein, fat and carbohydrates, for a week', ()
   // Never below the minimum of today.
   const low = { ...next, review: { ...next.review, before: { ...before, kcal: 900 } } }
   assert.throws(() => changeGoals(low, low, again, items, today), /уже не вернуть/)
+})
+
+test('a pause after a training of today begins tomorrow and can be taken back at once', () => {
+  const items = [
+    entry('workouts', today, { name: 'Жим лёжа', setsData: [{ kg: 60, reps: 8, done: true }] }),
+    felt(today, { pain: 'shoulder' }),
+  ]
+  const { ease } = restAnswer({ items, goals: gains, today }).step
+  assert.deepEqual(ease, { since: shift(today, 1), until: shift(today, 7), places: ['shoulder'] })
+  const goals = { ...gains, ease }
+  assert.equal(undoable({ kind: 'ease' }, goals, today), true)
+  assert.equal(plannedOn(goals, today), gains.week[0])
+  assert.equal(restAnswer({ items, goals, today }), null)
+  const back = { ...gains, ease: endEase(ease, today) }
+  assert.equal(undoable({ kind: 'ease' }, back, today), false)
+  assert.deepEqual(plannedOn(back, shift(today, 1)), gains.week[1])
+  assert.equal(restAnswer({ items, goals: back, today }), null)
+})
+
+// IN KAZAKH
+
+test('every sentence of the seven people and of rest is whole in Kazakh', () => {
+  const say = translator({ ...calendar, ...words })
+  const russian = globalThis.untranslated
+  globalThis.untranslated = new Set()
+  const none = { ...gains, week: null }
+  const answers = [
+    ...Object.values(people).map((person) => told(person)),
+    ...[{ food: [2620, 80] }, { kg: 74 }, { train: [1] }, { ...hungry, train: [1, 5] }].map((change) =>
+      told(line(people.same, change)),
+    ),
+    ...Object.keys(PLACES).flatMap((pain) =>
+      [
+        [[saturday], gains],
+        [[thursday, saturday], gains],
+        [['2026-12-03', saturday], gains],
+        [[saturday], none],
+        [[thursday, saturday], none],
+      ].map(([dates, goals]) => restAnswer({ items: dates.map((d) => felt(d, { pain })), goals, today })),
+    ),
+    ...[gains, none].map((goals) => restAnswer({ items: tired, goals, today })),
+  ]
+  const lines = answers.flatMap(({ verdict, note, step }) =>
+    [verdict, note, step.text, step.button, step.habit?.name].filter(Boolean).map(say),
+  )
+  assert.deepEqual([...globalThis.untranslated], [])
+  globalThis.untranslated = russian
+  for (const text of lines) assert.doesNotMatch(text, /^[а-яёәғқңөұүһі]|болит|недел|подход/, text)
 })
