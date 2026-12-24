@@ -3,6 +3,7 @@
 #   sh android/tools/phone.sh app-emulator.apk <folder for pictures>
 # It proves what the unit tests replace: the Keystore, Health Connect, WorkManager without the permissions
 # that it usually brings along, and that R8 has thrown nothing needed away. The site is gymd.invalid.
+# Android 9 is the oldest one that the app supports. Health Connect is not a part of it and is not installed.
 set -eu
 apk=$1
 out=$2
@@ -30,6 +31,25 @@ see() {
     done
     echo "ok: $1"
 }
+# From Android 14 on Health Connect is a part of the system.
+question_and_work() {
+    sleep 8
+    adb exec-out screencap -p > "$out/2-question.png"
+    adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" || true
+    texts
+
+    adb shell pm grant "$id" android.permission.health.READ_STEPS
+    adb shell pm grant "$id" android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND
+    adb shell am force-stop "$id"
+    adb shell am start -W -n "$id/.MainActivity" > /dev/null
+    # The emulator does not walk. "Шаги не прочитались" would mean that Health Connect refused the question.
+    see "Шагов пока нет"
+    adb exec-out screencap -p > "$out/3-no-steps.png"
+
+    adb shell dumpsys jobscheduler | grep -q "$id/androidx.work.impl.background.systemjob.SystemJobService" ||
+        fail "the hourly work is not planned"
+    echo "ok: the hourly work is planned"
+}
 
 adb install -r "$apk"
 adb logcat -c
@@ -39,22 +59,12 @@ adb exec-out screencap -p > "$out/1-start.png"
 
 # The link as a browser sends it. Health Connect asks its question without another tap.
 adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://gymd.invalid/steps-app#key=$key' $id" > /dev/null
-sleep 8
-adb exec-out screencap -p > "$out/2-question.png"
-adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" || true
-texts
-
-adb shell pm grant "$id" android.permission.health.READ_STEPS
-adb shell pm grant "$id" android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND
-adb shell am force-stop "$id"
-adb shell am start -W -n "$id/.MainActivity" > /dev/null
-# The emulator does not walk. "Шаги не прочитались" would mean that Health Connect refused the question.
-see "Шагов пока нет"
-adb exec-out screencap -p > "$out/3-no-steps.png"
-
-adb shell dumpsys jobscheduler | grep -q "$id/androidx.work.impl.background.systemjob.SystemJobService" ||
-    fail "the hourly work is not planned"
-echo "ok: the hourly work is planned"
+if [ "$(adb shell getprop ro.build.version.sdk)" -lt 34 ]; then
+    see "Установить Health Connect"
+    adb exec-out screencap -p > "$out/2-install.png"
+else
+    question_and_work
+fi
 
 adb logcat -d > "$out/logcat.txt"
 ! grep -q "0123456789abcdef0123456789abcdef" "$out/logcat.txt" || fail "the key is in the log of the phone"

@@ -41,6 +41,8 @@ android {
     // A list of the libraries for Google Play. This app is not there.
     dependenciesInfo.includeInApk = false
     testOptions.unitTests.isIncludeAndroidResources = true
+    // One line for every test, so that the log on GitHub shows what was checked.
+    testOptions.unitTests.all { it.testLogging.events("passed", "failed", "skipped") }
 }
 
 dependencies {
