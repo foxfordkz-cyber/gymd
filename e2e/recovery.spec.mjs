@@ -160,6 +160,10 @@ test('pain: the pause takes the exercises away for a week and one tap brings the
   await expect(page.locator('.session').getByText('Приседания')).toBeVisible()
   await page.reload()
   await expect(bench(page)).toHaveCount(0)
+  // The page of the plan keeps the whole plan and says that a pause is on.
+  await tab(page, 'План')
+  await expect(rest(page)).toContainText('До 28 декабря без упражнений на плечо')
+  await tab(page, 'День')
   await back(rest(page)).click()
   await expect(bench(page)).toBeVisible()
   // The same answer does not bring the offer again.

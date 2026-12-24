@@ -194,8 +194,10 @@ function RestOffer({ answer, accept, hide }) {
 }
 
 // While the pause or the lighter week lasts: until when, and the way back.
-function EaseLine({ ease, undo }) {
-  const { busy, error, tap } = useTap(undo)
+export function EaseLine({ goals, today, save }) {
+  const ease = easeOn(goals.ease, today)
+  const { busy, error, tap } = useTap(() => save({ ease: endEase(ease, today) }))
+  if (!ease) return null
   const places = (ease.places ?? []).map((id) => PLACES[id].on)
   return (
     <section className="card ease-line" aria-label="Отдых">
@@ -223,7 +225,6 @@ export function Relief({ items, goals, today, id, save }) {
   const [last, put] = useState(() => (id ? recall('relief-' + id, null) : null))
   const answer = useMemo(() => restAnswer({ items, goals, today }), [items, goals, today])
   const key = answer && [answer.topic, answer.place, answer.date].join(' ')
-  const now = easeOn(goals.ease, today)
   if (answer && key !== last)
     return (
       <RestOffer
@@ -235,7 +236,7 @@ export function Relief({ items, goals, today, id, save }) {
         }}
       />
     )
-  return now && <EaseLine ease={now} undo={() => save({ ease: endEase(now, today) })} />
+  return <EaseLine goals={goals} today={today} save={save} />
 }
 
 // Under a step that was done with one tap.

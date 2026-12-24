@@ -44,7 +44,7 @@ import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
 import { Morning } from './Feeling'
-import { Relief } from './Change'
+import { EaseLine, Relief } from './Change'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
@@ -1187,6 +1187,7 @@ function Dashboard({ session, exit }) {
             </div>
           </div>
         )}
+        {ready && page === 'plan' && own && <EaseLine goals={goals} today={now} save={saveGoals} />}
         {ready && page === 'plan' && own && (
           <WeekPage
             goals={goals}
