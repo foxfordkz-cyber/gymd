@@ -30,6 +30,7 @@ import {
   stepKeys,
 } from './steps.js'
 import { wasInReps } from '../src/catalog.js'
+import { withMarks } from '../src/feel.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
 import { stale } from '../src/goalLists.js'
@@ -411,12 +412,16 @@ async function history(db, user, path, query) {
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
-  // What a meal cost stays private, like the goals and the budget. So does the note of a training:
-  // people write there what hurts.
+  // What a meal cost stays private, like the goals and the budget. So does the note of a training, people
+  // write there what hurts, and how hard a set was, like the other answers about well-being.
   if (owner !== user.id)
     for (const item of entries) {
       delete item.price
       if (item.note) item.note = ''
+      for (const set of item.setsData ?? []) {
+        delete set.feel
+        delete set.aim
+      }
     }
   return json({
     types,
@@ -545,6 +550,14 @@ async function saveEntry(db, user, request, id) {
   const body = await readBody(request)
   const { type } = body
   const date = dateKey(body.date)
+  // An open page from before the marks must not delete them with its next set.
+  if (
+    id &&
+    type === 'workouts' &&
+    Array.isArray(body.setsData) &&
+    Array.isArray(body.previous?.setsData)
+  )
+    body.setsData = withMarks(body.setsData, body.previous.setsData)
   const data = JSON.stringify(entryData(body))
   const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
   let row
@@ -792,7 +805,14 @@ export default {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/')) {
       const links = url.pathname === '/.well-known/assetlinks.json' && assetLinks(env)
-      return links || env.ASSETS.fetch(request)
+      if (links) return links
+      const file = await env.ASSETS.fetch(request)
+      if (file.status !== 404) return file
+      // public/_headers lets phones keep the files of a build for a year. For some seconds after a deploy
+      // one can be missing, and that must not be kept.
+      const missing = new Response(file.body, file)
+      missing.headers.set('Cache-Control', 'no-store')
+      return missing
     }
     let response
     const extra = new Headers()

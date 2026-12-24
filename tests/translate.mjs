@@ -22,6 +22,9 @@ const say = translator({
   'за неделю': 'осы аптада',
   Повторить: 'Қайталау',
   'Отозвать ключ «{}»?': '«{}» кілтін қайтарып алу керек пе?',
+  'Успеть к {}': '{}ға үлгеру',
+  'Позже {}': '{}дан кейін',
+  'Положи к {}': '{}ғана қос',
 })
 const missed = (run) => {
   globalThis.untranslated = new Set()
@@ -46,6 +49,18 @@ test('values keep their place in the Kazakh sentence', () => {
   assert.equal(say('Вопрос за 23 декабря'), '23 желтоқсан күнгі сұрақ')
   assert.equal(say('3 тренировки'), '3 жаттығу')
   assert.equal(say('Приседания 2'), 'Отырып-тұру 2')
+})
+
+test('an ending after a value follows its last sounds', () => {
+  assert.equal(say('Успеть к 1 мая'), '1 мамырға үлгеру')
+  assert.equal(say('Успеть к 10 сентября'), '10 қыркүйекке үлгеру')
+  assert.equal(say('Успеть к творог'), 'сүзбеге үлгеру')
+  assert.equal(say('Успеть к обед'), 'түскі асқа үлгеру')
+  assert.equal(say('Позже 3 июня'), '3 маусымнан кейін')
+  assert.equal(say('Позже 5 июля'), '5 шілдеден кейін')
+  assert.equal(say('Позже обед'), 'түскі астан кейін')
+  // Only a whole ending is one, a word that begins like it stays.
+  assert.equal(say('Положи к 5'), '5ғана қос')
 })
 
 test('lines made of several texts are read piece by piece', () => {
