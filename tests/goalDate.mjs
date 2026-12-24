@@ -427,6 +427,9 @@ test('who weighs too little is not offered a goal that is still too low', () => 
 test('a day more than eleven months away is named with its year', () => {
   assert.equal(dayName(may, today), '1 мая')
   assert.equal(dayName('2028-05-01', today), '1 мая 2028')
+  // The day also ends sentences, so it must not bring a full stop of its own.
+  for (const date of ['2028-01-01', '2028-05-20', '2028-09-30', '2029-12-31'])
+    assert.match(dayName(date, today), /^\d+ [а-я]+ \d{4}$/)
   const far = set(start, { until: '2028-05-01', weight: 56 }, [weigh(today, 70)])
   const items = diary(far, today, '2027-01-28', undefined, null)
   const { signs } = coach(items, far, '2027-01-18', '2027-01-28')
