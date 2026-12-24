@@ -559,6 +559,10 @@ dialog.story[open] {
   width: 100%;
   text-align: left;
 }
+/* On a day of rest it stands right under the weekdays. */
+.week ~ .story-card {
+  margin-top: 12px;
+}
 .story-card > span:not(.week-circle) {
   flex: 1;
   min-width: 0;

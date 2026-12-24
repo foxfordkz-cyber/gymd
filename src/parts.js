@@ -8,6 +8,8 @@ import { evenClock } from './times.js'
 
 export const PARTS = { warm: 'Разминка', cardio: 'Кардио', cool: 'Заминка' }
 export const MAX_PARTS = 10
+// The lines below one heading, "Разминка:" and its moves.
+const MAX_ITEMS = 30
 const USUAL = { warm: 10, cardio: 20, cool: 5 }
 
 const shown = (n) => String(Math.round(n * 10) / 10).replace('.', ',')
@@ -155,7 +157,7 @@ export const kindOf = (name) => sortOf(name.trim())?.kind ?? null
 export const partOfEntry = (e, planned) =>
   e.setsData || e.sets || e.reps || e.kg != null ? null : (planned?.part ?? kindOf(e.name ?? ''))
 
-const NUMBER = '\\d+(?:[.,]\\d+)?'
+const NUMBER = '\\d{1,6}(?:[.,]\\d{1,6})?'
 const SPAN =
   `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
   // "5:30 мин/км" is a pace.
@@ -179,7 +181,7 @@ function timesIn(line) {
   return list
 }
 const ROUNDS = new RegExp(
-  '(\\d+)\\s*(?:[xх×*]|(?:подход|сет|раунд|круг)\\p{L}*|sets?|rounds?)[\\s,:–—-]*' +
+  '(\\d{1,6})\\s*(?:[xх×*]|(?:подход|сет|раунд|круг)\\p{L}*|sets?|rounds?)[\\s,:–—-]*' +
     `(?:(?:по|of|на|[xх×])\\s*)?${SPAN}`,
   'iu',
 )
@@ -219,16 +221,19 @@ function readTime(line) {
 }
 const even = (line) =>
   evenClock(line, (n) => shown(n / 60) + ' мин')
-    .replace(/(?:^|\s)(?:от|from)\s+(\d+)\s+(?:до|to)\s+(?=\d)/giu, ' $1–')
+    .replace(/(?:^|\s)(?:от|from)\s+(\d{1,6})\s+(?:до|to)\s+(?=\d)/giu, ' $1–')
     .replace(/жарты са[ғг]ат\p{L}*/giu, inMinutes(30))
     .replace(
-      /(\d+)\s*(?:час\p{L}*|са[ғг]ат\p{L}*|ч\.?|h)\s*(\d+)\s*(?:мин|min)\p{L}*/giu,
+      /(\d{1,6})\s*(?:час\p{L}*|са[ғг]ат\p{L}*|ч\.?|h)\s*(\d{1,6})\s*(?:мин|min)\p{L}*/giu,
       (_, h, m) => `${h * 60 + +m} мин`,
     )
     // "1:30 ч"
-    .replace(/(\d+):([0-5]\d)\s*(?:ч|h)(?:ас|our)?\p{L}*/giu, (_, h, m) => `${h * 60 + +m} мин`)
+    .replace(/(\d{1,6}):([0-5]\d)\s*(?:ч|h)(?:ас|our)?\p{L}*/giu, (_, h, m) => `${h * 60 + +m} мин`)
     // "5 мин x 3"
-    .replace(/(\d+(?:[.,]\d+)?)\s*(?:мин|min)\p{L}*\.?\s*[xх×*]\s*(\d{1,2})(?!\d)/giu, '$2x$1 мин')
+    .replace(
+      /(\d{1,6}(?:[.,]\d{1,6})?)\s*(?:мин|min)\p{L}*\.?\s*[xх×*]\s*(\d{1,2})(?!\d)/giu,
+      '$2x$1 мин',
+    )
     .trim()
 
 const MAX_NOTE = 500
@@ -259,7 +264,7 @@ const notes = (list) =>
     MAX_NOTE,
   )
 // The colon inside "5:30" separates nothing, a pace begins the note.
-const SEPARATOR = /\s*(?:[(,;|:]|\s[-–—]+\s|[-–—]\s|\.\s)|\s(?=\d+:\d\d\s*(?:мин|min)\p{L}*\s*\/)/giu
+const SEPARATOR = /\s*(?:[(,;|:]|\s[-–—]+\s|[-–—]\s|\.\s)|\s(?=\d{1,6}:\d\d\s*(?:мин|min)\p{L}*\s*\/)/giu
 const gaps = (text) =>
   [...text.matchAll(SEPARATOR)].filter(
     ({ 0: sign, index }) =>
@@ -285,9 +290,9 @@ const PLAIN = [
 const ABOUT =
   /^(?:общее |общая |примерное |total |жалпы |жатты[ғг]у )?(?:время|длительность|продолжительность|duration|time|уа[қк]ыт\p{L}*|[ұу]за[қк]ты[ғг]\p{L}*)(?!\p{L})/iu
 const ALWAYS = new RegExp(
-  '(?:кажд|всех|всеми|люб)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:трениров|заняти)|раз\\p{L}*\\s+в\\s+неделю' +
+  '(?:кажд|всех|всеми|люб)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:трениров|треньк|заняти)|раз\\p{L}*\\s+в\\s+неделю' +
     '|(?:every|each)\\s+(?:workout|training|session)|times\\s+(?:a|per)\\s+week' +
-    '|(?:[әа]р(?:б[іи]р)?|барлы[қк])\\s+жатты[ғг]у|аптасына\\s+\\d+(?:\\s*[-–—]\\s*\\d+)?\\s+(?:рет|к[үу]н)',
+    '|(?:[әа]р(?:б[іи]р)?|барлы[қк])\\s+жатты[ғг]у|аптасына\\s+\\d{1,6}(?:\\s*[-–—]\\s*\\d{1,6})?\\s+(?:рет|к[үу]н)',
   'iu',
 )
 export const isGeneral = (line) => ABOUT.test(line) || ALWAYS.test(line)
@@ -370,7 +375,8 @@ function readNamed(source, lift) {
   return { part, sure, timed: !!time && !time.open, heading }
 }
 
-const AMOUNT = /^[~≈]?\s*\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
+const AMOUNT =
+  /^[~≈]?\s*\d{1,6}(?:[.,]\d{1,6})?(?:\s*[-–—]\s*\d{1,6})?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
 
 // "Ноги + кардио 20 минут" is a training called "Ноги" that has cardio.
 export function partsIn(title) {
@@ -397,7 +403,7 @@ export function partRow(row, read) {
   const [name, ...more] = row.slice(at)
   const about = more
     .join(', ')
-    .replace(/^(\d+)\s*,\s*(?=\d+(?:[.,]\d+)?[^,\d]*(?:мин|min|са[ғг]ат))/i, '$1x')
+    .replace(/^(\d{1,6})\s*,\s*(?=\d{1,6}(?:[.,]\d{1,6})?[^,\d]*(?:мин|min|са[ғг]ат))/i, '$1x')
   const line = about ? name + ': ' + about : name
   const before = row.slice(0, at).filter((c) => /\p{L}{2}/u.test(c))
   return readPart(line, read(line)) && { line, before: before.join(', ') }
@@ -530,6 +536,10 @@ export function follow({ home, put, read, skip, known }) {
     const found = readPart(line, lift)
     const body = !lift && BODY.test(line)
     if (now && !body && inside(line, place, found)) {
+      if (now.items.length >= MAX_ITEMS) {
+        skip(line)
+        return true
+      }
       now.items.push({ line, lift: lift ?? (now.part.part === 'cardio' ? null : known(line)) })
       now.last = marker
       now.soft = false
