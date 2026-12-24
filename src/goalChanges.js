@@ -11,9 +11,12 @@ function datedPace(next, kg, aim, today, patch) {
   if (!(days > 0 && days <= LAST)) throw Error('Выбери дату после сегодняшней.')
   if (aim === 'keep') return 0
   const pace = patch.pace ?? paceFor(kg, next.weight, days)
-  const stands = [today, shift(today, -1)].some(
-    (day) => plan(bodyOf(next, kg, day), next.weight, day, patch.until).ok,
-  )
+  // One weigh-in may be past the goal already, while the weight of these days is not. Then no day is too early.
+  const stands =
+    wayOf(kg, next.weight) !== aim ||
+    [today, shift(today, -1)].some(
+      (day) => plan(bodyOf(next, kg, day), next.weight, day, patch.until).ok,
+    )
   if (typeof pace !== 'number' || !(pace > 0 && pace <= paces[aim].at(-1)) || !stands)
     throw Error('К этой дате темп слишком быстрый.')
   const start = planOn({ ...next, until: patch.until, pace, about: { aim } }, today)
