@@ -136,8 +136,6 @@ test('the training of the day starts from its answer', async ({ page }) => {
 
 test('own words go to Claude, a plan in the answer goes to the week', async ({ page }) => {
   await signIn(page, his)
-  await open(page)
-  await expect(sheet(page).getByRole('textbox')).toHaveCount(0)
   await page.route('**/api/me', (route) =>
     route.fulfill({
       json: {
@@ -148,23 +146,61 @@ test('own words go to Claude, a plan in the answer goes to the week', async ({ p
     }),
   )
   const asked = []
-  await page.route('**/api/ai', (route) => {
+  const week = [null, { name: 'Верх', lifts: [{ name: 'Отжимания', sets: 4, reps: 12 }] }]
+  while (week.length < 7) week.push(null)
+  await page.route('**/api/chat', (route) => {
     asked.push(route.request().postDataJSON())
+    const events = [
+      { open: true },
+      { card: { kind: 'plan', week, changed: [1, 3, 5] } },
+      { head: 'Один день в неделю.' },
+      { text: 'Начать можно с малого.' },
+      { next: ['Добавь четверг'] },
+      { done: true },
+    ]
     return route.fulfill({
-      json: { answer: 'Вторник: Верх\nОтжимания 4x12\n\nЧетверг: Спина\nПодтягивания 4x6' },
+      contentType: 'text/event-stream',
+      body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
     })
+  })
+  const saved = []
+  await page.route('**/api/goals', (route) => {
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ json: { goals: { ...he, ...saved.at(-1) } } })
   })
   await page.reload()
   await open(page)
   const field = sheet(page).getByLabel('Спроси своими словами')
-  await field.fill('Составь план на вт и чт')
-  await sheet(page).getByRole('button', { name: 'Спросить Claude' }).click()
+  await field.fill('Составь план на вторник')
+  await sheet(page).getByRole('button', { name: 'Спросить', exact: true }).click()
   // The question stands over the answer, the field is empty again.
   await expect(
-    sheet(page).getByRole('paragraph').filter({ hasText: 'Составь план на вт и чт' }),
+    sheet(page).getByRole('paragraph').filter({ hasText: 'Составь план на вторник' }),
   ).toBeVisible()
   await expect(field).toHaveValue('')
+  await expect(sheet(page).getByRole('heading', { name: 'Один день в неделю.' })).toBeVisible()
+  // Nothing changes before the tap.
+  expect(saved).toEqual([])
+  await sheet(page).getByRole('button', { name: 'Поставить в план' }).click()
+  await expect(sheet(page).getByText('Стоит в плане')).toBeVisible()
+  expect(saved.map((goals) => goals.week)).toEqual([week])
+  // The next question takes the talk along.
+  await sheet(page).getByRole('button', { name: 'Добавь четверг' }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked.map(({ text, date, lang }) => [text, date, lang])).toEqual([
+    ['Составь план на вторник', '2026-12-23', 'ru'],
+    ['Добавь четверг', '2026-12-23', 'ru'],
+  ])
+  expect(asked[1].talk.map(({ me }) => me)).toEqual(['Составь план на вторник'])
+})
+
+test('a pasted plan goes to the page that reads it', async ({ page }) => {
+  await signIn(page, his)
+  await open(page)
+  await sheet(page)
+    .getByLabel('Спроси своими словами')
+    .fill('Вторник: Верх\nОтжимания 4x12\n\nЧетверг: Спина\nПодтягивания 4x6')
+  await sheet(page).getByRole('button', { name: 'Спросить', exact: true }).click()
   await sheet(page).getByRole('button', { name: 'Поставить в план недели' }).click()
   await expect(sheet(page).getByRole('button', { name: /^Поставить в неделю/ })).toBeVisible()
-  expect(asked).toEqual([{ mode: 'coach', date: '2026-12-23', text: 'Составь план на вт и чт' }])
 })

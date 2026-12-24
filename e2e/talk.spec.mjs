@@ -1,0 +1,146 @@
+// The conversation of the helper: from the question on the first page to the record in the diary.
+import { expect, test } from '@playwright/test'
+import { diary, down, she } from '../tests/made-up/summer.mjs'
+import { signIn, today } from './diary.mjs'
+
+test.use({ serviceWorkers: 'block' })
+const hers = { own: she, entries: diary(she, down) }
+const sheet = (page) => page.getByRole('dialog')
+const FIELD = { ru: 'Спроси своими словами', kk: 'Өз сөзіңмен сұра' }
+const PRESS = { ru: 'Спросить', kk: 'Сұрау' }
+// The field of the first page, or the one of the open talk.
+async function ask(page, text, lang = 'ru') {
+  const place = (await sheet(page).count()) ? sheet(page) : page
+  await place.getByLabel(FIELD[lang]).fill(text)
+  await place.getByRole('button', { name: PRESS[lang], exact: true }).click()
+}
+const turn = (page) => sheet(page).getByRole('article').last()
+const extra = (page) =>
+  page.evaluate(() => {
+    const box = document.querySelector('.helper').closest('.inner')
+    return [document.documentElement.scrollWidth - innerWidth, box.scrollWidth - box.clientWidth]
+  })
+// The server keeps what it gets, like the real one.
+async function keeps(page) {
+  const sent = []
+  await page.route('**/api/entries**', (route) => {
+    const request = route.request()
+    sent.push([request.method(), request.postDataJSON()])
+    const id = 'kept-' + sent.length
+    return route.fulfill({
+      json: request.method() === 'DELETE' ? {} : { entry: { ...sent.at(-1)[1], id } },
+    })
+  })
+  return sent
+}
+
+test('a burger and then fries: one question, one tap, and one more takes it back', async ({ page }) => {
+  await signIn(page, hers)
+  const sent = await keeps(page)
+  await ask(page, 'съела бургер, если потом фри, хватит или нельзя?')
+  await expect(turn(page).getByRole('heading')).toHaveText(/^(Да|Можно)/)
+  await expect(turn(page).getByRole('listitem')).toHaveCount(2)
+  await expect(turn(page).locator('svg').first()).toBeVisible()
+  // The answer alone writes nothing.
+  expect(sent).toEqual([])
+  await turn(page).getByRole('button', { name: 'Записать оба' }).click()
+  await expect(turn(page).getByText('Записано', { exact: true })).toBeVisible()
+  expect(sent.map(([method, { type, date, parts }]) => [method, type, date, parts.length])).toEqual([
+    ['POST', 'meals', today, 2],
+  ])
+  await turn(page).getByRole('button', { name: 'Отменить' }).click()
+  await expect(turn(page).getByRole('button', { name: 'Записать оба' })).toBeVisible()
+  expect(sent.map(([method]) => method)).toEqual(['POST', 'DELETE'])
+})
+
+test('the next question knows the last one, another portion counts anew', async ({ page }) => {
+  await signIn(page, hers)
+  await ask(page, 'можно 300 г плова?')
+  const head = turn(page).getByRole('heading')
+  const before = await head.innerText()
+  await turn(page)
+    .getByRole('button', { name: /^Больше: Плов/ })
+    .click()
+  await expect(turn(page).getByText('350 г')).toBeVisible()
+  await expect(head).not.toHaveText(before)
+  await ask(page, 'а половину?')
+  await expect(turn(page).getByText('175 г')).toBeVisible()
+  await expect(sheet(page).getByRole('article')).toHaveCount(2)
+  // The talk is still there after the page was closed.
+  await page.reload()
+  await page.getByRole('button', { name: 'Помощник' }).click()
+  await sheet(page).getByRole('button', { name: 'Вернуться к разговору' }).click()
+  await expect(sheet(page).getByRole('article')).toHaveCount(2)
+})
+
+test('without a connection the site still answers and keeps the record', async ({ page, context }) => {
+  await signIn(page, hers)
+  await expect(page.getByLabel(FIELD.ru)).toBeVisible()
+  await context.setOffline(true)
+  await ask(page, 'можно пиццу?')
+  await expect(turn(page).getByRole('heading')).toHaveText(/^(Да|Можно)/)
+  await turn(page).getByRole('button', { name: 'Записать', exact: true }).click()
+  await expect(turn(page).getByText('Записано', { exact: true })).toBeVisible()
+  await ask(page, 'зачем нужен белок')
+  await expect(turn(page).getByText(/Нет сети/)).toBeVisible()
+})
+
+test('a goal waits for the tap, the old one comes back, a harmful one is not offered', async ({
+  page,
+}) => {
+  await signIn(page, hers)
+  const sent = []
+  await page.route('**/api/goals', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: { goals: { ...she, ...sent.at(-1) } } })
+  })
+  await ask(page, 'поменяй цель по шагам на 10 тыщ')
+  const press = turn(page).getByRole('button', { name: 'Поставить цель' })
+  await expect(press).toBeVisible()
+  expect(sent).toEqual([])
+  await press.click()
+  await turn(page).getByRole('button', { name: 'Отменить' }).click()
+  await expect(press).toBeVisible()
+  expect(sent.map(({ steps }) => steps)).toEqual([10000, she.steps ?? null])
+  await ask(page, 'хочу 40 кг, поставь цель')
+  await expect(turn(page).getByRole('heading')).toHaveText(/мало для твоего роста/)
+  await expect(press).toHaveCount(0)
+  expect(sent).toHaveLength(2)
+})
+
+const ASKED = {
+  ru: ['Можно плов и самсу?', 'сколько мне ещё можно', 'творог или курица', 'а вчера сколько вышло?'],
+  kk: [
+    'Бургер жедім, фри жесем бола ма?',
+    'маған тағы қанша болады',
+    'палау ма, қуырдақ па?',
+    'кеше ше?',
+  ],
+}
+const MORE = {
+  ru: ['что сегодня тренить', 'как я сплю', 'колено болит после выпадов', 'расскажи анекдот'],
+  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
+}
+for (const lang of ['ru', 'kk'])
+  test(`eight questions on a small phone, ${lang}`, async ({ page }) => {
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.addInitScript((lang) => {
+      localStorage.setItem('gymd-lang', JSON.stringify(lang))
+      globalThis.untranslated = new Set()
+    }, lang)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await signIn(page, hers)
+    for (const [i, text] of [...ASKED[lang], ...MORE[lang]].entries()) {
+      await ask(page, text, lang)
+      await expect(sheet(page).getByRole('article')).toHaveCount(i + 1)
+      const heading = turn(page).getByRole('heading').first()
+      await expect(heading, text).toBeVisible()
+      // The question stands in view and its answer below it, over the field.
+      await expect(turn(page).getByRole('paragraph').first(), text).toBeInViewport()
+      await expect(heading, text).toBeInViewport()
+      expect(await extra(page), text).toEqual([0, 0])
+    }
+    expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
+    expect(errors).toEqual([])
+  })
