@@ -106,3 +106,36 @@ test('a changed plan changes a norm from the formula and says so', async ({ page
   expect(saved.kcal).toBe(at(3).kcal)
   expect(saved.kcal).toBeLessThan(kcal)
 })
+
+test('the norm asks for the age that is missing and does not go on without it', async ({ page }) => {
+  const week = [null, { name: 'Дома', lifts: [] }, null, null, null, null, null]
+  await open(page, { about: { sex: 'm', height: 184 }, week }, [
+    { id: 'w', type: 'weight', date: '2026-12-01', kg: 64 },
+  ])
+  await tab(page, 'Еда')
+  await page.getByRole('button', { name: 'Цель', exact: true }).click()
+  await page.getByRole('button', { name: /^Набрать мышцы/ }).click()
+  const age = dialog(page).getByLabel('Возраст')
+  // A grey number looked like an answer.
+  await expect(age).toHaveValue('')
+  await expect(age).not.toHaveAttribute('placeholder', /./)
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveText('Впиши возраст')
+  // Paragraphs of a sheet are grey, on the black box nobody could read them.
+  await expect(dialog(page).getByText('Впиши возраст')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await expect(age).toBeFocused()
+  await age.fill('20')
+  await expect(dialog(page).getByRole('alert')).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Сейчас 64 кг' })).toBeVisible()
+})
+
+test('the first minutes go on without the norm at the second tap', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: /^Цель и норма/ }).click()
+  await dialog(page).getByLabel('Рост, см').fill('184')
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('Впиши возраст')
+  await dialog(page).getByRole('button', { name: 'Дальше без нормы' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'В какие дни тренируешься' })).toBeVisible()
+})
