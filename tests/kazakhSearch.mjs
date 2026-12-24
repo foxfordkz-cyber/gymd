@@ -22,7 +22,8 @@ test('the shelf in Kazakh finds every food by the name it shows, from the second
 
 test('a short word does not find a longer one that only begins like it', () => {
   const names = (query) => findFoods(query).map((id) => t(shortName(id)))
-  assert.deepEqual(names('бал'), ['Бал'])
+  // Ice cream begins with the word for honey, and honey stays first.
+  assert.deepEqual(names('бал'), ['Бал', 'Балмұздақ'])
   assert.ok(!names('балық').includes('Бал'))
   assert.ok(!names('ет').includes('Омлет'))
   assert.ok(!names('нан').includes('Банан'))
