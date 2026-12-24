@@ -42,7 +42,14 @@ const unitAt = (text) => {
   return UNITS.find(([, words]) => words.test(next))?.[0] ?? ''
 }
 
-export function numbersIn(text) {
+// «Витамин B12», «омега-3» and «E330» are names and count nothing. «3х12» is no name.
+const NAMES = /(?<![\p{L}\d])(?:омега-?|(?![хx])\p{L})\d{1,3}(?:[-–]\d)?(?!\d)/giu
+// «Три причины» counts what the answer itself lists.
+const LISTED =
+  /^\s*(?:причин|вариант|способ|иде[яией]|совет|вещ|част|пункт|шага?(?!\p{L})|примера?(?!\p{L})|себеп|нұсқа|тәсіл|кеңес|бөлік)/iu
+
+export function numbersIn(said) {
+  const text = said.replace(NAMES, (name) => ' '.repeat(name.length))
   const found = [...text.matchAll(NUMBER)].map((match) => {
     const value = Number(match[0].replace(/[ \u00a0\u202f]/g, '').replace(',', '.'))
     let after = text.slice(match.index + match[0].length)
@@ -51,11 +58,10 @@ export function numbersIn(text) {
     if (range) after = after.slice(range[0].length)
     return { value, unit: unitAt(after) }
   })
-  for (const match of text.matchAll(WORD))
-    found.push({
-      value: WORDS[match[0].toLowerCase()],
-      unit: unitAt(text.slice(match.index + match[0].length)),
-    })
+  for (const match of text.matchAll(WORD)) {
+    const after = text.slice(match.index + match[0].length)
+    if (!LISTED.test(after)) found.push({ value: WORDS[match[0].toLowerCase()], unit: unitAt(after) })
+  }
   return found
 }
 

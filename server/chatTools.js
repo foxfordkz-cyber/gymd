@@ -106,7 +106,7 @@ export const TOOLS = [
   ),
   tool(
     'idea',
-    'Что съесть сейчас: готовые тарелки в граммах под остаток дня. Карточка с тарелкой появляется сама.',
+    'Что съесть сейчас: готовые тарелки в граммах под остаток дня. Еду, которая ещё не записана, не учитывает. Карточка с тарелкой появляется сама.',
     {
       meal: { ...str, enum: MEALS },
     },
@@ -121,7 +121,10 @@ export const TOOLS = [
       exercise: { ...str, description: 'Название упражнения по-русски' },
     },
   ),
-  tool('weight', 'Вес, темп, цель, прогноз даты, замеры, здоровая граница.'),
+  tool(
+    'weight',
+    'Вес, темп, цель, к какой дате она выйдет (вопросы «успею ли», «план до мая»), замеры, здоровая граница.',
+  ),
   tool(
     'habits',
     'Сон, вода или шаги за семь дней и цель.',
@@ -130,17 +133,21 @@ export const TOOLS = [
   ),
   tool(
     'coach',
-    'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, чего не хватает в еде.',
+    'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, каких витаминов и минералов не хватает в еде.',
   ),
   tool(
     'offer_food',
     'Предлагает записать еду. Только если человек просит записать.',
-    { foods: list(food), meal: { ...str, enum: MEALS }, date: str },
+    {
+      foods: list(food),
+      meal: { ...str, enum: MEALS },
+      date: { ...str, description: 'ГГГГ-ММ-ДД, до семи дней назад, без даты сегодня' },
+    },
     ['foods'],
   ),
   tool(
     'offer_note',
-    'Предлагает записать воду в мл, вес в кг, сон в часах или шаги.',
+    'Предлагает записать за сегодня воду в мл (сколько добавить), вес в кг, сон прошлой ночи в часах или шаги (сколько всего за день). За другой день не записывает.',
     { kind: { ...str, enum: ['water', 'weight', 'sleep', 'steps'] }, value: number },
     ['kind', 'value'],
   ),
@@ -155,9 +162,15 @@ export const TOOLS = [
     'Предлагает новый состав дней плана. Каждый день целиком, пустой lifts и rest=true для отдыха. whole=true: это вся неделя, остальные дни станут отдыхом. Без whole остальные дни не меняются.',
     {
       days: list(
-        object({ weekday: number, name: str, rest: { type: 'boolean' }, lifts: list(lift) }, [
-          'weekday',
-        ]),
+        object(
+          {
+            weekday: { ...number, description: 'Понедельник 0, воскресенье 6' },
+            name: str,
+            rest: { type: 'boolean' },
+            lifts: list(lift),
+          },
+          ['weekday'],
+        ),
       ),
       whole: { type: 'boolean' },
     },
@@ -542,7 +555,7 @@ async function planTool({ exercise }, diary) {
         `следующая тренировка: ${ahead.date === shift(today, 1) ? 'завтра' : small(dayNames[weekday(ahead.date)])}, ${quote(ahead.day.name)}`,
       now.missed &&
         `на этой неделе не сделана: ${small(dayNames[weekday(now.missed.date)])}, ${quote(now.missed.day.name)}`,
-      'план на неделю:',
+      `план на неделю, тренировок ${goals.week.filter((day) => day?.lifts.length).length}:`,
       ...goals.week.flatMap((day, i) => (day ? [`${small(dayNames[i])}: ${dayLine(day)}`] : [])),
       `на этой неделе сделано: ${week.filter((date) => trained.has(date)).length}`,
       last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
@@ -674,8 +687,9 @@ async function coachTool(_, diary) {
         }),
       `тренировок: ${done} из ${goals.perWeek ?? 3}`,
       weak.rows?.length > 0 &&
-        `меньше всего подходов: ${weak.rows.map((row) => `${small(row.name)} ${row.count} из ${row.need}`).join(', ')}`,
-      few?.low?.length > 0 && `не хватает: ${few.low.map(({ n: x }) => small(x.name)).join(', ')}`,
+        `меньше всего подходов: ${weak.rows.map((row) => `${small(row.name)} ${n(row.count)} из ${row.need}${row.short ? '' : ' (этого хватает)'}`).join(', ')}`,
+      few?.low?.length > 0 &&
+        `не хватает: ${few.low.map(({ n: x }) => small(x.name[0]) + x.name.slice(1)).join(', ')}`,
       few?.foods?.length > 0 &&
         `с ними помогут: ${few.foods
           .slice(0, 3)
