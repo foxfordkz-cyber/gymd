@@ -7,7 +7,7 @@ import { compared, weekOf } from './mayEat.js'
 import { DayPlate, FoodPic, MacroRings, SmallPlate } from './Plate'
 import { stepOf } from './plateFoods'
 import { receipt } from './products'
-import { dayNames, plannedOn, shortDays, weekday } from './schedule'
+import { dayNames, planChange, plannedOn, shortDays, weekday } from './schedule'
 import { Dial, Glasses, Moon, NightCity, NormPlate, Peaks, Person, RestDay, Road } from './Scenes'
 import { Coins, Receipt } from './Shelf'
 import { GOAL, setText } from './alone.js'
@@ -453,7 +453,10 @@ function NoteCard({ card: { note, value }, place, saved }) {
 }
 
 // Also the training that gives its day away: a tap must not take anything that nobody has seen.
-function PlanCard({ card: { week, changed, was = [] }, answers: { Lifts, inDay } }) {
+// What changes is counted from the plan of this phone, whatever the offer says about itself.
+function PlanCard({ card, saved, place: { goals }, answers: { Lifts, inDay } }) {
+  const { week } = card
+  const { changed, was = [] } = saved ? card : planChange(goals.week, week)
   return changed.map((at) => (
     <div key={at} className="helper-step talk-planned">
       <h4>

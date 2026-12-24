@@ -22,7 +22,7 @@ import { PARTS, makePart, partNamed } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
 import { nutrients, sources } from '../src/micro.js'
 import { lacks, muscles } from '../src/questions.js'
-import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
+import { agenda, amount, dayNames, planChange, plannedOn, weekPatch, weekday } from '../src/schedule.js'
 import { weightWay } from '../src/weightWay.js'
 import { numbersIn } from './numbers.js'
 import { dateKey, DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
@@ -775,24 +775,22 @@ async function offerNote({ kind, value }) {
 }
 
 const isDay = (d) => Number.isInteger(d) && d >= 0 && d <= 6
-// The week as the server would save it, or an error in words.
-// Every day that will be another one, also a training that disappears without a word.
+// The week as the server would save it, or an error in words. Every day that will be another one is named, also a
+// training that disappears.
 function weekCard(diary, week) {
   const { goals, today } = diary
   requireValue(week.some(Boolean), 'В плане не останется ни одной тренировки.')
-  const old = goals.week ?? []
-  const same = (a, b) => (a && b ? dayLine(a) === dayLine(b) : !a === !b)
-  const changed = week.flatMap((day, i) => (same(day, old[i]) ? [] : [i]))
+  const { changed, was } = planChange(goals.week, week)
   if (!changed.length) return { lines: ['так уже стоит в плане, менять нечего'] }
-  const gone = changed.filter((i) => old[i] && !week[i])
+  const gone = changed.filter((i) => was[i] && !week[i])
   const patch = weekPatch(goals, week, today)
   checked({ ...goals, ...patch })
   return {
-    card: { kind: 'plan', week, changed, was: week.map((_, i) => old[i]?.name ?? null) },
+    card: { kind: 'plan', week, changed, was },
     lines: [
       ...changed.map((i) => `${small(dayNames[i])}: ${week[i] ? dayLine(week[i]) : 'отдых'}`),
       gone.length > 0 &&
-        `исчезнут тренировки, скажи об этом: ${gone.map((i) => `${small(dayNames[i])}, ${quote(old[i].name)}`).join('; ')}`,
+        `исчезнут тренировки, скажи об этом: ${gone.map((i) => `${small(dayNames[i])}, ${quote(was[i])}`).join('; ')}`,
       WAITS,
     ],
   }

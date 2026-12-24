@@ -72,7 +72,14 @@ export function firstLook(question, talk = []) {
   const said = plain(question)
   if (PLAY.test(said)) return []
   // «А завтра?» belongs to what was said before.
-  if (needsCare(said) || (talk.length && said.length < 16)) return []
+  // Who is pregnant or under 18 does not get a card with the weight as an answer. A pregnant friend has no diary.
+  if (
+    needsCare(said) ||
+    noDeficit(question) ||
+    /беремен|екикабат/.test(said) ||
+    (talk.length && said.length < 16)
+  )
+    return []
   return LOOK.filter(([, , words]) => words.test(said))
     .slice(0, 2)
     .map(([name, input]) => ({ name, input }))
@@ -236,7 +243,10 @@ async function converse({
     return result
   }
 
-  const first = image || careful ? [] : firstLook(question, talk)
+  const first =
+    image || careful
+      ? []
+      : firstLook(question, talk).filter(({ name }) => !(diary.noGoal && name === 'weight'))
   const seen = await Promise.all(first.map(({ name, input }) => look(name, input)))
   // One clear subject: its picture is on the screen before Claude has said a word.
   if (seen.length === 1) show(seen[0].card, false)
@@ -283,8 +293,10 @@ async function converse({
       },
       { signal },
     )
-    let received = ''
+    let received = '',
+      usage = null
     stream.on('streamEvent', (event) => {
+      if (event.type === 'message_start') usage = event.message.usage
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use')
         send({ look: event.content_block.name })
       if (event.type === 'content_block_delta') {
@@ -301,7 +313,7 @@ async function converse({
     try {
       message = await stream.finalMessage()
     } catch (error) {
-      money.count(unfinished(stream.currentMessage?.usage, received, error, input))
+      money.count(unfinished(usage, received, error, input))
       if (!again || said || signal.aborted || !passing(error)) throw error
       again = false
       round--

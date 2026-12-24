@@ -13,7 +13,7 @@ import { mayEat, reasonOf, verdictOf, restOfWeek, weekOf } from './mayEat.js'
 import { formula, lowestNorm, minimumWeight, young } from './norms.js'
 import { mealNow } from './nutrition.js'
 import { packProtein, proteinPrice, receipt } from './products.js'
-import { agenda, plannedOn, shortDays, weekday } from './schedule.js'
+import { agenda, planChange, plannedOn, shortDays, weekday } from './schedule.js'
 import { named, setsAnswer } from './setsTalk.js'
 import { latestWeight } from './weight.js'
 import { weightWay } from './weightWay.js'
@@ -411,7 +411,7 @@ function move({ from, to }, { goals, today }) {
   const swapped = week[b]
   ;[week[a], week[b]] = [week[b] ?? null, week[a]]
   return {
-    card: { kind: 'plan', week, changed: [b, a], was: week.map((_, i) => goals.week[i]?.name ?? null) },
+    card: { kind: 'plan', week, ...planChange(goals.week, week) },
     head: `«${name}» встанет на ${ON_DAY[b]}.`,
     text: [
       swapped ? `«${swapped.name}» займёт её место, ничего не пропадёт.` : `${BY_DAY[a]} будет отдых.`,

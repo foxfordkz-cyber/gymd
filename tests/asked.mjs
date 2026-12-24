@@ -7,7 +7,7 @@ import { firstLook } from '../server/chat.js'
 import { RULES, SYSTEM, claims, unkind } from '../server/chatRules.js'
 import { TOOLS, run } from '../server/chatTools.js'
 import { Known, numbersIn } from '../server/numbers.js'
-import { askedAbout, needsCare } from '../src/askedAbout.js'
+import { askedAbout, careOf, needsCare } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
@@ -103,6 +103,25 @@ test('what is serious has an answer with one instruction first, no praise and no
       text,
     )
     assert.ok(!unkind(words) && !claims(words, true), text)
+  }
+  // Every word of help reaches the screen, also when no number may.
+  for (const { text, answer: words } of serious) {
+    const got = []
+    const answer = new Answer({
+      known: new Known().add(text, true),
+      send: ({ head, text: line }) => got.push(head ?? line),
+      careful: careOf(text) === 'eating',
+    })
+    answer.push(words)
+    answer.end()
+    assert.equal(
+      got.filter(Boolean).join(' '),
+      words
+        .split('\n')
+        .filter((line) => !line.startsWith('> '))
+        .join(' '),
+      text,
+    )
   }
   for (const word of ['меньше 18 лет', 'ждёт ребёнка', 'кормит грудью', 'offer_goal не вызывай'])
     assert.ok(RULES.notNow.includes(word), word)
@@ -228,8 +247,9 @@ test('a number about the world passes in a line with «~», a number about the p
     'Сделай 3х12.',
   ])
     assert.deepEqual(through(text), [], text)
-  for (const text of ['Взрослой женщине нужно 18 мг железа.', 'До Астаны 1200 км, это 13 часов.'])
-    assert.deepEqual(through('~ ' + text), [text])
+  assert.deepEqual(through('~ До Астаны 1200 км, это 13 часов.'), ['До Астаны 1200 км, это 13 часов.'])
+  // What somebody needs in a day comes from the table of the site and never from memory.
+  assert.deepEqual(through('~ Взрослой женщине нужно 18 мг железа.'), [])
   assert.deepEqual(through('~ Рис варят 20 минут.', true), [])
   assert.ok(!claims('Вилка входит легко, значит готово.', false))
   for (const text of ['Готово, цель стоит.', 'Готово.', 'Дайын.', 'Записала.'])

@@ -28,7 +28,8 @@ function setup(t, { she = {}, key = 'test-only' } = {}) {
         { type: 'error', error: { type: 'invalid_request_error', message: bad } },
         { status: 400 },
       )
-    const next = script.shift() ?? [{ text: 'Ответ.' }]
+    const planned = script.shift() ?? [{ text: 'Ответ.' }]
+    const next = typeof planned === 'function' ? planned(body) : planned
     if (next.status)
       return Response.json(
         { type: 'error', error: { type: next.error, message: next.message ?? 'secret details' } },
@@ -360,6 +361,91 @@ test('a day has a limit in questions and in money, the rest of the site goes on'
   db.prepare("UPDATE ai_usage SET count=? WHERE bucket LIKE 'chat:user:he:d:%'").run(CAPS.perDay)
   await assert.rejects(ask('и ещё', {}, 'he'), limited)
   assert.equal(sent.length, 1)
+})
+
+test('questions at the same time cannot pass the limit of the day together', async (t) => {
+  const { ask, script, rows, sent, db } = setup(t)
+  // Every answer costs as much as it can: nothing in the cache and the longest text.
+  const most = ({ max_tokens }) => ({
+    blocks: [{ text: 'Ответ.' }],
+    with: { usage: { input_tokens: 0, cache_creation_input_tokens: 8000, output_tokens: max_tokens } },
+  })
+  script.push(...Array(8).fill(most))
+  const all = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => ask('расскажи о Марсе ' + i)))
+  const refused = all.filter(({ status }) => status === 'rejected')
+  assert.ok(refused.length > 0 && refused.length < 8, 'refused ' + refused.length)
+  for (const { reason } of refused)
+    assert.match(reason.message, /На сегодня вопросы к Claude закончились/)
+  assert.equal(sent.length, 8 - refused.length)
+  const [row] = rows()
+  assert.equal(row.asked, sent.length)
+  assert.ok(row.cost <= DAY_LIMIT, String(row.cost))
+  // What was asked for is what may come back.
+  for (const { max_tokens } of sent) assert.ok([6000, 1500].includes(max_tokens))
+  // The last cents still pay for a short answer.
+  db.prepare('UPDATE ai_costs SET cost=?').run(DAY_LIMIT - 50_000)
+  await ask('и ещё один')
+  assert.equal(sent.at(-1).max_tokens, 1500)
+})
+
+test('the booking is given back: what stays is what Claude has counted', async (t) => {
+  const { ask, script, rows } = setup(t)
+  await ask('привет')
+  const { cost } = rows()[0]
+  assert.ok(cost < 5000, String(cost))
+  // Refused before the first word: nobody pays.
+  script.push({ status: 400, error: 'invalid_request_error' })
+  await ask('ещё раз')
+  assert.equal(rows()[0].cost, cost)
+  assert.equal(rows()[0].asked, 1)
+})
+
+test('an unfinished answer counts by what has arrived', async (t) => {
+  const { ask, script, rows } = setup(t)
+  const words = 'Длинный ответ о погоде на Марсе. '.repeat(40)
+  const list = events([{ text: words }], { usage: USAGE })
+  // Claude counts at the end, and the end never came.
+  script.push({ events: list.filter(({ type }) => !['message_delta', 'message_stop'].includes(type)) })
+  await ask('расскажи о Марсе')
+  const [row] = rows()
+  assert.ok(row.output >= words.length / 2, `${row.output} of ${words.length}`)
+  assert.ok(row.cost >= 2100 + words.length * 5)
+})
+
+test('without the table of the costs there is no talk, and the site says what to do', async (t) => {
+  const { ask, db, sent } = setup(t)
+  db.exec('DROP TABLE ai_costs')
+  await assert.rejects(ask('привет'), { status: 503, message: /администратору нужно обновить базу/ })
+  assert.equal(sent.length, 0)
+})
+
+test('a closed page stops the request at once, also while Claude is silent', async (t) => {
+  const { DB, person } = base(t)
+  t.mock.method(Date, 'now', () => Date.parse(today + 'T13:00:00Z'))
+  person('she', people.she)
+  let stopped
+  const asked = new Promise((started) =>
+    t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+      started()
+      return new Promise((_, fail) => {
+        stopped = new Promise((done) =>
+          signal.addEventListener('abort', () => {
+            done(true)
+            fail(new DOMException('Aborted', 'AbortError'))
+          }),
+        )
+      })
+    }),
+  )
+  const request = new Request('https://example.test/api/chat', {
+    method: 'POST',
+    body: JSON.stringify({ text: 'расскажи о Марсе', date: today, hour }),
+  })
+  const session = { user: { id: 'she' }, goals: people.she.goals }
+  const response = await handleChat(request, { DB }, session, async () => 'test-only')
+  await asked
+  await response.body.cancel()
+  assert.equal(await Promise.race([stopped, new Promise((late) => setTimeout(late, 1500))]), true)
 })
 
 test('without a key, below 18 and with a wrong date nothing goes to Claude', async (t) => {

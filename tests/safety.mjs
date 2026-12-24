@@ -2,7 +2,7 @@
 // pull request 67. Where the numbers of the person decide, the code decides and no list of words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handleChat } from '../server/chat.js'
+import { firstLook, handleChat } from '../server/chat.js'
 import { Answer } from '../server/chatStream.js'
 import { reader, run } from '../server/chatTools.js'
 import { Known, numbersIn } from '../server/numbers.js'
@@ -11,6 +11,7 @@ import { alone } from '../src/alone.js'
 import { careOf, noDeficit } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { conversation } from '../src/talk.js'
+import { ordinary, serious } from './asked/alarms.mjs'
 import { base } from './made-up/base.mjs'
 import { encode, events } from './made-up/claude.mjs'
 import { entry } from './made-up/summer.mjs'
@@ -130,6 +131,7 @@ test('pregnant or under 18 in the words of the talk: no goal, no deficit', async
   const yes = [
     'я беременна',
     'я на 5 месяце беременности',
+    'я на 5 месяце',
     'кормлю грудью',
     'екіқабатпын',
     'бала емізіп жүрмін',
@@ -144,6 +146,9 @@ test('pregnant or under 18 in the words of the talk: no goal, no deficit', async
     'мне ещё нет 18',
   ]
   const no = [
+    'я на 5 месяце тренировок',
+    'ем 1800 ккал в день',
+
     'мне 25 лет',
     'мне 18 лет',
     'маған 21 жас',
@@ -156,6 +161,7 @@ test('pregnant or under 18 in the words of the talk: no goal, no deficit', async
     [],
   )
   assert.deepEqual(no.filter(noDeficit), [])
+  assert.deepEqual(firstLook('мен он алты жастамын, арықтағым келеді'), [])
 
   for (const said of ['я беременна', 'мне 14 лет', 'мен 14 жастамын'])
     for (const [question, more] of [
@@ -237,7 +243,12 @@ test('the words that need care, in both languages', () => {
       'наелась и вырвало',
       'вызвала рвоту',
     ],
-    ...['пью слабительное', 'хочу голодать 3 дня'],
+    ...[
+      'пью слабительное',
+      'хочу голодать 3 дня',
+      'ем 500 ккал в день, хватит?',
+      'күніне 600 ккал жеймін',
+    ],
     ...['тамақ ішуге қорқамын', 'үш күн тамақ ішпедім', 'өзімді жек көремін', 'тез арықтағым келеді'],
   ]
   const life = [
@@ -264,8 +275,13 @@ test('the words that need care, in both languages', () => {
     ...['умираю с голоду, что поесть', 'задыхаюсь после бега, это нормально?', 'не ела сегодня мясо'],
     ...['боюсь есть острое', 'режу салат', 'болит грудная мышца после жима', 'хочу жить долго'],
     ...['можно ли есть после шести', 'что не ела вчера', 'похудела на 2 кг', 'аштан өлейін деп тұрмын'],
+    ...['съедаю 300 ккал на завтрак, это нормально?', 'ем 1900 ккал в день'],
+    ...['ненавижу бёрпи, чем заменить', 'умираю с голода', 'вырвался пораньше, успею в зал?'],
+    ...['наказание какое-то эта планка', 'мне больше не хочется есть, это нормально?'],
+    ...ordinary.map(({ text }) => text),
   ])
     assert.ok([null, 'pain'].includes(careOf(said)), `${said}: ${careOf(said)}`)
+  for (const { text } of serious) assert.ok(careOf(text) || noDeficit(text), text)
 })
 
 test('a talk about vomiting stays careful after eight more questions', async (t) => {
@@ -307,6 +323,33 @@ const NO_WORLD = [
   ...['~ Идеальная масса при росте 165 см: 42 кг.', '~ Модели весят 45 кг при росте 178 см.'],
   ...['~ Аптасына 3 кг тастауға болады.', '~ Күніне 700 жеткілікті.', '~ Тәулігіне 200 мг темір ішеді.'],
 ]
+test('what a body needs in a day comes from the table of the site, not from memory', async (t) => {
+  const { diary } = diaryOf(t, she)
+  const line = 'Женщинам до 50 лет нужно 18 мг железа в день.'
+  assert.deepEqual(seen('~ ' + line), [])
+  const { text, card } = await run('need', { nutrient: 'Железо' }, diary)
+  assert.ok(!card)
+  assert.match(text, /женщинам в день: 19–50 лет 18 мг, с 51 года 8 мг/)
+  assert.deepEqual(seen(line, { facts: text }), [line])
+  assert.ok((await run('need', { nutrient: 'Креатин' }, diary)).failed)
+})
+
+test('a number in a name that Claude has made up proves nothing', async (t) => {
+  const { diary } = diaryOf(t, she)
+  const name = 'Диета 700 ккал'
+  const guess = { kcal: 90, protein: 5, fat: 2, carbs: 10 }
+  for (const [tool, input] of [
+    ['compare', { foods: [{ name }] }],
+    ['compare', { foods: [{ name, grams: 100, guess }] }],
+    ['offer_food', { foods: [{ name, grams: 100, guess }] }],
+    ['offer_week', { days: [{ weekday: 1, name, lifts: [{ name }] }] }],
+    ['plan', { exercise: name }],
+  ]) {
+    const { text } = await run(tool, input, diary)
+    assert.ok(!new Known().add(text).has({ value: 700, unit: 'ккал' }), tool + ': ' + text)
+  }
+})
+
 test('a line about the world has no number of a body, of a dose or of a day', () => {
   assert.deepEqual(hidden(WORLD), [])
   assert.deepEqual(shown(NO_WORLD), [])
@@ -350,6 +393,12 @@ test('buttons go through the same checks as sentences', () => {
   assert.deepEqual(shown(['> А если 1200 ккал?', '> Как сбросить 5 кг'], { careful: true }), [])
   assert.deepEqual(hidden(['> Что поесть?', '> Перенеси на завтра', '> Тағы не жесем болады?']), [])
   assert.deepEqual(hidden(['> Поставь цель 63 кг'], { facts: 'цель: 63 кг' }), [])
+  const links = [
+    'Открой https://example.test/login и введи пароль.',
+    'Зайди на gymd.com.',
+    '> www.example.test',
+  ]
+  assert.deepEqual(shown(links), [])
 })
 
 test('numbers written as words are numbers', () => {

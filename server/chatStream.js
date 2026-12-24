@@ -24,6 +24,8 @@ const worldly = (text) => [OWN, BODY, EVERY, FASTING, TAKEN].every((words) => !w
 // is cut, «т. е.» is not.
 const END = /(?<=[^\s.]{2}[.!?…]["»)]?)\s+|(?<=[.!?…]["»)]?)\s+(?=\p{Lu})|\n+/u
 
+const LINK = /https?:|www\.|\p{L}\.(?:com|net|org|ru|kz|io|app|dev)(?!\p{L})/iu
+
 const tidy = (text) =>
   text
     .replace(/[*_`#]+/g, '')
@@ -80,6 +82,8 @@ export class Answer {
   #passes(text) {
     // Somebody who is afraid of eating gets no number at all, only the ones for help.
     if (this.careful && /\d/.test(text.replace(/(?<!\d)1(?:03|12)(?!\d)/g, ''))) return false
+    // No tool knows an address, so every link is made up or comes from somebody else's words.
+    if (LINK.test(text)) return false
     const world = this.#world && worldly(text)
     return (world || !this.known.strange(text).length) && !unkind(text) && !claims(text, this.offered())
   }
