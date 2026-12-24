@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { findExercise, inSeconds, wasInReps } from '../src/catalog.js'
+import { emptyHanded, findExercise, inSeconds, wasInReps } from '../src/catalog.js'
 import { outfit, withWeights } from '../src/gear.js'
 import { records, trainedGroups } from '../src/gym.js'
 import { nextInSeconds, strengthProgress, targets } from '../src/lifting.js'
@@ -71,6 +71,34 @@ test('plain names mean the floor in a plan without weights and the barbell in th
   // Twice the same answer is the same object, a figure in a list is not drawn again.
   const look = outfit(he, [], today)
   assert.equal(look('Русские скручивания'), look('Русские скручивания'))
+})
+
+test('a Kazakh name means the same exercise as the Russian one', () => {
+  for (const [id, ...names] of [
+    ['airsquat', 'Салмақсыз отырып-тұру', 'Салмақсыз кең отырып тұру'],
+    ['airlunge', 'Салмақсыз адым жасап отырып-тұру', 'Салмақсыз алға адымдау'],
+    ['floorbridge', 'Салмақсыз бөксе көпірі', 'Еденде жамбас көтеру'],
+    ['stepcalf', 'Баспалдақта аяқ ұшына көтерілу', 'Салмақсыз өкше көтеру'],
+    ['benchdip', 'Кері итерілу'],
+    ['aussie', 'Аласа турникке тартылу'],
+    ['superman', 'Ішпен жатып қайық', 'Супермен', 'Қайық', 'Қайықты ұстау'],
+    ['hollow', 'Арқада жатып қайық'],
+    ['vup', 'Бүктелу'],
+    ['lsit', 'Бұрыш', 'Бұрышты ұстау'],
+    ['bottlecurl', 'Бөтелкемен кері қол бүгу'],
+    ['neckturn', 'Жатып мойынды көтеріп бұру'],
+    ['neckraise', 'Жатып басты көтеру'],
+    ['squat', 'Отырып-тұру', 'Салмақсыз бір аяқпен отырып-тұру'],
+    ['thrust', 'Жамбас көтеру'],
+    ['calf', 'Аяқ ұшына көтерілу'],
+    ['pushup', 'Қолмен итерілу'],
+    ['pullup', 'Белтемірге тартылу'],
+  ])
+    for (const name of names) assert.equal(findExercise(name)?.id, id, name)
+  // A diary with Kazakh names in a plan without weights.
+  assert.equal(emptyHanded('Отырып-тұру').id, 'airsquat')
+  assert.equal(emptyHanded('Болгарлық отырып-тұру').figure, 'airbulgarian')
+  assert.equal(iron(emptyHanded('Гантельмен отырып-тұру')), true)
 })
 
 test('nobody who lifts loses the barbell', () => {

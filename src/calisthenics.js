@@ -6,7 +6,7 @@ const held = (sets, seconds) => ({ ...BODY, timed: true, aim: [sets, seconds] })
 
 // What a name says about the hands. Iron wins: «с гантелями или без веса» stays with the gym.
 export const IRON =
-  /(^|[^а-я])со? (\S+ ){0,2}(гантел|гир|штанг|блин|гриф|бодибар)|с (доп\S* )?(весом(?! тела)|отягощ|утяжел)|тренаж|смит|гакк|barbell|dumbbell|kettlebell|weighted|smith|machine|goblet|гоблет|кубков|\b[dk]b\b/
+  /(^|[^а-я])со? (\S+ ){0,2}(гантел|гир|штанг|блин|гриф|бодибар)|с (доп\S* )?(весом(?! тела)|отягощ|утяжел)|тренаж|смит|гакк|barbell|dumbbell|kettlebell|weighted|smith|machine|goblet|гоблет|кубков|\b[dk]b\b|(гантел|г[иі]р|штанг)\S*мен(?!\S)/
 export const EMPTY =
   /без (\S+ )?(вес|отягощ|утяжел|штанг|гантел|гир|инвентар|оборудован|снаряд|желез)|с(о своим|обственн\S*) вес|вес\S* (своего )?тела|воздушн|body.?weight|\bno weights?\b|without weights?|\bair\b/
 // An exercise of the gym done with empty hands: «Приседания» is the barbell, «Приседания без веса» is not.

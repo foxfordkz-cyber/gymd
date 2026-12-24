@@ -844,7 +844,9 @@ export function emptyHanded(name) {
   const item = findExercise(name)
   if (!item || IRON.test(exercise(name))) return item
   if (EMPTY_HANDS[item.id]) return EMPTY_HANDS[item.id]
-  const other = item.load === 'body' ? item : findExercise(name + ' без веса')
+  // The Russian words fit a Russian name only, a diary may hold a Kazakh one.
+  const own = kazakhLift(name) ? item.name : name
+  const other = item.load === 'body' ? item : findExercise(own + ' без веса')
   return other?.load === 'body' ? other : item
 }
 
