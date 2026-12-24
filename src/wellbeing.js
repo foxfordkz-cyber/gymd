@@ -62,6 +62,15 @@ export function painNow(items, ease, today) {
   }
 }
 
+// Every place that hurt in the last four weeks. Nothing new is put on it.
+export const soreNow = (items, today) => [
+  ...new Set(
+    felt(items, today)
+      .filter((e) => e.pain && PLACES[e.pain] && between(e.date, today) < REPEATS)
+      .map((e) => e.pain),
+  ),
+]
+
 // The last answers one after the other, the morning of a day before its evening.
 export function tiredNow(items, ease, today) {
   const rows = felt(items, today).filter(

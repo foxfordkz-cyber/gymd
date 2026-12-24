@@ -193,7 +193,15 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
   return (
     <>
       <Title className="coach-verdict">{verdict}</Title>
-      {answer.note && <p className="doctor">{answer.note}</p>}
+      {answer.urgent && (
+        <p className="doctor">
+          <span>
+            {answer.note}
+            {answer.note && <br />}
+            {answer.urgent}
+          </span>
+        </p>
+      )}
       {signs.length > 0 && (
         <ul className="coach-signs">
           {signs.map((sign) => (
