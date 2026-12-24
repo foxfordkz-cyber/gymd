@@ -101,7 +101,7 @@ Send one total `{"date":"2026-12-22","count":6200}` or a batch such as the follo
 {"days":[{"date":"2026-12-21","count":0},{"date":"2026-12-22","count":6200}]}
 ```
 
-Both inputs accept whole numbers from 0 through 200000 and calendar dates through today in UTC+5. One request contains 1–31 distinct days. An invalid day rejects the entire batch. A key allows 30 requests per fixed 15-minute window, including failed validation. The body limit is 256 KiB. For Life Dashboard the route accepts `{"source":"health_connect","daily_totals":[{"date":"2026-12-22","steps":6200}]}` and acknowledges a test ping without writing. It discards intervals and metadata.
+Both inputs accept whole numbers from 0 through 200000 and calendar dates through today in UTC+13, so that travellers can record their own day. One request contains 1–31 distinct days. An invalid day rejects the entire batch. A key allows 30 requests per fixed 15-minute window, including failed validation. The body limit is 256 KiB. For Life Dashboard the route accepts `{"source":"health_connect","daily_totals":[{"date":"2026-12-22","steps":6200}]}` and acknowledges a test ping without writing. It discards intervals and metadata.
 
 The last received phone total replaces the previous phone total for that date. Manual entries always win, even a zero. All accepted uploads return only `{"ok":true}`, including when a manual entry prevented a change. The separate `steps` grant exposes daily totals only. The owner's history also shows `source` (`manual` or `device`). The export lists `{date,count,source,updated}` with UTC timestamps, without device keys. Deleting the user cascades to steps and keys.
 

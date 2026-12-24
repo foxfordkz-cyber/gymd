@@ -179,3 +179,11 @@ test('a list changed on another device is not written over', async (t) => {
   await save({ foods: laptop, previous: { foods: first } })
   await save({ kcal: null, foods: [...laptop, food('Яйца')], previous: { foods: laptop } })
 })
+
+test('a traveller records the steps of the day that has begun there', async (t) => {
+  // Two in the morning of the 24th in Seoul.
+  const { pair } = fixture(t, Date.parse('2026-12-23T17:00:00Z'))
+  const [, guest] = await pair()
+  await guest.call('steps', 'PUT', { date: '2026-12-24', count: 300 })
+  await guest.call('steps', 'PUT', { date: '2026-12-25', count: 300 }, 400)
+})
