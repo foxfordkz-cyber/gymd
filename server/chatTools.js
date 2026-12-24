@@ -23,7 +23,7 @@ import { proteinPrice, receipt } from '../src/products.js'
 import { lacks, muscles } from '../src/questions.js'
 import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
 import { weightWay } from '../src/weightWay.js'
-import { DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
+import { dateKey, DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
 const n = (value) => String(Math.round(value * 10) / 10).replace('.', ',')
@@ -813,7 +813,6 @@ const GOAL = {
   perWeek: ['тренировок в неделю', '', 1, 7],
   budget: ['бюджет', 'тг в неделю', 100, 10000000],
 }
-const ISO = /^20\d\d-\d\d-\d\d$/
 const REFUSED = {
   young: 'до 18 лет цель веса не ставится',
   kg: 'вес ещё не записан',
@@ -824,9 +823,10 @@ const REFUSED = {
   far: 'дата дальше трёх лет',
 }
 // A weight and its date go together: the pace and the food follow from them, as on the page of the goal.
-async function offerAim({ weight, until }, diary) {
+async function offerAim(input, diary) {
+  const { weight, until } = input
   const { goals, today } = diary
-  requireValue(until == null || until === '' || ISO.test(until), 'Дата как 2027-05-01.')
+  if (until) dateKey(until)
   const goal = weight ?? goals.weight
   requireValue(goal > 0, 'Сначала назови вес.')
   const items = await diary.items(62, ['weight', 'meals', 'workouts'])
@@ -860,6 +860,7 @@ async function offerAim({ weight, until }, diary) {
       `цель: ${n(goal)} кг${is.until ? ` к ${is.until}` : ', без даты'}, сейчас ${n(is.kg)} кг`,
       said && `темп: около ${said.grams} г в неделю, ${said.mood}`,
       patch.kcal && `норма станет ${whole(patch.kcal)} ккал`,
+      Object.keys(GOAL).some((key) => input[key] != null) && 'другие цели на этой карточке не меняются',
       WAITS,
     ],
   }

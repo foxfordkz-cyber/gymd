@@ -1,6 +1,6 @@
 // The conversation of the helper: from the question on the first page to the record in the diary.
 import { expect, test } from '@playwright/test'
-import { diary, down, she } from '../tests/made-up/summer.mjs'
+import { diary, down, entry, she } from '../tests/made-up/summer.mjs'
 import { signIn, today } from './diary.mjs'
 
 test.use({ serviceWorkers: 'block' })
@@ -179,4 +179,75 @@ for (const lang of ['ru', 'kk'])
     }
     expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
     expect(errors).toEqual([])
+  })
+
+// Her goal gets a day, the day moves, and both can be taken back. Then the marks of the last training.
+const DATED = {
+  ru: [
+    'хочу 58 кг через полгода',
+    'сдвинь дату на месяц позже',
+    'успею?',
+    'что было тяжело в прошлый раз?',
+  ],
+  kk: [
+    'жарты жылда 58 кг болғым келеді',
+    'күнін бір айға кейін қой',
+    'үлгеремін бе?',
+    'соңғы жаттығуда не қиын болды',
+  ],
+}
+const SET = { ru: 'Поставить цель', kk: 'Мақсат қою' }
+const MOVE = { ru: 'Перенести дату', kk: 'Күнді ауыстыру' }
+const BACK = { ru: 'Отменить', kk: 'Болдырмау' }
+for (const lang of ['ru', 'kk'])
+  test(`a goal gets a date and moves it, the marks are drawn, ${lang}`, async ({ page }) => {
+    await page.addInitScript((lang) => {
+      localStorage.setItem('gymd-lang', JSON.stringify(lang))
+      globalThis.untranslated = new Set()
+    }, lang)
+    await page.setViewportSize({ width: 320, height: 640 })
+    const set = (feel, reps, aim) => ({ kg: 60, reps, done: true, feel, ...(aim && { aim }) })
+    const press = entry('workouts', today, {
+      name: 'Жим ногами',
+      setsData: [set('right', 12), set('hard', 12), set('failed', 8, 12)],
+    })
+    await signIn(page, { ...hers, entries: [...hers.entries, press] })
+    let goals = she
+    const sent = []
+    await page.route('**/api/goals', (route) => {
+      sent.push(route.request().postDataJSON())
+      goals = { ...goals, ...sent.at(-1) }
+      return route.fulfill({ json: { goals } })
+    })
+    const [first, later, soon, hard] = DATED[lang]
+    const tap = (name) => turn(page).getByRole('button', { name, exact: true }).click()
+    const whole = async (text) => {
+      expect(await extra(page), text).toEqual([0, 0])
+      expect(await outside(page), text).toBe(0)
+      await expect(turn(page).locator('.talk-it svg').first(), text).toBeVisible()
+    }
+    await ask(page, first, lang)
+    await expect(turn(page).getByRole('button', { name: SET[lang], exact: true })).toBeVisible()
+    await whole(first)
+    expect(sent).toEqual([])
+    await tap(SET[lang])
+    await expect(turn(page).getByRole('button', { name: BACK[lang], exact: true })).toBeVisible()
+    const { until } = sent[0]
+    expect(until > today).toBe(true)
+    await ask(page, later, lang)
+    await whole(later)
+    await tap(MOVE[lang])
+    await expect(turn(page).getByRole('button', { name: BACK[lang], exact: true })).toBeVisible()
+    expect(sent[1].until > until).toBe(true)
+    expect(sent[1].weight).toBeUndefined()
+    await tap(BACK[lang])
+    await expect(turn(page).getByRole('button', { name: MOVE[lang], exact: true })).toBeVisible()
+    expect(sent[2].until).toBe(until)
+    await ask(page, soon, lang)
+    await expect(turn(page).getByRole('heading').first()).toBeVisible()
+    await whole(soon)
+    await ask(page, hard, lang)
+    await expect(turn(page).getByRole('heading').first()).toBeVisible()
+    await whole(hard)
+    expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
   })
