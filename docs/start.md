@@ -65,7 +65,7 @@
 
 1. Добавь новую таблицу, старые записи не меняются: `npx wrangler d1 execute gymd-diary --remote --file=schema.sql`
 2. Создай ключ: `node tools/pushKey.mjs | npx wrangler secret put VAPID_PRIVATE_KEY`. Он сразу уходит в Cloudflare, на экране и в файлах его нет.
-3. В своём `wrangler.jsonc` добавь строку из `wrangler.example.jsonc`: `"triggers": { "crons": ["*/15 * * * *"] },`
+3. В свой `wrangler.jsonc` перенеси из `wrangler.example.jsonc` строки `durable_objects` и `migrations`. Это часы, которые раз в 15 минут смотрят, кому пора напомнить.
 4. Выложи сайт: `npm run deploy`
 
 Ключ меняют той же второй командой. Телефоны подпишутся заново, когда на них откроют Gymd.
