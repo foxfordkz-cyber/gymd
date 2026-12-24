@@ -202,6 +202,16 @@
 .story-coach :is(.turn, .turn-week) {
   background: var(--soft);
 }
+/* On the page of the story the way back stands beside what was done. */
+.coach-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.coach-over > p {
+  flex: 1 1 0;
+}
 /* A tap beside the button turns the page. */
 .story-coach .coach-step {
   pointer-events: none;

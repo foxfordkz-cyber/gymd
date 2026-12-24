@@ -156,7 +156,7 @@ test('pain: the pause takes the exercises away for a week and one tap brings the
   await rest(page).getByRole('button', { name: 'Убрать их на неделю' }).click()
   await expect(rest(page)).toContainText('До 28 декабря без упражнений на плечо')
   await expect(bench(page)).toHaveCount(0)
-  await expect(page.locator('.session').getByText('Приседания')).toBeVisible()
+  await expect(page.locator('.session .planned').filter({ hasText: 'Приседания' })).toBeVisible()
   await page.reload()
   await expect(bench(page)).toHaveCount(0)
   // The page of the plan keeps the whole plan and says that a pause is on.
@@ -271,7 +271,7 @@ test('a new norm goes back to the old one from the card and from the page of the
   await expect(changed(page)).toBeVisible()
   await tab(page, 'Цель')
   await page.getByRole('button', { name: new RegExp(`^Вернуть ${before} ккал`) }).click()
-  await expect(page.getByText('Норма без изменений')).toBeVisible()
+  await expect(page.getByText('Норма без изменений', { exact: true })).toBeVisible()
   // The card does not offer to undo what is undone already.
   await tab(page, 'Тело')
   await expect(changed(page)).toHaveCount(0)

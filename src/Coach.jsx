@@ -212,10 +212,13 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
         </div>
         {step.turn && <Turn turn={step.turn} />}
         {!step.button ? null : step.over || step.done ? (
-          <p className="coach-done" role="status">
-            <Check />
-            {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
-          </p>
+          <div className="coach-over">
+            <p className="coach-done" role="status">
+              <Check />
+              {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
+            </p>
+            {undo && <Back act={undo} />}
+          </div>
         ) : (
           <button
             className="primary full"
@@ -229,7 +232,6 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
             {step.button}
           </button>
         )}
-        {undo && <Back act={undo} />}
         <ErrorMsg value={error} />
       </div>
     </>
