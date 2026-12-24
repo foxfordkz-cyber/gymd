@@ -294,6 +294,11 @@ test('one field and one tap write a sentence, and only what was eaten', async ({
   const card = page.locator('.say')
   const field = card.getByLabel('Напиши, что ешь')
   const write = card.getByRole('button', { name: /^Записать/ })
+  // The whole sentence can be seen, also when it needs a second line.
+  const hidden = () => field.evaluate((box) => box.scrollHeight - box.clientHeight)
+  expect(await hidden()).toBe(0)
+  await field.fill('съела бургер, можно ещё фри?')
+  expect(await hidden()).toBe(0)
   await field.fill('съела бургер и колу 0,5, можно ещё фри?')
   await expect(card.getByRole('listitem')).toHaveCount(2)
   await expect(card).toContainText('Об этом ты спрашиваешь, в запись не войдёт: Картофель фри')

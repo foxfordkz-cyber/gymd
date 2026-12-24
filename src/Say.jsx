@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FoodPic } from './Plate'
 import { ErrorMsg } from './Tools'
 import { num } from './day'
@@ -17,6 +17,7 @@ export default function Say({ items, date, packs, foods, add, open }) {
   const [error, err] = useState('')
   const [busy, lock] = useState(false)
   const entry = useRef(null)
+  const field = useRef(null)
   const meal = mealNow()
   const mine = useMemo(
     () => ({ packs: packs ?? [], foods: foods ?? [], meals: knownMeals(items, date, meal) }),
@@ -24,6 +25,13 @@ export default function Say({ items, date, packs, foods, add, open }) {
   )
   const { eaten, asked, rest } = useMemo(() => readFood(text, mine), [text, mine])
   const { rows } = eaten
+  // The field is one line high and grows with the sentence.
+  useLayoutEffect(() => {
+    const { style } = field.current
+    style.height = ''
+    const { scrollHeight, clientHeight, offsetHeight } = field.current
+    if (scrollHeight > clientHeight) style.height = scrollHeight + offsetHeight - clientHeight + 'px'
+  }, [text])
   const questions = asked.rows.map(titleOf).join(', ')
   const clear = () => {
     type('')
@@ -56,11 +64,12 @@ export default function Say({ items, date, packs, foods, add, open }) {
       <label>
         Напиши, что ешь
         <textarea
-          rows={text.length > 34 ? 2 : 1}
+          ref={field}
+          rows="1"
           maxLength={560}
           enterKeyHint="done"
           value={text}
-          placeholder="2 яйца, кофе с молоком и банан"
+          placeholder="2 яйца, кофе и банан"
           onChange={(e) => {
             type(e.target.value)
             err('')
