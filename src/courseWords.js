@@ -33,7 +33,8 @@ const WEEK = [
   ),
 ]
 const NAMED = /^(\p{L}+)\s+(?:недел[яи]|week|апта)(?!\p{L})/u
-const AFTER = /^\s*(?:и\s+(?:дальше|далее|потом)|и более|\+|and (?:beyond|on)|onwards?|жане (?:одан )?(?:ари|кейин)\p{L}*|из \d+|of \d+)/u
+const AFTER =
+  /^\s*(?:и\s+(?:дальше|далее|потом)|и более|\+|and (?:beyond|on)|onwards?|жане (?:одан )?(?:ари|кейин)\p{L}*|из \d+|of \d+)/u
 // { from, to, end } or null; `end` is the place after the label. `bare` allows a cell with only a number.
 export function weekLabel(text, bare = false) {
   const line = low(text)
@@ -55,7 +56,9 @@ export function weekLabel(text, bare = false) {
 export function lengthIn(text) {
   const line = low(text)
   const [, , last] =
-    /(?:^|[^\d.,–—-])(\d{1,2}\s*[-–—]\s*)?(\d{1,2})\s*-?\s*(?:недел\p{L}*|недельн\p{L}*|week|апта\p{L}*)/u.exec(line) ?? []
+    /(?:^|[^\d.,–—-])(\d{1,2}\s*[-–—]\s*)?(\d{1,2})\s*-?\s*(?:недел\p{L}*|недельн\p{L}*|week|апта\p{L}*)/u.exec(
+      line,
+    ) ?? []
   if (last) return Number(last) > 1 && Number(last) <= 53 ? Number(last) : null
   return /(?:на|за)\s+месяц|бир ай(?!\p{L})|for a month/u.test(line) ? 4 : null
 }
@@ -64,7 +67,9 @@ export function lengthIn(text) {
 export function timesAWeek(text) {
   const line = low(text)
   const found =
-    /(\d)\s*(?:[-–—]\s*\d\s*)?(?:раз\p{L}*|трениров\p{L}*|дн\p{L}*|заняти\p{L}*|пробеж\p{L}*)\s+(?:в|на)\s+неделю/u.exec(line) ??
+    /(\d)\s*(?:[-–—]\s*\d\s*)?(?:раз\p{L}*|трениров\p{L}*|дн\p{L}*|заняти\p{L}*|пробеж\p{L}*)\s+(?:в|на)\s+неделю/u.exec(
+      line,
+    ) ??
     /аптасына\s+(\d)\s*(?:[-–—]\s*\d\s*)?(?:рет|кун)/u.exec(line) ??
     /(\d)\s*(?:[-–—]\s*\d\s*)?(?:x|times|days|sessions|workouts)?\s*(?:a|per|\/)\s*week/u.exec(line)
   const n = Number(found?.[1])
@@ -91,7 +96,8 @@ export function daysIn(text) {
 }
 
 const LATIN = { a: 'А', b: 'Б', c: 'В', d: 'Г', а: 'А', б: 'Б', в: 'В', г: 'Г' }
-const DAY = /^(?:(?:день|дни|трениров\p{L}*|day|workout|кун|жаттыгу)\s*(?:№\s*)?([а-гa-d]|[1-7])|([а-гa-d]|[1-7])\s*-?\s*(?:ш[ыи]\s+)?(?:день|кун[иы]?|жаттыгу|трениров\p{L}*))(?![\p{L}\d]|\s*(?:мин|раз|рет))/u
+const DAY =
+  /^(?:(?:день|дни|трениров\p{L}*|day|workout|кун|жаттыгу)\s*(?:№\s*)?([а-гa-d]|[1-7])|([а-гa-d]|[1-7])\s*-?\s*(?:ш[ыи]\s+)?(?:день|кун[иы]?|жаттыгу|трениров\p{L}*))(?![\p{L}\d]|\s*(?:мин|раз|рет))/u
 // "День А", "А күні", "Day 1": { key, end } or null.
 export function dayLabel(text) {
   const found = DAY.exec(low(text))
@@ -125,7 +131,10 @@ const KMH = new RegExp(
   'u',
 )
 const UP = [
-  new RegExp(`(?:наклон|уклон|подъем|енис|incline|grade)\\p{L}*[\\s:–—-]*(${NUM})${TO}(${NUM}))?\\s*%?`, 'u'),
+  new RegExp(
+    `(?:наклон|уклон|подъем|енис|incline|grade)\\p{L}*[\\s:–—-]*(${NUM})${TO}(${NUM}))?\\s*%?`,
+    'u',
+  ),
   new RegExp(`(${NUM})${TO}(${NUM}))?\\s*%`, 'u'),
 ]
 const ONLY = new RegExp(`^\\s*(${NUM})${TO}(${NUM}))?\\s*%?\\s*$`)
@@ -156,7 +165,9 @@ export function roundsIn(text) {
   const line = low(text)
   const found =
     /(?:^|\s)[xх×*]\s*(\d{1,2})(?!\d)/u.exec(line) ??
-    /(?:^|[^\d.,])(\d{1,2})\s*(?:[xх×*]|раз(?:а)?(?!\p{L})|рет(?!\p{L})|повтор|круг|цикл|подход|интервал|айналым|кайтала|rounds?|times|sets|reps)/u.exec(line)
+    /(?:^|[^\d.,])(\d{1,2})\s*(?:[xх×*]|раз(?:а)?(?!\p{L})|рет(?!\p{L})|повтор|круг|цикл|подход|интервал|айналым|кайтала|rounds?|times|sets|reps)/u.exec(
+      line,
+    )
   const n = Number(found?.[1])
   return n >= 1 && n <= 40 ? n : null
 }
@@ -164,7 +175,9 @@ export function roundsIn(text) {
 // "5 000 шагов", "10 000 қадам", "8 тыс. шагов", "8k steps". The smaller number of a range counts.
 export function stepsIn(text) {
   const found =
-    /(\d{1,3}(?:[\s\u00a0.,]\d{3})+|\d{1,6})(?:\s*[-–—]\s*[\d\s\u00a0.,]{1,8})?\s*(тыс\p{L}*\.?|мын|k(?!\p{L}))?\s*(?:шаг|кадам|steps)/u.exec(low(text))
+    /(\d{1,3}(?:[\s\u00a0.,]\d{3})+|\d{1,6})(?:\s*[-–—]\s*[\d\s\u00a0.,]{1,8})?\s*(тыс\p{L}*\.?|мын|k(?!\p{L}))?\s*(?:шаг|кадам|steps)/u.exec(
+      low(text),
+    )
   if (!found) return null
   const n = Number(found[1].replace(/\D/g, '')) * (found[2] ? 1000 : 1)
   return n >= 1000 && n <= 100000 ? n : null
@@ -203,7 +216,8 @@ export function untilIn(text, today) {
     const real = (d) => datesFrom(d, 1)[0] === d
     return [date(year), date(year + 1)].find((d) => d > today && real(d)) ?? null
   }
-  const before = /(?:^|\s)(?:до|по|until|till|through)\s+(конца\s+|(?:the\s+)?end of\s+)?(?:(\d{1,2})\s+)?(\p{L}+)(?:\s+(\d{1,2})(?!\d))?/gu
+  const before =
+    /(?:^|\s)(?:до|по|until|till|through)\s+(конца\s+|(?:the\s+)?end of\s+)?(?:(\d{1,2})\s+)?(\p{L}+)(?:\s+(\d{1,2})(?!\d))?/gu
   for (const [, end, day, word, late] of line.matchAll(before)) {
     const month = monthOf(word)
     if (month >= 0) return next(month, end ? 0 : Number(day ?? late ?? 1))

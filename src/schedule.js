@@ -1,5 +1,6 @@
 import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
+import { overDay } from './course.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
 
@@ -251,8 +252,10 @@ export function weekPatch(goals, week, today) {
   return { week, weekSince: moved ? today : (goals.weekSince ?? today), perWeek: chosen.length }
 }
 
-export const plannedOn = (goals, date) =>
-  goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
+export const plannedOn = (goals, date) => {
+  const day = goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
+  return goals.course ? overDay(goals.course, date, day) : day
+}
 
 // Which of the given days still owe their planned training. A training on a free day covers the
 // earliest missed one before it, `moved` tells on what date that one was made up.

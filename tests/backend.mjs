@@ -1490,3 +1490,25 @@ test('server recomputes a weekly proposal, rejects a forged step and stale decis
   assert.equal(goals.protein, 145)
   await decide(2350, 409)
 })
+
+test('a page that is still open keeps the plan by weeks', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const line = { name: 'Беговая дорожка', sets: 1, reps: 1, part: 'cardio', minutes: 15 }
+  const stages = [{ sec: 900, kmh: [5, 5.5], up: [4] }]
+  const course = {
+    since: day,
+    week: 1,
+    weeks: 4,
+    kinds: [{ name: 'А', days: [2], lines: [{ from: 1, to: 4, lift: { ...line, stages } }] }],
+  }
+  const saved = (await a.call('goals', 'PUT', { course })).goals
+  assert.deepEqual(saved.course, course)
+  // The page from before knows nothing about it and saves only what it knows.
+  const week = Array(7).fill(null)
+  week[2] = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 10 }] }
+  const { goals } = await a.call('goals', 'PUT', { week, weekSince: day, perWeek: 1, unknown: 1 })
+  assert.deepEqual(goals.course, course)
+  assert.equal('course' in (await a.call('goals', 'PUT', { course: null })).goals, false)
+  await a.call('goals', 'PUT', { course: { ...course, weeks: 99 } }, 400)
+})

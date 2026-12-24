@@ -17,6 +17,7 @@ import Moves, { moveOf, onTreadmill } from './Moves'
 import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
 import { clock, goesOn } from './day'
+import { guideLine } from './guideSteps'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
 import { MAX_PARTS, PARTS, addPart, kindOf, partAmount, usualPart, withMinutes } from './parts'
@@ -38,9 +39,7 @@ export function PartLine({ part, open, mark, busy }) {
         <PartThumb kind={part.part} name={part.name} />
         <span>
           <b>{part.name}</b>
-          <small className="part-about">
-            {[partAmount(part), part.note].filter(Boolean).join(' · ')}
-          </small>
+          <small className="part-about">{guideLine(part).join(' · ')}</small>
         </span>
       </button>
       {mark && (

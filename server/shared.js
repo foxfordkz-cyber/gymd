@@ -5,6 +5,7 @@ import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, validPack } from '../src/barcode.js'
 import { KINDS, TIMES } from '../src/reminders.js'
+import { course } from './course.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -44,7 +45,7 @@ export function dateKey(value) {
   return value
 }
 
-function number(value, max, { optional = false, positive = false, integer = false } = {}) {
+export function number(value, max, { optional = false, positive = false, integer = false } = {}) {
   if (optional && (value == null || value === '')) return null
   requireValue(
     Number.isFinite(value) &&
@@ -121,6 +122,22 @@ function part(lift) {
   return { part: lift.part, ...(minutes && { minutes }) }
 }
 
+export const planLift = (lift) => ({
+  name: text(lift?.name, 120),
+  sets: number(lift.sets, 20, { positive: true, integer: true }),
+  // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
+  reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
+    positive: true,
+    integer: true,
+  }),
+  ...(lift.sec === true && { sec: true }),
+  // The words of the plan and its advice.
+  ...(lift.volume && { volume: text(lift.volume, 60) }),
+  ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
+  // A warm-up, cardio or a cool-down is counted in minutes.
+  ...(lift.part != null && part(lift)),
+})
+
 // Seven weekdays, Monday first. A day without a training is null. A day without exercises is
 // something else at a set time, for example football.
 function week(rows) {
@@ -137,21 +154,7 @@ function week(rows) {
     )
     return {
       name: text(day.name, 40),
-      lifts: lifts.map((lift) => ({
-        name: text(lift?.name, 120),
-        sets: number(lift.sets, 20, { positive: true, integer: true }),
-        // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
-        reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
-          positive: true,
-          integer: true,
-        }),
-        ...(lift.sec === true && { sec: true }),
-        // The words of the plan and its advice.
-        ...(lift.volume && { volume: text(lift.volume, 60) }),
-        ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
-        // A warm-up, cardio or a cool-down is counted in minutes.
-        ...(lift.part != null && part(lift)),
-      })),
+      lifts: lifts.map(planLift),
     }
   })
 }
@@ -228,6 +231,7 @@ export function goals(v) {
     about: about(v.about),
     goal: text(v.goal, 500, false),
     ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
+    ...(v.course == null ? {} : { course: course(v.course) }),
   }
 }
 

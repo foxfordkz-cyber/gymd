@@ -95,7 +95,8 @@ export function scoreWeeks(plans, { readCourse, findExercise, exercise }) {
       else wrong.push(`${id} · ${field}: ${what}`)
     }
     mark('weeks', got.weeks === plan.weeks, `${plan.weeks}, got ${got.weeks}`)
-    if (plan.perWeek) mark('weeks', got.perWeek === plan.perWeek, `${plan.perWeek} a week, got ${got.perWeek}`)
+    if (plan.perWeek)
+      mark('weeks', got.perWeek === plan.perWeek, `${plan.perWeek} a week, got ${got.perWeek}`)
     if (plan.until) mark('weeks', got.until === plan.until, `until ${plan.until}, got ${got.until}`)
     const left = [...got.kinds]
     for (const kind of plan.kinds) {
@@ -103,7 +104,11 @@ export function scoreWeeks(plans, { readCourse, findExercise, exercise }) {
         (k) => k.days.join() === kind.days.join() && (!kind.name || k.name === kind.name),
       )
       const about = `${kind.name || 'kind'} ${kind.days.join()}`
-      mark('days', at >= 0, `${about}, got ${got.kinds.map((k) => k.name + ' ' + k.days.join()).join(' / ')}`)
+      mark(
+        'days',
+        at >= 0,
+        `${about}, got ${got.kinds.map((k) => k.name + ' ' + k.days.join()).join(' / ')}`,
+      )
       const lines = at >= 0 ? [...left.splice(at, 1)[0].lines] : []
       const used = new Set()
       for (const line of kind.lines) {
@@ -124,11 +129,29 @@ export function scoreWeeks(plans, { readCourse, findExercise, exercise }) {
         const lifts = found.map((l) => l?.lift)
         const every = (test) => lifts.every((lift) => lift && test(lift))
         const seen = JSON.stringify(lifts[0])
-        mark('lines', every(() => true), of)
+        mark(
+          'lines',
+          every(() => true),
+          of,
+        )
         if (part) {
-          mark('amount', every((l) => (l.minutes ?? null) === line.minutes), `${of} ${line.minutes}, ${seen}`)
-          if (line.stages) mark('stages', every((l) => alike(line.stages, l.stages)), `${of}, ${seen}`)
-          if (line.moves) mark('moves', every((l) => l.moves?.length === line.moves), `${of}, ${seen}`)
+          mark(
+            'amount',
+            every((l) => (l.minutes ?? null) === line.minutes),
+            `${of} ${line.minutes}, ${seen}`,
+          )
+          if (line.stages)
+            mark(
+              'stages',
+              every((l) => alike(line.stages, l.stages)),
+              `${of}, ${seen}`,
+            )
+          if (line.moves)
+            mark(
+              'moves',
+              every((l) => l.moves?.length === line.moves),
+              `${of}, ${seen}`,
+            )
         } else {
           const seconds = line.reps.endsWith('s')
           mark(
@@ -188,7 +211,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { total, wrong } = scoreWeeks(plans, modules)
     const clean = plans.filter(({ id }) => !wrong.some((w) => w.startsWith(id + ' ')))
     console.log(`${name}: ${clean.length} of ${plans.length} plans without a fault`)
-    for (const field of FIELDS) console.log(' ', field.padEnd(8), `${total[field].right}/${total[field].all}`)
+    for (const field of FIELDS)
+      console.log(' ', field.padEnd(8), `${total[field].right}/${total[field].all}`)
     const sum = (key) => Object.values(total).reduce((n, t) => n + t[key], 0)
     console.log(' ', 'all'.padEnd(8), `${sum('right')}/${sum('all')}`)
     if (args.includes('-v')) for (const line of wrong) console.log('  -', line)

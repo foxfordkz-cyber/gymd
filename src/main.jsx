@@ -108,6 +108,10 @@ import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { PartForm } from './Part'
+import Guide from './Guide'
+import { hasGuide } from './guideSteps'
+import { useCourse } from './useCourse'
+import { overWeekday, refit } from './course'
 import { asLift, exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
@@ -466,10 +470,16 @@ function Dashboard({ session, exit }) {
   // empty one.
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
-  const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
+  const goals = useCourse(
+    visibleGoals(savedGoals, own ? lastKg : null, now),
+    history,
+    own && whole,
+    now,
+    user.id,
+  )
   const stories = own &&
     ready &&
     online &&
@@ -595,8 +605,11 @@ function Dashboard({ session, exit }) {
   const drop = (name) =>
     enqueue({ ...picked, date, names: queue.filter((n) => n !== name), name: queueName })
   async function savePart(entry) {
-    const { name, initial } = modal
+    const { name, initial, part } = modal
+    const next = !initial && hasGuide(part) && queue.includes(name) && following(name)
     await write(entry, initial)
+    // After the treadmill the first exercise is the next thing on the screen.
+    if (next) launch(next)
     // "Кардио" of the plan was done under another name.
     if (!initial && queue.includes(name) && !sameExercise(entry.name, name)) drop(name)
   }
@@ -660,18 +673,32 @@ function Dashboard({ session, exit }) {
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
   const saveWeek = async (week) => {
     const norm = normForWeek(goals, week, lastKg, now)
-    await saveGoals({ ...weekPatch(goals, week, now), ...norm })
+    const { course } = goals
+    await saveGoals({
+      ...weekPatch(goals, week, now),
+      ...norm,
+      ...(course && { course: refit(course, goals.week, week) }),
+    })
     // The plan of today may have been changed by hand before.
     enqueue(null)
     say((week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст') + newNorm(norm))
   }
   async function saveImport(patch) {
     const norm = patch.week && normForWeek(goals, patch.week, lastKg, now)
-    await saveGoals({ ...patch, ...norm })
+    const { course } = goals
+    const moved = course &&
+      patch.week &&
+      !patch.course && { course: refit(course, goals.week, patch.week) }
+    await saveGoals({ ...patch, ...norm, ...moved })
     enqueue(null)
     pick(now)
     go('plan')
     say(norm ? 'План стоит в неделе' + newNorm(norm) : 'План стоит в неделе, каждый день можно поменять')
+  }
+  async function saveCourse(course) {
+    await saveGoals({ course })
+    enqueue(null)
+    say(course ? 'План по неделям сохранён' : 'Плана по неделям больше нет')
   }
   const saveDay = (index, day, more = []) =>
     saveWeek(
@@ -1178,6 +1205,7 @@ function Dashboard({ session, exit }) {
             make={() => open('maker')}
             bring={() => open('import')}
             editHabit={editHabit}
+            putCourse={saveCourse}
           />
         )}
         {ready && page === 'body' && (
@@ -1475,8 +1503,10 @@ function Dashboard({ session, exit }) {
               items={history}
               date={now}
               save={saveDay}
-              use={train}
+              use={(day) => train(goals.course ? overWeekday(goals.course, modal.index, day) : day)}
               guard={guard}
+              course={goals.course}
+              putCourse={(course) => saveCourse(course).catch((e) => err(e.message))}
             />
           )}
           {modal.kind === 'pickExercise' && own && (
@@ -1511,7 +1541,22 @@ function Dashboard({ session, exit }) {
               }}
             />
           )}
-          {modal.kind === 'part' && own && (
+          {modal.kind === 'part' && own && !modal.initial && hasGuide(modal.part) && (
+            <Guide
+              part={modal.part}
+              date={date}
+              save={savePart}
+              drop={
+                queue.includes(modal.name)
+                  ? () => {
+                      drop(modal.name)
+                      close()
+                    }
+                  : null
+              }
+            />
+          )}
+          {modal.kind === 'part' && own && (modal.initial || !hasGuide(modal.part)) && (
             <>
               <PartForm
                 part={modal.part}

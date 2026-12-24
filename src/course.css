@@ -1,0 +1,166 @@
+/* A plan by weeks: the way uphill */
+.course-way {
+  display: block;
+  width: 100%;
+  height: auto;
+  --mv-halo: var(--card);
+}
+.course-way > g:not(.course-walker) > path {
+  fill: #c3c8cf;
+}
+.course-way > .been > path {
+  fill: #8a909a;
+}
+.course-way > .now > path {
+  fill: var(--red);
+}
+.course-way text {
+  fill: var(--ink);
+  text-anchor: middle;
+  font: 700 18px/1 var(--plate);
+}
+.course-way .course-min {
+  font-size: 17px;
+}
+.course-way .now .course-min,
+.course-way .been .course-min {
+  fill: #fff;
+}
+.course-way .course-flag {
+  fill: var(--red);
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+
+/* After the paste */
+.course-kind {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.course-kind h3 {
+  margin: 0;
+  font: 800 28px/28px var(--plate);
+}
+.course-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.course-lines li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.course-lines li:first-child {
+  border-top: 0;
+}
+.course-lines .cut {
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+}
+.course-lines .icon {
+  margin-right: -12px;
+}
+.course-lines b,
+.course-lines small {
+  display: block;
+}
+.course-ends > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.course-ends button,
+.course-ends label {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-weight: 500;
+  background: var(--soft);
+}
+.course-ends button[aria-pressed='true'],
+.course-ends label.on {
+  color: #fff;
+  background: var(--ink);
+}
+.course-ends label {
+  position: relative;
+  cursor: pointer;
+}
+/* The field covers its name, so the tap opens the calendar. */
+.course-ends input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.course-ends label:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* On the page of the plan */
+.course-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.course-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  text-align: center;
+}
+.course-head h2,
+.course-head p {
+  margin: 0;
+}
+.course-next {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.course-next small,
+.course-next b {
+  display: block;
+}
+.course-over {
+  display: grid;
+  gap: 8px;
+}
+.course-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.course-more summary::-webkit-details-marker {
+  display: none;
+}
+.course-more[open] summary .lucide {
+  transform: rotate(180deg);
+}
+.course-more .danger {
+  width: 100%;
+  margin-top: 12px;
+}
+.course-more ul {
+  margin: 0;
+  padding-left: 20px;
+}

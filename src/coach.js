@@ -1,6 +1,7 @@
 // The coach. It looks at the last full week and the four weeks before it and says one thing to do.
 // Everything comes from the diary, no model is asked. The rules and their sources: docs/coach.md.
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
+import { isOwned } from './course.js'
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
 import { days, monday, num, shift } from './day.js'
 import { withWeights } from './gear.js'
@@ -457,6 +458,7 @@ function raiseStep({ goals, items, start, end, load }) {
     .flatMap((lift) => {
       if (seen.some((name) => sameExercise(name, lift.name))) return []
       seen.push(lift.name)
+      if (isOwned(goals, lift.name)) return []
       const words = lift.volume ? PLAIN.exec(lift.volume.trim()) : []
       if (!words) return []
       const top = Math.max(lift.reps, Number(words[2] ?? words[1] ?? 0))

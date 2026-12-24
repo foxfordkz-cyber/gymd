@@ -91,7 +91,12 @@ export const MOVES = [
   stretch('shoulder', 'Плечи', 'Тяни прямую руку перед грудью', 'stand', 2, /плеч|^иык|shoulder|delt/iu),
 ]
 export const JOINTS = [
-  joint('neck', 'Наклоны головы', 'Плавно, без кругов', /(?:наклон|поворот|вращ)\p{L}* (?:головы|шеи)|мойын|neck/iu),
+  joint(
+    'neck',
+    'Наклоны головы',
+    'Плавно, без кругов',
+    /(?:наклон|поворот|вращ)\p{L}* (?:головы|шеи)|мойын|neck/iu,
+  ),
   joint(
     'shoulders',
     'Круги плечами',
@@ -104,7 +109,12 @@ export const JOINTS = [
     'Вперёд и назад',
     /(?:круг|вращ|мах)[^,;]*рук|кол(?:ды|ынды|мен)?(?!\p{L})[^,;]*айналдыр|arm (?:circle|swing)/iu,
   ),
-  joint('trunk', 'Повороты корпуса', 'Таз стоит на месте', /поворот\p{L}* (?:корпус|туловищ)|кеуде\p{L}* бур|torso twist/iu),
+  joint(
+    'trunk',
+    'Повороты корпуса',
+    'Таз стоит на месте',
+    /поворот\p{L}* (?:корпус|туловищ)|кеуде\p{L}* бур|torso twist/iu,
+  ),
   joint(
     'hips',
     'Круги тазом',
@@ -124,12 +134,7 @@ export const JOINTS = [
     'Носок стоит на полу',
     /(?:круг|вращ)[^,;]*(?:стоп|голеностоп)|табан[^,;]*айналдыр|ankle circle/iu,
   ),
-  joint(
-    'squat',
-    'Приседания без веса',
-    'Спина прямая, пятки на полу',
-    /присед|отырып.?тур|squat/iu,
-  ),
+  joint('squat', 'Приседания без веса', 'Спина прямая, пятки на полу', /присед|отырып.?тур|squat/iu),
 ]
 const byId = new Map([...MOVES, ...JOINTS].map((move) => [move.id, move]))
 export const moveById = (id) => byId.get(id) ?? null
@@ -173,7 +178,10 @@ const ADVICE = [
 // The sentences of an advice: known ones in Russian like the rest of the diary, others as they are.
 export function adviceOf(text) {
   const list = []
-  for (const sentence of text.replace(/(\D)[.!](?=\s|$)/gu, '$1\n').split('\n').filter((s) => /\p{L}{2}/u.test(s))) {
+  for (const sentence of text
+    .replace(/(\D)[.!](?=\s|$)/gu, '$1\n')
+    .split('\n')
+    .filter((s) => /\p{L}{2}/u.test(s))) {
     const pieces = sentence.split(/,\s+/)
     const known = (words) => {
       for (const [test, russian] of ADVICE) {

@@ -1,0 +1,175 @@
+/* The stretches of Stretch.jsx */
+.mv-body .trunk {
+  stroke-width: 28px;
+}
+.mv-body .yoke {
+  stroke-width: 14px;
+}
+.mv-wall {
+  fill: none;
+  stroke: #8a909a;
+  stroke-width: 6px;
+}
+
+/* What is ahead */
+.slope {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+.slope-way {
+  fill: #c3c8cf;
+}
+.slope-done {
+  fill: var(--yellow);
+}
+.guide-sheet .slope {
+  margin-top: -1px;
+}
+.stage-list,
+.move-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-list li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.stage-list li:first-child {
+  border-top: 0;
+}
+.stage-list b {
+  font: 800 28px/28px var(--plate);
+}
+.move-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.move-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--soft);
+  --mv-halo: var(--soft);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.move-list .mv {
+  max-height: 112px;
+  margin-bottom: 8px;
+}
+.move-list small {
+  color: var(--mute);
+}
+.guide-sheet .primary small {
+  margin-left: 4px;
+  color: inherit;
+}
+
+/* One thing at a time, read from two metres */
+.guide-screen {
+  gap: 8px;
+}
+.guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-weight: 500;
+}
+.guide-screen .slope {
+  flex: none;
+  height: 36px;
+}
+.guide-screen .slope-way {
+  fill: rgb(255 255 255 / 0.28);
+}
+.guide-steps {
+  display: flex;
+  gap: 4px;
+}
+.guide-steps b {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.28);
+}
+.guide-steps .done {
+  background: var(--yellow);
+}
+.guide-steps .now {
+  background: #fff;
+}
+.guide-screen .part-stage {
+  flex: 1 1 24dvh;
+  min-height: 72px;
+  max-height: 34dvh;
+  margin-top: 0;
+}
+.guide-screen .mv-wall {
+  stroke: #8fa9d6;
+}
+.pace {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 0;
+  text-align: center;
+}
+.pace dd {
+  margin: 0;
+  font: 800 min(96px, 21vw, 13dvh) / 0.9 var(--plate);
+  white-space: nowrap;
+}
+.pace dt {
+  margin-top: 4px;
+}
+.guide-move {
+  text-align: center;
+}
+.guide-move h2 {
+  margin: 0;
+  font: 800 min(44px, 10vw) / 1 var(--plate);
+}
+.guide-move p {
+  margin-top: 4px;
+}
+.guide-screen .rest-clock {
+  margin: 0;
+}
+.guide-screen .rest-clock strong {
+  font-size: min(168px, 38vw, 20dvh);
+}
+.guide-screen .guide-end {
+  margin: auto 0;
+}
+.guide-next {
+  display: grid;
+  align-content: center;
+  min-height: 60px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  text-align: center;
+}
+.guide-next b {
+  font: 700 24px/26px var(--plate);
+}
+.guide-next.soon {
+  color: var(--ink);
+  background: var(--yellow);
+}
+.guide-screen .rest-keys {
+  margin-bottom: 0;
+}
+.guide-stop {
+  min-height: 44px;
+  font-weight: 500;
+}
