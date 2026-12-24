@@ -101,7 +101,8 @@ export default function PetWorld({ pet, stage, date, time, finds, act, play, car
         ...{ ms: 2400, about: peek ? 'peek' : 'night' },
       })
     }
-    if (act?.act === 'five') return play({ act: 'hop', ms: 1400, about: 'five' })
+    if (act?.act === 'five')
+      return play({ act: pet.kind === 'capy' ? 'clap' : 'hop', ms: 1400, about: 'five' })
     const now = Date.now()
     taps.current = [...taps.current.filter((at) => now - at < 1500), now]
     if (taps.current.length > 2 && knows(pet, 'flip')) {
