@@ -130,6 +130,13 @@
 .turn > div:last-of-type b {
   color: var(--red);
 }
+/* Hours and minutes stay on one line: «5 сағ 48 мин». */
+@media (max-width: 359px) {
+  .turn-sleep b {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+}
 .turn .thumb,
 .turn .coach-ring,
 .turn .night-disc {
