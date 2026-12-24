@@ -13,10 +13,11 @@ export function ownFood(goals = {}, items = [], today) {
   return { packs: goals.packs ?? [], foods: goals.foods ?? [], meals }
 }
 
-// Two ways to say it that the reader of whole sentences takes apart.
+// Ways to say it that the reader of whole sentences does not know.
 const SAID = [
   [/(^|\s)фри картоп?б?[а-яәіңғүұқөһ]*/giu, '$1картошка фри'],
   [/(^|\s)бұрғер/giu, '$1бургер'],
+  [/(^|\s)двойн(?:ую|ая|ой) (?:порци[юяи] )?/giu, '$12 порции '],
 ]
 // { rows, rest }: rows { id, grams, food, own, parts, usual, guess } and the words that nobody knows. «Каша Добрый
 // день» without its pack is not simply a porridge here: the talk asks instead of guessing.
