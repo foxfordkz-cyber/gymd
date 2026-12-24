@@ -659,3 +659,56 @@ test('old targets saved before an age correction do not reach the norm coach', a
   }
   assert.equal(log.length, 0)
 })
+
+test('Coach gets the own answers about well-being in words and looks for one reason in a fixed order', async (t) => {
+  const { db, run, log } = setup(t)
+  const say = (owner, date, answers) =>
+    db
+      .prepare('INSERT INTO feelings(owner,date,data) VALUES (?,?,?)')
+      .run(owner, date, JSON.stringify(answers))
+  say('alice', '2026-12-09', { pain: 'neck' })
+  say('alice', '2026-12-20', { after: 'hard', pain: 'shoulder' })
+  say('alice', '2026-12-21', { morning: 'empty' })
+  say('alice', '2026-12-22', { morning: 'skip' })
+  say('bob', '2026-12-22', { pain: 'knee' })
+  const ease = (more) =>
+    db
+      .prepare("UPDATE users SET goals=json_set(goals,'$.ease',json(?)) WHERE id='alice'")
+      .run(JSON.stringify({ since: '2026-12-22', until: '2026-12-28', ...more }))
+  ease({ light: true, places: ['shoulder'] })
+  await run({ mode: 'coach', text: 'Почему нет результата?' })
+  ease({ until: '2026-12-22', light: true })
+  await run({ mode: 'week', text: '', days: [1], place: 'home' })
+  const [first, second] = log.map(({ messages }) => {
+    const text = [messages[0].content].flat().at(-1).text ?? messages[0].content
+    return JSON.parse(text).diary
+  })
+  const feelings = [
+    { date: '2026-12-20', after: 'тяжело', pain: 'плечо' },
+    { date: '2026-12-21', morning: 'сил нет' },
+  ]
+  assert.deepEqual(first.feelings, feelings)
+  assert.deepEqual(second.feelings, feelings)
+  assert.equal(
+    first.goals.rest,
+    'с 2026-12-22 до 2026-12-28, вдвое меньше подходов, без упражнений на плечо',
+  )
+  assert.equal(second.goals.rest, undefined)
+  for (const { goals } of [first, second]) assert.equal(goals.ease, undefined)
+
+  // The same order as in src/coach.js: rest first, then the reasons one after another.
+  const prompt = [log[0].system]
+    .flat()
+    .map((part) => part.text ?? part)
+    .join(' ')
+  const order = [
+    ...['Сначала боль и усталость', 'мало сделанных тренировок', 'мало еды или белка'],
+    ...['вес не идёт к цели', 'мало сна', 'одна и та же нагрузка неделями'],
+  ].map((words) => prompt.indexOf(words))
+  assert.ok(order[0] > 0)
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+  )
+  assert.match(prompt, /роста мышц не обещай/)
+})

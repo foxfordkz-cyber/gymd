@@ -266,7 +266,21 @@ export function assessment(items, saved, today) {
   return result
 }
 
+// The norm from before the last accepted answer comes back, and with it nothing else: the goal, its
+// beginning and the day of the next check stay.
+function undone(items, goals, today) {
+  const { review } = goals
+  const { least } = formula(goals, latestWeight(items, today)?.kg, today)
+  if (!canUndo(goals, today) || !(review.before.kcal >= least))
+    throw Error('Эту норму уже не вернуть. Обнови дневник.')
+  const { before, ...rest } = review
+  return { ...before, review: { ...rest, accepted: false } }
+}
+export const canUndo = ({ kcal, review }, today) =>
+  !!review?.accepted && !!review.before && review.to === kcal && today < shift(review.decided, 7)
+
 export function decide(items, goals, today, decision) {
+  if (decision.undo === true) return undone(items, goals, today)
   const { proposal, end } = assessment(items, goals, today)
   if (
     !proposal ||
@@ -285,6 +299,11 @@ export function decide(items, goals, today, decision) {
       to: values.kcal,
       accepted: decision.accept,
       reason,
+      ...(decision.accept && {
+        before: Object.fromEntries(
+          ['kcal', 'protein', 'fat', 'carbs'].map((key) => [key, goals[key] ?? null]),
+        ),
+      }),
     },
   }
 }

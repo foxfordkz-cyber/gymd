@@ -4,6 +4,7 @@
 // nothing. They return a card, and only the tap of the person writes.
 import { catalog, findExercise, plannedInSeconds } from '../src/catalog.js'
 import { coach, coachWeek, wayToSummer } from '../src/coach.js'
+import { AFTER, MORNING, PLACES } from '../src/wellbeing.js'
 import { LONGEST, days, lasting, monday, shift, total } from '../src/day.js'
 import { foodCalled, mealFrom, numbersOf, ownFood, titleOf } from '../src/foodSaid.js'
 import { changeGoals } from '../src/goalChanges.js'
@@ -123,7 +124,10 @@ export const TOOLS = [
     { kind: { ...str, enum: ['sleep', 'water', 'steps'] } },
     ['kind'],
   ),
-  tool('coach', 'Вывод тренера о неделе и один шаг, слабые мышцы, чего не хватает в еде.'),
+  tool(
+    'coach',
+    'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, чего не хватает в еде.',
+  ),
   tool(
     'offer_food',
     'Предлагает записать еду. Только если человек просит записать.',
@@ -184,7 +188,7 @@ export function reader(db, owner, { goals, today }) {
     },
     async read(from, types) {
       const marks = types.map(() => '?').join()
-      const [entries, water, steps] = await db.batch([
+      const [entries, water, steps, feelings] = await db.batch([
         db
           .prepare(
             `SELECT id,date,type,data,created FROM entries WHERE owner=? AND date BETWEEN ? AND ?
@@ -199,11 +203,19 @@ export function reader(db, owner, { goals, today }) {
         db
           .prepare('SELECT date,count FROM steps WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
           .bind(owner, from, today),
+        db
+          .prepare('SELECT date,data FROM feelings WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
+          .bind(owner, from, today),
       ])
       return [
         ...entries.results.map(({ data, ...row }) => ({ ...JSON.parse(data), ...row })),
         ...(types.includes('water') ? water.results : []).map((row) => ({ type: 'water', ...row })),
         ...(types.includes('steps') ? steps.results : []).map((row) => ({ type: 'steps', ...row })),
+        ...(types.includes('feeling') ? feelings.results : []).map(({ date, data }) => ({
+          ...JSON.parse(data),
+          type: 'feeling',
+          date,
+        })),
       ]
     },
   }
@@ -597,7 +609,7 @@ async function habitsTool({ kind }, diary) {
 
 async function coachTool(_, diary) {
   const { goals, today, hour } = diary
-  const items = await diary.items(75, ALL)
+  const items = await diary.items(75, [...ALL, 'feeling'])
   const start = coachWeek(today, hour)
   const said = coach(items, goals, start, today)
   const done = days(start, 7).filter((date) => trainingDays(items).has(date)).length
@@ -611,6 +623,16 @@ async function coachTool(_, diary) {
       `вывод: ${said.verdict}`,
       ...said.signs.map((sign) => (sign.text ? `признак: ${sign.text}` : null)),
       said.step?.text && `шаг: ${said.step.text}`,
+      ...items
+        .filter((e) => e.type === 'feeling' && e.date > shift(today, -7))
+        .map(({ date, after, morning, pain }) => {
+          const felt = [
+            MORNING[morning] && `утром ${small(MORNING[morning])}`,
+            AFTER[after] && `после тренировки ${small(AFTER[after])}`,
+            PLACES[pain] && `болит ${small(PLACES[pain].name)}`,
+          ].filter(Boolean)
+          return felt.length ? `самочувствие ${date}: ${felt.join(', ')}` : null
+        }),
       `тренировок: ${done} из ${goals.perWeek ?? 3}`,
       weak.rows?.length > 0 &&
         `меньше всего подходов: ${weak.rows.map((row) => `${small(row.name)} ${row.count} из ${row.need}`).join(', ')}`,

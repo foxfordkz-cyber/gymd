@@ -42,6 +42,8 @@ export function base(t) {
       if (type === 'water') db.prepare('INSERT INTO water VALUES (?,?,?)').run(id, date, data.ml)
       else if (type === 'steps')
         db.prepare('INSERT INTO steps VALUES (?,?,?,?,0)').run(id, date, data.count, 'manual')
+      else if (type === 'feeling')
+        db.prepare('INSERT INTO feelings VALUES (?,?,?)').run(id, date, JSON.stringify(data))
       else
         db.prepare('INSERT INTO entries VALUES (?,?,?,?,?,?)').run(
           `${id}-${number}`,

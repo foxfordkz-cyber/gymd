@@ -140,12 +140,12 @@ function pair({ rows, by }) {
         ? `В порции ${g(first.protein)} против ${g(second.protein)}.`
         : `Разница в порции ${kcal(Math.abs(first.kcal - second.kcal))}.`,
     ],
-    // «Творог 5%» was «творог» in the question.
-    next: names.map((name) => `Можно «${name.replace(/ \d.*$/, '')}»?`),
+    // «Творог 5%» was «творог» in the question, «Куриное филе, сырое» was «курица».
+    next: names.map((name) => `Можно «${name.replace(/(?: \d|,).*$/, '')}»?`),
   }
 }
 
-function day({ ago }, { goals, items, today }) {
+function day({ ago, eaten }, { goals, items, today }) {
   const date = shift(today, -ago)
   const meals = items.filter((e) => e.type === 'meals' && e.date === date)
   const sum = (key) => total(meals, key)
@@ -182,6 +182,12 @@ function day({ ago }, { goals, items, today }) {
       text: ['Сейчас важнее есть достаточно, чем считать.'],
     }
   const protein = Math.round((goals.protein ?? 0) - sum('protein'))
+  if (eaten)
+    return {
+      ...{ card, about, next },
+      head: meals.length ? `Сегодня съедено ${kcal(sum('kcal'))}.` : 'Сегодня еда ещё не записана.',
+      text: [left >= 50 ? `Можно ещё ${kcal(left)}.` : 'Норма дня набрана.'],
+    }
   return {
     ...{ card, about, next },
     head: left >= 50 ? `Можно ещё ${kcal(left)}.` : 'Норма дня набрана.',
@@ -253,7 +259,24 @@ const BY_DAY = [
 const ON_DAY = ['понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу', 'воскресенье']
 const FROM_DAY = ['понедельника', 'вторника', 'среды', 'четверга', 'пятницы', 'субботы', 'воскресенья']
 
+// «Когда у меня ноги»: the next day of the plan that is called so.
+const CALLED = [
+  [/^(?:ног|аяк)/, /ног|всё тело/i],
+  [/^(?:спин|арка)/, /спин|тяни|верх|всё тело/i],
+  [/^(?:груд|кеуде)/, /груд|толкай|верх|всё тело/i],
+  [/^(?:рук|кол)/, /рук|бицепс|трицепс|верх/i],
+  [/^(?:плеч|иык)/, /плеч|толкай|верх/i],
+  [/^верх/, /верх/i],
+  [/^низ/, /низ|ног/i],
+  [/^кардио/, /кардио|бег/i],
+  [/^пресс/, /пресс|всё тело/i],
+]
 function training(asked, { goals, items, today }) {
+  if (asked.named) {
+    const [, name] = CALLED.find(([words]) => words.test(asked.named))
+    const ahead = days(today, 7).findIndex((date) => name.test(plannedOn(goals, date)?.name ?? ''))
+    return ahead < 0 ? null : training({ ahead }, { goals, items, today })
+  }
   const next = ['А завтра?', 'Какие мышцы отстают?']
   const about = { kind: 'training' }
   if (asked.ask === 'missed') {

@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS water (
   PRIMARY KEY (owner, date)
 );
 
+-- How a person feels after a training and on the next day. Private: no share ever reads it.
+CREATE TABLE IF NOT EXISTS feelings (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  data TEXT NOT NULL CHECK (json_valid(data)),
+  PRIMARY KEY (owner, date)
+);
+
 CREATE TABLE IF NOT EXISTS request_limits (
   bucket TEXT PRIMARY KEY,
   count INTEGER NOT NULL,

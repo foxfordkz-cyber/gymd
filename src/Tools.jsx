@@ -336,6 +336,11 @@ export function Privacy({ api, me, directory, reload }) {
       set(false)
     }
   }
+  const open = ({ id, viewer, name, types }) => (
+    <div className="tip" key={id ?? viewer}>
+      {name} · {types.map((k) => labels[k]).join(', ')}
+    </div>
+  )
   function options(except) {
     return people
       .filter((p) => p.id !== except)
@@ -479,13 +484,13 @@ export function Privacy({ api, me, directory, reload }) {
           )}
         </>
       ) : (
-        people
-          .filter((p) => p.id !== me.user.id)
-          .map((p) => (
-            <div className="tip" key={p.id}>
-              {p.name} · {p.types.map((k) => labels[k]).join(', ')}
-            </div>
-          ))
+        <>
+          <h3>Кто видит твой дневник</h3>
+          {shares.length === 0 && <p>Сейчас никто.</p>}
+          {shares.map(open)}
+          {people.length > 1 && <h3>Чьи дневники открыты тебе</h3>}
+          {people.filter((p) => p.id !== me.user.id).map(open)}
+        </>
       )}
       <ErrorMsg value={error} />
       {message && <p role="status">{message}</p>}

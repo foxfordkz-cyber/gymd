@@ -7,6 +7,22 @@ export const random = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
 export const digest = async (input) =>
   toHex(await crypto.subtle.digest('SHA-256', encoder.encode(input)))
 
+// A home or a phone gets a whole IPv6 network (the first 64 bits) and may change the address inside it
+// with every request, so the network is what counts.
+export function network(request) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  if (!ip.includes(':') || ip.includes('.')) return ip
+  const [head, tail] = ip.toLowerCase().split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const zeros = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length)
+  const groups = [...left, ...Array(zeros).fill('0'), ...right]
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':')
+}
+
 // Fixed windows, short retention. Only digests of rate limit identities enter the limiter.
 export async function throttle(db, identities, intervalMS) {
   const now = Date.now()

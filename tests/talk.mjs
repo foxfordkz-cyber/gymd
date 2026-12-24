@@ -10,6 +10,7 @@ globalThis.localStorage = {
   removeItem: (key) => kept.delete(key),
 }
 globalThis.window = new EventTarget()
+const { mealFrom, titleOf } = await import('../src/foodSaid.js')
 const { conversation, eventsOf, forgetTalk, memoryOf, saidIn, talkOf } = await import('../src/talk.js')
 
 const place = (more) => ({
@@ -68,6 +69,28 @@ test('a food question is answered by the site at once, also with a key', (t) => 
   assert.equal(turn.card.kind, 'eat')
   assert.match(turn.card.is.verdict, /Да, влезает/)
   assert.equal(sent.length, 0)
+})
+
+test('food that a tap has written down is not counted a second time in the next question', () => {
+  const talk = fresh()
+  const items = [...people.she.items]
+  const now = () => place({ diary: { ...people.she, items, today, hour } })
+  const first = talk.ask('Съела бургер, можно ещё фри?', now())
+  const both = [...first.card.eaten, ...first.card.wanted]
+  items.push({
+    ...{ id: 'new', type: 'meals', date: today, meal: 'Ужин', name: 'Бургер, картофель фри' },
+    ...mealFrom(both),
+    parts: both,
+  })
+  talk.change(first.id, { saved: { names: both.map(titleOf) } })
+  const next = talk.ask('а мороженое?', now()).card
+  assert.deepEqual(next.wanted.map(titleOf), ['Мороженое'])
+  assert.equal(next.is.after, first.card.is.after + next.is.kcal)
+  // Taken back, the fries are a question again.
+  items.pop()
+  talk.change(first.id, { saved: null })
+  const again = talk.ask('а мороженое?', now(), { again: next.id }).card
+  assert.deepEqual(again.wanted.map(titleOf).at(-1), 'Мороженое')
 })
 
 test('everything else goes to Claude and grows on the screen, the talk goes along', async (t) => {

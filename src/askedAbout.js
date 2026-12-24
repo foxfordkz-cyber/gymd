@@ -2,6 +2,7 @@
 // question, and a food question has to be understood to the last word: everything longer, unclear or about
 // health is `null` and goes to Claude. A wrong card is worse than none.
 import { eatWords } from './eatWords.js'
+import { looseWords } from './looseWords.js'
 
 // Kazakh is often typed on a Russian keyboard. One letter stays one letter, so places in the text are the same.
 const PLAIN = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и', ё: 'е' }
@@ -11,7 +12,7 @@ export const plain = (text) => text.toLowerCase().replace(/[әғқңөұүһіё
 const CARE = [
   [
     'eating',
-    /рвот|вырва|слабител|мочегон|анорекс|булими|переед|зажор|обожрал|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
+    /рвот|вырва|слабител|мочегон|анорекс|булими|(?:^|[^е] |[^н]е )переед|зажор|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
   ],
   ['baby', /беремен|кормлю грудью|екикабат|жукти/],
   [
@@ -75,7 +76,7 @@ const ASK = [
       '(?:бугин |маган )*(?:канша|неше) (?:калория |ккал |акуыз )?(?:калды|жедим|жеуге болады)(?: бугин)?',
       '(?:бугин )?не жедим(?: бугин)?',
     ),
-    () => ({ kind: 'day', ago: 0 }),
+    ([all]) => ({ kind: 'day', ago: 0, eaten: /(?:^|[ съь])ела?(?: |$)|жедим/.test(all) }),
   ],
   [
     line(
@@ -124,12 +125,20 @@ const ASK = [
   ],
   [
     line(
-      `(?:а )?что (?:у меня )?(?:по (?:трене|тренировке|плану) )?(?:в |во |на )?${DAY}(?: по (?:трене|тренировке|плану))?(?: делаю| делать)?`,
+      '(?:а )?когда (?:у меня |будут |будет |следующ[а-я]+ |день )*(ноги|ног|спина|спины|грудь|груди|руки|рук|верх|низ|кардио|плечи|плеч|пресс)',
+      '(?:менин )?(аяк|арка|кеуде|кол|кардио|иык) (?:жаттыгуы |куни )?кашан',
+    ),
+    ([, a, b]) => ({ kind: 'training', named: a ?? b }),
+  ],
+  [
+    line(
+      `(?:а )?что (?:у меня )?(?:по (?:трене|тренировке|плану) )?(?:в |во |на )?${DAY}(?: по (?:трене|тренировке|плану))?(?: делаю| делать| делаем)?`,
+      `(?:а )?что (?:мы )?(?:делаю|делаем) (?:в |во |на )?${DAY}`,
       `(?:а )?какая (?:у меня )?тренировка (?:в |во |на )?${DAY}`,
       `${DAY} (?:не|кандай) (?:жасаймын|жаттыгу|жаттыгамын)(?: бар)?`,
     ),
-    ([, a, b, c]) => {
-      const day = dayNamed(a ?? b ?? c)
+    ([, a, b, c, d]) => {
+      const day = dayNamed(a ?? b ?? c ?? d)
       return day && { kind: 'training', ...day }
     },
   ],
@@ -159,7 +168,7 @@ const ASK = [
     line(
       '(?:а )?(?:у меня )?(?:мои )?(.+?) (?:растут|растет|улучшаются|есть прогресс)',
       '(?:мой )?прогресс (?:в|по) (.+)',
-      '(?:мой )?рекорд (?:в|по) (.+)',
+      '(?:а )?(?:какой )?(?:у меня )?(?:мой )?рекорд (?:в|по|на) (.+)',
       '(.+?) (?:осип жатыр ма|осуде ме|ости ме)',
     ),
     (found) => ({ kind: 'exercise', ask: 'grow', name: found.slice(1).find(Boolean) }),
@@ -168,9 +177,10 @@ const ASK = [
     line(
       `(?:перенеси|перекинь|передвинь|сдвинь|переставь)(?: мне)?(?: .+?)? (?:с|со) ${DAY} на ${DAY}`,
       `${DAY}(?: жаттыгу[а-я]*)? ${DAY} (?:ауыстыр|кошир|жылжыт)[а-я]*`,
+      `(?:поменяй|переставь)(?: мне)?(?: местами)? ${DAY} (?:и|на|с|со) ${DAY}(?: местами)?`,
     ),
-    ([, a, b, c, d]) => {
-      const [from, to] = [dayNamed(a ?? c), dayNamed(b ?? d)]
+    ([, a, b, c, d, e, f]) => {
+      const [from, to] = [dayNamed(a ?? c ?? e), dayNamed(b ?? d ?? f)]
       return from && to && { kind: 'move', from, to }
     },
   ],
@@ -305,6 +315,10 @@ const NOTES = [
       `(?:я )?(?:запиши )?(?:выпила? )?(\\d{1,2}|один|одну|еще один|два|две|три|бир|еки|уш)? ?(?:стакан(?:а|ов)?|стаканчик[а-я]*|кесе) (?:воды|су)(?: иштим)?${SAVE}`,
     ),
   ],
+  [
+    'litre',
+    line(`(?:я )?(?:запиши )?(?:выпила? )?${NUMBER} ?(?:л|литр(?:а|ов)?) (?:воды|су)(?: иштим)?${SAVE}`),
+  ],
   ['ml', line(`(?:я )?(?:запиши )?(?:выпила? )?${NUMBER} ?мл (?:воды|су)(?: иштим)?${SAVE}`)],
   [
     'sleep',
@@ -313,17 +327,31 @@ const NOTES = [
       `(?:бугин )?${NUMBER} (?:сагат|саг) уйыктадым${SAVE}`,
     ),
   ],
+  [
+    'steps',
+    line(
+      `(?:я )?(?:запиши )?(?:сегодня )?(?:прошла? |сделала? )(?:сегодня )?${NUMBER} шаг(?:а|ов)?${SAVE}`,
+      `(?:бугин )?${NUMBER} кадам(?: журдим| жасадым)${SAVE}`,
+    ),
+  ],
 ]
 function noted(said) {
+  // «6 с половиной часов»
+  const plainly = said
+    .replace(/(\d{1,2}) с половиной/, '$1,5')
+    .replace(/пол[- ]?литра/, '0,5 литра')
+    .replace(/(^| )литр /, '$11 литр ')
   for (const [kind, words] of NOTES) {
-    const found = words.exec(said)
+    const found = words.exec(plainly)
     if (!found) continue
     const amount = found.slice(1).find(Boolean) ?? '1'
     const n = COUNT[amount] ?? value(amount)
     const is = (note, ok, number = n) => (ok ? { kind: 'note', note, value: number } : null)
     if (kind === 'glass') return is('water', n <= 8, n * GLASS)
+    if (kind === 'litre') return is('water', n > 0 && n <= 3, n * 1000)
     if (kind === 'ml') return is('water', n <= 3000)
     if (kind === 'sleep') return is('sleep', n > 0 && n <= 16)
+    if (kind === 'steps') return is('steps', n >= 100 && n <= 100000)
     return is('weight', n >= 30 && n <= 300)
   }
   return null
@@ -347,7 +375,13 @@ const GOALS = [
   ),
 ])
 const BARE = [
-  ['weight', line(`(?:хочу (?:весить )?)?${NUMBER} ?кг[,.]? (?:поставь|сделай) (?:это )?цель[ю]?`)],
+  [
+    'weight',
+    line(
+      `(?:хочу (?:весить )?)?${NUMBER} ?кг[,.]? (?:поставь|сделай) (?:это )?цель[ю]?`,
+      `(?:я )?хочу (?:весить|похудеть до|вес) ${NUMBER} ?(?:кг|кило)?(?:[,.]? (?:поставь|сделай)(?: (?:это )?(?:цель|целью))?)?`,
+    ),
+  ],
   [
     'kcal',
     line(
@@ -359,8 +393,8 @@ function aimed(said) {
   for (const [key, words] of [...GOALS, ...BARE]) {
     const found = words.exec(said)
     if (!found) continue
-    const [, a, b, c, d] = found
-    const [n, unit] = a ? [value(a), b] : [value(c), d]
+    const at = found.findIndex((part, i) => i > 0 && /^\d/.test(part ?? ''))
+    const [n, unit] = [value(found[at]), found[at + 1]]
     const thousands = /^(?:тыщ|тыс|к$|мын)/.test(unit ?? '')
     if (key === 'steps') return { kind: 'goal', patch: { steps: thousands ? n * 1000 : n } }
     if (key === 'water') return { kind: 'goal', patch: { water: n <= 15 ? n * 1000 : n } }
@@ -387,10 +421,19 @@ const PAIR = [
     ),
     (found) => ['light', ...found.slice(1).filter(Boolean)],
   ],
+  [
+    line('в чем (?:больше|меньше) (?:калорий|ккал)[,:]? (?:в |во )?(.+?) или (?:в |во )?(.+)'),
+    ([all, a, b]) => [/меньше/.test(all) ? 'light' : 'калорийнее', a, b],
+  ],
+  [
+    line('(?:а )?(.+?) или (.+?)[,:]? что (лучше|полезнее|легче|калорийнее|сытнее)'),
+    ([, a, b, how]) => [how, a, b],
+  ],
   [line('(?:а )?(.+?) или (.+)'), ([, a, b]) => ['light', a, b]],
   [
     line(
       '(?:а )?(?:сколько|какая) (?:калорий|ккал|калорийность|белка) (?:в|во|у) (.+)',
+      '(?:а )?сколько (?:в|во) (.+?) (?:калорий|ккал|белка)',
       'калорийность (.+)',
       '(.+?) ?(?:да|де|та|те|нда|нде|инда|инде) канша (?:калория|ккал|акуыз)(?: бар)?',
     ),
@@ -440,6 +483,9 @@ export function askedAbout(question, read, last = null) {
   }
   const other = noted(said) || aimed(said) || paired(said, read)
   if (other) return other
+  // Here every word is known and none of them is a food. «Белка норм?» is about the day, not about an egg.
+  const loose = looseWords(said, mealNamed)
+  if (loose) return loose
   const { rest, ...food } = eatWords(text, plain, read, last) ?? { rest: [] }
   return food.kind && !rest.length ? food : null
 }

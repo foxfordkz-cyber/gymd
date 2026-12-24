@@ -3,8 +3,9 @@ import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
-import { maxPacks, validPack } from '../src/barcode.js'
+import { maxPacks, packKey, validPack } from '../src/barcode.js'
 import { KINDS, TIMES } from '../src/reminders.js'
+import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -103,15 +104,27 @@ function foods(rows) {
 
 export function checkedPack(row) {
   requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
-  const { code, name, kcal, protein, fat, carbs, grams } = row
-  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+  const { code, name, said, kcal, protein, fat, carbs, grams } = row
+  return {
+    ...(code !== undefined && { code }),
+    name: name.trim(),
+    ...(said !== undefined && { said: said.trim() }),
+    ...{ kcal, protein, fat, carbs, grams },
+  }
+}
+
+// The labels that came with a meal: one, or a list when a sentence named several new products.
+export function checkedPacks(rows) {
+  const list = [rows].flat()
+  requireValue(list.length > 0 && list.length <= 12, 'В одном блюде может быть до 12 продуктов.')
+  return list.map(checkedPack)
 }
 
 function packs(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
   const list = rows.map(checkedPack)
-  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  requireValue(new Set(list.map(packKey)).size === list.length, 'Штрихкоды повторяются.')
   return list
 }
 
@@ -146,6 +159,8 @@ function week(rows) {
           integer: true,
         }),
         ...(lift.sec === true && { sec: true }),
+        // The weight to begin with, when the coach raised it.
+        ...(lift.kg != null && { kg: number(lift.kg, 1000, { positive: true }) }),
         // The words of the plan and its advice.
         ...(lift.volume && { volume: text(lift.volume, 60) }),
         ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
@@ -208,6 +223,21 @@ const reminders = (rows) =>
     }),
   )
 
+// A lighter week or a pause for a place that hurts. It lies over the plan, the plan itself stays.
+function ease(v) {
+  const places = v.places ?? []
+  requireValue(
+    Array.isArray(places) && places.every((id) => Object.hasOwn(PLACES, id)),
+    'Проверьте место, которое болит.',
+  )
+  return {
+    since: dateKey(v.since),
+    until: dateKey(v.until),
+    ...(v.light === true && { light: true }),
+    ...(places.length && { places: [...new Set(places)] }),
+  }
+}
+
 export function goals(v) {
   return {
     ...macros(v, true),
@@ -228,6 +258,7 @@ export function goals(v) {
     about: about(v.about),
     goal: text(v.goal, 500, false),
     ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
+    ...(v.ease == null ? {} : { ease: ease(v.ease) }),
   }
 }
 
@@ -273,6 +304,24 @@ function body(v) {
 
 export function waterData(v) {
   return { date: dateKey(v.date), ml: number(v.ml, 20000, { integer: true }) }
+}
+
+const FEELINGS = {
+  after: Object.keys(AFTER),
+  // A skipped question is an answer too: another phone must not ask again.
+  morning: [...Object.keys(MORNING), SKIP],
+  pain: Object.keys(PLACES),
+}
+// Only the answers of this request. `null` takes one back.
+export function feelingData(v) {
+  const data = {}
+  for (const [key, list] of Object.entries(FEELINGS)) {
+    if (v[key] === undefined) continue
+    requireValue(v[key] === null || list.includes(v[key]), 'Проверьте ответ о самочувствии.')
+    data[key] = v[key]
+  }
+  requireValue(Object.keys(data).length, 'Выберите ответ.')
+  return { date: dateKey(v.date), data }
 }
 
 export function entryData(v) {

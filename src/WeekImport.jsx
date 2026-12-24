@@ -8,6 +8,7 @@ import { findExercise } from './catalog'
 import { num } from './day'
 import { outfit } from './gear.js'
 import { visibleGoals } from './norms'
+import { SENT_WITH_PLAN } from './sentToClaude'
 import { Outfit } from './outfit'
 import { latestWeight } from './weight'
 import { plural } from './gym'
@@ -277,6 +278,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
       lock('')
     }
   }
+  const sent = <p>{SENT_WITH_PLAN}</p>
   if (found)
     return (
       <Preview
@@ -302,6 +304,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
                 <Sparkles />
                 {busy ? 'Разбираю…' : 'Разобрать через Claude'}
               </button>
+              {sent}
               <ErrorMsg value={error} />
             </>
           ) : null
@@ -359,6 +362,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
             {busy === 'wish' ? 'Составляю, это до минуты…' : 'Составить через Claude здесь'}
           </button>
         )}
+        {configured && sent}
         <button type="button" className={configured ? 'secondary' : 'primary'} onClick={copy}>
           {copied ? <Check /> : <Copy />}
           {copied ? 'Скопировано' : 'Скопировать запрос для ИИ'}
@@ -368,7 +372,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
         </div>
         <details className="fold request">
           <summary>Что в запросе</summary>
-          <p>Твои данные из дневника. Они уйдут, только если вставить этот текст в чат.</p>
+          <p>Твои данные из дневника. Сам этот текст уйдёт, только если вставить его в чат.</p>
           <pre tabIndex={0}>{request}</pre>
         </details>
       </section>
@@ -413,6 +417,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
             {busy === 'text' ? 'Разбираю…' : 'Разобрать через Claude'}
           </button>
         )}
+        {configured && text.trim() && error && sent}
       </section>
     </div>
   )

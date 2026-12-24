@@ -20,22 +20,26 @@ const extra = (page) =>
     const box = document.querySelector('.helper').closest('.inner')
     return [document.documentElement.scrollWidth - innerWidth, box.scrollWidth - box.clientWidth]
   })
-// The server keeps what it gets, like the real one.
+// The server keeps what it gets, like the real one: the next reading of the diary has the new record.
 async function keeps(page) {
+  const entries = [...hers.entries]
+  await signIn(page, { ...hers, entries })
   const sent = []
   await page.route('**/api/entries**', (route) => {
     const request = route.request()
     sent.push([request.method(), request.postDataJSON()])
-    const id = 'kept-' + sent.length
-    return route.fulfill({
-      json: request.method() === 'DELETE' ? {} : { entry: { ...sent.at(-1)[1], id } },
-    })
+    if (request.method() === 'DELETE') {
+      entries.pop()
+      return route.fulfill({ json: {} })
+    }
+    const entry = { ...sent.at(-1)[1], id: 'kept-' + sent.length }
+    entries.push(entry)
+    return route.fulfill({ json: { entry } })
   })
   return sent
 }
 
 test('a burger and then fries: one question, one tap, and one more takes it back', async ({ page }) => {
-  await signIn(page, hers)
   const sent = await keeps(page)
   await ask(page, 'съела бургер, если потом фри, хватит или нельзя?')
   await expect(turn(page).getByRole('heading')).toHaveText(/^(Да|Можно)/)
@@ -82,7 +86,9 @@ test('without a connection the site still answers and keeps the record', async (
   await turn(page).getByRole('button', { name: 'Записать', exact: true }).click()
   await expect(turn(page).getByText('Записано', { exact: true })).toBeVisible()
   await ask(page, 'зачем нужен белок')
-  await expect(turn(page).getByText(/Нет сети/)).toBeVisible()
+  // This diary has no key. The answer says what works, and there is no error.
+  await expect(turn(page).getByText(/нужен Claude/)).toBeVisible()
+  await expect(turn(page).getByRole('alert')).toHaveCount(0)
 })
 
 test('a goal waits for the tap, the old one comes back, a harmful one is not offered', async ({
@@ -108,6 +114,19 @@ test('a goal waits for the tap, the old one comes back, a harmful one is not off
   expect(sent).toHaveLength(2)
 })
 
+// Some scenes lie in the background of a card of the day. Here they would cover the other answers.
+const outside = (page) =>
+  turn(page)
+    .getByRole('group')
+    .evaluate((card) => {
+      const box = card.getBoundingClientRect()
+      return [...card.querySelectorAll('svg')].filter((svg) => {
+        const is = svg.getBoundingClientRect()
+        const [wide, high] = [is.left < box.left - 1 || is.right > box.right + 1, is.top < box.top - 1]
+        return is.width && (wide || high || is.bottom > box.bottom + 1)
+      }).length
+    })
+
 const ASKED = {
   ru: ['Можно плов и самсу?', 'сколько мне ещё можно', 'творог или курица', 'а вчера сколько вышло?'],
   kk: [
@@ -118,11 +137,11 @@ const ASKED = {
   ],
 }
 const MORE = {
-  ru: ['что сегодня тренить', 'как я сплю', 'колено болит после выпадов', 'расскажи анекдот'],
-  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
+  ru: ['что сегодня тренить', 'как я сплю', 'вешу 69.4 запиши', 'колено болит после выпадов', 'расскажи анекдот'],
+  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'салмағым 69,4', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
 }
 for (const lang of ['ru', 'kk'])
-  test(`eight questions on a small phone, ${lang}`, async ({ page }) => {
+  test(`nine questions on a small phone, ${lang}`, async ({ page }) => {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript((lang) => {
@@ -140,6 +159,7 @@ for (const lang of ['ru', 'kk'])
       await expect(turn(page).getByRole('paragraph').first(), text).toBeInViewport()
       await expect(heading, text).toBeInViewport()
       expect(await extra(page), text).toEqual([0, 0])
+      expect(await outside(page), text).toBe(0)
     }
     expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
     expect(errors).toEqual([])

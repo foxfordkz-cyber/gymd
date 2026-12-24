@@ -1,0 +1,146 @@
+/* The sentence about a meal, the notes under a row and what was not understood. */
+.words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.gymd-editor .words-last {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.words-last span {
+  overflow-wrap: anywhere;
+}
+.gymd-editor :is(.words-last, .row-notes, .words-left li) button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+}
+.gymd-editor .row-notes {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 12px 46px;
+}
+.gymd-editor .row-notes p {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.row-notes div,
+.words-left li > div:not(.pack-form) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* The rows give their buttons the width of a plus, these hold words. */
+.gymd-editor .builder-rows :is(.row-notes, .pack-form) button {
+  width: auto;
+}
+.row-notes button svg,
+.words-left button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.words-left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.words-left ul {
+  display: grid;
+  gap: 16px;
+}
+.words-left li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.words-left li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.words-left li > div {
+  grid-column: 1 / -1;
+}
+.gymd-editor .words-left li button {
+  background: var(--card);
+}
+.gymd-editor .words-left li [aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.gymd-editor .words-left li .words-drop {
+  justify-content: center;
+  padding: 0;
+  background: none;
+}
+.gymd-editor .shelf-asked {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.pack-form {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.words-left .pack-form {
+  margin-top: 8px;
+  padding: 14px;
+  background: var(--card);
+}
+.gymd-editor .pack-form p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pack-form > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+.gymd-editor .pack-form input {
+  padding: 0 12px;
+  border-color: var(--line);
+  background: #fff;
+  text-align: left;
+}
+.gymd-editor .pack-form .ge-label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.gymd-editor .pack-form button {
+  min-height: 46px;
+  padding: 0 12px;
+}
+.gymd-editor .pack-form .primary {
+  background: var(--ink);
+  color: #fff;
+}
+.gymd-editor .pack-form .secondary {
+  background: var(--card);
+}

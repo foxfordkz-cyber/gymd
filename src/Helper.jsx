@@ -33,6 +33,7 @@ import {
 } from './questions.js'
 import { amount, onDay, plannedOn } from './schedule'
 import { young } from './norms'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import { talkOf } from './talk'
 import { span } from './weekStory'
 import './helper.css'
@@ -781,12 +782,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
         next={day.queue[0]}
       />
       <div className="helper-more">
-        {claude && !place.minor && (
-          <small>
-            Обычные вопросы сайт решает сам. Остальные уходят в Claude вместе с нужными записями
-            дневника. Чужие дневники не используются.
-          </small>
-        )}
+        {claude && !place.minor && <small>{SENT_WITH_QUESTION}</small>}
         {turns.length > 0 && (
           <button className="text-btn" onClick={talk.clear}>
             <Trash2 />

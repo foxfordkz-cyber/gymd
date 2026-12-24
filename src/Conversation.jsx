@@ -7,6 +7,7 @@ import { mealFrom, titleOf } from './foodSaid.js'
 import { mealNow } from './nutrition'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import './talk.css'
 
 const whole = (n) => num(Math.round(n))
@@ -260,7 +261,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {me}
       </p>
       <div
-        className={'talk-it tone-' + toneOf(card)}
+        className={'helper-body talk-it tone-' + toneOf(card)}
         role="group"
         aria-label="Ответ"
         aria-busy={turn.busy}
@@ -387,6 +388,8 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
   const turns = useTalk(talk)
   const last = turns.at(-1)?.id
   const first = useRef(true)
+  // Said under the first question that goes there, not under every one.
+  const told = turns.filter(({ by }) => by === 'claude').length === 1 && turns.at(-1).by === 'claude'
   // A new question goes to the upper edge, its answer grows below it and nothing jumps any more.
   useLayoutEffect(() => {
     const calm = first.current || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -400,6 +403,7 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
       {turns.map((turn) => (
         <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
       ))}
+      {told && <small className="talk-sent">{SENT_WITH_QUESTION}</small>}
     </div>
   )
 }
