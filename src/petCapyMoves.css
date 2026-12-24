@@ -840,47 +840,91 @@
   }
 }
 
-/* A high five. It thinks about it, lifts the paw as if it was heavy, waits for the hand and puts it back.
+/* A high five. It thinks about it, lifts the paw as if it was heavy and then waits for the hand, as long as it
+   takes. `clap` is the answer to the hand: a push, a proud moment, and the paw goes down again.
    The arm turns about the shoulder, --dip is a part of the height, so the place fits every age. */
 .pet[data-kind='capy'] .pet-raise {
   transform-origin: calc(var(--dip) * 1.9) calc(var(--dip) * -1.75);
 }
 .pet[data-kind='capy'].pet-live.pet-do-five .pet-raise {
-  animation: capy-five 4s both;
+  animation:
+    capy-five 1.9s both,
+    capy-five-wait 3.4s 1.9s ease-in-out infinite;
 }
 .pet[data-kind='capy'].pet-live.pet-do-five .pet-head {
-  animation: capy-five-head 4s ease-in-out;
+  animation:
+    capy-five-head 1.9s ease-in-out both,
+    capy-five-head-wait 3.4s 1.9s ease-in-out infinite;
 }
-.pet[data-kind='capy'].pet-live.pet-do-five .pet-crown {
-  animation: capy-wobble 1.4s 2.1s ease-in-out;
+.pet[data-kind='capy'].pet-live.pet-do-clap .pet-raise {
+  animation: capy-clap 2.4s both;
+}
+.pet[data-kind='capy'].pet-live.pet-do-clap .pet-head {
+  animation: capy-clap-head 2.4s ease-in-out;
+}
+.pet[data-kind='capy'].pet-live.pet-do-clap .pet-crown {
+  animation: capy-wobble 1.4s 0.15s ease-in-out;
 }
 /* Short at first: it points at us, then it comes up. A pup sits so low that the paw has to stay higher. */
 @keyframes capy-five {
   0%,
-  8% {
+  16% {
     translate: 0 calc(var(--dip) * 0.7 - 16px);
     rotate: 88deg;
     scale: 0.5;
     animation-timing-function: cubic-bezier(0.5, 0, 0.4, 1);
   }
-  40% {
+  84% {
     translate: 0 0;
     rotate: -5deg;
     scale: 1;
     animation-timing-function: ease-in-out;
   }
-  47% {
-    rotate: 2deg;
+  100% {
+    rotate: 0deg;
+  }
+}
+@keyframes capy-five-wait {
+  50% {
+    rotate: 5deg;
+  }
+}
+@keyframes capy-five-head {
+  0%,
+  16% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  84%,
+  100% {
+    translate: -2px 0;
+    rotate: -4deg;
+  }
+}
+@keyframes capy-five-head-wait {
+  0%,
+  100% {
+    translate: -2px 0;
+    rotate: -4deg;
+  }
+  50% {
+    translate: -1px 0;
+    rotate: -2deg;
+  }
+}
+@keyframes capy-clap {
+  0% {
+    rotate: 0deg;
     scale: 1;
     animation-timing-function: ease-in;
   }
-  52% {
-    rotate: -3deg;
-    scale: 1.1;
+  7% {
+    rotate: -4deg;
+    scale: 1.12;
     animation-timing-function: ease-out;
   }
-  60%,
-  76% {
+  20%,
+  56% {
     translate: 0 0;
     rotate: 0deg;
     scale: 1;
@@ -892,25 +936,23 @@
     scale: 0.5;
   }
 }
-@keyframes capy-five-head {
-  0%,
-  10%,
-  100% {
-    rotate: 0deg;
-  }
-  38%,
-  48% {
+@keyframes capy-clap-head {
+  0% {
     translate: -2px 0;
     rotate: -4deg;
   }
-  54% {
+  12% {
     translate: -4px 2px;
-    rotate: -7deg;
+    rotate: -8deg;
   }
-  64%,
-  78% {
+  36%,
+  56% {
     translate: -1px 0;
     rotate: -3deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
   }
 }
 
@@ -1270,6 +1312,7 @@
     .pet-do-eat,
     .pet-do-play,
     .pet-do-five,
+    .pet-do-clap,
     .pet-do-lift,
     .pet-do-flip,
     .pet-do-lie,

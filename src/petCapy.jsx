@@ -141,6 +141,7 @@ export const acts = {
   squat: { tail: null, lids: 0.36 },
   lift: { tail: null, lids: 0.3 },
   five: { tail: null, lids: 0.3 },
+  clap: { pose: 'Sit', lids: 0.1, shine: true, mouth: 'laugh', tail: null, thing: null, raise: true },
   flip: { pose: 'Up', tail: null, lids: 0.2, mouth: 'smile' },
 }
 
@@ -515,7 +516,7 @@ export function Back({ n }) {
     h = n.deep + 4,
     paw = n.leg * 0.4 + 14
   return {
-    shift: -x * 0.42,
+    shift: -x * 0.62,
     head: [x + 24 * n.head, -57 * n.head],
     turn: 84,
     under: (
