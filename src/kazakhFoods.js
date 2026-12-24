@@ -441,6 +441,7 @@ export function kazakhFoodAt(words, at, plain = false) {
     many,
     russian: phrase.russian,
     beside: BESIDE.test(ending),
+    of: /[дтн][ае]н$/.test(ending),
     ...(phrase.russian === '' && NO_FOOD.test(inPlainLetters(word)) && { empty: true }),
   }
 }

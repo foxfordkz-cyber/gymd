@@ -181,7 +181,7 @@ function tokensOf(text) {
   const line = lettersOf(text)
   const kazakh =
     /[әғқңөұүһі]/.test(line) ||
-    /(?:^|[^а-я])(?:жед[иы]м|жеп|ишт[иы]м|жане|тил[иы]м|еки|бир|жарты|касык|[мпб]ен|ет|нан|алма|балык|тауык|жумыртка|картоп|сорпа)(?![а-я])/.test(
+    /(?:^|[^а-я])(?:жед[иы]м|жеп|и[шч]т[иы]м|жеген|и[шч]кен|жемед[иы]м|и[шч]пед[иы]м|жане|тил[иы]м|еки|бир|жарты|касык|кесе|[мпб]ен|ет|нан(?:мен)?|сут(?:пен)?|шай|кант(?:пен)?|алма|балык|тауык|жумыртка|картоп|сорпа|ботка|куриш|кеше|танертен|тусте|кешке|[а-я]{3,}(?:[аеиоуыюя]мен|[кпстфхчшщ]пен|[бвгджзлмнр]бен))(?![а-я])/.test(
       line,
     )
   const tokens = []
@@ -453,12 +453,22 @@ function things(tokens, kazakh) {
   return oneFood(out)
 }
 
+const AND_OF = /^[мпб]ен$/
 const ROLLED = new Set(['doner', 170778])
 // Two names of one food next to each other are one food: «мороженое пломбир», «рамен доширак», «суп лагман»,
 // «курица гриль ножка».
 function oneFood(list) {
   const out = []
+  list.forEach((thing, i) => {
+    // «Қияр мен қызанақтан салат»: what is said of the second is true of the first.
+    const [joint, other, after] = list.slice(i + 1)
+    if (thing.kind !== 'food' || joint?.kind !== 'next' || !AND_OF.test(joint.words[0])) return
+    if (other?.of) thing.of = joint.skipped = true
+    // «Сүт пен қант қосылған шай»: both are added.
+    if (other?.kind === 'food' && after?.kind === 'added') thing.beside = joint.skipped = true
+  })
   for (const thing of list) {
+    if (thing.skipped) continue
     // Only words that say how it was made may stand between the two names.
     const at = out.findLastIndex(({ kind, changed }) => kind !== 'skip' && kind !== 'state' && !changed)
     const last = thing.kind === 'food' && out[at]?.kind === 'food' ? out[at] : null
@@ -495,6 +505,9 @@ const russianAt = (words, at) =>
 // What an entry of the lexicon says about the food.
 const calledSo = ({ food, as, one, piece }) => ({ food, as, one, piece })
 
+// "Сүтпен" comes with another food and "сиыр етінен" is what it is made of.
+const joinedBy = (ending) => ({ beside: /[мбп]ен$/.test(ending), of: /[дтн][ае]н$/.test(ending) })
+const LOAN = /^(.+?)([мбп]ен|[дтн][ыіи][ңн]|[дтн][ыіи]|[дт][ае]н|н[ае]н|[дт][ае]|[ғгқк][ае]|с[ыіи])$/
 function foodAt(words, at, kazakh) {
   const plain = words[at]
   if (!plain) return null
@@ -502,8 +515,12 @@ function foodAt(words, at, kazakh) {
   if (/^собственн/.test(plain) && /^сок/.test(words[at + 1] ?? '')) return { kind: 'skip', many: 2 }
   const found = russianAt(words, at)
   if (found) return { ...calledSo(found), many: found.words.length }
-  if (OTHER.test(plain)) return null
   const said = kazakhFoodAt(words, at, kazakh)
+  // "Картошкамен", "бургердің", "торттың": a Russian word with a Kazakh ending.
+  const loan = kazakh && !said && LOAN.exec(plain)
+  const stem = loan && loan[1].length > 2 && russianAt([loan[1]], 0)
+  if (stem) return { ...calledSo(stem), many: 1, ...joinedBy(loan[2]) }
+  if (OTHER.test(plain)) return null
   if (!said) {
     // "Ет сорпасы", "картоп пюресі": the same word with the ending that joins it to the one before.
     const bare = kazakh && at > 0 ? plain.replace(/с[ыі]$|([^аеёиоуыэюяіөүұә])[ыі]$/, '$1') : plain
@@ -513,7 +530,7 @@ function foodAt(words, at, kazakh) {
   if (said.empty) return { kind: 'skip', many: said.many }
   const russian = said.russian.split(' ').filter(Boolean)
   const known = russian.length ? russianAt(russian, 0) : null
-  if (known) return { ...calledSo(known), many: said.many, beside: said.beside }
+  if (known) return { ...calledSo(known), many: said.many, beside: said.beside, of: said.of }
   return { kind: 'name', other: true, many: said.many }
 }
 
@@ -613,7 +630,8 @@ function readChunk(things, mentions, rest, before) {
   if (before && isInstrumental(heads[0]?.words.at(-1)) && !things.some(({ kind }) => kind === 'with'))
     role = before
   // «Из огурцов и помидоров»: the second vegetable is in the salad too.
-  else if (before === 'from' && SALADS.has(heads[0]?.food)) role = before
+  else if (before === 'from' && (SALADS.has(heads[0]?.food) || Array.isArray(heads[0]?.food)))
+    role = before
   const loose = []
   let ahead = []
   let states = []
@@ -621,6 +639,8 @@ function readChunk(things, mentions, rest, before) {
   let percent = null
   let main = role ? mentions.findLast((one) => !one.added && one.role !== 'from') : null
   const begin = (thing) => {
+    // «Сиыр етінен котлет», but «пиццадан 2 тілім» is pizza.
+    const isOf = !!thing.of && things.some(({ kind, from }) => kind === 'food' && from > thing.from)
     last = {
       ...thing,
       names: ahead,
@@ -628,9 +648,9 @@ function readChunk(things, mentions, rest, before) {
       size,
       percent,
       amount: waiting,
-      added: role === 'with' || role === 'on' || !!thing.beside,
+      added: role === 'with' || role === 'on' || !!thing.beside || isOf,
       main: role ? main : null,
-      role,
+      role: isOf ? 'from' : role,
     }
     ahead = []
     states = []
@@ -736,7 +756,7 @@ function readChunk(things, mentions, rest, before) {
     const others = loose.filter((thing) => !named.includes(thing))
     if (others.some(({ kind }) => kind === 'name')) rest.push(others)
   }
-  return role === 'with' || (role === 'from' && main?.as === 'Салат') ? role : null
+  return role === 'with' || (role === 'from' && /^(?:Салат|Каша)$/.test(main?.as)) ? role : null
 }
 
 // The grams of one measure of a food, null when nobody weighed it.
@@ -1264,8 +1284,14 @@ export function readFood(text, mine = {}) {
   }
   mentions.forEach(shareAmount)
   mentions.forEach(splitAmount)
-  for (const mention of mentions) {
+  // What a dish is made of is counted after the dish and may take its place.
+  const madeOf = (dish) => mentions.filter(({ role, main }) => role === 'from' && main === dish)
+  const inOrder = mentions
+    .filter(({ role, main }) => role !== 'from' || !main)
+    .flatMap((mention) => [mention, ...madeOf(mention)])
+  for (const mention of inOrder) {
     const { main, names, role, item } = mention
+    if (madeOf(mention).some((part) => isMadeOf(mention, part))) continue
     const ask = isAsked(mention) && { asked: true }
     if (item) {
       const { grams, note } = ownGrams(item, mention)
@@ -1306,8 +1332,6 @@ export function readFood(text, mine = {}) {
         main.row.note = null
       }
       if (!isMadeOf(main, mention)) continue
-      const at = rows.indexOf(main.row)
-      if (at >= 0) rows.splice(at, 1)
     } else if (isFilling(mention)) continue
     // The recipe of a dish has its kefir and its oil already, and water weighs nothing here.
     if (role === 'on' && main && (dish || mention.id === 0)) continue
