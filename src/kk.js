@@ -1,5 +1,6 @@
 // Russian text of the screen: Kazakh text. `{}` is a value, {1} {2} change the order. An ending written
-// right after a value, `{}ға` or `{}дан`, takes the form the value asks for.
+// right after a value, `{}ға` or `{}дан`, takes the form the value asks for: 1 мамырға, 1 қыркүйекке. Only
+// for words and dates: a number or a unit like «кг» is read aloud in another way than it is written.
 // `null` marks a text that only the program reads.
 export default {
   // Trainings and exercises
