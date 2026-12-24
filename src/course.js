@@ -13,7 +13,7 @@
 // `moves: [{ name, tip, sec | reps, sides: 2 }]` for stretches and joints.
 import { days as datesFrom, monday, shift } from './day.js'
 import { trainingDays } from './gym.js'
-import { sameExercise } from './lifting.js'
+import { remembered, sameExercise } from './lifting.js'
 import { addPart, exercises } from './parts.js'
 
 export const MAX_WEEKS = 52
@@ -41,11 +41,20 @@ const walked = ({ dates }, items, count) =>
   dates.filter((date) => items.some((e) => e.type === 'steps' && e.date === date && e.count >= count))
     .length
 
-// Nothing grows by itself after a week of illness or with pain.
-function hurt({ ease }, items, from) {
-  const to = shift(from, 6)
-  if (ease?.since && ease.since <= to && (ease.until ?? to) >= from) return 'ill'
-  return items.some((e) => e.type === 'feeling' && e.pain && e.date >= from && e.date <= to)
+// Nothing grows by itself with pain or while the coach has a lighter week in the plan. Such a pause is a
+// week long, so it holds one Monday, and the plan waits there once. A pause that lay over most of the
+// first week, or was ended early, holds the week after it.
+function hurt({ course, ease }, items, last) {
+  const next = shift(last.from, 7)
+  const under = (date) => !!ease && date >= ease.since && date <= ease.until
+  const all = courseDays(course)
+  const due = datesFrom(last.from, 7).filter(
+    (date) => date >= course.since && (!all.length || all.includes(weekdayOf(date))),
+  )
+  const waited = last.why === 'light' || last.why === 'pain'
+  if (under(next) || (!waited && due.filter(under).length > due.length / 2))
+    return ease.light ? 'light' : 'pain'
+  return items.some((e) => e.type === 'feeling' && e.pain && e.date >= last.from && e.date < next)
     ? 'pain'
     : null
 }
@@ -61,7 +70,7 @@ export function weekLog(goals, items, today) {
     if (from > today || log.length > 200) return log
     const state = doneIn(goals, items, last.from)
     const done = state.count ? walked(state, items, stepsIn(course, last.week) ?? 0) : state.done
-    const why = done < state.half ? 'missed' : hurt(goals, items, last.from)
+    const why = hurt(goals, items, last) ?? (done < state.half ? 'missed' : null)
     const end = last.week >= course.weeks
     log.push({
       from,
@@ -88,6 +97,12 @@ export const overWeekday = (course, index, day) =>
 function layOver(course, index, week, day) {
   const kind = day && week && kindOn(course, index)
   if (!kind) return day
+  if (!layers.has(kind)) layers.set(kind, remembered((plain, n) => laid(kind, n, plain)))
+  return layers.get(kind)(day, week)
+}
+// The same day of the plan gives the same object, so a page does not redraw.
+const layers = new WeakMap()
+function laid(kind, week, day) {
   const now = linesIn(kind, week)
   const owned = (lift) => kind.lines.filter((l) => !l.lift.part && sameExercise(l.lift.name, lift.name))
   const lifts = day.lifts.flatMap((lift) => {
@@ -106,7 +121,8 @@ export function onCourse(goals, log, today) {
   return { ...goals, course, ...(steps && { steps }) }
 }
 
-// Where the person is: { week, weeks, why, over, end }.
+// Where the person is: { week, weeks, why, stays, over, end }. `stays` tells why the next week will be the
+// same one, as far as it is known today.
 export function stateOf(goals, items, today) {
   const { course } = goals
   const last = course.log.at(-1)
@@ -120,12 +136,14 @@ export function stateOf(goals, items, today) {
       courseDays(course).includes(weekdayOf(d)) &&
       !trainingDays(items).has(d),
   )
-  const again = !state.count && state.done + left.length < state.half ? 1 : 0
+  const stays = hurt(goals, items, last)
+  const again = stays || (!state.count && state.done + left.length < state.half) ? 1 : 0
   const end = shift(last.from, 7 * (Math.max(0, course.weeks - week) + 1 + again) - 1)
   return {
     week,
     weeks: course.weeks,
     why: why ?? null,
+    stays,
     over,
     end: course.until ?? end,
     done: state.done ?? null,
@@ -139,7 +157,11 @@ export const toWeek = ({ log, ...course }, week, today) => ({
   since: monday(today),
   week: Math.min(course.weeks, Math.max(1, week)),
 })
-export const lastAgain = ({ until, ...course }, today) => toWeek(course, course.weeks, today)
+// `end` is the day of the goal: the last week then comes again until that day.
+export const lastAgain = ({ until, ...course }, today, end) => ({
+  ...toWeek(course, course.weeks, today),
+  ...(end && { until: end }),
+})
 
 const main = (stages) => stages.reduce((a, b) => (b.sec > a.sec ? b : a))
 const minutesOf = (stages) => Math.round(stages.reduce((sum, s) => sum + s.sec, 0) / 6) / 10

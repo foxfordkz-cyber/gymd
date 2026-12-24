@@ -1,6 +1,7 @@
 import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
 import { overDay } from './course.js'
+import { eased } from './easier.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
 
@@ -38,7 +39,8 @@ export const MAX_LIFTS = 30
 export const amount = (lift) =>
   lift.part
     ? partAmount(lift)
-    : lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
+    : (lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`) +
+      (lift.kg ? `, ${String(lift.kg).replace('.', ',')} кг` : '')
 
 // "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
 export function repsBySet({ sets, volume = '', sec }) {
@@ -252,9 +254,11 @@ export function weekPatch(goals, week, today) {
   return { week, weekSince: moved ? today : (goals.weekSince ?? today), perWeek: chosen.length }
 }
 
+// The training of a date: the week that the plan has come to, and over it a lighter one while the person rests.
 export const plannedOn = (goals, date) => {
-  const day = goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
-  return goals.course ? overDay(goals.course, date, day) : day
+  if (!goals.week || date < (goals.weekSince ?? '')) return null
+  const day = goals.week[weekday(date)]
+  return eased(goals.ease, date, goals.course ? overDay(goals.course, date, day) : day)
 }
 
 // Which of the given days still owe their planned training. A training on a free day covers the

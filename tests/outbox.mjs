@@ -263,3 +263,27 @@ test('water without history adds to the server total only once, even on a lost a
   assert.deepEqual(p.calls[2], p.calls[1])
   assert.equal(p.files.size, 0)
 })
+
+test('answers without a network are put together and sent once, the stored ones stay on the page', async () => {
+  const p = phone(),
+    box = p.tab()
+  const id = 'feeling-' + date
+  const stored = { id, type: 'feeling', date, morning: 'soso' }
+  await box.write({ date, type: 'feeling', after: 'hard' }, undefined, false, undefined)
+  await box.write({ date, type: 'feeling', pain: 'knee' }, undefined, false, undefined)
+  await box.write({ date, type: 'feeling', after: null }, undefined, false, undefined)
+  assert.equal(box.read().length, 1)
+  const { pending, ...shown } = overlay([stored], box.read())[0]
+  assert.ok(pending)
+  assert.deepEqual(shown, { ...stored, after: null, pain: 'knee' })
+  p.online = true
+  p.send = (path, body) => {
+    if (p.calls.length === 1) throw Error('lost')
+    return { entry: { ...stored, pain: body.pain } }
+  }
+  await box.flush()
+  await p.tab().flush()
+  const call = ['feeling', { date, after: null, pain: 'knee' }, 'PUT']
+  assert.deepEqual(p.calls, [call, call])
+  assert.equal(p.files.size, 0)
+})

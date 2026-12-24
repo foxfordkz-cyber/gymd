@@ -33,7 +33,7 @@ export function newsOf(course, n) {
 export const REASONS = {
   missed: 'Сделано меньше половины тренировок, поэтому неделя идёт ещё раз',
   pain: 'Была боль, поэтому нагрузка пока не растёт',
-  ill: 'Была болезнь, поэтому нагрузка пока не растёт',
+  light: 'Из-за лёгкой недели нагрузка пока не растёт',
 }
 export const stepsLine = (course, n) => {
   const count = stepsIn(course, n)

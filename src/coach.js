@@ -9,12 +9,36 @@ import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
 import { enoughProtein, paces, weekly } from './norms.js'
-import { usualMeals } from './nutrition.js'
+import { easedIn, improving, portionStep, readLong, restAnswer, whyStill } from './offers.js'
 import { exercises } from './parts.js'
-import { basics, portion } from './products.js'
+import {
+  FREE,
+  GYM,
+  addSet,
+  change,
+  habitStep,
+  hits,
+  hoursOf,
+  inWeek,
+  kcals,
+  liftOf,
+  listed,
+  musclesOf,
+  onWeekday,
+  proteinMeal,
+  quoted,
+  sets,
+  some,
+  turnOf,
+  volumeOf,
+  worksOn,
+} from './planSteps.js'
 import { MAX_LIFTS, dayNames, onDay, owed, plannedDays, plannedOn, weekday } from './schedule.js'
+import { mustRest } from './wellbeing.js'
 import { assessment, foodDay, onPlan } from './weight.js'
 import { toldOn, weekStory } from './weekStory.js'
+
+export { sets }
 
 // A muscle grows with more sets, from ten a week on the effect is clear.
 export const SETS = 10
@@ -38,9 +62,6 @@ const median = (list) => {
   return mean(sorted.slice(Math.floor((sorted.length - 1) / 2), Math.floor(sorted.length / 2) + 1))
 }
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
-const some = (n, ...forms) => `${num(n)}\u00a0${Number.isInteger(n) ? plural(n, ...forms) : forms[1]}`
-export const sets = (n) => some(n, 'подход', 'подхода', 'подходов')
-const quoted = (name) => `«${name}»`
 // Tens of grams, as on the page of the goal.
 const grams = (rate) => {
   const g = Math.round(rate * 100) * 10
@@ -49,18 +70,6 @@ const grams = (rate) => {
 
 // The week to talk about: this one from Sunday evening, else the last full one.
 export const coachWeek = (today, hour) => toldOn(today, hour) ?? shift(monday(today), -7)
-
-// Push-ups with the hips high or in a handstand press with the shoulders, the catalogue takes them
-// for usual push-ups.
-const PRESS = { main: ['deltoids', 'triceps'], help: ['chest', 'abs'] }
-const musclesOf = (name) =>
-  /отжим|push.?up/i.test(name) && /пайк|pike|стойк|handstand|уголк/i.test(name)
-    ? PRESS
-    : findExercise(name)
-// A squat holds the lower back, a calf raise moves the foot: neither is a set for the back or the legs.
-const KEY = { back: ['upper-back'], biceps: ['biceps'], legs: ['quadriceps', 'hamstring'] }
-const hits = (muscles, id) => muscles.some((m) => (KEY[id] ?? groups[id][1]).includes(m))
-const worksOn = (name, group) => hits(musclesOf(name)?.main ?? [], group)
 
 // Hard sets of every muscle group. A set for a helping muscle is half a set. A light set before the
 // working ones is not counted: `best(row)` is the best of the last five weeks, in the same unit.
@@ -222,6 +231,7 @@ export function readWeek(items, goals, start, today) {
   const vitamins = young ? null : vitaminWeek(known, end)
   return {
     items,
+    known,
     goals,
     start,
     end,
@@ -240,6 +250,11 @@ export function readWeek(items, goals, start, today) {
     weight,
     steps,
     sleep,
+    need: sleepNeed(young),
+    long: readLong(known, goals, end, today, n.rest),
+    // The body asks for rest, and the week was one of the lighter ones.
+    resting: mustRest(items, goals.ease, today),
+    eased: easedIn(goals, start, end),
     vitamins: vitamins?.days >= FOOD_DAYS ? vitamins : null,
   }
 }
@@ -278,10 +293,6 @@ function readTraining(items, goals, story, trained, start, over) {
 }
 
 // STEPS. Every one names a button and what the button does, `follow` in Coach.jsx does it.
-
-const listed = (week) => (week ?? []).flatMap((day, i) => (day ? [{ day, i }] : []))
-const inWeek = (goals, change) => goals.week.map((day, i) => (day ? change(day, i) : day))
-const onWeekday = (i) => onDay(shift('2026-12-21', i))
 
 // The next training of the plan, today included while it is not done.
 function trainStep({ items, goals, today }) {
@@ -323,45 +334,9 @@ function moveStep({ goals, training: { often } }) {
     week,
     text: `Поставь ${quoted(week[to].name)} ${onWeekday(to)}, там свободно.`,
     button: 'Переставить ' + onWeekday(to),
+    turn: { of: 'days', from: busy, to: plannedDays({ week }) },
   }
 }
-
-const FREE = {
-  chest: [['Отжимания', 3, 10]],
-  back: [
-    ['Подтягивания', 3, 5],
-    ['Австралийские подтягивания', 3, 8],
-  ],
-  legs: [
-    ['Приседания без веса', 3, 15],
-    ['Выпады без веса', 3, 12],
-  ],
-  glutes: [['Ягодичный мост без веса', 3, 15]],
-  shoulders: [['Пайк-отжимания', 3, 8]],
-  triceps: [['Обратные отжимания', 3, 10]],
-  abs: [
-    ['Планка', 3, 30],
-    ['Скручивания', 3, 15],
-  ],
-}
-const GYM = {
-  chest: [['Жим лёжа', 3, 8]],
-  back: [['Тяга верхнего блока', 3, 10]],
-  legs: [['Жим ногами', 3, 10]],
-  glutes: [['Румынская тяга', 3, 10]],
-  shoulders: [['Махи в стороны', 3, 12]],
-  biceps: [['Сгибания на бицепс', 3, 12]],
-  triceps: [['Разгибания на блоке', 3, 12]],
-  abs: [['Скручивания', 3, 15]],
-}
-const liftOf = ([name, sets, reps]) => ({
-  name,
-  sets,
-  reps,
-  ...(isTimed(name) && { sec: true }),
-})
-const volumeOf = (lift) =>
-  `${lift.sets}\u00a0×\u00a0${lift.reps}${plannedInSeconds(lift) ? '\u00a0сек' : ''}`
 
 // More work for a muscle: the exercise of the plan on one more day, one more set, or a new exercise.
 export function moreFor({ goals, items, today }, group, gap) {
@@ -390,13 +365,16 @@ export function moreFor({ goals, items, today }, group, gap) {
     const lifts = [...row.day.lifts.slice(0, at), lift, ...row.day.lifts.slice(at)]
     return {
       kind: 'week',
+      raises: true,
       name: lift.name,
       week: inWeek(goals, (day, i) => (i === row.i ? { ...day, lifts } : day)),
       text: `Добавь ${quoted(lift.name)}, ${volumeOf(lift)}, ${onWeekday(row.i)}.`,
       button: 'Поставить ' + onWeekday(row.i),
     }
   }
-  const growing = planned.filter((lift) => lift.sets < 5 && !lift.volume)
+  const growing = planned.filter(
+    (lift) => lift.sets < 5 && !lift.volume && !isOwned(goals, lift.name),
+  )
   const more = growing.find(
     (lift) => open.filter((row) => has(row, lift.name)).length >= gap || !place(lift.name),
   )
@@ -425,25 +403,6 @@ export function moreFor({ goals, items, today }, group, gap) {
     if (step) return step
   }
   return null
-}
-
-const change = (goals, name, patch) =>
-  inWeek(goals, (day) => ({
-    ...day,
-    // New numbers replace the words that the plan had for them.
-    lifts: day.lifts.map((l) =>
-      !l.part && sameExercise(l.name, name) ? { ...l, ...patch, volume: undefined } : l,
-    ),
-  }))
-const addSet = (goals, lift) => {
-  const next = { ...lift, sets: lift.sets + 1 }
-  return {
-    kind: 'week',
-    name: lift.name,
-    week: change(goals, lift.name, { sets: next.sets }),
-    text: `Прибавь один подход: ${quoted(lift.name)}, ${volumeOf(next)} вместо ${volumeOf(lift)}.`,
-    button: `Поставить ${volumeOf(next)}`,
-  }
 }
 
 // "3 × 8–10", "12 повт", "40 сек". Other words, like "на каждую ногу", would be lost.
@@ -498,6 +457,8 @@ function raiseStep({ goals, items, start, end, load }) {
   const next = { ...lift, reps }
   return {
     kind: 'week',
+    raises: true,
+    turn: turnOf(lift, next),
     name: lift.name,
     week: change(goals, lift.name, { reps }),
     text: `${quoted(lift.name)}: ${volumeOf(lift)} сделано полностью два раза подряд, пора на ${volumeOf(next)}.`,
@@ -505,19 +466,6 @@ function raiseStep({ goals, items, start, end, load }) {
   }
 }
 
-// A meal the person already eats. Who loses weight gets the most protein for the calories.
-export function proteinMeal({ items, goals, aim, today }) {
-  const dense = (meal) => (meal.protein * 4) / meal.kcal
-  const lean = aim === 'lose'
-  const known = usualMeals(items, today, null, 60)
-    .map(({ meal }) => meal)
-    .filter((meal) => meal.protein >= 20 && meal.kcal > 0 && (!lean || dense(meal) >= 0.3))
-    .sort((a, b) => (lean ? dense(b) - dense(a) : b.protein - a.protein))
-  if (known.length) return { meal: known[0], usual: true }
-  const food = [...(goals.foods ?? []), ...basics].find((f) => f.protein >= 10 && f.fat < 10)
-  const { grams, kcal, protein, fat, carbs } = portion(food, 30)
-  return { meal: { name: food.name, grams, kcal, protein, fat, carbs }, usual: false }
-}
 function mealStep(facts, energy) {
   const { meal, usual } = proteinMeal(facts)
   const gives = [
@@ -537,7 +485,6 @@ function mealStep(facts, energy) {
   }
 }
 
-const kcals = (n) => num(Math.round(n)) + '\u00a0ккал'
 function normStep({ goals, live }) {
   const { proposal, end } = live
   return (
@@ -546,6 +493,7 @@ function normStep({ goals, live }) {
       decision: { accept: true, end, kcal: proposal.kcal },
       text: `${proposal.kcal > goals.kcal ? 'Подними' : 'Опусти'} норму с ${num(goals.kcal)} до ${kcals(proposal.kcal)}, так выходит по твоему дневнику.`,
       button: `Поставить ${kcals(proposal.kcal)}`,
+      turn: { of: 'kcal', from: goals.kcal, to: proposal.kcal },
     }
   )
 }
@@ -561,15 +509,6 @@ const plateStep = () => ({
   button: 'Подобрать еду под норму',
 })
 
-const everyDay = [0, 1, 2, 3, 4, 5, 6]
-const habitStep = (goals, mark, name, text) =>
-  (goals.habits ?? []).length < 20 &&
-  !(goals.habits ?? []).some((h) => mark.test(h.name)) && {
-    kind: 'habit',
-    habit: { name, days: everyDay },
-    text,
-    button: 'Поставить в дела',
-  }
 const walkStep = ({ goals }) =>
   habitStep(
     goals,
@@ -577,13 +516,15 @@ const walkStep = ({ goals }) =>
     'Прогулка 15 минут',
     `Добавь прогулку 15 минут в день, это около ${num(1500)} шагов.`,
   )
-const sleepStep = ({ goals }) =>
-  habitStep(
+const sleepStep = ({ goals, sleep }, hours = sleep.hours) => {
+  const step = habitStep(
     goals,
     /лечь|спать|сон(?!\p{L})/iu,
     'Лечь на 30 минут раньше',
     'Ложись на 30 минут раньше, начни сегодня.',
   )
+  return step && hours ? { ...step, turn: { of: 'sleep', from: hours, to: hours + 0.5 } } : step
+}
 const writeStep = ({ today }) => ({
   kind: 'tasks',
   tasks: days(today, 3).map((date) => ({ date, name: 'Записать всё: масло, напитки, соусы, кусочки' })),
@@ -697,6 +638,7 @@ const quick = (aim, kg, plan) =>
 function problems(facts) {
   const { aim, young, training, load, weight, food, steps, sleep, strength, goals, a, live, rapid } =
     facts
+  const { long, resting, eased } = facts
   const { rate, plan, kg } = weight
   const low = food.days >= FOOD_DAYS && food.norm ? food.norm - food.kcal : 0
   const short = low > food.norm * 0.1,
@@ -711,7 +653,7 @@ function problems(facts) {
   const list = []
   // The first step that can be done now belongs to the sentence.
   const add = (topic, verdict, steps, group) => {
-    const step = [steps].flat().find(Boolean)
+    const step = [steps].flat().find((step) => step && !(resting && step.raises))
     if (step) list.push({ topic, verdict, step, group })
   }
 
@@ -720,6 +662,7 @@ function problems(facts) {
     const speed = rate != null && rate < 0 ? `, ${grams(rate)} в неделю` : ''
     if (aim === 'lose')
       add('fast', `Вес уходит слишком быстро${speed}, вместе с ним теряются мышцы и силы.`, [
+        long && short && portionStep(facts, 'kcal'),
         short && mealStep(facts, true),
         raised && normStep(facts),
         paceStep(facts),
@@ -732,6 +675,16 @@ function problems(facts) {
         mealStep(facts, true),
       )
   }
+  // With six weeks of diary the reasons go in a fixed order.
+  const why = whyStill(facts, {
+    move: () => moveStep(facts),
+    train: () => trainStep(facts),
+    meal: (energy) => mealStep(facts, energy),
+    food: () => foodStep(facts),
+    norm: () => normStep(facts),
+    sleep: (hours) => sleepStep(facts, hours),
+  })
+  if (why) list.push(why)
   if (planned && marks && often)
     add(
       'training',
@@ -814,7 +767,8 @@ function problems(facts) {
     )
   }
   if (aim === 'gain' || (aim === 'keep' && !young)) {
-    for (const group of weakGroup(facts) ?? []) {
+    // A lighter week has few sets on purpose.
+    for (const group of (!eased && weakGroup(facts)) || []) {
       const { id, count, need } = group
       const got = `${large(DATIVE[id])} за неделю ${count ? 'досталось ' + sets(count) : 'не досталось подходов'}`
       // The plan already has the sets, they were left out.
@@ -871,13 +825,6 @@ function problems(facts) {
       sleep.hours < SLEEP && sleepStep(facts),
     ])
   return list
-}
-
-const hoursOf = (hours) => {
-  const all = Math.round(hours * 60)
-  return [Math.floor(all / 60) && Math.floor(all / 60) + '\u00a0ч', all % 60 && (all % 60) + '\u00a0мин']
-    .filter(Boolean)
-    .join(' ')
 }
 
 // Squats without a weight on every day of a plan that has only cardio.
@@ -965,7 +912,8 @@ function onTrack(facts) {
           : 'О весе судить рано.',
       step: weighStep(facts),
     }
-  const raise = load.all && raiseStep(facts)
+  // What already moves is left alone.
+  const raise = load.all && !facts.resting && !improving(facts) && raiseStep(facts)
   const step = raise || vitaminStep(facts, vitamins) || trainStep(facts) || weighStep(facts)
   return {
     topic: raise ? 'muscle' : step.kind === 'meal' ? 'food' : aim === 'lose' ? 'weight' : 'training',
@@ -1161,15 +1109,20 @@ export function coach(items, goals, start, today) {
   const facts = readWeek(items, goals, start, today)
   const { end, aim, young } = facts
   const early = tooEarly(facts)
-  // A dangerous loss is named even when little else is known.
+  const wrong = problems(facts)
+  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it.
   const { group, ...answer } =
-    problems(facts).find(({ topic }) => !early || topic === 'fast') ?? early ?? onTrack(facts)
+    wrong.find(({ topic }) => topic === 'fast') ??
+    restAnswer(facts) ??
+    early ??
+    wrong[0] ??
+    onTrack(facts)
   return {
     start,
     end,
     aim: young ? 'young' : aim,
     ...answer,
-    signs: threeSigns(facts, answer, group),
+    signs: ['pain', 'tired'].includes(answer.topic) ? [] : threeSigns(facts, answer, group),
   }
 }
 

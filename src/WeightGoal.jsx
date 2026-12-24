@@ -7,7 +7,7 @@ import { ErrorMsg } from './Tools'
 import { AimChoice } from './FirstSteps'
 import { knowsAim } from './newDiary'
 import { fmt, num, shift } from './day'
-import { assessment, foodDay, onPlan } from './weight'
+import { assessment, canUndo, foodDay, onPlan } from './weight'
 import { doctor, lossNote, normFacts, readyAnswer, strengthNote } from './normFacts'
 import Forecast, { grams } from './Forecast'
 import WeightCharts from './WeightCharts'
@@ -106,6 +106,7 @@ function Explain({ goals, a, api, today, claude }) {
           {busy ? 'Жду ответ…' : 'Объяснить с Claude'}
         </button>
       )}
+      {claude && <p>В Claude отправятся числа нормы, средние калории и названия твоих продуктов.</p>}
       <ErrorMsg value={error} />
     </details>
   )
@@ -151,7 +152,7 @@ function Review({ goals, a, save, today }) {
     lock(true)
     err('')
     try {
-      await save({ decision: { accept, end, kcal: proposal.kcal } })
+      await save({ decision: accept === null ? { undo: true } : { accept, end, kcal: proposal.kcal } })
     } catch (e) {
       err(e.message)
     } finally {
@@ -192,11 +193,19 @@ function Review({ goals, a, save, today }) {
           <ErrorMsg value={error} />
         </div>
       ) : review ? (
-        <small role="status">
-          {review.accepted && goals.kcal
-            ? 'Новая норма · ' + num(goals.kcal) + ' ккал'
-            : 'Норма без изменений'}
-        </small>
+        <>
+          <small role="status">
+            {review.accepted && goals.kcal
+              ? 'Новая норма · ' + num(goals.kcal) + ' ккал'
+              : 'Норма без изменений'}
+          </small>
+          {canUndo(goals, today) && (
+            <button className="text-btn" disabled={busy} onClick={() => choose(null)}>
+              Вернуть {num(review.before.kcal)} ккал
+            </button>
+          )}
+          <ErrorMsg value={error} />
+        </>
       ) : (
         goals.pace > 0 &&
         (waiting || rate != null) && (

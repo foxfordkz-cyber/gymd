@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import Body from './Body'
+import { AfterTraining } from './Feeling'
 import { ErrorMsg } from './Tools'
 import { findExercise } from './catalog'
 import { fmt, num } from './day'
@@ -27,7 +28,8 @@ export const dayName = ({ rows }) => {
   return groupNames(all, 3) || all[0]?.name || 'Тренировка'
 }
 
-export default function Finish({ items, date, close }) {
+// `feel` saves an answer about this training, `children` is what the coach says to it.
+export default function Finish({ items, date, close, felt, feel, children }) {
   const day = useMemo(() => daySummary(items, date), [items, date])
   const [busy, set] = useState(false),
     [error, err] = useState(''),
@@ -83,6 +85,11 @@ export default function Finish({ items, date, close }) {
             </li>
           ))}
         </ul>
+      )}
+      {feel && (
+        <AfterTraining felt={felt} answer={feel}>
+          {children}
+        </AfterTraining>
       )}
       {day.groups.length > 0 && (
         <Body label="Мышцы, которые сегодня работали" tone={dayTone(day.rows)} />

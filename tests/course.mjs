@@ -156,7 +156,7 @@ test('a week done by half moves the plan on, a missed one comes again', () => {
   assert.deepEqual(at(trained('2026-12-22', '2026-12-27'), '2026-12-28').at(-1), [2, ''])
 })
 
-test('nothing grows after a week with pain or illness', () => {
+test('nothing grows after a week with pain or a lighter one', () => {
   const goals = put(base)
   const done = trained('2026-12-21', '2026-12-23', '2026-12-25')
   const pain = [...done, { type: 'feeling', date: '2026-12-25', pain: 'knee' }]
@@ -165,8 +165,8 @@ test('nothing grows after a week with pain or illness', () => {
     week: 1,
     why: 'pain',
   })
-  const ill = { ...goals, ease: { since: '2026-12-26', until: '2026-12-30' } }
-  assert.equal(weekLog(ill, done, '2026-12-28').at(-1).why, 'ill')
+  const ill = { ...goals, ease: { since: '2026-12-26', until: '2027-01-01', light: true } }
+  assert.equal(weekLog(ill, done, '2026-12-28').at(-1).why, 'light')
   assert.equal(weekLog(goals, done, '2026-12-28').at(-1).week, 2)
 })
 
@@ -188,6 +188,7 @@ test('the plan knows its week, its last day and its end', () => {
     week: 1,
     weeks: 4,
     why: null,
+    stays: null,
     over: false,
     end: '2027-01-17',
     done: 0,

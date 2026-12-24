@@ -86,6 +86,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
   await page.getByRole('button', { name: /^План недели/ }).click()
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await expect(dialog(page).getByText(/^В Claude отправятся текст, твои цели и сводка/)).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
   await expect(dialog(page).getByText('План от проверочного сервера.')).toBeVisible()
   const legs = dialog(page).getByRole('group', { name: 'Дни для тренировки 1' })
@@ -295,6 +296,11 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await guest.reload()
   await expect(guest.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
   await expect(guest.getByLabel('Чей дневник')).toHaveCount(0)
+  // The other direction is still open, and the guest can see that.
+  await openAccess(guest)
+  await expect(dialog(guest).getByRole('heading', { name: 'Кто видит твой дневник' })).toBeVisible()
+  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await close(guest)
 
   // The guest forgets the password. The owner's code works once and signs the old session out.
   await dialog(owner).getByRole('button', { name: 'Код для сброса · Борис' }).click()
@@ -321,6 +327,27 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(phone).getByLabel('Новый пароль').fill(password)
   await dialog(phone).getByRole('button', { name: 'Сохранить пароль' }).click()
   await expect(phone.getByText('Пароль обновлён')).toBeVisible()
+
+  // A second page knows nothing of the product the first one keeps. It must not take it away.
+  const tablet = await phone.context().newPage()
+  await tablet.goto('/')
+  await tab(tablet, 'Деньги')
+  await tab(phone, 'Деньги')
+  const product = async (page, label) => {
+    await page.locator('.protein').getByRole('button', { name: 'Продукт' }).click()
+    await dialog(page).getByLabel('Взять из списка').selectOption({ label })
+    await dialog(page).getByLabel('Цена, ₸').fill('1000')
+    await dialog(page).getByLabel('Вес упаковки, г').fill('400')
+    await dialog(page).getByRole('button', { name: 'Сохранить продукт' }).click()
+  }
+  await product(phone, 'Творог 5%')
+  await expect(dialog(phone)).toHaveCount(0)
+  await product(tablet, 'Яйца')
+  await expect(dialog(tablet).getByRole('alert')).toContainText('Список уже изменился')
+  await dialog(tablet).getByRole('button', { name: 'Сохранить продукт' }).click()
+  await expect(dialog(tablet)).toHaveCount(0)
+  // Only a product with a price says this, the usual ones below it do not.
+  await expect(tablet.locator('.protein .record', { hasText: '100 г белка за' })).toHaveCount(2)
 })
 
 test('repetitions from before the countdown are still shown as repetitions', async ({ browser }) => {
@@ -451,6 +478,49 @@ test('a training survives an offline reload and two tabs reconnect without dupli
     (await (await caches.open((await caches.keys())[0])).keys()).map((r) => new URL(r.url).pathname),
   )
   expect(paths.filter((path) => path.startsWith('/api/'))).toEqual([])
+})
+
+test('answers about a training wait without a network, reach the server together and stay', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  await newPhone(page, browser, 'answers_offline')
+  await tab(page, 'Зал')
+  await page.getByPlaceholder('Найти или ввести своё').fill('Жим в подвале')
+  await page.getByRole('button', { name: 'Добавить «Жим в подвале»' }).click()
+  await tick(page, 1)
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await close(page)
+  await tab(page, 'День')
+  const answer = (name) => dialog(page).getByRole('button', { name, exact: true })
+  const finish = () => page.getByRole('button', { name: 'Итог', exact: true }).click()
+  await finish()
+  await context.setOffline(true)
+  await answer('Тяжело').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await answer('Что-то болит').click()
+  await answer('Плечо').click()
+  await expect(answer('Плечо')).toHaveAttribute('aria-pressed', 'true')
+  await close(page)
+  // Both answers are one row of the day.
+  await expect(waiting(page)).toContainText('Ждут отправки · 1')
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText('Самочувствие')
+  await waiting(page).click()
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual([])
+  await page.reload()
+  await finish()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await expect(answer('Плечо')).toHaveAttribute('aria-pressed', 'true')
+  await answer('Тяжело').click()
+  await expect(answer('Тяжело')).toHaveAttribute('aria-pressed', 'false')
+  const { feelings } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  expect(feelings).toEqual([{ date: expect.any(String), pain: 'shoulder' }])
 })
 
 test('seconds stay seconds in the offline queue and on the server', async ({

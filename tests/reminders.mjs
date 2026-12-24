@@ -286,6 +286,20 @@ test('a finished training sends nothing', async (t) => {
   assert.equal(await run('18:00'), 0)
 })
 
+test('a day that a pause has emptied is not reminded of, a lighter one is', async (t) => {
+  const { person, run } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  await me.call('goals', 'PUT', { week, reminders: on('training') })
+  await me.phone('one')
+  const ease = { since: '2026-12-22', until: '2026-12-28' }
+  await me.call('goals', 'PUT', { ease: { ...ease, places: ['knee'] } })
+  assert.equal(await run('18:00'), 0)
+  assert.equal(await run('18:00', '2026-12-31'), 1, 'the pause is over')
+  await me.call('goals', 'PUT', { ease: { since: '2027-01-05', until: '2027-01-11', light: true } })
+  assert.equal(await run('18:00', '2027-01-07'), 1)
+})
+
 test('two reminders of one moment wake the phone once, in its language', async (t) => {
   const { person, run } = fixture(t)
   const me = person()
