@@ -256,6 +256,31 @@
     padding: 6px;
   }
 }
+/* The longest sentences are Kazakh. With the change under them the smallest phone has no room to spare. */
+@media (max-height: 640px) {
+  .story-coach .turn {
+    padding: 4px;
+  }
+  .story-coach .coach-step:has(.turn, .turn-week) {
+    gap: 6px;
+  }
+  .story-coach .coach-step:has(.turn, .turn-week) p {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .story-coach
+    .coach-signs:has(~ .coach-step :is(.turn, .turn-week))
+    .coach-sign:nth-child(n)
+    > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+    height: 46px;
+  }
+  .story-coach
+    .coach-signs:has(~ .coach-step :is(.turn, .turn-week))
+    .coach-sign:nth-child(n)
+    > :is(svg, .filling, .night-disc, .coach-ring) {
+    width: 46px;
+  }
+}
 
 .rest-offer {
   display: grid;
