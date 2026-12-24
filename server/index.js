@@ -1,4 +1,6 @@
 import { handleAI } from './ai.js'
+import { handleChat } from './chat.js'
+import { costs } from './spend.js'
 import { lookup } from './lookup.js'
 import { validCode, putPack } from '../src/barcode.js'
 import { claudeKey, handleKey } from './key.js'
@@ -11,7 +13,7 @@ import {
   text,
   dateKey,
   waterData,
-  checkedPack,
+  checkedPacks,
   entryData,
   feelingData,
   readBody,
@@ -544,7 +546,7 @@ async function saveEntry(db, user, request, id) {
   )
     body.setsData = withMarks(body.setsData, body.previous.setsData)
   const data = JSON.stringify(entryData(body))
-  const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
+  const pack = type === 'meals' && body.pack != null ? checkedPacks(body.pack) : null
   let row
   if (id) {
     const compare = repeated.includes(type) && body.previous !== undefined
@@ -655,7 +657,7 @@ async function applyPlan(db, user, request) {
   return json({ ok: true, created: receipt.meta?.changes === 1 })
 }
 
-async function route(request, env, url, headers) {
+async function route(request, env, url, headers, ctx) {
   const { method } = request
   const path = url.pathname.slice('/api/'.length)
   const routeKey = `${method} ${path}`
@@ -709,6 +711,10 @@ async function route(request, env, url, headers) {
       return applyPlan(db, user, request)
     case 'POST ai':
       return handleAI(request, env, user, () => claudeKey(env))
+    case 'POST chat':
+      return handleChat(request, env, session, () => claudeKey(env), ctx)
+    case 'GET ai-cost':
+      return costs(db, user)
     case 'GET ai-key':
     case 'PUT ai-key':
     case 'DELETE ai-key':
@@ -781,13 +787,13 @@ async function route(request, env, url, headers) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     let response
     const extra = new Headers()
     try {
-      response = await route(request, env, url, extra)
+      response = await route(request, env, url, extra, ctx)
     } catch (err) {
       response =
         err instanceof UserError

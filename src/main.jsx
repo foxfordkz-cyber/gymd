@@ -78,7 +78,10 @@ import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
+import ClaudeCost from './ClaudeCost'
+import { AskBar } from './Conversation'
 import Helper, { titleOf } from './Helper'
+import { forgetTalk } from './talk'
 import TaskList from './TaskList'
 import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import WeekImport from './WeekImport'
@@ -588,8 +591,9 @@ function Dashboard({ session, exit }) {
   async function write(entry, prior, clientId = draft.current) {
     const id = prior?.id
     entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
+    let result
     try {
-      const result = await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
+      result = await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
       store(result.entry)
       if (!result.entry.pending) say('Запись сохранена')
     } catch (e) {
@@ -597,6 +601,13 @@ function Dashboard({ session, exit }) {
       throw e
     }
     if (!helping) close()
+    return result.entry
+  }
+  async function erase(entry) {
+    const result = await api('entries/' + entry.id, { previous: entry }, 'DELETE')
+    if (result.entry?.pending) return
+    store(entry, true)
+    say('Запись удалена')
   }
   async function markPart({ name, minutes }) {
     lock(true)
@@ -652,11 +663,7 @@ function Dashboard({ session, exit }) {
     if (!confirm) return ask(true)
     lock(true)
     try {
-      const result = await api('entries/' + modal.initial.id, { previous: modal.initial }, 'DELETE')
-      if (!result.entry?.pending) {
-        store(modal.initial, true)
-        say('Запись удалена')
-      }
+      await erase(modal.initial)
     } catch (e) {
       err(e.message)
     } finally {
@@ -766,6 +773,7 @@ function Dashboard({ session, exit }) {
       if (!(await pending.logout())) return
       leave(user.id)
       remember('plan-' + user.id, null)
+      forgetTalk(user.id)
       exit()
     } catch (e) {
       err(e.message)
@@ -1086,6 +1094,9 @@ function Dashboard({ session, exit }) {
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}
+        {ready && own && page === 'day' && (
+          <AskBar send={(text) => show({ kind: 'coach', first: { text } })} />
+        )}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -1607,6 +1618,7 @@ function Dashboard({ session, exit }) {
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
               <Language />
+              {user.admin && claude && <ClaudeCost api={api} />}
               <button className="secondary" onClick={() => open('goals')}>
                 <Target />
                 Мои цели
@@ -1704,11 +1716,12 @@ function Dashboard({ session, exit }) {
           )}
           {modal.kind === 'coach' && own && (
             <Helper
-              {...{ api, date, claude, connect, goals, coach }}
+              {...{ claude, connect, goals, coach }}
               asked={modal.ask}
+              first={modal.first}
               // The answers are about today, so is the page behind them.
               pick={(ask) => {
-                if (ask && ask !== 'claude') pick(now)
+                if (ask) pick(now)
                 show({ kind: 'coach', ask })
               }}
               id={me.demo ? null : user.id}
@@ -1721,11 +1734,24 @@ function Dashboard({ session, exit }) {
               }}
               day={{ queue, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
               hands={{
-                ...{ write, saveWeek, open, start, build, record, launch, close },
+                ...{
+                  write,
+                  erase,
+                  saveWeek,
+                  saveGoals,
+                  drink,
+                  open,
+                  start,
+                  build,
+                  record,
+                  launch,
+                  close,
+                },
+                walk: async (count) => store((await api('steps', { date: now, count }, 'PUT')).entry),
+                toWeek: (text) => show({ kind: 'import', text }),
                 edit: editWorkout,
                 aim: () => setAim(),
               }}
-              toWeek={(text) => show({ kind: 'import', text })}
             />
           )}
           {modal.kind === 'plan' && own && (

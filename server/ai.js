@@ -6,10 +6,11 @@ import { LONGEST, lasting } from '../src/day.js'
 import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
 import { FEEL, setMark } from '../src/feel.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
+import { spend } from './spend.js'
 import { AFTER, MORNING, PLACES, easeOn } from '../src/wellbeing.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
-const MODEL = 'claude-sonnet-5-6'
+export const MODEL = 'claude-sonnet-5-6'
 const MAX_TASKS = 14
 const WORKOUT_HISTORY = 12
 const MAX_INPUT_BYTES = 24000
@@ -18,9 +19,10 @@ const LIMITS = { week: { max_tokens: 12000, timeout: 150000 } }
 const INPUT = { plan: 2000, week: 6000 }
 const round = (n) => Math.round(n * 10) / 10
 
+const CAPS = { perMinute: 4, allMinute: 12, perDay: 32, allMonth: 800 }
 // Reserve all four buckets or none in one SQLite write. Never refund on an
 // ambiguous failure: Anthropic may have received the request before a timeout.
-async function reserve(db, owner) {
+export async function reserve(db, owner, caps = CAPS, kind = '') {
   const now = Date.now()
   const iso = new Date(now).toISOString()
   const minute = Math.floor(now / 60000)
@@ -30,7 +32,7 @@ async function reserve(db, owner) {
     db
       .prepare(
         `WITH caps(bucket,cap,expires) AS (
-      VALUES (?,4,?), (?,12,?), (?,32,?), (?,800,?)
+      VALUES (?,?,?), (?,?,?), (?,?,?), (?,?,?)
     )
     INSERT INTO ai_usage(bucket,count,expires)
     SELECT bucket,1,expires FROM caps WHERE NOT EXISTS (
@@ -39,14 +41,10 @@ async function reserve(db, owner) {
     ON CONFLICT(bucket) DO UPDATE SET count = ai_usage.count + 1`,
       )
       .bind(
-        `user:${owner}:m:${minute}`,
-        now + DAY,
-        `all:m:${minute}`,
-        now + DAY,
-        `user:${owner}:d:${iso.slice(0, 10)}`,
-        now + 2 * DAY,
-        `all:month:${iso.slice(0, 7)}`,
-        monthEnd + DAY,
+        ...[`${kind}user:${owner}:m:${minute}`, caps.perMinute, now + DAY],
+        ...[`${kind}all:m:${minute}`, caps.allMinute, now + DAY],
+        ...[`${kind}user:${owner}:d:${iso.slice(0, 10)}`, caps.perDay, now + 2 * DAY],
+        ...[`${kind}all:month:${iso.slice(0, 7)}`, caps.allMonth, monthEnd + DAY],
       ),
   ])
   requireValue(
@@ -58,7 +56,7 @@ async function reserve(db, owner) {
 
 // The browser re-encodes to JPEG. Check declared frame dimensions before
 // sending any image, including requests that bypass the browser form.
-function jpeg(url) {
+export function jpeg(url) {
   const error = 'Выберите JPEG до 1 МБ и 1024 пикселей с каждой стороны.'
   const prefix = 'data:image/jpeg;base64,'
   requireValue(typeof url === 'string' && url.startsWith(prefix), error)
@@ -478,7 +476,8 @@ function validated(mode, value, facts) {
   }
 }
 
-const connect = (apiKey) => new Anthropic({ apiKey, maxRetries: 0, timeout: 30000, logLevel: 'off' })
+export const connect = (apiKey) =>
+  new Anthropic({ apiKey, maxRetries: 0, timeout: 30000, logLevel: 'off' })
 
 // An empty balance has no error code of its own: it is a 400 with this text.
 const outOfMoney = (e) =>
@@ -510,7 +509,24 @@ export async function checkKey(apiKey) {
   }
 }
 
-async function respond(mode, content, apiKey, facts, kazakh) {
+// Why Claude did not answer, in words for the person. Raw errors never leave the server.
+export function refusalOf(e) {
+  if (outOfMoney(e))
+    return new UserError(
+      'На счёте Anthropic нет денег или исчерпан лимит. Его пополняет администратор.',
+      503,
+    )
+  if (e instanceof Anthropic.RateLimitError) return new UserError('Claude занят. Попробуйте позже.', 429)
+  if (e instanceof Anthropic.AuthenticationError)
+    return new UserError('Администратору нужно проверить ключ Claude.', 503)
+  if (e instanceof Anthropic.APIConnectionError)
+    return new UserError('Не удалось подключиться к Claude.', 503)
+  if (e instanceof Anthropic.APIError)
+    return new UserError('Claude не обработал запрос. Попробуйте позже.', 502)
+  return e
+}
+
+async function respond(mode, content, apiKey, facts, kazakh, spent) {
   const client = connect(apiKey)
   const { max_tokens = 1600, timeout } = LIMITS[mode] ?? {}
   let response
@@ -532,21 +548,9 @@ async function respond(mode, content, apiKey, facts, kazakh) {
       timeout && { timeout },
     )
   } catch (e) {
-    if (outOfMoney(e))
-      throw new UserError(
-        'На счёте Anthropic нет денег или исчерпан лимит. Его пополняет администратор.',
-        503,
-      )
-    if (e instanceof Anthropic.RateLimitError)
-      throw new UserError('Claude занят. Попробуйте позже.', 429)
-    if (e instanceof Anthropic.AuthenticationError)
-      throw new UserError('Администратору нужно проверить ключ Claude.', 503)
-    if (e instanceof Anthropic.APIConnectionError)
-      throw new UserError('Не удалось подключиться к Claude.', 503)
-    if (e instanceof Anthropic.APIError)
-      throw new UserError('Claude не обработал запрос. Попробуйте позже.', 502)
-    throw e
+    throw refusalOf(e)
   }
+  await spent(response.usage)
   requireValue(
     response.stop_reason === 'end_turn',
     'Нет полного ответа. Сократите запрос или измените описание.',
@@ -624,7 +628,8 @@ export async function handleAI(request, env, user, apiKey) {
     )
     content.push({ type: 'text', text: prompt })
     await reserve(env.DB, user.id)
-    return json(await respond(mode, content, key, payload.facts, body.lang === 'kk'))
+    const spent = (usage) => spend(env.DB, user.id, MODEL, [usage]).catch(() => {})
+    return json(await respond(mode, content, key, payload.facts, body.lang === 'kk', spent))
   } catch (e) {
     // Never expose prompts, headers, raw upstream errors, or diary fields.
     if (e instanceof UserError) return json({ error: e.message }, e.status)

@@ -78,16 +78,25 @@ export function wordsOf(file, source) {
   return [...found]
 }
 
-// Texts that only the program reads: patterns of pasted plans, instructions for Claude, food data.
+// Texts that only the program reads: patterns of pasted plans and of questions, instructions and tools for
+// Claude, food data.
 const unseen = new Set([
   'weekText.js',
   'kazakh.js',
   'kazakhLifts.js',
   'outline.js',
   'foodTable.js',
+  'foodWords.js',
   'kazakhFoods.js',
   'sw.js',
   'ai.js',
+  'askedAbout.js',
+  'chatRules.js',
+  'chatTools.js',
+  'eatWords.js',
+  'foodSaid.js',
+  'numbers.js',
+  'looseWords.js',
   'kk.js',
   'kkDates.js',
   'translate.js',
