@@ -25,6 +25,10 @@ const stubs = registerHooks({
       export const checkKey = (key) => globalThis.checkKey(key)`
       return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
     }
+    if (specifier === './chat.js') {
+      const stub = `export const handleChat = (request, env, session) => Response.json({ id: session.user.id })`
+      return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
+    }
     return next(specifier, context)
   },
 })

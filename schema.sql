@@ -113,3 +113,16 @@ CREATE TABLE IF NOT EXISTS devices (
   state TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(state))
 );
 CREATE INDEX IF NOT EXISTS devices_by_owner ON devices(owner);
+
+-- What the questions to Claude cost: tokens and millionths of a dollar for a person and a day. No question
+-- and no answer is stored.
+CREATE TABLE IF NOT EXISTS ai_costs (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  asked INTEGER NOT NULL,
+  input INTEGER NOT NULL,
+  cached INTEGER NOT NULL,
+  output INTEGER NOT NULL,
+  cost INTEGER NOT NULL,
+  PRIMARY KEY (owner, date)
+);
