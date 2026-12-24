@@ -2,15 +2,28 @@ import { useMemo, useState } from 'react'
 import { recall, remember } from './day'
 import { useCoachRules } from './later'
 import { mealDraft, mealNow } from './nutrition'
+import { takeBack, undoable } from './undo'
 
-// What the button of a step does. `hands` are the functions of the page.
-async function follow(step, today, hands) {
+// What the button of a step does. `hands` are the functions of the page. The answer is what `takeBack`
+// needs, for the steps that can be taken back.
+async function follow(step, today, goals, hands) {
   const { kind } = step
-  if (kind === 'week') return hands.saveWeek(step.week)
-  if (kind === 'norm') return hands.saveGoals({ decision: step.decision })
+  if (kind === 'week') {
+    await hands.saveWeek(step.week)
+    return { kind, week: goals.week, since: goals.weekSince, now: step.week }
+  }
+  if (kind === 'norm') {
+    await hands.saveGoals({ decision: step.decision })
+    return { kind }
+  }
+  if (kind === 'ease') {
+    await hands.saveGoals({ ease: step.ease })
+    return { kind }
+  }
   if (kind === 'habit') {
     const habit = { ...step.habit, id: crypto.randomUUID(), since: today }
-    return hands.saveGoals({ habits: [...hands.habits, habit] })
+    await hands.saveGoals({ habits: [...hands.habits, habit] })
+    return { kind, id: habit.id }
   }
   if (kind === 'tasks') {
     for (const task of step.tasks)
@@ -29,7 +42,9 @@ async function follow(step, today, hands) {
 }
 // These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
 // new step would follow every tap.
-export const AT_ONCE = ['week', 'norm', 'habit', 'tasks']
+export const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
+// These cannot wait for the next week.
+const NOW = ['fast', 'pain', 'tired']
 
 // The answer for the last full week. `on` is false while nobody looks at it or records are missing.
 export function useCoach({ on, items, goals, today, id, hands }) {
@@ -45,23 +60,34 @@ export function useCoach({ on, items, goals, today, id, hands }) {
   // Not known yet. Null means that there is nothing to say.
   if (rules === undefined) return undefined
   if (!fresh) return null
-  const same = kept?.start === start && fresh.topic !== 'fast'
+  const back = undoable(kept?.undo, goals, today)
+  const same =
+    kept?.start === start && !NOW.includes(fresh.topic) && (back || kept.undo?.kind !== 'ease')
   const answer = same ? kept : fresh
+  const save = (next) => {
+    keep(next)
+    if (id) remember('coach-' + id, next)
+  }
   async function act() {
     lock(true)
     err('')
     try {
-      await follow(answer.step, today, hands)
+      const undo = await follow(answer.step, today, goals, hands)
       if (!AT_ONCE.includes(answer.step.kind)) return
-      const { week, decision, ...step } = answer.step
-      const next = { ...answer, step: { ...step, over: true } }
-      keep(next)
-      if (id) remember('coach-' + id, next)
+      const { week, decision, ease, ...step } = answer.step
+      save({ ...answer, step: { ...step, over: true }, ...(undo && { undo }) })
     } catch (e) {
       err(e.message)
     } finally {
       lock(false)
     }
   }
-  return { answer, act, busy, error, items, goals }
+  const undo =
+    same && back
+      ? async () => {
+          await takeBack(kept.undo, goals, today, hands)
+          save(null)
+        }
+      : null
+  return { answer, act, undo, busy, error, items, goals }
 }

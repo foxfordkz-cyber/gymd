@@ -5,6 +5,7 @@ import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
 import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
+import { AFTER, MORNING, PLACES, easeOn } from '../src/wellbeing.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
 
 const MODEL = 'claude-sonnet-5-6'
@@ -110,18 +111,40 @@ function workoutHistory({ date, data, created }) {
 }
 
 // The week as one short line per day. Age, height and sex stay in the diary.
-function shortGoals(saved) {
-  const { week, weekSince, habits, about, foodDays, review, weightSince, packs, reminders, ...goals } =
+function shortGoals(saved, today) {
+  const { week, weekSince, habits, about, foodDays, review, weightSince, packs, reminders, ...rest } =
     saved
+  const { ease, ...goals } = rest
+  const now = easeOn(ease, today)
   return {
     ...goals,
     aim: about?.aim,
+    ...(now && {
+      rest: [
+        `с ${now.since} до ${now.until}`,
+        now.light && 'вдвое меньше подходов',
+        ...(now.places ?? []).map((id) => 'без упражнений ' + PLACES[id].on),
+      ]
+        .filter(Boolean)
+        .join(', '),
+    }),
     plan: (week ?? []).flatMap((day, i) =>
       day
         ? `${dayNames[i]}: ${day.name}. ${day.lifts.map((l) => `${l.name} ${amount(l)}`.trim()).join(', ')}`
         : [],
     ),
     habits: (habits ?? []).map((h) => `${h.name}: ${h.days.map((d) => shortDays[d]).join(', ')}`),
+  }
+}
+
+// The answers in words. A skipped question says nothing.
+const feelingWords = ({ date, data }) => {
+  const { after, morning, pain } = JSON.parse(data)
+  return {
+    date,
+    ...(AFTER[after] && { after: AFTER[after].toLowerCase() }),
+    ...(MORNING[morning] && { morning: MORNING[morning].toLowerCase() }),
+    ...(PLACES[pain] && { pain: PLACES[pain].name.toLowerCase() }),
   }
 }
 
@@ -134,7 +157,7 @@ async function diary(db, owner, date) {
     AND date BETWEEN ? AND ? AND type = ? ORDER BY date DESC,created DESC,id LIMIT ?`,
       )
       .bind(owner, start, date, type, type === 'tasks' ? 20 : WORKOUT_HISTORY + 1)
-  const [users, daily, exercises, plans, water, steps] = await db.batch([
+  const [users, daily, exercises, plans, water, steps, feelings] = await db.batch([
     db
       .prepare(
         `SELECT goals, (SELECT json_extract(data,'$.kg') FROM entries
@@ -168,6 +191,9 @@ async function diary(db, owner, date) {
     db
       .prepare('SELECT date,count FROM steps WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
       .bind(owner, start, date),
+    db
+      .prepare('SELECT date,data FROM feelings WHERE owner=? AND date BETWEEN ? AND ? ORDER BY date')
+      .bind(owner, start, date),
   ])
   requireValue(users.results[0], 'Войдите снова.', 401)
   const workouts = exercises.results.slice(0, WORKOUT_HISTORY).map(workoutHistory)
@@ -181,10 +207,11 @@ async function diary(db, owner, date) {
     start,
     date,
     minor: young(saved.about, Number(currentDay().slice(0, 4))),
-    goals: shortGoals(visibleGoals(saved, kg, currentDay())),
+    goals: shortGoals(visibleGoals(saved, kg, currentDay()), date),
     days: daily.results,
     water: water.results,
     steps: steps.results,
+    feelings: feelings.results.map(feelingWords).filter((day) => Object.keys(day).length > 1),
     workouts,
     tasks,
     workoutHistoryTruncated: exercises.results.length > WORKOUT_HISTORY,
@@ -328,6 +355,15 @@ const prompts = {
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
     'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
     'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
+    'feelings — ответы о самочувствии: after сразу после тренировки, morning на следующее утро, pain место, которое болит. ' +
+    'На вопрос, почему нет результата или что поменять, иди по порядку и остановись на первом, что видно по записям. ' +
+    'Сначала боль и усталость: при боли пауза для этого места, при повторной боли ещё и врач, при нескольких ответах ' +
+    '«тяжело» и «сил нет» подряд неделя с половиной подходов, нагрузку в обоих случаях не повышай. ' +
+    'Дальше мало сделанных тренировок против плана, мало еды или белка против нормы, вес не идёт к цели, мало сна, ' +
+    'одна и та же нагрузка неделями. Назови одну причину одним предложением с числами и дай к ней один шаг. ' +
+    'При той же нагрузке это вес больше или вариант сложнее, повторений меньше, подходов больше, или другое упражнение на ту же мышцу. ' +
+    'Когда человек снижает вес, сила должна сохраниться, роста мышц не обещай. ' +
+    'goals.rest — лёгкая неделя или пауза, которая уже идёт, она важнее goals.plan. ' +
     'Не назначай рекорды. При боли не советуй продолжать через боль. При боли, incomplete=true, ' +
     'неполных данных или workoutHistoryTruncated=true не предлагай повышать нагрузку, уточни самочувствие и план. ' +
     'Учитывай выполненное, при пропуске предложи ' +
@@ -344,7 +380,7 @@ const prompts = {
     'Если дни в нём не названы, расставь тренировки по days. Если в text просьба или он пустой, составь план сам ' +
     'на дни days и место place (gym — зал, home — дома без оборудования), с учётом цели, прошлых тренировок и нынешнего плана из diary. ' +
     'До 8 упражнений в день, у новых упражнений начинай с умеренного объёма. При упоминании боли или травмы не давай нагрузку ' +
-    'на это место и напиши об этом в note. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
+    'на это место и напиши об этом в note. То же с местом из последних ответов pain в diary.feelings. Один день недели — одна тренировка, дни отдыха не возвращай. ' +
     'name дня до 40 знаков, например «Ноги» или «Верх». sets от 1 до 20, reps от 1 до 1000, из диапазона бери меньшее число. ' +
     `Если упражнение держат или делают на время, reps — секунды до ${LONGEST} и seconds=true. ` +
     `На время делают ${timed.join(', ')}. Если план считает в секундах другое упражнение, тоже ставь seconds=true. ` +

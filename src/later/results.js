@@ -2,5 +2,6 @@
 export { default as Progress } from '../Progress.jsx'
 export { default as Month } from '../Month.jsx'
 export { default as Story } from '../Story.jsx'
+export { Relief } from '../Change.jsx'
 export { CoachCard, Summer } from '../Coach.jsx'
 export { coach, coachWeek } from '../coach.js'

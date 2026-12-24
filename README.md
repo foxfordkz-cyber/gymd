@@ -65,7 +65,7 @@ The interface is in Russian or in Kazakh (**Қазақша** on the first page),
 
 - Water, [steps from a phone](docs/steps.md), sleep, weight and six measurements, set with a slider or typed exactly.
 - Every week becomes a story: pages with the muscles, records, plates, weight, nights, steps and money of these seven days, and a picture to share that leaves out food, weight and money.
-- **Что дальше** reads the last week against the goal and gives one sentence, three numbers and one next step with a button. A road to 1 June shows the plan, the real weight and an honest range. [The rules and their sources](docs/coach.md) are written down.
+- **Что дальше** reads the last week against the goal and gives one sentence, three numbers and one next step with a button. A road to 1 June shows the plan, the real weight and an honest range. After a training and on the next day it asks with one tap how it went. When nothing moves for weeks it names the reason with its numbers and shows the change before and after. Every change needs a tap and can be undone. [The rules and their sources](docs/coach.md) are written down.
 - Things to do that repeat on chosen weekdays, and a pasted list that becomes a checklist after a preview.
 - **Вместе** shows the week of two people on one road, if both have opened their trainings to each other.
 - An optional assistant answers questions about the diary. All own records can be downloaded as one JSON file.

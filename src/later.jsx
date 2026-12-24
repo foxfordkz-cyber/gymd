@@ -32,11 +32,13 @@ export const pages = {
 export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
-  ...{ import: [more], finish: [more], plan: [more], reminders: [more], claude: [more] },
+  ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
 }
 
 // Food is what people write down most often, so its file comes while the diary is still on its way.
 export const fetchFood = () => food.get().catch(() => {})
+// Who needs rest has a card about it on top of the day. It is drawn together with the day.
+export const fetchRest = () => results.get().catch(() => {})
 // The others follow one by one. A screen that is opened without its file asks for it again.
 let started = false
 export async function fetchLater() {
@@ -91,7 +93,8 @@ function Missing() {
   return first ? <p id="start" className="wait" role="status" /> : null
 }
 
-function screen(from, name) {
+// `quiet` is for pictures and for a card on the day: the site is not opened again for them.
+function screen(from, name, quiet) {
   return function Later(props) {
     const [missing, miss] = useState(false)
     const [, draw] = useState(false)
@@ -108,8 +111,7 @@ function screen(from, name) {
     }, [])
     const Screen = from.parts?.[name]
     if (Screen) return <Screen {...props} />
-    // The body is only a picture, the site is not opened again for it.
-    return missing && from !== body ? <Missing /> : null
+    return missing && !quiet ? <Missing /> : null
   }
 }
 export const Editor = screen(food, 'Editor')
@@ -122,17 +124,20 @@ export const GoalNote = screen(food, 'GoalNote')
 export const Money = screen(food, 'Money')
 export const Product = screen(food, 'Product')
 export const Protein = screen(food, 'Protein')
-export const Body = screen(body, 'Body')
-export const TapeBody = screen(body, 'TapeBody')
+export const Body = screen(body, 'Body', true)
+export const TapeBody = screen(body, 'TapeBody', true)
+export const PlaceMap = screen(body, 'PlaceMap', true)
 export const DayPlan = screen(plan, 'DayPlan')
 export const WeekMaker = screen(plan, 'WeekMaker')
 export const WeekPage = screen(plan, 'WeekPage')
 export const Setup = screen(plan, 'Setup')
+export const EaseLine = screen(plan, 'EaseLine')
 export const Progress = screen(results, 'Progress')
 export const Month = screen(results, 'Month')
 export const Story = screen(results, 'Story')
 export const CoachCard = screen(results, 'CoachCard')
 export const Summer = screen(results, 'Summer')
+export const Relief = screen(results, 'Relief', true)
 export const Helper = screen(more, 'Helper')
 export const WeekImport = screen(more, 'WeekImport')
 export const Finish = screen(more, 'Finish')

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { Check, Target } from 'lucide-react'
 import Body from './Body'
+import { Back, Turn, UndoLine } from './Change'
 import Forecast from './Forecast'
 import { Filling, FoodPic, SmallPlate } from './Plate'
 import { Dial, Moon, NormPlate, Peak, Person } from './Scenes'
@@ -101,12 +102,13 @@ const Sign = ({ sign, low, ...rest }) => (
 )
 
 // The sentence, three signs and one step. The same on the card and on the page of the story.
-function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave }) {
+function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave, undo }) {
   const { verdict, signs, step, start, topic } = answer
   const kg = items.findLast((e) => e.type === 'weight' && e.kg)?.kg
   return (
     <>
       <Title className="coach-verdict">{verdict}</Title>
+      {answer.note && <p className="doctor">{answer.note}</p>}
       {signs.length > 0 && (
         <ul className="coach-signs">
           {signs.map((sign) => (
@@ -116,16 +118,22 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
       )}
       <div className="coach-step">
         <div>
-          <span className="coach-thing">
-            <StepPicture step={step} goals={goals} kg={kg} />
-          </span>
+          {!step.turn && (
+            <span className="coach-thing">
+              <StepPicture step={step} goals={goals} kg={kg} />
+            </span>
+          )}
           <p>{step.text}</p>
         </div>
-        {step.over || step.done ? (
-          <p className="coach-done" role="status">
-            <Check />
-            {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
-          </p>
+        {step.turn && <Turn turn={step.turn} />}
+        {!step.button ? null : step.over || step.done ? (
+          <div className="coach-over">
+            <p className="coach-done" role="status">
+              <Check />
+              {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
+            </p>
+            {undo && <Back act={undo} />}
+          </div>
         ) : (
           <button
             className="primary full"
@@ -145,17 +153,22 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
   )
 }
 
-export const CoachPage = ({ coach, close }) => <Answer coach={coach} Title="h2" leave={close} />
+export const CoachPage = ({ coach, close }) => (
+  <Answer coach={coach} Title="h2" leave={close} undo={coach.undo} />
+)
 
 export function CoachCard({ coach }) {
   return (
-    <section className="card coach" aria-labelledby="coach-title">
-      <div className="card-head">
-        <h2 id="coach-title">Что дальше</h2>
-        <small>{span(coach.answer.start)}</small>
-      </div>
-      <Answer coach={coach} />
-    </section>
+    <>
+      <section className="card coach" aria-labelledby="coach-title">
+        <div className="card-head">
+          <h2 id="coach-title">Что дальше</h2>
+          <small>{span(coach.answer.start)}</small>
+        </div>
+        <Answer coach={coach} />
+      </section>
+      {coach.undo && <UndoLine undo={coach.undo} />}
+    </>
   )
 }
 

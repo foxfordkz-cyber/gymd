@@ -21,7 +21,7 @@ import {
 } from './day'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
-import { nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
+import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
 import { useOutfit } from './outfit'
 import { repsBySet } from './schedule'
 
@@ -188,8 +188,8 @@ export function Lift({
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
   const guide = useMemo(
-    () => targets(items, date, name, rows.length, inReps),
-    [items, date, name, rows.length, inReps],
+    () => fromPlan(targets(items, date, name, rows.length, inReps), items, date, name, quota),
+    [items, date, name, rows.length, inReps, quota],
   )
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
@@ -629,7 +629,7 @@ export function Lift({
       <p className="lift-note">
         {quota &&
           !quota.volume &&
-          `По плану ${quota.sets} ${plural(quota.sets, 'подход', 'подхода', 'подходов')} по ${timed ? lasting(quota.reps) : quota.reps}. `}
+          `По плану ${quota.sets} ${plural(quota.sets, 'подход', 'подхода', 'подходов')} по ${timed ? lasting(quota.reps) : quota.reps}${quota.kg ? ` с весом ${display(quota.kg)} кг` : ''}. `}
         {guide.some((g) => g.prior)
           ? 'Серые цифры записываются сами. Если результат другой, впиши свои.' +
             (canStep
