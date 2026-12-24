@@ -1,6 +1,7 @@
 // The conversation with the helper: one question goes in, the answer comes back while Claude writes it. Claude
 // looks into the diary through the tools of chatTools.js, code counts and Claude only talks. Nothing of the
 // conversation is stored here: the phone keeps it and sends the last turns with every question.
+import Anthropic from '@anthropic-ai/sdk'
 import { dayNames, weekday } from '../src/schedule.js'
 import { careOf, needsCare, plain } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
@@ -20,31 +21,61 @@ const ROUNDS = 4
 // A new week of trainings is the longest thing that Claude writes, thinking counts as well.
 const MAX_TOKENS = 6000
 export const TURNS = 8
+// The phone gives an answer up after 20 quiet seconds, and a new week of trainings takes Claude longer to write.
+const BEAT = 5000
+const PAUSE = 800
 
 // What most questions of a kind need is read before Claude is asked. It saves a whole round on the way to the
 // first word. Only an unmistakable word counts, everything else is up to Claude and its tools.
 const LOOK = [
-  ['weight', {}, /вес(?:а|у|ом|е)?(?![а-я])|вешу|похуде|худе|кг(?![а-я])|килограмм|салма[кг]|арыкта/],
-  ['habits', { kind: 'sleep' }, /(?:^| )(?:сон|сна|спать|сплю|спал|высып|уйку|уйыкта)/],
+  [
+    'weight',
+    {},
+    /вес(?:а|у|ом|е)?(?![а-я])|вешу|похуде|(?:^| )худе|кг(?![а-я])|килограмм|салма[кг]|арыкта/,
+  ],
+  [
+    'habits',
+    { kind: 'sleep' },
+    /(?:^| )(?:сон(?:а|н[а-я]+)?(?![а-я])|сна(?![а-я])|спать|сплю|спал|высып|уйку|уйыкта)/,
+  ],
   ['habits', { kind: 'water' }, /(?:^| )(?:вод[аыуе]|попить)(?![а-я])|(?:^| )су(?:ды)? ишт/],
-  ['habits', { kind: 'steps' }, /(?:^| )(?:шаг|прошла? |кадам)/],
-  ['money', {}, /тенге|₸|(?:^| )тг(?![а-я])|деньг|потрати|бюджет|дешев|дорог|арзан|кымбат|акша/],
-  ['plan', {}, /трен|упражнен|подход|повтор|зал(?![а-я])|кардио|отжим|подтяг|присед|жатты/],
+  ['habits', { kind: 'steps' }, /(?:^| )(?:шаг(?:а|и|ов)?(?![а-я])|кадам)|сколько.* прошла?(?![а-я])/],
+  [
+    'money',
+    {},
+    /тенге|₸|(?:^| )тг(?![а-я])|деньг|потрати|бюджет|дешев|дорого(?![а-я])|арзан|кымбат|акша/,
+  ],
+  [
+    'plan',
+    {},
+    /трен(?!д)|упражнен|подход(?:а|ы|ов)?(?![а-я])|повтор(?:ы|ов|ени)|(?:^| )зал(?:а|е|у)?(?![а-я])|кардио|отжим|подтяг|присед|жатты/,
+  ],
   ['week', {}, /недел|вчера|кеше|апта/],
   [
     'day',
     {},
-    /сколько.*(?:осталось|можно)|съел|белк|калори|ккал|ужин|обед|завтрак|акуыз|кешк|тускі|канша калды/,
+    /сколько.*(?:осталось|можно)|съел|бел(?:ок|к)|калори|ккал|ужин|(?<!п)обед|завтрак|акуыз|кешк|тускі|канша калды/,
   ],
 ]
+// A joke about the gym or a sentence to translate is no question to the diary.
+const PLAY =
+  /анекдот|шутк|пошути|придумай|сочини|стих|перев[её]д[иу]|по-английски|фильм|сериал|песн|что такое|калжын|аудар/
 export function firstLook(question, talk = []) {
   const said = plain(question)
+  if (PLAY.test(said)) return []
   // «А завтра?» belongs to what was said before.
   if (needsCare(said) || (talk.length && said.length < 16)) return []
   return LOOK.filter(([, , words]) => words.test(said))
     .slice(0, 2)
     .map(([name, input]) => ({ name, input }))
 }
+
+// Claude was too busy to begin, or it wrote the input of a tool that is no JSON. Nobody has seen a word yet, so
+// the same request goes once more. A lost connection does not: Claude may have answered and counted it.
+const passing = (error) =>
+  error instanceof Anthropic.APIError
+    ? error.status === 529 || ['overloaded_error', 'api_error'].includes(error.type)
+    : error.cause instanceof SyntaxError
 
 const line = (value) => `data: ${JSON.stringify(value)}\n\n`
 
@@ -181,6 +212,8 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
   })
 
   const client = connect(key)
+  let again = true
+  let beat = performance.now()
   for (let round = 1; ; round++) {
     const stream = client.messages.stream(
       {
@@ -200,19 +233,40 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     stream.on('streamEvent', (event) => {
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use')
         send({ look: event.content_block.name })
+      if (performance.now() - beat < BEAT) return
+      beat = performance.now()
+      send({ wait: true })
     })
     stream.on('text', (delta) => answer.push(delta))
     let message
     try {
       message = await stream.finalMessage()
+    } catch (error) {
+      if (!again || answer.shown || signal.aborted || !passing(error)) throw error
+      again = false
+      round--
+      answer.forget()
+      await new Promise((done) => setTimeout(done, PAUSE))
+      continue
     } finally {
       usages.push(message?.usage ?? stream.currentMessage?.usage)
     }
-    if (message.stop_reason !== 'tool_use' || round >= ROUNDS) {
-      const refused = ['refusal', 'schema_enforcement_failed'].includes(message.stop_reason)
-      if (!answer.end() && !(card && !refused))
+    const { stop_reason: why } = message
+    if (why === 'refusal') {
+      // It may come in the middle of a sentence, and what stands before it is no answer.
+      answer.forget()
+      send({ head: 'На это ответить не могу.' })
+      return send({ done: true })
+    }
+    if (why !== 'tool_use' || round >= ROUNDS) {
+      const full = why === 'max_tokens'
+      if (!answer.end(full) && !card)
         send({
-          head: refused ? 'На это ответить не могу.' : 'Точного ответа в дневнике нет.',
+          head: full
+            ? 'Ответ вышел слишком длинным. Спроси по частям.'
+            : answer.dropped
+              ? 'Точного ответа в дневнике нет.'
+              : 'Ответ не получился. Спроси иначе.',
         })
       return send({ done: true })
     }
