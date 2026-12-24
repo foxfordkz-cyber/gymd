@@ -219,7 +219,11 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {waits && !saved && (
           <div className="talk-keys">
             <button className="primary" disabled={busy} onClick={() => store(rows)}>
-              {(card.kind === 'goal' && !('weight' in card.patch) && 'until' in card.patch
+              {(card.kind === 'goal' &&
+              !('weight' in card.patch) &&
+              'until' in card.patch &&
+              // Without a date before, there is none to move.
+              place.diary.goals.until
                 ? 'Перенести дату'
                 : PRESS[card.kind]) ??
                 (rows?.length === 2 ? 'Записать оба' : rows?.length > 2 ? 'Записать всё' : 'Записать')}

@@ -83,7 +83,7 @@ function Task({ row, card, kg, ...more }) {
             .map(({ signal, value }) => (
               <div key={signal}>
                 <dt>{FACTS[signal]}</dt>
-                <dd>{num(value)}</dd>
+                <dd>{(value < 0 ? '−' : '') + num(Math.abs(value))}</dd>
               </div>
             ))}
         </dl>

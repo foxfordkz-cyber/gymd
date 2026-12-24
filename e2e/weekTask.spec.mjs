@@ -52,6 +52,7 @@ test('one tap takes the task into the plan, the diary follows it, one tap takes 
   await button(card, 'Взять в план').click()
   await expect(card.locator('.task-count')).toContainText('на этой неделе')
   await expect(card.locator('.task-things li').first()).toBeAttached()
+  await expect.poll(() => sent.length).toBe(2)
   expect(sent[0].cards.on).toEqual([{ id: 'training-add-rep', since: today, name: lift }])
   const reps = (week) => week.flatMap((d) => d?.lifts ?? []).find((l) => l.name === lift).reps
   expect(reps(sent[1].week)).toBe(9)
@@ -61,12 +62,14 @@ test('one tap takes the task into the plan, the diary follows it, one tap takes 
   await button(card, 'Что делать').click()
   await button(card, 'Убрать задачу').click()
   await expect(button(card, 'Взять в план')).toBeVisible()
-  expect(sent.at(-2).cards).toEqual({
+  // The plan of the person is back with it.
+  await expect.poll(() => sent.length).toBe(4)
+  expect(sent[2].cards).toEqual({
     on: [],
     past: [{ id: 'training-add-rep', date: today, how: 'no' }],
   })
-  // The plan of the person is back with it.
-  expect(reps(sent.at(-1).week)).toBe(8)
+  expect(reps(sent[3].week)).toBe(8)
+  await page.waitForLoadState('networkidle')
 })
 
 test('another card with one tap, and no card with another one, also after opening again', async ({
