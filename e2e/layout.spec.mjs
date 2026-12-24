@@ -12,7 +12,16 @@ async function demo(page, day) {
 }
 const lifts = ['Приседания', 'Жим лёжа', 'Подтягивания'].map((name) => ({ name, sets: 3, reps: 8 }))
 const longTitle = { ...goals, week: Array(7).fill({ name: 'Спина, плечи и бицепс', lifts }) }
-const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON())
+// The cards rise when a page opens. A place is measured only when nothing moves any more.
+const box = (locator) =>
+  locator.evaluate(async (e) => {
+    const moving = () =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity)
+    while (moving().length) await Promise.allSettled(moving().map((a) => a.finished))
+    return e.getBoundingClientRect().toJSON()
+  })
 
 for (const [name, open] of [
   ['the demo', (page) => demo(page, '2026-12-23')],
