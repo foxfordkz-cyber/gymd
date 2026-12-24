@@ -32,6 +32,26 @@ const plans = {
     ['Изометрия шеи — 2 × 10 сек в каждую сторону', 'сек', '10'],
     ['Подъём головы лёжа — 2 × 10', 'повторов', '10'],
   ],
+  // Names of the gym that are done with empty hands here.
+  'legs with empty hands': [
+    ['Приседания без веса — 4 × 20', 'повторов', '20'],
+    ['Выпады без веса — 3 × 12', 'повторов', '12'],
+  ],
+  'floor and step': [
+    ['Ягодичный мостик на полу — 3 × 15', 'повторов', '15'],
+    ['Подъёмы на носки без веса — 4 × 20', 'повторов', '20'],
+    ['Удержание «лодочки» — 3 × 20 сек', 'сек', '20'],
+  ],
+  'bar, bench and abs': [
+    ['Австралийские подтягивания — 4 × 10', 'повторов', '10'],
+    ['Обратные отжимания — 3 × 12', 'повторов', '12'],
+    ['Складка — 3 × 12', 'повторов', '12'],
+    ['Уголок — 3 × 10 сек', 'сек', '10'],
+  ],
+  'bottle and neck': [
+    ['Обратные сгибания с бутылкой — 2 × 15', 'повторов', '15'],
+    ['Подъёмы шеи лёжа с поворотами — 2 × 8', 'повторов', '8'],
+  ],
 }
 const dialog = (page) => page.getByRole('dialog')
 
@@ -75,6 +95,8 @@ for (const [part, lines] of Object.entries(plans))
       await planned.nth(i).getByRole('button').first().click()
       await expect(dialog(page).locator('.lift-figure .figure'), line).toBeVisible()
       await expect(dialog(page).locator('.barbell'), line).toHaveCount(0)
+      // The iron of the drawings is blue, and so is the hand gripper.
+      if (!line.includes('эспандер')) await expect(dialog(page).locator('.f-plate'), line).toHaveCount(0)
       await expect(dialog(page).locator('.dial-kg'), line).toHaveText(first + unit)
       // No field asks for a weight, the set is written down with the numbers of the plan.
       await expect(dialog(page).getByLabel(/^Вес, кг/), line).toHaveCount(0)
@@ -91,7 +113,7 @@ test('the exercises for the wrists, the neck and the balance have a row of their
   await tab(page, 'Зал')
   const library = page.locator('.library')
   const row = library.getByRole('region', { name: 'Кисти, шея и баланс', exact: true })
-  await expect(row.locator('.pose')).toHaveCount(8)
+  await expect(row.locator('.pose')).toHaveCount(10)
   await library.getByRole('button', { name: 'Бицепс', exact: true }).click()
   await expect(library.getByRole('button', { name: /^Сгибания запястий/ })).toHaveCount(0)
   await library.getByRole('button', { name: 'Бицепс', exact: true }).click()
@@ -101,4 +123,47 @@ test('the exercises for the wrists, the neck and the balance have a row of their
   await expect(dialog(page).locator('.cues li')).toHaveCount(3)
   await expect(dialog(page)).toContainText('при боли или головокружении остановись')
   await expect(dialog(page).getByLabel('Работают: шея')).toBeVisible()
+})
+
+test('the same name is a barbell for a plan of the gym and empty hands for a plan without weights', async ({
+  page,
+}) => {
+  const lines = [
+    'Болгарские сплит-приседания — 3 × 12',
+    'Отжимания — 3 × 10',
+    'Подтягивания — 3 × 6',
+    'Планка — 3 × 40 сек',
+  ]
+  // The demo plan lifts, so the squat of the list stands under the bar.
+  await tab(page, 'Зал')
+  await page
+    .locator('.library')
+    .getByRole('button', { name: 'Техника · Приседания', exact: true })
+    .click()
+  await expect(dialog(page).getByText('Гриф лежит на трапеции, не на шее')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await page.evaluate(
+    (text) => Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => text } }),
+    'Среда: Без веса\n' + lines.join('\n') + '\nПятница: Без веса 2\n' + lines.join('\n'),
+  )
+  await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
+  await expect(dialog(page).locator('.import-day li .figure')).toHaveCount(8)
+  await expect(dialog(page).locator('.import-day .f-plate')).toHaveCount(0)
+  await dialog(page)
+    .getByRole('button', { name: /^Поставить в неделю/ })
+    .click()
+
+  // Two days are a whole program, so nothing of the gym is left in the week.
+  await page.locator('.plan-day').nth(2).click()
+  await dialog(page).getByRole('button', { name: 'Тренироваться по нему сегодня' }).click()
+  await expect(page.locator('.session-line .thumb .figure')).toHaveCount(4)
+  await expect(page.locator('.session-line .f-plate')).toHaveCount(0)
+  await page.locator('.session-line').first().getByRole('button').first().click()
+  await expect(dialog(page).locator('.lift-figure .figure')).toBeVisible()
+  await expect(dialog(page).locator('.f-plate')).toHaveCount(0)
+  await expect(dialog(page).locator('.dial-kg')).toHaveText('12повторов')
+  await expect(dialog(page).getByLabel(/^Вес, кг/)).toHaveCount(0)
 })

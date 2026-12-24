@@ -128,7 +128,7 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Hanging leg raise',
       'Hanging knee raises',
     ],
-    dips: ['Брусья', 'Отжимания на брусьях с весом', 'Bench dips'],
+    dips: ['Брусья', 'Отжимания на брусьях с весом', 'Dips', 'Обратный хват на брусьях'],
     legpress: ['Жим ногами в тренажёре', 'Жим ногами, узкая постановка', 'Leg press'],
     french: [
       'Французский жим лёжа',
@@ -525,7 +525,64 @@ test('real spellings of a plan lead to the right exercise', () => {
       'Lying neck raise',
       'Neck curl',
       'Lying neck flexion',
+      'Подъёмы шеи лёжа',
     ],
+    airsquat: [
+      'Приседания без веса',
+      'Воздушные приседания',
+      'Приседания с собственным весом',
+      'Приседания с весом тела',
+      'Приседания без штанги',
+      'Приседания у стены без веса',
+      'Air squats',
+      'Bodyweight squat',
+    ],
+    airlunge: [
+      'Выпады без веса',
+      'Обратные выпады без отягощения',
+      'Сплит-приседания без веса',
+      'Bodyweight lunges',
+    ],
+    floorbridge: [
+      'Ягодичный мост без веса',
+      'Ягодичный мостик на полу',
+      'Подъём таза лёжа на полу',
+      'Floor glute bridge',
+    ],
+    stepcalf: [
+      'Подъёмы на носки без веса',
+      'Подъёмы на носки стоя на ступеньке',
+      'Подъёмы на носки на одной ноге на ступеньке',
+      'Bodyweight calf raises',
+    ],
+    superman: ['Супермен', 'Лодочка', 'Удержание «лодочки»', 'Лодочка на животе', 'Superman hold'],
+    bottlecurl: [
+      'Обратные сгибания с бутылкой',
+      'Сгибания рук с бутылкой обратным хватом',
+      'Reverse curl with a bottle',
+    ],
+    neckturn: [
+      'Подъёмы шеи лёжа с поворотами',
+      'Подъём головы лёжа с поворотом',
+      'Supine neck flexion with rotation',
+    ],
+    aussie: [
+      'Австралийские подтягивания',
+      'Подтягивания на низкой перекладине',
+      'Горизонтальные подтягивания',
+      'Подтягивания в висе лёжа',
+      'Australian pull-ups',
+      'Inverted row',
+    ],
+    benchdip: [
+      'Обратные отжимания',
+      'Обратные отжимания от скамьи',
+      'Обратные отжимания от стула',
+      'Отжимания от скамьи спиной',
+      'Bench dips',
+    ],
+    vup: ['Складка', 'Складка на пресс', 'Складной нож', 'V-ups', 'Jackknife'],
+    lsit: ['Уголок', 'Удержание уголка', 'Уголок на брусьях', 'Уголок на полу', 'L-sit'],
   }
   assert.deepEqual(Object.keys(spellings).sort(), catalog.map((item) => item.id).sort())
   for (const [id, names] of Object.entries(spellings))
@@ -554,8 +611,6 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Отжимания в стойке на руках',
     'Handstand push-up',
     'Ходьба на руках',
-    'Лодочка',
-    'Лодочка на животе',
     'Hollow rocks',
     'Планка с касанием стоп',
     'Тяга эспандера узким хватом',
@@ -565,6 +620,12 @@ test('real spellings of a plan lead to the right exercise', () => {
     'Растяжка шеи',
     'Воронка',
     'Показательное выступление',
+    'Складка сидя',
+    'Наклон к ногам (складка)',
+    'Уголок в висе',
+    'Лодочка: перекаты',
+    'Повороты головы',
+    'Передний вис',
   ]
   for (const name of unknown) assert.equal(findExercise(name), null, name)
 })

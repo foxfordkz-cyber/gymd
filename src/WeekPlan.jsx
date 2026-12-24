@@ -25,6 +25,7 @@ import { trainingOn } from './dayState'
 import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import { MinuteStepper, PartKeys, PartThumb } from './Part'
+import { useOutfit } from './outfit'
 import { addExercise, addPart, exercises, partNamed, partsLine } from './parts'
 import {
   MAX_LIFTS,
@@ -178,6 +179,7 @@ function DayRow({ index, day, done, date, today, trained, since, open }) {
   const alone = done && lifts.length === 1 && lifts[0].name === name
   const muscles = day && groupNames(lifts)
   const count = !alone ? countLifts(lifts.length) : lifts[0].minutes && num(lifts[0].minutes) + ' мин'
+  const look = useOutfit()
   return (
     <button
       className={'plan-day ' + (day ? 'busy' : done ? 'extra' : 'free')}
@@ -210,7 +212,7 @@ function DayRow({ index, day, done, date, today, trained, since, open }) {
       {lifts.length > 0 && (
         <span className="strip" aria-hidden="true">
           {lifts
-            .map((lift) => findExercise(lift.name))
+            .map((lift) => look(lift.name))
             .filter(Boolean)
             .slice(0, 6)
             .map((item) => (

@@ -585,6 +585,21 @@ export const motions = {
   ...poses,
 }
 
+// The same movement for somebody without weights: nothing in the hands, they rest on the hips.
+const onHips = ({ drop, ...pose }) => ({ ...pose, hold: [0.43, 0.1] })
+const without = ({ a, via, b, front, ...rest }) => ({
+  ...rest,
+  a: onHips(a),
+  ...(via && { via: onHips(via) }),
+  b: onHips(b),
+  elbow: -1,
+})
+Object.assign(motions, {
+  airbulgarian: { ...without(motions.bulgarian), rhythm: [2, 0.3, 1, 0.4] },
+  airstepup: without(motions.stepup),
+  airtwist: { draw: (...all) => twist(...all, true) },
+})
+
 // Where a muscle lies on the figure. A muscle that is not listed is not visible from the side.
 const paint = {
   neck: (p) => limb(along(p.shoulder, dir(p.shoulder, p.head), 0.09), p.head, 0.042, 0.036),
@@ -907,7 +922,7 @@ function abduction(t, main, help) {
 }
 
 // Sitting on the floor and facing the viewer. The shoulders turn and carry the weight from side to side.
-function twist(t, main, help) {
+function twist(t, main, help, empty) {
   const out = [['pad', 'M-.7 0H.7V.02H-.7Z']]
   const add = (key, d) => out.push([key, d])
   const has = role(main, help)
@@ -937,7 +952,8 @@ function twist(t, main, help) {
     add('body', limb(shoulder, elbow, 0.06, 0.044))
     add('body', limb(elbow, hand, 0.044, 0.034))
   }
-  out.push(...dumbbell(hand))
+  if (empty) add('body', circle(hand, 0.055))
+  else out.push(...dumbbell(hand))
   return out
 }
 

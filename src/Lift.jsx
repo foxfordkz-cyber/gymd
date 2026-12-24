@@ -6,7 +6,7 @@ import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
-import { findExercise, inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
+import { inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
 import {
   LONGEST,
   clock,
@@ -22,6 +22,7 @@ import {
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
 import { nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
+import { useOutfit } from './outfit'
 import { repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
@@ -136,7 +137,9 @@ export function Lift({
   aim,
   next: another,
 }) {
-  const item = findExercise(name)
+  // A set with a weight must not change the drawing in the middle of the training.
+  const look = useOutfit()
+  const [item] = useState(() => look(name))
   // A record goes on the way it was begun. One that does not say it, of an exercise that only the plan
   // knows, follows the plan.
   const [timed] = useState(() =>
