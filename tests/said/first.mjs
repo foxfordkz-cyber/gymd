@@ -3,6 +3,8 @@
 // the key of a dish in src/micro.js.
 // The usual weights of manty, baursaks, cutlets, syrniki, pancakes, shrimps, caesar and mash follow docs/portions.md
 // since every portion was checked, the foods are as they were written.
+// Foods that had no numbers in the table then were left for the person. The table has them now, so they stand
+// among the foods.
 export default [
   // The owner's own words and the examples of the task.
   ['я ел кашу 40г добрый день и 2 ломтика хлеба', { 173904: 40, 174924: 58 }],
@@ -43,8 +45,8 @@ export default [
   ['гречька 200 г с куриццей', { 170686: 200, 171477: 150 }],
   ['памидор и агурец', { 170457: 123, 168409: 100 }],
   // What the table does not have is left in the person's own words.
-  ['кофе и 3 печенья', { 171890: 200 }, ['3 печенья']],
-  ['кофе со сливками', { 171890: 200 }, ['сливками']],
+  ['кофе и 3 печенья', { 171890: 200, 174971: 51 }],
+  ['кофе со сливками', { 171890: 200, 170857: 15 }],
   // Kazakh.
   ['екі жұмыртқа, бір банан', { 173424: 100, 173944: 118 }],
   ['палау 300 грамм', { plov: 300 }],

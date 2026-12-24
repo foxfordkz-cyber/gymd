@@ -19,7 +19,12 @@ test('a meal is drawn from the words of its name', () => {
     Сырники: ['pastry'],
     'Сыр российский': ['cheese'],
     'Филе индейки': ['chicken'],
-    'Печенье овсяное': ['pastry'],
+    // A cookie has its own drawing now, pancakes keep the old one.
+    'Печенье овсяное': ['cookie'],
+    'Блины со сметаной': ['pastry'],
+    'Кока-кола': ['cola'],
+    'Торт наполеон': ['cake'],
+    'Булочка с маком': ['bun'],
     'Печень говяжья': ['steak'],
     'Семечки тыквы': ['pumpkinSeeds'],
     'Греческий йогурт': ['yogurt'],

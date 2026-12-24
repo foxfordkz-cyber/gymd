@@ -11,6 +11,7 @@ import { dishNames, foodNames, onPlate } from '../src/micro.js'
 import { mealOf, nameOf, putOn, takeOff, titleOf } from '../src/plateFoods.js'
 import { translator } from '../src/translate.js'
 import { labelOf, newPacks, noteOf } from '../src/useWords.js'
+import ordinary, { known } from './said/words.mjs'
 import first from './said/first.mjs'
 import more from './said/more.mjs'
 
@@ -45,6 +46,118 @@ for (const [file, name] of [
       const { default: list } = await import(`./said/${file}.mjs`)
       assert.deepEqual(wrongOf(list), [])
     })
+
+test('what stands beside a dish is a food of its own, only a filling belongs to it', () => {
+  const beside = {
+    174852: 'колой',
+    168746: 'пивом',
+    170698: 'картошкой фри',
+    173227: 'чаем',
+    172225: 'кефиром',
+    169677: 'чипсами',
+    174934: 'тортом',
+    168556: 'кетчупом',
+    171257: 'сметаной',
+    kompot: 'компотом',
+    olivie: 'салатом оливье',
+  }
+  const dishes = [
+    ...[
+      'бургер',
+      'шаурма',
+      'донер',
+      'пицца',
+      'хот-дог',
+      'самса',
+      'пирожок',
+      'чебурек',
+      'плов',
+      'лагман',
+      'манты',
+    ],
+    ...[
+      'пельмени',
+      'борщ',
+      'суп',
+      'бешбармак',
+      'цезарь',
+      'роллы',
+      'сэндвич',
+      'твистер',
+      'гуляш',
+      'щи',
+      'голубцы',
+    ],
+  ]
+  const lost = []
+  for (const dish of dishes)
+    for (const [id, word] of Object.entries(beside))
+      for (const line of [`${dish} с ${word}`, `${dish} и ${word}`, `большая ${dish}, ${word}`]) {
+        const { rows, rest } = readFood(line)
+        if (rows.length + rest.length < 2 || !rows.some((row) => String(row.id) === id)) lost.push(line)
+      }
+  assert.deepEqual(lost, [])
+  // What the table does not know is named, whatever it stands beside.
+  for (const dish of dishes)
+    for (const word of ['холодцом', 'солянкой', 'чурчхелой'])
+      assert.equal(readFood(`${dish} с ${word}`).rest.length, 1, `${dish} с ${word}`)
+  assert.deepEqual(
+    wrongOf([
+      ['самса с мясом', { samsa: 96 }],
+      ['пирожок с картошкой', { pirozhok: 123 }],
+    ]),
+    [],
+  )
+})
+
+test('a sentence is told apart: what was eaten and what the person asks about', () => {
+  const ids = ({ rows, rest }) =>
+    [...rows.map(({ id }) => String(id)), ...rest.map(({ text }) => text)].join(' ')
+  const cases = [
+    ['съела бургер, можно ещё фри?', 'burger', '170698'],
+    ['можно ли мне сникерс после тренировки', '', '169589'],
+    ['поела плов, а мороженое можно?', 'plov', '167575'],
+    ['колу, чипсы можно?', '', '174852 169677'],
+    ['съел бургер и колу, это много?', 'burger 174852', ''],
+    ['я съел 2 яйца?', '173424', ''],
+    ['фри?', '', '170698'],
+    ['хочу пиццу', '', 'pizza'],
+    ['съел бургер и хочу фри', 'burger', '170698'],
+    ['съел бургер и фри можно?', 'burger', '170698'],
+    ['съел суп, холодец и можно ли торт?', 'chicksoup холодец', '174934'],
+    ['съел плов. можно торт?', 'plov', '174934'],
+    ['ела гречку, хочу ещё сникерс и колу, можно?', '170686', '169589 174852'],
+    ['съела бургер, можно ещё холодец?', 'burger', 'холодец'],
+    ['бургер жедім, фри жеуге бола ма?', 'burger', '170698'],
+    ['2 яйца и кофе', '173424 171890', ''],
+    // The same food on both sides stays two rows.
+    ['съел банан, можно ещё банан?', '173944', '173944'],
+  ]
+  for (const [line, eaten, asked] of cases) {
+    const read = readFood(line)
+    assert.deepEqual([ids(read.eaten), ids(read.asked)], [eaten, asked], line)
+    // Nothing is lost between the halves and the whole.
+    assert.equal(read.eaten.rows.length + read.asked.rows.length, read.rows.length, line)
+    assert.equal(read.eaten.rest.length + read.asked.rest.length, read.rest.length, line)
+  }
+})
+
+test('ordinary words of a shop, a café and a canteen are known', () => {
+  const { read, search, right } = known()
+  const missing = (list) =>
+    ordinary.filter(([word]) => !list.some((one) => (one[0] ?? one) === word || one === word))
+  // Nobody weighed these two for a table that can be named.
+  const open = ['солянка', 'селёдка под шубой']
+  assert.deepEqual(
+    missing(read).map(([word]) => word),
+    open,
+  )
+  assert.deepEqual(
+    missing(right).map(([word]) => word),
+    open,
+  )
+  assert.equal(search.length, ordinary.length)
+})
 
 // The sentences that a check of this reader found wrong, with the weights of docs/portions.md.
 test('halves, spoons, sizes and names with numbers are what the person means', () => {
@@ -106,9 +219,12 @@ test('a brand nobody knows is named and counted as the closest food', () => {
   assert.ok(row.vague)
   assert.equal(otherForm(row.id), 173905)
   assert.deepEqual(bread.note, { count: 2, measure: 'slice', each: 29 })
-  // Fried potatoes have no pack, but the row has to say that boiled ones were counted.
+  // Fried marrow has no pack, but the row has to say that boiled one was counted.
+  const [marrow] = readFood('жареные кабачки 200 г').rows
+  assert.deepEqual([marrow.said.words, marrow.vague], ['жареные', false])
+  // Fried potatoes have a row of their own, so nothing has to be said.
   const [potato] = readFood('жареная картошка 200 г').rows
-  assert.deepEqual([potato.said.words, potato.vague], ['жареная', false])
+  assert.deepEqual([potato.id, potato.said], [170036, undefined])
   const [curd] = readFood('творог 9% 200 г').rows
   assert.deepEqual([curd.said.words, curd.vague], ['9%', true])
   assert.equal(readFood('творог 2% 200 г').rows[0].said, undefined)
@@ -150,10 +266,20 @@ test('own products and usual meals win over the table', () => {
 })
 
 test('a rest keeps the words, their weight and never becomes a food', () => {
-  assert.deepEqual(readFood('торт 100 г и чай').rest, [{ text: 'торт 100 г', name: 'Торт', grams: 100 }])
-  // "Печенье" is no liver, "сливки" are no plums, "вишня" is no millet.
-  for (const word of ['печенье', 'сливки', 'вишня', 'кола', 'халва', 'абракадабра', 'qwerty'])
-    assert.deepEqual(read(word), [{}, [word]])
+  assert.deepEqual(readFood('холодец 100 г и чай').rest, [
+    { text: 'холодец 100 г', name: 'Холодец', grams: 100 },
+  ])
+  // "Печенье" is no liver, "сливки" are no plums, "вишня" is no millet: they have rows of their own.
+  for (const [word, id] of Object.entries({
+    печенье: 174971,
+    сливки: 170857,
+    вишня: 171719,
+    халва: 167996,
+  }))
+    assert.deepEqual(Object.keys(read(word)[0]), [String(id)])
+  // A word that only looks like a food stays a word.
+  const unknown = 'солянка,корейка,паштет,хинкали,игра,марта,абракадабра,qwerty'.split(',')
+  for (const word of unknown) assert.deepEqual(read(word), [{}, [word]])
   for (const nothing of ['', '   ', '...', '40 г', undefined, null, 'Добрый день!'])
     assert.deepEqual(readFood(nothing).rows, [], String(nothing))
   const many =

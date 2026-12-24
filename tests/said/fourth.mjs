@@ -5,7 +5,8 @@
 const add = {
   cola: 174852, // 330, small 300, medium 400, large 500
   zero: 175099,
-  fanta: 173203,
+  // The first number was a soda of grapes, the one of oranges is 174854.
+  fanta: 174854,
   sprite: 173206,
   icetea: 174847,
   energy: 173210,
