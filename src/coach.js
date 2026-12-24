@@ -25,6 +25,9 @@ export const WEIGH_INS = 3
 export const TREND = 6
 export const STEPS = 8000
 export const SLEEP = 7
+// From 13 to 18 years the recommendation is 8 to 10 hours.
+export const YOUNG_SLEEP = 8
+const sleepNeed = (young) => (young ? YOUNG_SLEEP : SLEEP)
 const LARGE = ['back', 'legs', 'chest']
 const HELP = 0.5
 
@@ -841,7 +844,7 @@ function problems(facts) {
       goals.week && allDays(facts),
       trainStep(facts),
     ])
-  if (sleep.nights >= 4 && sleep.hours < 6.5)
+  if (sleep.nights >= 4 && sleep.hours < sleepNeed(young) - 0.5)
     add(
       'sleep',
       `Сна мало: ${hoursOf(sleep.hours)} в среднем за ночь, а восстановление идёт во сне.`,
@@ -1099,13 +1102,13 @@ const signs = {
     part: count / goal,
     low: count < goal * 0.75,
   }),
-  sleep: ({ sleep: { nights, hours } }) => ({
+  sleep: ({ sleep: { nights, hours }, young }) => ({
     name: 'Сон',
     known: nights >= 4,
     value: hours ? num(hours) + '\u00a0ч' : '',
-    note: `за ночь, нужно ${SLEEP}`,
-    part: hours / SLEEP,
-    low: hours < 6.5,
+    note: `за ночь, нужно ${sleepNeed(young)}`,
+    part: hours / sleepNeed(young),
+    low: hours < sleepNeed(young) - 0.5,
   }),
 }
 const FIRST = { fast: 'weight' }

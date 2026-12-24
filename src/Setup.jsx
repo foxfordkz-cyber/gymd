@@ -2,8 +2,8 @@ import React, { useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { ErrorMsg } from './Tools'
 import { WeekChoice, firstChoice, weekOf } from './WeekPlan'
-import { num } from './day'
-import { minimumWeight, norm, paces } from './norms'
+import { num, shift } from './day'
+import { daysAt, minimumWeight, norm, paces } from './norms'
 import { firstWeight } from './newDiary'
 import Forecast, { percent } from './Forecast'
 import { number } from './nutrition'
@@ -106,6 +106,13 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
   const aim = !wanted || wanted === body.kg ? 'keep' : wanted < body.kg ? 'lose' : 'gain'
   const pace = paces[aim].includes(values.pace) ? values.pace : (paces[aim][1] ?? 0)
   const result = norm({ ...body, aim, pace, trainings })
+  // The chosen pace can need less food than the minimum allows, then the real pace is shown.
+  const days = result.limited ? daysAt(body.kg, wanted, result.rate) : null
+  const review = result.limited && {
+    limited: true,
+    feasible: result.rate,
+    eta: days && shift(today, days),
+  }
   const tooLow = wanted > 0 && wanted < minimumWeight(body.height)
 
   async function submit(e) {
@@ -210,7 +217,14 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
                     value={pace}
                     change={(pace) => put({ pace })}
                   />
-                  <Forecast kg={body.kg} weight={wanted} aim={aim} pace={pace} today={today} />
+                  <Forecast
+                    kg={body.kg}
+                    weight={wanted}
+                    aim={aim}
+                    pace={pace}
+                    today={today}
+                    review={review}
+                  />
                 </>
               )}
             </>

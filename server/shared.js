@@ -4,6 +4,7 @@ import { LONGEST } from '../src/day.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, validPack } from '../src/barcode.js'
+import { KINDS, TIMES } from '../src/reminders.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -197,6 +198,16 @@ function about(v) {
   }
 }
 
+// Which reminders a person wants and when. The phones that may show them are in the table `devices`.
+const reminders = (rows) =>
+  Object.fromEntries(
+    KINDS.map((kind) => {
+      const { on, at } = rows[kind] ?? {}
+      requireValue(typeof on === 'boolean' && TIMES.includes(at), 'Проверь напоминания.')
+      return [kind, { on, at }]
+    }),
+  )
+
 export function goals(v) {
   return {
     ...macros(v, true),
@@ -216,6 +227,7 @@ export function goals(v) {
     habits: habits(v.habits),
     about: about(v.about),
     goal: text(v.goal, 500, false),
+    ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
   }
 }
 

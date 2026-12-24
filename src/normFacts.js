@@ -12,7 +12,7 @@ export const strengthNote = (a) =>
 export const lossNote = (a) => {
   if (a.checkFood)
     return 'Вес почти не меняется. Проверь, есть ли в дневнике масло, напитки, соусы и кусочки между приёмами пищи.'
-  if (a.limited) return 'Ниже расхода в покое норму не снижаем. Если комфортно, добавь шаги на прогулке.'
+  if (a.limited) return 'Ниже этого минимума норму не снижаем. Если комфортно, добавь шаги на прогулке.'
 }
 
 // Every option is a complete sentence. Only a choice of wording, order and product
@@ -57,7 +57,7 @@ export function normFacts(goals, a) {
   }
   if (fat)
     facts.fat = [
-      fat === a.n.fat
+      fat === a.n.fat && !a.n.moreFat
         ? `Жиры — ${num(fat)} г из расчёта 0,9 г на кг с поправкой на рост.`
         : `На жиры заложено ${num(fat)} г в день.`,
     ]

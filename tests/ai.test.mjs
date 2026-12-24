@@ -430,6 +430,7 @@ test('Week mode returns checked trainings for any days and sends no age, height 
         ...Array(5).fill(null),
       ],
       habits: [{ id: 'x', name: 'Растяжка', days: [1, 3], since: '2026-12-01' }],
+      reminders: { food: { on: true, at: '20:30' } },
     }),
     'alice',
   )
@@ -481,6 +482,7 @@ test('Week mode returns checked trainings for any days and sends no age, height 
   assert.equal(sent.diary.goals.aim, 'gain')
   assert.deepEqual(sent.diary.water, [{ date: '2026-12-23', ml: 750 }])
   assert.doesNotMatch(JSON.stringify(log[0]), /2005|187|"sex"/)
+  assert.doesNotMatch(JSON.stringify(sent), /reminders|20:30/)
   assert.ok(log[0].max_tokens > 1600)
 
   for (const patch of [{ days: [7] }, { days: 'вт' }, { place: 'park' }, { text: 'а'.repeat(6001) }])

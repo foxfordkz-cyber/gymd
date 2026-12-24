@@ -64,7 +64,7 @@ export function changeGoals(old, next, patch, items, today) {
   }
   if (
     (patch.kcal != null || patch.about) &&
-    ((next.kcal != null && next.kcal < n.rest) ||
+    ((next.kcal != null && next.kcal < n.least) ||
       (thin && (state.about.aim === 'lose' || (next.kcal != null && (!n.keep || next.kcal < n.keep)))))
   )
     throw Error('Норма слишком низкая для текущего веса.')
