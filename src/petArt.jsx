@@ -318,7 +318,7 @@ const around = {
   },
   meal: {
     last: (n, dish) => (
-      <Put x={6} y={5}>
+      <Put x={n.meal ?? 6} y={5}>
         <things.Bowl full={1} w={Math.min(80, n.wide * 1.45)} food={dish} />
       </Put>
     ),
@@ -499,11 +499,13 @@ export default function PetArt({
                   {m.crown === 'cloth' ? <things.Compress /> : wears === 'takiya' && <things.Takiya />}
                   {art.Crown && m.crown !== 'gone' && (
                     <Put x={0} y={m.crown === 'cloth' ? 5 : wears === 'takiya' ? -24 : m.band ? 2 : 0}>
-                      <g className="pet-crown">
+                      <g className={tower ? 'pet-crown pet-tower' : 'pet-crown'}>
                         <art.Crown />
                         {tower && (
                           <g transform="translate(1 -30) scale(.86)">
-                            <art.Crown />
+                            <g className="pet-crown2">
+                              <art.Crown />
+                            </g>
                           </g>
                         )}
                       </g>
