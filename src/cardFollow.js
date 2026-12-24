@@ -81,6 +81,7 @@ const DONE_IS_ENOUGH = [
 // The diary holds the numbers, but not the form, a video or a warm-up.
 const BY_EYE = /^training-(form|film|warm-up)/
 
+const muscleIn = (card) => card.when.find(({ signal }) => signal === 'muscle')?.value
 const timesOf = ({ task }) => Math.min(7, task.timesPerWeek || 1)
 export function ruleOf(card) {
   const rule = RULES[card.id]
@@ -89,7 +90,8 @@ export function ruleOf(card) {
   if (TRAIN.includes(card.id)) return { by: 'training', need: timesOf(card) }
   if (/^training-(film|warm-up)/.test(card.id)) return { by: 'tap', need: timesOf(card) }
   if (card.id.startsWith('training-')) {
-    if (aboutLift(card) || card.task.exercise) return { by: 'lift', need: timesOf(card) }
+    if (aboutLift(card) || card.task.exercise || muscleIn(card))
+      return { by: 'lift', need: timesOf(card) }
     return { by: 'training', need: timesOf(card) }
   }
   return { by: 'tap', need: timesOf(card) }
@@ -135,9 +137,10 @@ function dayOf(card, rule, run, date, facts) {
   if (by === 'lift') {
     const names = namesOf(card, run.name)
     const rows = of('workouts').filter((e) => completedSets(e).length)
-    const same = (e) => (names.length ? names.some((name) => sameExercise(name, e.name)) : true)
-    const muscle = card.when.find(({ signal }) => signal === 'muscle')?.value
-    return rows.some((e) => same(e) || (muscle && muscleOf(e.name) === muscle)) ? is(true) : none
+    const muscle = muscleIn(card)
+    const same = (e) =>
+      names.some((name) => sameExercise(name, e.name)) || (muscle && muscleOf(e.name) === muscle)
+    return (names.length || muscle ? rows.some(same) : rows.length) ? is(true) : none
   }
   if (by === 'weigh') return of('weight').some((e) => e.kg) ? is(true) : none
   if (by === 'sleep') {
@@ -204,9 +207,9 @@ function dayOf(card, rule, run, date, facts) {
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
 
 // A day under a pause or a lighter week belongs to the body. The task waits and ends that much later.
-const pausedDays = (run, ease, today) =>
-  ease
-    ? days(run.since, between(run.since, today) + 1).filter((d) => d >= ease.since && d <= ease.until)
+const pausedDays = (run, ease) =>
+  ease && ease.until >= run.since
+    ? days(run.since, between(run.since, ease.until) + 1).filter((d) => d >= ease.since)
     : []
 
 // What the task looks like today:
@@ -216,7 +219,7 @@ export function follow(card, run, items, saved, today) {
   const kg = latestWeight(items, today)?.kg
   const goals = visibleGoals(saved, kg, today)
   const facts = { items, saved, goals, today, kg, rest: formula(goals, kg, today).rest ?? Infinity }
-  const paused = new Set(pausedDays(run, saved.ease, today))
+  const paused = new Set(pausedDays(run, saved.ease))
   const weeks = weeksOf(card)
   // The days of the task, without those of a pause.
   const all = []

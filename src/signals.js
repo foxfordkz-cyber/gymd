@@ -400,12 +400,12 @@ function restOf(items, ease, today) {
 // `goals.cards.past` holds { id, date, how }. The skill of a taken card is the one the person chose.
 function takenOf(cards, byId, today) {
   const recent = (cards?.past ?? []).filter(({ date }) => date > shift(today, -DONE_FOR))
-  const done = recent.filter(({ how }) => how === 'done' || how === 'worked').map(({ id }) => id)
+  const done = recent.filter(({ how }) => how === 'worked').map(({ id }) => id)
   const skills = [...(cards?.on ?? []), ...recent.filter(({ how }) => how !== 'no').reverse()]
     .flatMap(({ id }) => byId?.get(id)?.when ?? [])
     .filter(({ signal, op }) => signal === 'wants' && op === '=')
   const test = (cards?.past ?? []).filter(
-    ({ id, how }) => byId?.get(id)?.task.reps === 'max clean' && ['done', 'worked'].includes(how),
+    ({ id, how }) => byId?.get(id)?.task.reps === 'max clean' && how === 'worked',
   )
   return {
     doneCard: done.length ? done : null,

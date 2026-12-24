@@ -25,7 +25,9 @@ export const OF_LIFT = [
 ]
 // How much a muscle got is no result of one exercise: such a card stands without a name of a lift.
 const OF_MUSCLE = ['muscle', 'weeklySetsForMuscle', 'daysSinceMuscle']
-export const aboutLift = ({ when }) =>
+// «Раздели мышцу на два дня» has to say which one.
+export const aboutLift = ({ id, when }) =>
+  id === 'training-once-a-week' ||
   when.some(({ signal }) => OF_LIFT.includes(signal) && !OF_MUSCLE.includes(signal))
 
 // Together with the goal to lose weight each of these belongs to a doctor, not to a card.
