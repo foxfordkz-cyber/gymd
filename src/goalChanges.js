@@ -117,5 +117,7 @@ export function changeGoals(old, next, patch, items, today) {
     state.weightSince = next.weight ? today : null
     state.review = null
   }
+  // A goal from before the start was written down gets one with its date.
+  if (dated && next.weight) state.weightSince ??= today
   return state
 }

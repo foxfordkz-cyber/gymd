@@ -37,10 +37,10 @@
 }
 /* The scales stand beside the number, the line above belongs to the pencil. */
 .way-aim.drag .scales {
-  top: 50px;
+  top: 40px;
   right: 16px;
-  width: 104px;
-  height: 104px;
+  width: 100px;
+  height: 100px;
 }
 .way-aim .drag-slide {
   margin-top: 12px;
@@ -168,9 +168,12 @@ dialog.full :is(.way-when button, .way-when label, .way-card) {
   margin: 0;
   padding: 8px 0;
   background: var(--card);
+  /* The sheet ends below the button, nothing may look out there. */
+  box-shadow: 0 32px 0 var(--card);
 }
 dialog.full .way-form .session-keys {
   background: var(--floor);
+  box-shadow: 0 32px 0 var(--floor);
 }
 .weight-goal .way-says {
   padding: 14px var(--side) 0;

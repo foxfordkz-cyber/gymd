@@ -169,6 +169,9 @@ test('the date is set, changed, moved and deleted', () => {
   assert.equal(moved.weightSince, today)
   assert.equal(moved.kcal, 1530)
   near(planOn(moved, on), 67, 0.01)
+  // A goal from before the start was written down starts on the day it gets a date.
+  const old = { ...start, until: null, pace: 0.5, weightSince: undefined }
+  assert.equal(set(old, { until: may }, items).weightSince, today)
   // Without a date the goal goes on at the nearest usual pace.
   const free = set(start, { until: null }, items)
   assert.equal(free.until ?? null, null)

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { goals, signIn } from './diary.mjs'
+import { december, goals, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 import { days, shift } from '../src/day.js'
 import { planOn } from '../src/deadline.js'
+import { changeGoals } from '../src/goalChanges.js'
 
 // The service worker would take the made-up answers past the test in WebKit.
 test.use({ serviceWorkers: 'block' })
@@ -27,8 +28,10 @@ const dated = {
 async function open(page, own, entries = [weigh('2026-12-22', 70)]) {
   await signIn(page, { own, entries })
   const saved = { ...own }
+  // The answer is counted by the same code as on the server.
   await page.route('**/api/goals', (route) => {
-    Object.assign(saved, route.request().postDataJSON())
+    const patch = route.request().postDataJSON()
+    Object.assign(saved, changeGoals({ ...saved }, { ...saved, ...patch }, patch, entries, now))
     return route.fulfill({ json: { goals: { ...saved } } })
   })
   await tab(page, 'Цель')
@@ -161,7 +164,10 @@ test('three weeks behind bring one new date, the norm stays', async ({ page }) =
 })
 
 test('the road, the helper and the story name the day of the goal', async ({ page }) => {
-  const items = days(shift(now, -20), 21).map((date) => weigh(date, 70))
+  const items = [
+    ...december.filter((e) => e.type !== 'weight'),
+    ...days(shift(now, -20), 21).map((date) => weigh(date, 70)),
+  ]
   await open(page, { ...dated, weightSince: now }, items)
   await tab(page, 'Тело')
   await expect(page.getByRole('heading', { name: 'Путь к 1 мая' })).toBeVisible()
@@ -178,7 +184,8 @@ test('the road, the helper and the story name the day of the goal', async ({ pag
   await page.getByRole('button', { name: 'Итоги недели 14 – 20 декабря' }).click()
   const story = page.getByRole('dialog', { name: /^Итоги недели/ })
   const words = story.getByText('До цели 7 кг: 63 кг к 1 мая.')
-  for (let i = 0; i < 6 && !(await words.count()); i++) await page.keyboard.press('ArrowRight')
+  for (let i = 0; i < 6 && !(await words.count()); i++)
+    await story.getByRole('button', { name: 'Дальше' }).click()
   await expect(words).toBeVisible()
 })
 
