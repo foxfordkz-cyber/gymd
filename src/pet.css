@@ -1,0 +1,251 @@
+/* The pet of two people. Only transforms move, nothing runs while it is out of sight (petArt.jsx). */
+.pet {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.pet-ear,
+.pet-ear2,
+.pet-limb,
+.pet-lid,
+.pet-gaze,
+.pet-head,
+.pet-neck,
+.pet-nod,
+.pet-tail {
+  transition: transform 0.28s var(--ease);
+}
+.pet-gaze {
+  transition-duration: 0.14s;
+}
+
+/* The own `transform` of a part is its pose. Movements use translate, rotate and scale, which are added
+   to it, so a pose never has to know what is moving. */
+
+/* Breathing: the body grows a little on the ground, the head rides on it. */
+.pet-breathes .pet-body {
+  animation: pet-breath 3.4s ease-in-out infinite;
+}
+.pet-breathes .pet-nod {
+  animation: pet-rise 3.4s ease-in-out infinite;
+}
+.pet-breathes.pet-do-sleep .pet-body {
+  animation: pet-deep 4.6s ease-in-out infinite;
+}
+.pet-breathes.pet-do-sleep .pet-nod {
+  animation-duration: 4.6s;
+}
+@keyframes pet-breath {
+  50% {
+    scale: 1.012 1.028;
+  }
+}
+@keyframes pet-deep {
+  50% {
+    scale: 1.015 1.07;
+  }
+}
+@keyframes pet-rise {
+  50% {
+    translate: 0 -1.8px;
+  }
+}
+.pet-breathes .pet-steam {
+  animation: pet-steam 3s ease-in-out infinite;
+}
+@keyframes pet-steam {
+  50% {
+    translate: 2px -5px;
+  }
+}
+
+/* One small sign of life every few seconds. */
+.pet-now-blink .pet-lid {
+  animation: pet-blink 0.24s ease-in-out;
+}
+@keyframes pet-blink {
+  50% {
+    transform: translate(0, var(--shut));
+  }
+}
+.pet-now-ear .pet-ear2 {
+  animation: pet-ear 0.5s ease-in-out;
+}
+@keyframes pet-ear {
+  20%,
+  60% {
+    rotate: 11deg;
+  }
+  40% {
+    rotate: -5deg;
+  }
+}
+.pet-now-tail .pet-tail {
+  animation: pet-tail 0.9s ease-in-out;
+}
+@keyframes pet-tail {
+  30% {
+    rotate: -13deg;
+  }
+  70% {
+    rotate: 10deg;
+  }
+}
+
+/* What it does when somebody touches it or the day gives a reason. */
+.pet-do-hop .pet-jump {
+  animation: pet-hop 0.62s var(--ease);
+}
+.pet-do-hop .pet-shadow {
+  animation: pet-shadow 0.62s var(--ease);
+}
+.pet-do-hop .pet-ear {
+  animation: pet-ears-up 0.62s var(--ease);
+}
+.pet-do-hop .pet-tail {
+  animation: pet-tail 0.62s ease-in-out;
+}
+@keyframes pet-hop {
+  18% {
+    translate: 0 0;
+    scale: 1.06 0.9;
+  }
+  48% {
+    translate: 0 -30px;
+    scale: 0.97 1.05;
+  }
+  78% {
+    translate: 0 0;
+    scale: 1.05 0.93;
+  }
+}
+@keyframes pet-shadow {
+  48% {
+    scale: 0.72;
+  }
+}
+@keyframes pet-ears-up {
+  30% {
+    rotate: 5deg;
+  }
+  70% {
+    rotate: -7deg;
+  }
+}
+
+.pet-do-eat .pet-nod {
+  animation: pet-munch 0.42s ease-in-out infinite;
+}
+.pet-do-eat .pet-jaw {
+  animation: pet-jaw 0.21s ease-in-out infinite alternate;
+}
+@keyframes pet-munch {
+  50% {
+    translate: 0 5px;
+    rotate: 1.6deg;
+  }
+}
+@keyframes pet-jaw {
+  to {
+    scale: 1.12 0.7;
+  }
+}
+
+/* The whole kitten hums under the hand. */
+.pet-do-purr[data-kind='cat'] .pet-jump {
+  animation: pet-purr 0.1s linear infinite alternate;
+}
+.pet-do-purr .pet-tail {
+  animation: pet-tail 1.8s ease-in-out infinite;
+}
+@keyframes pet-purr {
+  from {
+    translate: -0.5px 0;
+  }
+  to {
+    translate: 0.5px 0;
+  }
+}
+
+/* The legs stay where they are, everything above goes down by the depth that the pose names. */
+.pet-do-squat .pet-jump {
+  animation: pet-squat 1.3s ease-in-out infinite;
+}
+.pet-do-squat .pet-limb2 {
+  animation: pet-arm 1.3s ease-in-out infinite;
+}
+.pet-do-squat .pet-limb3 {
+  animation: pet-arm2 1.3s ease-in-out infinite;
+}
+@keyframes pet-squat {
+  45%,
+  55% {
+    translate: 0 var(--dip);
+  }
+}
+@keyframes pet-arm {
+  45%,
+  55% {
+    rotate: 34deg;
+  }
+}
+@keyframes pet-arm2 {
+  45%,
+  55% {
+    rotate: -34deg;
+  }
+}
+
+.pet-do-walk .pet-limb0,
+.pet-do-walk .pet-limb3 {
+  animation: pet-step 0.62s ease-in-out infinite;
+}
+.pet-do-walk .pet-limb1,
+.pet-do-walk .pet-limb2 {
+  animation: pet-step 0.62s ease-in-out -0.31s infinite;
+}
+.pet-do-walk .pet-nod {
+  animation: pet-rise 0.31s ease-in-out infinite;
+}
+.pet-do-walk .pet-tail {
+  animation: pet-tail 1.24s ease-in-out infinite;
+}
+@keyframes pet-step {
+  0%,
+  100% {
+    rotate: -20deg;
+  }
+  50% {
+    rotate: 20deg;
+  }
+}
+
+.pet-do-play[data-kind='cat'] .pet-limb3 {
+  animation: pet-bat 0.5s ease-in-out infinite;
+}
+.pet-do-play[data-kind='cat'] .pet-tail {
+  animation: pet-tail 0.8s ease-in-out infinite;
+}
+.pet-do-play .pet-toy {
+  animation: pet-roll 1s ease-in-out infinite;
+}
+@keyframes pet-bat {
+  50% {
+    rotate: -34deg;
+  }
+}
+@keyframes pet-roll {
+  50% {
+    translate: 20px 0;
+    rotate: 0deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet *,
+  .pet {
+    animation: none !important;
+    transition: none !important;
+  }
+}

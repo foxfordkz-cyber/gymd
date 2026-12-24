@@ -99,10 +99,10 @@ const TAILS = {
   low: ['M0 0C-20 2-36 10-50 10', 'M-50 10C-58 10-64 8-70 4'],
   side: ['M0 0C26-4 44-18 44-40', 'M44-40C44-56 30-60 26-48'],
 }
-export function Tail({ n, at, how = 'hook', turn = 0 }) {
+export function Tail({ n, at, how = 'hook', turn = 0, left }) {
   const [root, tip] = TAILS[how]
   return (
-    <g transform={`translate(${at})`}>
+    <g transform={left ? `translate(${-at[0]} ${at[1]}) scale(-1 1)` : `translate(${at})`}>
       <g className="pet-tail" style={{ transform: `rotate(${turn}deg) scale(${n.tail})` }}>
         <g fill="none" strokeLinecap="round" strokeWidth={15}>
           <path d={root} stroke={FUR} />
@@ -167,7 +167,7 @@ export function Sit({ n, arms = [0, 0] }) {
           fill={DIM}
         />
         <path
-          d={d`M${-t} ${-h}C${-t - 3} ${-h * 0.86} ${-t * 0.9} ${-h * 0.72} ${-t * 0.5} ${-h * 0.68}l4 7 6 -5 5 9 6 -9 5 5 4 -8C${t} ${-h * 0.74} ${t} ${-h * 0.86} ${t - 1} ${-h}z`}
+          d={d`M${-t} ${-h}C${-t - 3} ${-h * 0.86} ${-t * 0.9} ${-h * 0.72} ${-t * 0.5} ${-h * 0.68}C${-t * 0.3} ${-h * 0.56} ${-t * 0.12} ${-h * 0.5} 1 ${-h * 0.46}C${t * 0.2} ${-h * 0.52} ${t * 0.4} ${-h * 0.58} ${t * 0.6} ${-h * 0.68}C${t} ${-h * 0.76} ${t} ${-h * 0.86} ${t - 1} ${-h}z`}
           fill={CREAM}
         />
         <path
@@ -327,8 +327,8 @@ export function Curl({ n }) {
   const w = n.long * 0.6,
     h = n.deep + 14
   return {
-    head: [w * 0.42, -30 * n.head],
-    turn: 14,
+    head: [w * 0.4, -43 * n.head],
+    turn: 9,
     neck: [w * 0.2, -26, 24],
     back: [-8, -h, n.long * 0.6],
     under: (
@@ -351,10 +351,75 @@ export function Curl({ n }) {
       </>
     ),
     over: (
-      <g fill="none" strokeLinecap="round" strokeWidth="16">
-        <path d={d`M${-w + 6}-10C${-w * 0.5} 2 ${w * 0.1} 0 ${w * 0.4}-3`} stroke={FUR} />
-        <path d={d`M${w * 0.4}-3C${w * 0.6}-4 ${w * 0.7}-6 ${w * 0.84}-12`} stroke={CREAM} />
+      <g fill="none" strokeLinecap="round">
+        <path
+          d={d`M${-w + 10} -14C${-w * 0.6} -4 ${w * 0.2} -5 ${w * 0.62} -9`}
+          stroke={DIM}
+          strokeWidth="22"
+        />
+        <path
+          d={d`M${-w + 10} -15C${-w * 0.6} -6 ${w * 0.2} -7 ${w * 0.62} -11`}
+          stroke={FUR}
+          strokeWidth="17"
+        />
+        <path
+          d={d`M${w * 0.5} -9C${w * 0.74} -10 ${w * 0.96} -13 ${w + 6} -26`}
+          stroke={SHADE}
+          strokeWidth="20"
+        />
+        <path
+          d={d`M${w * 0.5} -10C${w * 0.74} -11 ${w * 0.96} -14 ${w + 6} -27`}
+          stroke={CREAM}
+          strokeWidth="16"
+        />
       </g>
     ),
   }
 }
+
+// On two legs, the arms to the front: for the squats after a training of its people. The legs stand on
+// the ground, everything else goes down with the hips by `dip`.
+export function Up({ n }) {
+  const leg = 26 + n.leg * 0.5,
+    h = n.neck * 0.84,
+    W = n.belly * 0.86
+  return {
+    dip: leg * 0.5,
+    head: [2, -leg - h - 22 * n.head],
+    neck: [2, -leg - h + 18, 30],
+    tail: [-W * 0.7, -leg - 6],
+    stands: [-1, 1].map((side) => (
+      <g key={side} transform={d`translate(${side * W * 0.55} 0)`}>
+        <path d={d`M-11 ${-leg - 8}h22l-2 ${leg + 4}h-18z`} fill={side < 0 ? FUR : DIM} />
+        <Toes x={2} w={30} back={side > 0} />
+      </g>
+    )),
+    under: (
+      <>
+        <path
+          d={d`M-22 ${-leg - h}C${-W * 0.9} ${-leg - h * 0.8} ${-W - 4} ${-leg - h * 0.3} ${-W * 0.86} ${-leg}C${-W * 0.5} ${-leg + 14} ${W * 0.5} ${-leg + 14} ${W * 0.86} ${-leg}C${W + 4} ${-leg - h * 0.3} ${W * 0.9} ${-leg - h * 0.8} 22 ${-leg - h}z`}
+          fill={FUR}
+        />
+        <path
+          d={d`M22 ${-leg - h}C${W * 0.9} ${-leg - h * 0.8} ${W + 4} ${-leg - h * 0.3} ${W * 0.86} ${-leg}C${W * 0.6} ${-leg + 8} ${W * 0.3} ${-leg + 10} 0 ${-leg + 10}C${W * 0.7} ${-leg - 6} ${W * 0.6} ${-leg - h * 0.6} 10 ${-leg - h}z`}
+          fill={DIM}
+        />
+        <path
+          d={d`M-20 ${-leg - h}C${-W * 0.62} ${-leg - h * 0.5} ${-W * 0.44} ${-leg + 2} 0 ${-leg + 3}S${W * 0.62} ${-leg - h * 0.5} 20 ${-leg - h}z`}
+          fill={CREAM}
+        />
+      </>
+    ),
+    limbs: [
+      [-24, -leg - h * 0.74, 62, <Leg key="l" n={n} long={h * 0.56 + 8} sock={0.3} />],
+      [26, -leg - h * 0.74, -62, <Leg key="r" n={n} long={h * 0.56 + 8} sock={0.5} />],
+    ],
+  }
+}
+export const Band = () => (
+  <>
+    <path d="M-50-14C-30-31 30-31 51-14l2 9C32-21-32-21-53-5z" fill="#d9303c" />
+    <path d="M51-14l2 9C46-11 38-14 29-16l3-8c8 2 14 6 19 10z" fill="#a9202c" />
+    <path d="M-10-27l1 9M14-27l-1 9" stroke="#fbf1e0" strokeWidth="3" />
+  </>
+)
