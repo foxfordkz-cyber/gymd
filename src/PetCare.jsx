@@ -37,7 +37,8 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
   const alone = pet.parents.length < 2
   const other = pet.parents.find((person) => !person.me)
   const others = people.filter((person) => person.id !== id)
-  const own = { at: '18:00', daily: false, ...goals.reminders?.pet }
+  const reminded = remindersOf(goals.reminders),
+    own = reminded.pet
 
   // The phone asks for its permission only now, after the tap.
   const call = async (on) => {
@@ -48,7 +49,7 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
         if (phone === 'off') phone = await allow(api, id, pushKey)
         if (phone !== 'on') return say('Телефон не разрешает уведомления.')
       }
-      await save({ reminders: { ...remindersOf(goals.reminders), pet: { ...own, on } } })
+      await save({ reminders: { ...reminded, pet: { ...own, on } } })
     } catch (e) {
       say(e.message)
     }
@@ -72,12 +73,7 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
       <ul>
         {pushKey && (
           <li>
-            <Switch
-              name="Сообщения от питомца"
-              note="Не чаще одного в день."
-              on={own.on === true}
-              turn={call}
-            />
+            <Switch name="Сообщения от питомца" note="Не чаще одного в день." on={own.on} turn={call} />
             {(own.on || note) && (
               <button className="pet-row" onClick={reminders}>
                 <span role="status">{note || 'Время и частота'}</span>
@@ -174,7 +170,7 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
                 ? 'Вернуть можно в течение 30 дней.'
                 : 'У каждого останется свой питомец, каким он есть сейчас. Обмен закончится сразу.'}
             </p>
-            <button className="danger" disabled={busy} onClick={() => change({}, 'DELETE')}>
+            <button className="danger" disabled={busy} onClick={() => change({ id: pet.id }, 'DELETE')}>
               {alone ? 'Отпустить' : 'Разделить'}
             </button>
           </>,

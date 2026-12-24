@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react'
-import { known } from './petStore'
+import { recall } from './day'
 
 // The drawing of the pet is as big as a page, so it comes after the day.
 const Missing = ({ close }) => {
@@ -23,7 +23,9 @@ export const Pet = (props) => (
 )
 // Who has a pet sees its place from the beginning, so nothing on the day moves down.
 export const PetCard = (props) => (
-  <Suspense fallback={known(props.id) && <div className="card" style={{ height: 128 }} />}>
+  <Suspense
+    fallback={recall('pet-' + props.id, null) && <div className="card" style={{ height: 128 }} />}
+  >
     <Card {...props} />
   </Suspense>
 )
