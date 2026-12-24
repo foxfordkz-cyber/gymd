@@ -277,7 +277,9 @@ for (const [width, height] of [
       // The plate of the day comes next and stays the big picture.
       const [plate, usual] = [page.locator('.summary .table-top'), page.locator('.usual')]
       expect((await plate.boundingBox()).y).toBeGreaterThan((await usual.boundingBox()).y)
-      expect((await plate.boundingBox()).width).toBeGreaterThan(width * 0.8)
+      // As wide as its card, 16 pixels are left at each side.
+      const card = await page.locator('.summary').boundingBox()
+      expect(Math.round((await plate.boundingBox()).width)).toBe(Math.round(card.width - 32))
       await plus.click()
       await expect.poll(() => saved.length).toBe(1)
       expect(saved[0]).toMatchObject({ type: 'meals', date: today, name: 'Гречка с курицей' })
