@@ -15,6 +15,7 @@ import {
   waterData,
   checkedPacks,
   entryData,
+  feelingData,
   readBody,
 } from './shared.js'
 import { digest, network, random, throttle, toHex } from './limits.js'
@@ -366,7 +367,7 @@ async function history(db, user, path, query) {
   )
 
   // Fetch permissions and data in one snapshot. Even admins only read shared categories.
-  const [permissions, records, drinks, steps] = await db.batch([
+  const [permissions, records, drinks, steps, felt] = await db.batch([
     db.prepare('SELECT types FROM shares WHERE owner=? AND viewer=?').bind(owner, user.id),
     db
       .prepare(
@@ -389,6 +390,10 @@ async function history(db, user, path, query) {
       )
       .bind(owner, from, to, user.id, owner, user.id),
     stepHistory(db, owner, user.id, from, to),
+    // Private like the goals. No category opens it, not even for the administrator.
+    db
+      .prepare('SELECT date,data FROM feelings WHERE owner=? AND owner=? AND date BETWEEN ? AND ?')
+      .bind(owner, user.id, from, to),
   ])
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
@@ -403,6 +408,8 @@ async function history(db, user, path, query) {
   return json({
     types,
     entries: [...entries, ...drinks.results.map(waterEntry), ...steps.results.map(stepEntry)],
+    // Apart from the entries: a page from before does not know this type.
+    ...(owner === user.id && { feelings: felt.results.map(feelingEntry) }),
   })
 }
 
@@ -490,6 +497,27 @@ async function saveWater(db, user, body) {
     .bind(user.id, date, ml)
     .run()
   return json({ entry: waterEntry({ date, ml }) })
+}
+
+const feelingEntry = ({ date, data }) => ({
+  id: 'feeling-' + date,
+  type: 'feeling',
+  date,
+  ...JSON.parse(data),
+})
+
+// One row a day. The evening adds to what the morning said.
+async function saveFeeling(db, user, body) {
+  const { date, data } = feelingData(body)
+  const row = await db
+    .prepare(
+      `INSERT INTO feelings(owner,date,data) VALUES (?,?,json_patch('{}',?))
+       ON CONFLICT(owner,date) DO UPDATE SET data=json_patch(data,?) RETURNING date,data`,
+    )
+    // `excluded` has already lost the answers that were taken back.
+    .bind(user.id, date, JSON.stringify(data), JSON.stringify(data))
+    .first()
+  return json({ entry: feelingEntry(row) })
 }
 
 // What json_patch needs to turn one record into the other: null takes a value out.
@@ -712,6 +740,8 @@ async function route(request, env, url, headers, ctx) {
       return trial(env, session)
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
+    case 'PUT feeling':
+      return saveFeeling(db, user, await readBody(request))
     case 'POST entries':
       return saveEntry(db, user, request)
   }

@@ -5,6 +5,7 @@ import { fmt, labels, lasting, money, num } from './day'
 import { inWords } from './gym'
 import { measures } from './nutrition'
 import { t } from './lang'
+import { AFTER, MORNING, PLACES } from './wellbeing'
 import './outbox.css'
 
 export function Pending({ entry }) {
@@ -12,7 +13,7 @@ export function Pending({ entry }) {
 }
 
 function describe(e) {
-  const title = e.name || (e.type === 'water' ? 'Вода' : labels[e.type])
+  const title = e.name || { water: 'Вода', feeling: 'Самочувствие' }[e.type] || labels[e.type]
   const timed = inSeconds(e)
   const amount = (reps) => (reps == null ? '—' : timed ? lasting(reps) : reps)
   // Without a weight there is nothing to multiply.
@@ -35,6 +36,9 @@ function describe(e) {
     ...Object.entries(measures).map(([key, title]) => e[key] && title + ' ' + num(e[key]) + ' см'),
     e.hours && num(e.hours) + ' ч',
     e.ml != null && e.ml + ' мл',
+    AFTER[e.after],
+    MORNING[e.morning],
+    PLACES[e.pain]?.name,
     e.meal,
     e.grams && num(e.grams) + ' г',
     e.kcal != null && num(e.kcal) + ' ккал',

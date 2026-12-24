@@ -96,6 +96,7 @@ const unseen = new Set([
   'eatWords.js',
   'foodSaid.js',
   'numbers.js',
+  'looseWords.js',
   'kk.js',
   'kkDates.js',
   'translate.js',

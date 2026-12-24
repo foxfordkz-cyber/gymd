@@ -1,0 +1,294 @@
+/* How it went, what hurts, and a change before and after. */
+.feeling {
+  display: grid;
+  gap: 12px;
+}
+.feeling h4 {
+  margin: 0;
+  font: 800 30px/32px var(--plate);
+}
+.felt-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.felt-row button,
+.places button {
+  border-radius: 14px;
+  background: var(--soft);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+.felt-row button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 112px;
+  padding: 8px 4px 10px;
+}
+:is(.felt-row, .places) button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.felt-figure {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #cfe0f2;
+}
+.felt-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.felt-line .felt-figure {
+  width: 44px;
+  height: 44px;
+}
+.felt-line b {
+  flex: 1;
+  min-width: 0;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px;
+}
+.places > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.places button {
+  padding: 8px 2px;
+  font-size: 14px;
+}
+.place-map {
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+}
+.place-map path {
+  fill: var(--muscle);
+}
+.place-map .hair {
+  fill: var(--ink);
+}
+.place-map .spot {
+  fill: #fff;
+  stroke: var(--mute);
+  stroke-width: 8;
+}
+.place-map .hurts {
+  fill: var(--red);
+  stroke: #fff;
+  stroke-width: 12;
+}
+
+/* Two sides of a change with an arrow between them. */
+.turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.turn-pause {
+  grid-template-columns: 76px minmax(0, 1fr) 20px minmax(0, 1fr);
+  gap: 8px 4px;
+}
+.turn-pause .place-map {
+  grid-row: span 2;
+}
+.turn-pause > small {
+  grid-column: 2 / -1;
+  text-align: center;
+}
+.turn > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+.turn small {
+  max-width: 100%;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.turn b {
+  font: 800 28px/28px var(--plate);
+}
+.turn > div:last-child b {
+  color: var(--red);
+}
+.turn .thumb,
+.turn .coach-ring,
+.turn .night-disc {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+/* The moon grows with its disc. */
+:is(.turn, .coach-sign, .coach-thing) .night-disc .moon {
+  right: -7%;
+  bottom: -5%;
+  width: 110%;
+  height: 110%;
+}
+.turn .thumb > svg {
+  width: 100%;
+  height: 100%;
+}
+.turn .coach-ring > .food-pic {
+  position: absolute;
+  inset: 18%;
+  width: 64%;
+  height: 64%;
+}
+.turn-columns {
+  width: 72px;
+  height: 40px;
+  fill: var(--pale);
+  stroke: var(--line);
+}
+.turn-columns rect {
+  stroke: none;
+}
+.turn-columns.heavy {
+  fill: var(--red);
+}
+.turn-bar {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+.turn-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--blue);
+}
+.turn-week {
+  display: grid;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.turn-days {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+.turn-days i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 32px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--mute);
+  font:
+    600 12px/12px 'Onest Variable',
+    system-ui,
+    sans-serif;
+}
+.turn-days .on {
+  color: #fff;
+  background: var(--red);
+}
+.turn-days:first-child .on {
+  background: var(--mute);
+}
+.story-coach :is(.turn, .turn-week) {
+  background: var(--soft);
+}
+/* On the page of the story the way back stands beside what was done. */
+.coach-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+.coach-over > p {
+  flex: 1 1 0;
+}
+/* A tap beside the button turns the page. */
+.story-coach .coach-step {
+  pointer-events: none;
+}
+.story-coach .coach-step button {
+  justify-self: center;
+  pointer-events: auto;
+}
+/* The page of the story never scrolls. On a short screen the numbers stay without their pictures. */
+@media (max-height: 740px) {
+  .story-coach .turn {
+    grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+    padding: 6px;
+  }
+  .story-coach .turn :is(.turn-columns, .thumb, .coach-ring, .night-disc, .place-map) {
+    display: none;
+  }
+  .story-coach .turn > div {
+    gap: 0;
+  }
+  .story-coach .turn-pause > small {
+    grid-column: 1 / -1;
+  }
+  .story-coach .turn-week {
+    gap: 4px;
+    padding: 6px;
+  }
+}
+
+.rest-offer {
+  display: grid;
+  gap: 12px;
+}
+.rest-offer .coach-step .text-btn {
+  justify-content: center;
+}
+.doctor {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  color: #fff;
+  background: var(--blue);
+}
+.ease-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 16px;
+}
+.ease-line > span {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.ease-line small {
+  display: block;
+}
+/* On the page of the day they stand between the weekdays and the columns. */
+.week ~ :is(.feeling, .felt-line, .rest-offer, .ease-line) {
+  width: auto;
+  margin: 12px 0;
+}

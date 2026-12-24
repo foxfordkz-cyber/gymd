@@ -111,7 +111,8 @@ export function useOutbox(session, { place, reload, restore, rememberPack }) {
         if (body?.pack) actions.current.rememberPack(body.pack)
         return result
       }
-      if (path === 'entries' || path.startsWith('entries/') || path === 'water') {
+      const day = { water: 'water', feeling: 'feeling' }[path]
+      if (path === 'entries' || path.startsWith('entries/') || day) {
         const { previous, delta, ...data } = body
         const deleted = method === 'DELETE'
         if (navigator.onLine && (!navigator.locks || activeAccount() === null) && !rows.length) {
@@ -120,7 +121,7 @@ export function useOutbox(session, { place, reload, restore, rememberPack }) {
           return result
         }
         const result = await box.write(
-          deleted ? previous : path === 'water' ? { ...data, type: 'water' } : data,
+          deleted ? previous : day ? { ...data, type: day } : data,
           previous,
           deleted,
           delta,

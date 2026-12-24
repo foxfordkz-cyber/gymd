@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
-import Conversation, { AskBar, SentToClaude, useTalk } from './Conversation'
+import Conversation, { AskBar, useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
@@ -33,6 +33,7 @@ import {
 } from './questions.js'
 import { amount, onDay, plannedOn } from './schedule'
 import { young } from './norms'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import { talkOf } from './talk'
 import { span } from './weekStory'
 import './helper.css'
@@ -781,11 +782,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
         next={day.queue[0]}
       />
       <div className="helper-more">
-        {claude && !place.minor && (
-          <small>
-            <SentToClaude />
-          </small>
-        )}
+        {claude && !place.minor && <small>{SENT_WITH_QUESTION}</small>}
         {turns.length > 0 && (
           <button className="text-btn" onClick={talk.clear}>
             <Trash2 />

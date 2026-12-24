@@ -7,6 +7,7 @@ import { mealFrom, titleOf } from './foodSaid.js'
 import { mealNow } from './nutrition'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import './talk.css'
 
 const whole = (n) => num(Math.round(n))
@@ -381,10 +382,6 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
   )
 }
 
-// Everything that a question can take along, and nothing else: tests/sent.mjs reads what really goes out.
-export const SentToClaude = () =>
-  'Обычные вопросы сайт решает сам. Остальные уходят в Claude вместе с разговором, фото и нужными записями: еда и траты, тренировки и план, вес и замеры, сон, вода, шаги, цели. Чужие дневники не используются.'
-
 export const useTalk = (talk) => useSyncExternalStore(talk.hear, talk.get)
 
 export default function Conversation({ talk, place, hands, answers, ask, connect }) {
@@ -406,11 +403,7 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
       {turns.map((turn) => (
         <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
       ))}
-      {told && (
-        <small className="talk-sent">
-          <SentToClaude />
-        </small>
-      )}
+      {told && <small className="talk-sent">{SENT_WITH_QUESTION}</small>}
     </div>
   )
 }

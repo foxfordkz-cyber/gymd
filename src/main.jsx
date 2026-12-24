@@ -43,6 +43,8 @@ import ClaudeKey from './ClaudeKey'
 import Editor from './Editor'
 import ExportData from './Export'
 import Finish from './Finish'
+import { Morning } from './Feeling'
+import { EaseLine, Relief } from './Change'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
@@ -90,6 +92,7 @@ import { useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
+import { feelingOn } from './wellbeing'
 import { OutboxLine, Pending } from './OutboxView'
 import {
   days,
@@ -124,6 +127,8 @@ const names = {
   tasks: 'Дело',
 }
 const isLift = (kind) => kind === 'lift'
+// The answers about well-being come apart from the entries, only to their owner.
+const withFeelings = (h) => (h.feelings ? { ...h, entries: [...h.entries, ...h.feelings] } : h)
 
 function Week({ date, items, goals, pick }) {
   const trained = trainingDays(items)
@@ -146,7 +151,7 @@ function Week({ date, items, goals, pick }) {
               ? 'trained'
               : planned(d)
                 ? 'planned'
-                : items.some((e) => e.date === d)
+                : items.some((e) => e.date === d && e.type !== 'feeling')
                   ? 'dot'
                   : '',
             d === iso() ? 'today' : '',
@@ -397,7 +402,7 @@ function Dashboard({ session, exit }) {
         if (active) {
           failed(false)
           people(users)
-          setData({ ...h, from, to, mark: fetchKey })
+          setData({ ...withFeelings(h), from, to, mark: fetchKey })
         }
       })
       .catch((e) => {
@@ -445,7 +450,7 @@ function Dashboard({ session, exit }) {
   useEffect(() => {
     let active = true
     api('history?from=' + shift(iso(), -364) + '&to=' + iso() + '&owner=' + owner)
-      .then((h) => active && setYear({ ...h, mark: yearKey }))
+      .then((h) => active && setYear({ ...withFeelings(h), mark: yearKey }))
       // The recent records are enough to work with, so this failure stays quiet.
       .catch(() => {})
     return () => {
@@ -470,7 +475,7 @@ function Dashboard({ session, exit }) {
     const older = year.entries.filter(
       (e) =>
         (e.date < data.from || e.date > data.to) &&
-        types.includes(e.type === 'water' ? 'meals' : e.type),
+        (e.type === 'feeling' || types.includes(e.type === 'water' ? 'meals' : e.type)),
     )
     return read([...older, ...data.entries].sort((a, b) => a.date.localeCompare(b.date)))
   }, [ready, loaded, data, year, yearKey, items])
@@ -531,7 +536,7 @@ function Dashboard({ session, exit }) {
     if (!lift) return null
     const source = picked?.lifts?.includes(lift)
       ? picked
-      : goals.week?.find((day) => day?.lifts.includes(lift))
+      : [plannedOn(goals, date), ...(goals.week ?? [])].find((day) => day?.lifts.includes(lift))
     return homeLift(source, lift.name) ? { ...lift, home: true } : lift
   }
   // A warm-up, cardio or a cool-down opens a short form instead of sets.
@@ -666,7 +671,7 @@ function Dashboard({ session, exit }) {
     }
   }
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
-  const helping = ['coach', 'reminders'].includes(modal?.kind)
+  const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
@@ -682,9 +687,10 @@ function Dashboard({ session, exit }) {
     return saved
   }
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
-  const saveWeek = async (week) => {
+  // `since` is given when an old week comes back with its own beginning.
+  const saveWeek = async (week, since) => {
     const norm = normForWeek(goals, week, lastKg, now)
-    await saveGoals({ ...weekPatch(goals, week, now), ...norm })
+    await saveGoals({ ...weekPatch(goals, week, now), ...(since && { weekSince: since }), ...norm })
     // The plan of today may have been changed by hand before.
     enqueue(null)
     say((week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст') + newNorm(norm))
@@ -745,6 +751,12 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
+  // An older server has no place for the answers, then nobody is asked.
+  const asks = own && loaded && !!data.feelings && date === now
+  const feel = async (patch) => store((await api('feeling', { date, ...patch }, 'PUT')).entry)
+  const relief = asks && (
+    <Relief items={history} goals={goals} today={now} id={me.demo ? null : user.id} save={saveGoals} />
+  )
   const record = (type, more) => show({ kind: 'edit', type, initial: list(type)[0], ...more })
   // By its name: the list may have changed on another device since the window was opened.
   const saveFood = (old, food) => {
@@ -974,6 +986,9 @@ function Dashboard({ session, exit }) {
   }
   // On the day of a training its main button comes first, the card of the week stands below it.
   const story = stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />
+  const morning = asks && page === 'day' && trainingDays(history).has(shift(now, -1)) && (
+    <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
+  )
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
@@ -1075,6 +1090,8 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
+        {page === 'day' && relief}
+        {!queue.length && morning}
         {!queue.length && story}
         {ready && own && page === 'day' && (
           <AskBar send={(text) => show({ kind: 'coach', first: { text } })} />
@@ -1120,6 +1137,7 @@ function Dashboard({ session, exit }) {
                     </section>
                   )}
                   {!blank && <Session {...sessionProps} offer={proposal()} />}
+                  {queue.length > 0 && morning}
                   {queue.length > 0 && story}
                   {early && firstCard}
                   {invite}
@@ -1201,6 +1219,7 @@ function Dashboard({ session, exit }) {
             </div>
           </div>
         )}
+        {ready && page === 'plan' && own && <EaseLine goals={goals} today={now} save={saveGoals} />}
         {ready && page === 'plan' && own && (
           <WeekPage
             goals={goals}
@@ -1579,7 +1598,17 @@ function Dashboard({ session, exit }) {
               )}
             </Technique>
           )}
-          {modal.kind === 'finish' && <Finish items={history} date={date} close={close} />}
+          {modal.kind === 'finish' && (
+            <Finish
+              items={history}
+              date={date}
+              close={close}
+              felt={feelingOn(items, date)}
+              feel={asks && feel}
+            >
+              {relief}
+            </Finish>
+          )}
           {modal.kind === 'account' && (
             <div className="stack">
               {!online && !me.demo && <p>{needConnection}</p>}

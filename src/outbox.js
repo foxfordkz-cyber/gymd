@@ -1,6 +1,8 @@
 // One pending replacement per diary entry, in order of first save. Keep the
 // original comparison value even if several more sets are ticked before sync.
 const daily = ['weight', 'sleep', 'water']
+// These have a route of their own and one row a day, the server puts the parts together.
+const ownRoute = ['water', 'feeling']
 const local = (id) => id.startsWith('local:')
 export const storageError =
   'Не удалось сохранить на телефоне. Проверь свободное место и доступ к хранилищу.'
@@ -16,6 +18,8 @@ function preview({ body: { pack, ...entry }, id, version }) {
 
 export function overlay(entries, rows) {
   if (!rows.length) return entries
+  // Only the answers of today wait here, those of the server stay.
+  const answers = new Map(entries.filter((e) => e.type === 'feeling').map((e) => [e.id, e]))
   const result = entries.filter(
     (e) =>
       !rows.some(
@@ -23,7 +27,7 @@ export function overlay(entries, rows) {
           r.id === e.id || (daily.includes(e.type) && r.body.type === e.type && r.body.date === e.date),
       ),
   )
-  for (const row of rows) if (!row.deleted) result.push(preview(row))
+  for (const row of rows) if (!row.deleted) result.push({ ...answers.get(row.id), ...preview(row) })
   return result.sort((a, b) => a.date.localeCompare(b.date))
 }
 
@@ -42,7 +46,7 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
             r.version &&
             r.id &&
             r.body?.date &&
-            (r.body.type === 'water' ||
+            (ownRoute.includes(r.body.type) ||
               r.previous?.id === r.id ||
               (r.clientId && r.id === 'local:' + r.clientId)),
         )
@@ -85,6 +89,9 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
       }
       if (body.type === 'water') {
         entry = (await send('water', { date: body.date, ml: body.ml }, 'PUT')).entry
+      } else if (body.type === 'feeling') {
+        const { type, ...answers } = body
+        entry = (await send('feeling', answers, 'PUT')).entry
       } else if (deleting) {
         const result = await send('entries/' + row.id, { previous: row.previous }, 'DELETE')
         if (!result.ok) throw Error('Нет подтверждения удаления.')
@@ -132,13 +139,14 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
     return exclusive(async (rows) => {
       const body = clean(input)
       const clientId = input.clientId ?? crypto.randomUUID()
-      const id = body.type === 'water' ? 'water-' + body.date : resolve(prior?.id ?? 'local:' + clientId)
+      const own = ownRoute.includes(body.type)
+      const id = own ? body.type + '-' + body.date : resolve(prior?.id ?? 'local:' + clientId)
       const old = rows.find(
         (r) =>
           r.id === id ||
           (daily.includes(body.type) && r.body.type === body.type && r.body.date === body.date),
       )
-      if (old && prior?.pending !== old.version && body.type !== 'water') throw Error(stale)
+      if (old && prior?.pending !== old.version && !own) throw Error(stale)
       if (!old && prior && local(id)) throw Error(stale)
       if (deleted && old && !old.tried && !old.previous) {
         commit(rows.filter((r) => r !== old))
@@ -149,7 +157,7 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
       if (row.tried && !row.first) row.first = row.body
       if (row.error?.status === 400 && !row.first) delete row.error
       if (delta != null && (!old || row.delta != null)) row.delta = body.ml
-      row.body = body
+      row.body = body.type === 'feeling' ? { ...row.body, ...body } : body
       row.version = crypto.randomUUID()
       row.deleted = deleted
       const immediate = rows[0] === row && !row.error && online()

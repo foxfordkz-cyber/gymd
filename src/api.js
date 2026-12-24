@@ -250,8 +250,10 @@ export function sandbox() {
       const query = new URLSearchParams(path.split('?')[1])
       return {
         entries: items
+          .filter((e) => e.type !== 'feeling')
           .filter((e) => e.date >= query.get('from') && e.date <= query.get('to'))
           .sort((a, b) => a.date.localeCompare(b.date)),
+        feelings: items.filter((e) => e.type === 'feeling'),
         types,
       }
     }
@@ -269,6 +271,12 @@ export function sandbox() {
       items = items.filter((e) => e.id !== id)
       const source = path === 'steps' ? { source: 'manual' } : {}
       return { entry: add({ id, type: path, ...source, ...body }) }
+    }
+    if (path === 'feeling') {
+      const id = 'feeling-' + body.date
+      const before = items.find((e) => e.id === id)
+      items = items.filter((e) => e !== before)
+      return { entry: add({ ...before, ...body, id, type: 'feeling' }) }
     }
     if (path === 'entries') {
       if (!['sleep', 'weight'].includes(body.type)) return { entry: add(body) }
