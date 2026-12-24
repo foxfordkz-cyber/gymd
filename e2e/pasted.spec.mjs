@@ -109,6 +109,14 @@ test('the same day comes three times, only new food is written', async ({ page }
     'aria-pressed',
     'true',
   )
+  // A tap on the food itself corrects its record as well, it never writes a second one beside it.
+  const cutlet = card(page).getByRole('button', { name: /^Куриная котлета/ })
+  await cutlet.click()
+  await expect(card(page).getByRole('button', { name: 'Исправить' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await cutlet.click()
   await card(page).getByRole('button', { name: 'Исправить' }).click()
   await card(page).getByRole('button', { name: ALL.ru }).click()
   await expect

@@ -88,7 +88,10 @@ function Row({ food, at, fixed, choose, move }) {
       <button
         className="pasted-food"
         aria-pressed={on}
-        onClick={() => choose(on ? (state === 'new' ? 'out' : 'keep') : 'add')}
+        // The same food with another weight is corrected by the tap, never written beside the old one.
+        onClick={() =>
+          choose(on ? (state === 'new' ? 'out' : 'keep') : like && state === 'ask' ? 'fix' : 'add')
+        }
       >
         {about}
       </button>
