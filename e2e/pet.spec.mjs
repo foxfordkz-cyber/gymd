@@ -198,6 +198,15 @@ test('nothing moves for a person who asked for that, every pose is still there',
   expect(moving).toBe(0)
 })
 
+test('on a day of training the start of it stays above the pet', async ({ page }) => {
+  await visit(page, { pet: pet() })
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00'))
+  await page.reload()
+  const start = page.locator('.session').getByRole('button', { name: /^Начать/ })
+  await expect(card(page)).toBeVisible()
+  expect((await start.boundingBox()).y).toBeLessThan((await card(page).boundingBox()).y)
+})
+
 test('without an answer about the pet the diary is as it was', async ({ page }) => {
   await signIn(page)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
