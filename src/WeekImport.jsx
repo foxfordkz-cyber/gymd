@@ -6,7 +6,9 @@ import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
 import { findExercise } from './catalog'
 import { num } from './day'
+import { outfit } from './gear.js'
 import { visibleGoals } from './norms'
+import { Outfit } from './outfit'
 import { latestWeight } from './weight'
 import { plural } from './gym'
 import { inDiaryWords } from './kazakhPlan'
@@ -33,6 +35,8 @@ function Preview({ goals, found, today, kg, save, back, again }) {
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const { skipped = [], note } = found
+  // The new plan says whether it is done with iron, not the one that it replaces.
+  const look = outfit({ week: rows }, [], today)
   const norm =
     found.norm && goals.about?.born && visibleGoals({ ...goals, ...found.norm }, kg, today).kcal
       ? found.norm
@@ -101,7 +105,9 @@ function Preview({ goals, found, today, kg, save, back, again }) {
                 {lift.part ? (
                   <PartThumb kind={lift.part} name={lift.name} />
                 ) : (
-                  <Thumb item={findExercise(lift.name)} name={lift.name} />
+                  <Outfit value={look}>
+                    <Thumb item={findExercise(lift.name)} name={lift.name} />
+                  </Outfit>
                 )}
                 <span>
                   {lift.name}

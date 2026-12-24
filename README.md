@@ -44,7 +44,7 @@ The interface is in Russian or in Kazakh (**Қазақша** on the first page),
 - One week that repeats, on any weekdays. The day opens with its exercises, sets and repetitions in place. A missed training is offered on the next free day.
 - **Вставить план от ИИ** copies a request with your days, aim and recent sets, then reads the answer of ChatGPT, Claude or any other assistant: lists, tables, Russian or English names, warm-up and cardio with their minutes. The reading happens on the device and needs no key.
 - Sets are logged one by one with the previous result beside them. The target repeats the last completed set, adds one repetition after two identical sessions and never raises the weight by itself.
-- **Как делать** shows a moving figure, the tempo, three cues and the working muscles for 69 exercises. 29 of them need no weight, among them a crow pose, a handstand, a Cossack squat and slow work for the wrists and the neck.
+- **Как делать** shows a moving figure, the tempo, three cues and the working muscles for 80 exercises. 40 of them need no weight, among them a crow pose, a handstand, squats and lunges with empty hands, Australian pull-ups and slow work for the wrists and the neck. A squat in a plan of push-ups is drawn without the barbell.
 - Planks, hangs and whatever a plan counts in seconds are done for a time: **Засечь** counts the set down and keeps the seconds that were held. Warm-up and cardio have their own timer in minutes.
 - Records, an estimated one-rep maximum (Epley formula) and weeks in a row for one exercise or all of them.
 

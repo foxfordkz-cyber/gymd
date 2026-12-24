@@ -27,11 +27,14 @@ function position(id, seconds) {
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// Somebody without weights gets the same exercise with another drawing.
+const drawing = (item) => item.figure ?? item.id
+
 function Pose({ item, at, view, paths }) {
   return (
     <svg className="figure" viewBox={view} aria-hidden="true" ref={paths}>
       <g transform="scale(1 -1)">
-        {shapes(item.id, at, item.main, item.help).map(([kind, d], i) => (
+        {shapes(drawing(item), at, item.main, item.help).map(([kind, d], i) => (
           <path key={i} className={'f-' + kind} d={d} />
         ))}
       </g>
@@ -42,10 +45,11 @@ function Pose({ item, at, view, paths }) {
 // A moving drawing of the exercise. `still` draws one pose for lists.
 function Figure({ item, still }) {
   const root = useRef(null)
+  const id = drawing(item)
   const view = useMemo(() => {
-    const b = box(item.id)
+    const b = box(id)
     return [b.x, -(b.y + b.h), b.w, b.h].map((v) => v.toFixed(3)).join(' ')
-  }, [item.id])
+  }, [id])
   const quiet = still || calm()
   useEffect(() => {
     if (quiet) return
@@ -56,7 +60,7 @@ function Figure({ item, still }) {
     const draw = (now) => {
       clock += Math.min(0.1, (now - (last || now)) / 1000)
       last = now
-      shapes(item.id, position(item.id, clock), item.main, item.help).forEach(([, d], i) =>
+      shapes(id, position(id, clock), item.main, item.help).forEach(([, d], i) =>
         paths[i].setAttribute('d', d),
       )
       frame = requestAnimationFrame(draw)
@@ -73,7 +77,7 @@ function Figure({ item, still }) {
       watch.disconnect()
     }
   }, [item, quiet])
-  const { loop, still: shown = loop ? 0.25 : 0.8 } = motions[item.id]
+  const { loop, still: shown = loop ? 0.25 : 0.8 } = motions[id]
   if (still) return <Pose item={item} at={shown} view={view} />
   // Without motion the start and the end stand side by side.
   if (quiet)
