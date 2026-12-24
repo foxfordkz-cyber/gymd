@@ -2,15 +2,19 @@
 .talk-bar {
   display: grid;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+}
+/* The field stands between the week and the training. The button that starts it stays over the menu. */
+.talk-bar + .columns .hero {
+  padding-top: 4px;
 }
 .talk-bar > div {
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  min-height: 56px;
-  padding: 4px;
-  border-radius: 28px;
+  min-height: 52px;
+  padding: 2px;
+  border-radius: 26px;
   background: var(--card);
 }
 .talk-bar > div:focus-within {
