@@ -76,6 +76,22 @@ test('the page of the goal asks what the person wants and offers a number', asyn
   await expect(page.locator('.aim-choice')).toHaveCount(0)
 })
 
+test('the forecast of a goal is the pace that the norm really gives', async ({ page }) => {
+  await open(page)
+  await tab(page, 'Цель')
+  await page.getByRole('button', { name: /^Похудеть/ }).click()
+  await about(page, 'Женский', '35', '158', '90')
+  await dialog(page).getByRole('button', { name: 'Дальше' }).click()
+  await dialog(page).getByLabel('Желаемый вес, кг').fill('70')
+  await dialog(page).getByRole('button', { name: '0,5%', exact: true }).click()
+  await expect(dialog(page)).toContainText('По плану −450 г/нед.')
+  // 0.7 % would be 630 g, but the norm stops at 1552 kcal.
+  await dialog(page).getByRole('button', { name: '0,7%', exact: true }).click()
+  await expect(dialog(page)).toContainText('При этой норме около −530 г/нед.')
+  await expect(dialog(page)).toContainText('цель примерно к')
+  await expect(dialog(page)).not.toContainText('−630')
+})
+
 test('a changed plan changes a norm from the formula and says so', async ({ page }) => {
   const at = (trainings) => norm({ ...goals.about, age: 24, kg: 71.5, trainings })
   const { kcal, protein, fat, carbs } = at(4)

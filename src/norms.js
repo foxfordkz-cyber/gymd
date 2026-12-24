@@ -1,6 +1,7 @@
 // A daily norm from height, weight, age and sex. Mifflin and St Jeor (1990) for the energy at
 // rest, then the usual factors for the number of trainings. The formula was made for adults.
-const ACTIVITY = [1.2, 1.375, 1.375, 1.375, 1.55, 1.55, 1.725, 1.725]
+// Every number of this file with its source: docs/numbers.md.
+export const ACTIVITY = [1.2, 1.375, 1.375, 1.375, 1.55, 1.55, 1.725, 1.725]
 const near = (value, step) => Math.round(value / step) * step
 
 export const ageOf = (about, year) => (about?.born ? year - about.born : null)
@@ -13,11 +14,27 @@ export const paces = { lose: [0.25, 0.5, 0.7], gain: [0.1, 0.25, 0.4], keep: [0]
 export const weekly = (kg, aim, pace = paces[aim][1] ?? 0) =>
   (kg * pace * (aim === 'lose' ? -1 : aim === 'gain' ? 1 : 0)) / 100
 export const energyPerWeekKg = 7700 / 7
+export const PROTEIN = 1.8
+export const FAT = 0.9
+// WHO: adults need at least 15 % of the energy from fat. Matters for a light person who trains a lot.
+export const LEAST_FAT = 0.15
+// Eating plans for losing weight without a doctor start at 1200 kcal for women and 1500 for men (NHLBI,
+// AHA/ACC/TOS 2013). A small or an older person has less than that at rest, so the energy at rest alone
+// is no safe lower limit.
+export const LEAST = { m: 1500, f: 1200 }
+// Days until the weight reaches the goal at a steady share of the body weight a week.
+export const daysTo = (kg, weight, aim, pace) =>
+  Math.ceil((7 * Math.log(weight / kg)) / Math.log(1 + weekly(1, aim, pace)))
+// The same at a steady loss in kg a week. Under 50 g a week no day is named.
+export const daysAt = (kg, weight, rate) =>
+  rate <= -0.05 && kg > weight ? Math.ceil((7 * (kg - weight)) / -rate) : null
+
+const baseOf = (kg, height) => Math.min(kg, 25 * (height / 100) ** 2)
+const usualFat = (kg, height) => near(baseOf(kg, height) * FAT, 5)
 
 export function nutrients(kcal, kg, height) {
-  const base = Math.min(kg, 25 * (height / 100) ** 2)
-  const protein = near(base * 1.8, 5)
-  const fat = near(base * 0.9, 5)
+  const protein = near(baseOf(kg, height) * PROTEIN, 5)
+  const fat = Math.max(usualFat(kg, height), Math.ceil((kcal * LEAST_FAT) / 9 / 5) * 5)
   const carbs = Math.max(0, near((kcal - protein * 4 - fat * 9) / 4, 5))
   return { kcal, protein, fat, carbs }
 }
@@ -32,8 +49,25 @@ export function norm({ sex, age, height, kg, aim = 'keep', pace, trainings = 0 }
   // Eating less is not offered to someone who already weighs too little.
   const goal = aim === 'lose' && thin ? 'keep' : (aim ?? 'keep')
   const change = weekly(kg, goal, paces[goal].includes(pace) ? pace : undefined)
-  const kcal = Math.max(Math.ceil(rest), near(keep + change * energyPerWeekKg, 10))
-  return { ...nutrients(kcal, kg, height), keep, rest: Math.ceil(rest), aim: goal, thin }
+  // Somebody who spends less than the usual minimum keeps the weight with less, so no deficit is left.
+  const least = Math.max(Math.ceil(rest), goal === 'lose' ? Math.min(keep, LEAST[sex]) : 0)
+  const wanted = near(keep + change * energyPerWeekKg, 10)
+  const kcal = Math.max(least, wanted)
+  // The norm cannot go low enough for the pace: `rate` is what it really gives, in kg a week.
+  const limited = goal === 'lose' && wanted < least
+  const rate = limited ? Math.min(0, Math.round((100 * (kcal - keep)) / energyPerWeekKg) / 100) : change
+  const parts = nutrients(kcal, kg, height)
+  return {
+    ...parts,
+    moreFat: parts.fat > usualFat(kg, height),
+    keep,
+    rest: Math.ceil(rest),
+    least,
+    aim: goal,
+    thin,
+    limited,
+    rate,
+  }
 }
 
 export function formula(goals, kg, today) {
@@ -79,18 +113,18 @@ export function visibleGoals(goals, kg, today) {
       fat: null,
       carbs: null,
     }
-  const unsafe = goals.kcal < n.rest || (thin && (!n.keep || goals.kcal < n.keep))
-  // A small bounce can put yesterday's accepted floor below today's rest.
+  const unsafe = goals.kcal < n.least || (thin && (!n.keep || goals.kcal < n.keep))
+  // A small bounce can put yesterday's accepted floor below today's minimum, and a norm saved before
+  // the minimum of 1200 and 1500 kcal can be below it too.
   // Raise the displayed minimum only, without rewriting the saved decision.
   if (
     unsafe &&
     !thin &&
     n.aim === 'lose' &&
-    goals.review?.accepted &&
-    goals.review.to === goals.kcal &&
-    n.rest - goals.kcal <= 60
+    (goals.kcal >= n.rest ||
+      (goals.review?.accepted && goals.review.to === goals.kcal && n.least - goals.kcal <= 60))
   )
-    return { ...goals, ...nutrients(n.rest, kg, goals.about.height) }
+    return { ...goals, ...nutrients(n.least, kg, goals.about.height) }
   if (unsafe && goals.kcal)
     return { ...goals, kcal: null, protein: null, fat: null, carbs: null, review: null }
   return goals

@@ -2,7 +2,7 @@
 
 A training and food diary for the phone, for a small group of people who invite each other. It works for a person who gains muscle with barbells or on a pull-up bar and for a person who loses weight, and counts for each of them separately.
 
-[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
+[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [Every number and its source](docs/numbers.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
 The interface is in Russian or in Kazakh (**Қазақша** on the first page), never mixed on one screen. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
@@ -111,6 +111,8 @@ npm run test:webkit
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
 
 When upgrading an existing installation for steps, apply the additive `schema.sql` before rolling out the Worker. Existing shares do not include steps.
+
+Reminders on the phone are off until the installation has a key. Apply `schema.sql`, run `node tools/pushKey.mjs | npx wrangler secret put VAPID_PRIVATE_KEY`, copy the line `triggers` from `wrangler.example.jsonc` to your `wrangler.jsonc` and deploy. The private key goes straight to Cloudflare and is never shown. [How reminders work](docs/api.md#reminders).
 
 ## Deploy a separate installation
 

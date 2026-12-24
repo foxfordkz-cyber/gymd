@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Bell,
   CalendarRange,
   Camera,
   ChevronDown,
@@ -65,6 +66,8 @@ import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
 import Month from './Month'
 import Progress from './Progress'
+import ReminderSheet from './ReminderSheet'
+import { keep, leave, tapped } from './push'
 import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
@@ -357,6 +360,10 @@ function Dashboard({ session, exit }) {
       ),
     [rows, savedGoals.packs],
   )
+  useEffect(() => {
+    // Reminders are an extra: without them the diary opens all the same.
+    if (online && me.pushKey) keep(api, user.id, me.pushKey).catch(() => {})
+  }, [online, me.pushKey])
   const [unreachable, failed] = useState(false)
   const mark = month(date) + '/' + owner
   // Refresh the selected member's permissions on each day change.
@@ -482,6 +489,26 @@ function Dashboard({ session, exit }) {
   const planned = date >= now ? schedule?.day : null
   const queue = picked?.names ?? (planned ? namesOf(planned) : [])
   const queueName = picked ? picked.name : planned?.name
+  // A tap on a reminder: a new window has it in its address, an open one gets a message.
+  const [called, call] = useState(tapped)
+  useEffect(() => {
+    const hear = ({ data }) => data?.open && call(data.open)
+    navigator.serviceWorker?.addEventListener('message', hear)
+    return () => navigator.serviceWorker?.removeEventListener('message', hear)
+  }, [])
+  useEffect(() => {
+    if (!called) return
+    // An open window may hold something that is not saved yet.
+    if (modal) return call(null)
+    if (!own) return view(user.id)
+    if (date !== now) return pick(now)
+    if (!ready) return
+    call(null)
+    tell(null)
+    go(called === 'food' ? 'food' : 'day')
+    if (called === 'food') edit('meals')
+    if (called === 'weight') record('weight')
+  }, [called, own, date, ready])
   // A training moved to another day brings its own numbers along.
   const aim = (name) => {
     const same = (n) => sameExercise(n, name)
@@ -620,8 +647,8 @@ function Dashboard({ session, exit }) {
       lock(false)
     }
   }
-  // The helper stays open after a save, its answer says that it is done.
-  const helping = modal?.kind === 'coach'
+  // The helper stays open after a save, its answer says that it is done. So do the reminders.
+  const helping = ['coach', 'reminders'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const { goals: saved } = await api('goals', patch, 'PUT')
@@ -703,6 +730,7 @@ function Dashboard({ session, exit }) {
   async function logout() {
     try {
       if (!(await pending.logout())) return
+      leave(user.id)
       remember('plan-' + user.id, null)
       exit()
     } catch (e) {
@@ -732,6 +760,7 @@ function Dashboard({ session, exit }) {
     access: 'Участники и доступ',
     account: user.name,
     password: 'Сменить пароль',
+    reminders: 'Напоминания',
     claude: 'Ключ Claude',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
@@ -1530,6 +1559,12 @@ function Dashboard({ session, exit }) {
                 <Target />
                 Мои цели
               </button>
+              {(me.demo || me.pushKey) && (
+                <button className="secondary" onClick={() => open('reminders')}>
+                  <Bell />
+                  Напоминания
+                </button>
+              )}
               {!me.demo && (
                 <>
                   <button className="secondary" onClick={() => open('access')}>
@@ -1558,9 +1593,10 @@ function Dashboard({ session, exit }) {
           )}
           {!online &&
             !me.demo &&
-            ['plan', 'access', 'password', 'claude', 'goals', 'norm', 'setup'].includes(modal.kind) && (
-              <p className="tip">{needConnection}</p>
-            )}
+            [
+              ...['plan', 'access', 'password', 'claude'],
+              ...['goals', 'norm', 'setup', 'reminders'],
+            ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
             <Password
               save={async (body) => {
@@ -1568,6 +1604,16 @@ function Dashboard({ session, exit }) {
                 close()
                 say('Пароль обновлён. На других устройствах нужно войти заново.')
               }}
+            />
+          )}
+          {modal.kind === 'reminders' && (
+            <ReminderSheet
+              api={api}
+              id={user.id}
+              pushKey={me.pushKey}
+              demo={me.demo}
+              goals={goals}
+              save={saveGoals}
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
