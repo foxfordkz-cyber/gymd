@@ -147,3 +147,35 @@ test('a person sees who may read the diary', async (t) => {
   // Being read opens nothing of the reader.
   assert.equal((await guest.call('people')).people.length, 1)
 })
+
+test('a weight corrected on one phone keeps what another one has added', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const old = await guest.record('weight', { kg: 70 })
+  await guest.record('weight', { waist: 80 })
+  const { entry } = await guest.call('entries/' + old.id, 'PUT', { ...old, kg: 71, previous: old })
+  assert.equal(entry.kg, 71)
+  assert.equal(entry.waist, 80)
+  // A value that this phone knew and took out goes.
+  const { waist, ...rest } = entry
+  await guest.call('entries/' + old.id, 'PUT', { ...rest, previous: entry })
+  assert.equal('waist' in (await guest.today())[0], false)
+  // Two phones that each take out what the other one keeps never leave an empty record.
+  await guest.call('entries/' + old.id, 'PUT', { ...rest, kg: undefined, waist, previous: entry }, 409)
+  assert.equal((await guest.today())[0].kg, 71)
+})
+
+test('a list changed on another device is not written over', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const food = (name) => ({ name, protein: 10, fat: 5, carbs: 3 })
+  const save = (patch, status) => guest.call('goals', 'PUT', patch, status)
+  const first = (await save({ foods: [food('Творог')] })).goals.foods
+  const laptop = (await save({ foods: [...first, food('Рис')], previous: { foods: first } })).goals.foods
+  // The phone has been open since the morning and knows only the first product.
+  await save({ foods: [...first, food('Яйца')], previous: { foods: first } }, 409)
+  assert.deepEqual((await guest.call('me')).goals.foods, laptop)
+  // The same request again after a lost answer.
+  await save({ foods: laptop, previous: { foods: first } })
+  await save({ kcal: null, foods: [...laptop, food('Яйца')], previous: { foods: laptop } })
+})

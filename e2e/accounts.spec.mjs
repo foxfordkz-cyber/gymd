@@ -295,6 +295,11 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await guest.reload()
   await expect(guest.getByRole('navigation').getByRole('button', { name: 'Тренировки' })).toBeVisible()
   await expect(guest.getByLabel('Чей дневник')).toHaveCount(0)
+  // The other direction is still open, and the guest can see that.
+  await openAccess(guest)
+  await expect(dialog(guest).getByRole('heading', { name: 'Кто видит твой дневник' })).toBeVisible()
+  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await close(guest)
 
   // The guest forgets the password. The owner's code works once and signs the old session out.
   await dialog(owner).getByRole('button', { name: 'Код для сброса · Борис' }).click()
@@ -321,6 +326,27 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await dialog(phone).getByLabel('Новый пароль').fill(password)
   await dialog(phone).getByRole('button', { name: 'Сохранить пароль' }).click()
   await expect(phone.getByText('Пароль обновлён')).toBeVisible()
+
+  // A second page knows nothing of the product the first one keeps. It must not take it away.
+  const tablet = await phone.context().newPage()
+  await tablet.goto('/')
+  await tab(tablet, 'Деньги')
+  await tab(phone, 'Деньги')
+  const product = async (page, label) => {
+    await page.locator('.protein').getByRole('button', { name: 'Продукт' }).click()
+    await dialog(page).getByLabel('Взять из списка').selectOption({ label })
+    await dialog(page).getByLabel('Цена, ₸').fill('1000')
+    await dialog(page).getByLabel('Вес упаковки, г').fill('400')
+    await dialog(page).getByRole('button', { name: 'Сохранить продукт' }).click()
+  }
+  await product(phone, 'Творог 5%')
+  await expect(dialog(phone)).toHaveCount(0)
+  await product(tablet, 'Яйца')
+  await expect(dialog(tablet).getByRole('alert')).toContainText('Список уже изменился')
+  await dialog(tablet).getByRole('button', { name: 'Сохранить продукт' }).click()
+  await expect(dialog(tablet)).toHaveCount(0)
+  // Only a product with a price says this, the usual ones below it do not.
+  await expect(tablet.locator('.protein .record', { hasText: '100 г белка за' })).toHaveCount(2)
 })
 
 test('repetitions from before the countdown are still shown as repetitions', async ({ browser }) => {

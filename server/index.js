@@ -22,6 +22,7 @@ import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './step
 import { wasInReps } from '../src/catalog.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
+import { stale } from '../src/goalLists.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
@@ -442,9 +443,19 @@ async function createOnce(db, owner, clientId, type, date, data) {
 }
 
 // Only the given fields change, so a phone with old data cannot wipe a plan made on a computer.
-async function saveGoals(db, user, patch) {
-  requireValue(patch && typeof patch === 'object' && !Array.isArray(patch), 'Проверьте цели.')
-  const updated = await updateGoals(db, user, (old) => checkedGoals(db, user.id, old, patch))
+async function saveGoals(db, user, body) {
+  requireValue(body && typeof body === 'object' && !Array.isArray(body), 'Проверьте цели.')
+  const { previous, ...patch } = body
+  requireValue(previous == null || typeof previous === 'object', 'Проверьте цели.')
+  const updated = await updateGoals(db, user, async (old) => {
+    const next = await checkedGoals(db, user.id, old, patch)
+    if (previous && stale(previous, old, next))
+      throw new UserError(
+        'Список уже изменился на другом устройстве. Здесь он обновлён, проверь и сохрани ещё раз.',
+        409,
+      )
+    return next
+  })
   return json({ goals: await safeAccountGoals(db, user.id, updated) })
 }
 
@@ -479,6 +490,14 @@ async function saveWater(db, user, body) {
   return json({ entry: waterEntry({ date, ml }) })
 }
 
+// What json_patch needs to turn one record into the other: null takes a value out.
+function changed(old, next) {
+  const patch = {}
+  for (const key of new Set([...Object.keys(old), ...Object.keys(next)]))
+    if (JSON.stringify(old[key]) !== JSON.stringify(next[key])) patch[key] = next[key] ?? null
+  return patch
+}
+
 async function saveEntry(db, user, request, id) {
   const body = await readBody(request)
   const { type } = body
@@ -496,18 +515,24 @@ async function saveEntry(db, user, request, id) {
         'Проверьте исходную запись.',
       )
     }
+    // The weight and the measurements of a day are one record. Only what was changed here is written,
+    // so a phone with an old copy does not take away what another device has added.
+    const merge = type === 'weight' && body.previous && typeof body.previous === 'object'
+    const next = merge
+      ? JSON.stringify(changed(entryData({ ...body.previous, type }), JSON.parse(data)))
+      : data
     // A retry after a lost answer finds its own data already stored and succeeds.
     const original = compare
       ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
       : []
     row = await db
       .prepare(
-        `UPDATE OR IGNORE entries SET date=?,data=?
+        `UPDATE OR IGNORE entries SET date=?,data=${merge ? 'json_patch(data,?)' : '?'}
       WHERE id=? AND owner=? AND type=? ${
         compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
-      } RETURNING id,type,date,data,created`,
+      } ${merge ? "AND json_patch(data,?)<>'{}'" : ''} RETURNING id,type,date,data,created`,
       )
-      .bind(date, data, id, user.id, type, ...original)
+      .bind(date, next, id, user.id, type, ...original, ...(merge ? [next] : []))
       .first()
     if (!row) {
       const existing = await db
