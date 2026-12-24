@@ -180,7 +180,8 @@ export default function Pasted({ turn, talk, place, hands }) {
   const { card, saved } = turn
   const { day, today, hour, picks, moved } = card
   const { items, goals } = place.diary
-  const date = card.date ?? day.date
+  // Nobody has eaten tomorrow yet: a date ahead is a slip of the chat, the other day is one tap away.
+  const date = card.date ?? (day.ahead ? today : day.date)
   const put = (change) => talk.change(turn.id, { card: { ...card, ...change } })
   const id = 'pasted-' + turn.id
   // A food that goes to another meal takes the finger along.

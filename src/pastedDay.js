@@ -788,6 +788,24 @@ function dateIn(line, today) {
   }
   return null
 }
+const WEEKDAY = word(
+  'понедельник|вторник|среда|четверг|пятница|суббота|воскресенье|пн|вт|ср|чт|пт|сб|вс|д[үу]йсенб[іи]|сейсенб[іи]|с[әа]рсенб[іи]|бейсенб[іи]|ж[ұу]ма|сенб[іи]|жексенб[іи]|(?:mon|tues|wednes|thurs|fri|satur|sun)day',
+)
+// «Вторник», «20 декабря», «Пт, 18.12»: the name of a day is no food.
+function onlyDay(text) {
+  const said = low(bare(text))
+  const rest = said.replace(WEEKDAY, ' ').replace(RegExp(`${NAME}[${A}]*`), ' ')
+  return letters(said) > 0 && letters(rest) === 0
+}
+// A menu of the week has a line for every day. A recipe is made for several people.
+const RECIPE = /рецепт|на \d+ порци|recipe|serves \d/
+function otherList(text) {
+  const names = text
+    .split('\n')
+    .filter((line) => letters(line) < 24 && onlyDay(line))
+    .map((line) => WEEKDAY.exec(low(line))?.[0].trim())
+  return new Set(names.filter(Boolean)).size > 1 || RECIPE.test(low(text.slice(0, 200)))
+}
 const TODAY = word("сегодня[а-я]*|today|today's|б[үу]г[іи]н(?:г[іи])?")
 const PAST = [
   [2, word('позавчера|алды[ңн][ғг]ы к[үу]н[іи]?')],
@@ -868,6 +886,7 @@ function collect(text) {
   }
   // «Завтрак | 290 | …» in a second table is the sum of a meal, its foods stand in the first one.
   const bySum = ({ name }) => !!onlyMeal(name)
+  for (const table of tables) table.rows = table.rows.filter(({ name }) => !onlyDay(name))
   const real = tables.some(({ rows }) => rows.some((row) => !bySum(row)))
   if (real) for (const table of tables) table.rows = table.rows.filter((row) => !bySum(row))
   let read = tables.filter(({ rows }) => rows.length)
@@ -896,6 +915,7 @@ function collect(text) {
 export function readPasted(text, { today, hour }) {
   if (!/\d/.test(text) || text.length < 20) return null
   const clean = even(text)
+  if (otherList(clean)) return null
   const { table, all, rows, sums, goal, water, lost } = collect(clean)
   if (!rows.length || rows.length > 60) return null
   if (!table) {
