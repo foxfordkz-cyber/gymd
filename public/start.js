@@ -98,14 +98,14 @@
         }).catch(() => null)
       const account = { 'X-Gymd-Account': id }
       const history = 'history?from=' + day(0, -61) + '&to=' + day(1, 14) + '&owner=' + id
-      window.asked = {
+      window.gymdAsked = {
         id,
         me: ask('me'),
         people: ask('people', account),
         [history]: ask(history, account),
       }
       // Later the diary may have changed.
-      setTimeout(() => delete window.asked, 20000)
+      setTimeout(() => delete window.gymdAsked, 20000)
     }
   } catch {
     // The app asks by itself.

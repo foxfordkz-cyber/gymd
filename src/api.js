@@ -7,7 +7,7 @@ import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
 // What public/start.js has already asked for. An answer is used once and only for the same account.
 function early(path, account) {
-  const { asked } = globalThis
+  const asked = globalThis.gymdAsked
   if (!asked?.[path] || (account && account !== asked.id)) return
   const answer = asked[path]
   delete asked[path]

@@ -160,7 +160,7 @@ test('the diary of a signed-in person is asked for before the app is here', () =
       ['/api/people', 'me'],
       ['/api/' + history, 'me'],
     ])
-    assert.deepEqual(Object.keys(window.asked), ['id', 'me', 'people', history])
+    assert.deepEqual(Object.keys(window.gymdAsked), ['id', 'me', 'people', history])
   }
   const main = readFileSync('src/main.jsx', 'utf8')
   assert.match(main, /const from = shift\(start, -62\),\s+to = shift\(month\(start, 1\), 13\)/)
@@ -172,20 +172,20 @@ test('the diary of a signed-in person is asked for before the app is here', () =
 test('an early answer is used once and never for another account', async (t) => {
   const { navigator, fetch } = globalThis
   t.after(() => {
-    delete globalThis.asked
+    delete globalThis.gymdAsked
     Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
     globalThis.fetch = fetch
   })
   Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true })
   globalThis.fetch = async (path) => Response.json({ from: 'network', path })
   const early = () => Promise.resolve(Response.json({ from: 'early' }))
-  globalThis.asked = { id: 'me', me: early(), people: early(), 'history?': early() }
+  globalThis.gymdAsked = { id: 'me', me: early(), people: early(), 'history?': early() }
   assert.equal((await ask('me')).from, 'early')
   assert.equal((await ask('me')).from, 'network')
   assert.equal((await ask('people', undefined, 'GET', 'other')).from, 'network')
   assert.equal((await ask('people', undefined, 'GET', 'me')).from, 'early')
   // A refused or lost answer is asked for again.
-  globalThis.asked = {
+  globalThis.gymdAsked = {
     id: 'me',
     me: Promise.resolve(Response.json({}, { status: 401 })),
     people: Promise.resolve(null),

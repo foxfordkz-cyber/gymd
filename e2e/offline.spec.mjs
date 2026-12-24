@@ -37,7 +37,7 @@ const pages = [
   ['Деньги', '.page-money .protein'],
   ['Тело', '.page-body .card'],
   ['Прогресс', '.page-progress .card'],
-  ['Календарь', '.page-calendar .month-legend'],
+  ['Календарь', '.page-calendar .month-head'],
 ]
 
 test('offline every screen opens, also one that was never opened before', async ({ page, context }) => {

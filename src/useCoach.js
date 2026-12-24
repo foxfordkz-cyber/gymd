@@ -29,7 +29,7 @@ async function follow(step, today, hands) {
 }
 // These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
 // new step would follow every tap.
-const AT_ONCE = ['week', 'norm', 'habit', 'tasks']
+export const AT_ONCE = ['week', 'norm', 'habit', 'tasks']
 
 // The answer for the last full week. `on` is false while nobody looks at it or records are missing.
 export function useCoach({ on, items, goals, today, id, hands }) {

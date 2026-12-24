@@ -124,7 +124,7 @@ Reminders on the phone are off until the installation has a key. Apply `schema.s
 
 ## Contributing
 
-The React client lives in `src/`. The Worker in `server/` checks permissions before returning diary data. Include tests for allowed reads, denied reads and revocation when changing access rules. Use synthetic examples in issues and tests. Never commit diary exports, codes or credentials.
+The React client lives in `src/`. The day and the sets of a training are in its first file. Screens that people open less often arrive later, `src/later.jsx` lists them. `tests/firstPart.mjs` fails when the first file grows too much, `node tools/speed.mjs dist` measures a build on a slow phone. The Worker in `server/` checks permissions before returning diary data. Include tests for allowed reads, denied reads and revocation when changing access rules. Use synthetic examples in issues and tests. Never commit diary exports, codes or credentials.
 
 See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers/static-assets/binding/) and [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 
