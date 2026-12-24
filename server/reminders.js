@@ -185,6 +185,7 @@ export async function remind(env, now = Date.now()) {
   }
   if (!phones.length) return
 
+  // `awake`: whether anybody has written a word for this pet lately. If not, it is on a visit.
   const days = await db
     .prepare(
       `SELECT json_extract(c.value,'$[0]') id,
@@ -207,7 +208,6 @@ export async function remind(env, now = Date.now()) {
           WHERE owner=json_extract(c.value,'$[1]') AND type='meals'
             AND date>=date(json_extract(c.value,'$[2]'),'-9 days')
             AND date<json_extract(c.value,'$[2]')) eaten,
-         -- Whether anybody has written a word for this pet lately. If not, it is on a visit.
          (SELECT count(*) FROM pet_parents a JOIN pet_parents b ON b.pet=a.pet
           WHERE a.owner=json_extract(c.value,'$[1]') AND (
             EXISTS (SELECT 1 FROM entries WHERE owner=b.owner AND type<>'tasks'
