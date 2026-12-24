@@ -298,6 +298,59 @@ test('an answer that the server could not take waits on the phone', async ({ pag
   await expect(page.locator('.outbox summary')).toContainText('Ждут отправки · 1')
 })
 
+// What sticks out of the box of a change, and every word that does not fit into its column.
+const torn = (page) =>
+  page.locator('.turn, .turn-week').evaluate((box) =>
+    [...box.querySelectorAll('*')]
+      .filter((e) => !e.closest('.moon') && (e.tagName === 'svg' || !e.closest('svg')))
+      .filter((e) => {
+        e.style.overflowWrap = 'normal'
+        const own = e.getBoundingClientRect()
+        const column = (e.parentElement.closest('.turn > div') ?? box).getBoundingClientRect()
+        return (
+          e.scrollWidth > Math.max(e.clientWidth, own.width) + 1 ||
+          own.left < column.left - 1 ||
+          own.right > column.right + 1 ||
+          own.bottom > box.getBoundingClientRect().bottom + 1
+        )
+      })
+      .map((e) => e.textContent || e.className.baseVal || e.className || e.tagName),
+  )
+
+for (const [lang, body] of [
+  ['ru', 'Тело'],
+  ['kk', 'Дене'],
+])
+  test(`before and after stay whole at 320 px: ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 })
+    await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+    const tired = [
+      feeling('2026-12-19', { after: 'hard' }),
+      feeling('2026-12-20', { morning: 'empty' }),
+      feeling('2026-12-21', { morning: 'empty' }),
+    ]
+    const weeks = (change) => people.same.weeks.map((week, n) => ({ ...week, ...change(n) }))
+    const today = { day: '2026-12-22' }
+    for (const [of, person, more] of [
+      ['pause', people.shoulder, today],
+      ['sets', people.same, { ...today, feelings: tired }],
+      ['lift', people.same],
+      ['kcal', people.hungry],
+      ['sleep', people.sleepless],
+      ['kcal', { ...people.same, weeks: weeks(() => ({ kg: 74 })) }],
+      ['days', { ...people.same, weeks: weeks((n) => ({ train: n % 2 ? [1, 5] : [1] })) }],
+    ]) {
+      await open(page, person, more)
+      if (!more) {
+        await page.getByRole('navigation').getByRole('button', { name: 'Прогресс' }).click()
+        await page.getByRole('group', { name: 'Прогресс' }).getByRole('button', { name: body }).click()
+      }
+      await expect(page.locator(of === 'days' ? '.turn-week' : '.turn-' + of)).toBeVisible()
+      expect(await torn(page), of).toEqual([])
+      await fits(page)
+    }
+  })
+
 test('the page of the story holds the change and the way back on the smallest phone', async ({
   page,
 }) => {

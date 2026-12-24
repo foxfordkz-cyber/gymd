@@ -18,7 +18,7 @@ import './feeling.css'
 
 // A column is a set, its height are the repetitions. More weight makes the columns darker.
 const Columns = ({ sets, reps, most, heavy }) => (
-  <svg className={'turn-sets' + (heavy ? ' heavy' : '')} viewBox="0 0 72 40" aria-hidden="true">
+  <svg className={'turn-columns' + (heavy ? ' heavy' : '')} viewBox="0 0 72 40" aria-hidden="true">
     {Array.from({ length: Math.min(sets, 6) }, (_, i) => {
       const high = Math.max(6, (36 * reps) / most)
       return (
@@ -90,11 +90,7 @@ function Side({ turn, side, then }) {
       <>
         <Part part={side / from} />
         <b>{side}</b>
-        <small>
-          {of === 'sets'
-            ? plural(side, 'подход', 'подхода', 'подходов')
-            : plural(side, 'упражнение', 'упражнения', 'упражнений')}
-        </small>
+        {of === 'sets' && <small>{plural(side, 'подход', 'подхода', 'подходов')}</small>}
       </>
     )
   return (
@@ -140,6 +136,7 @@ export function Turn({ turn }) {
         <small>Станет</small>
         <Side turn={turn} side={turn.to} then />
       </div>
+      {turn.of === 'pause' && <small>Упражнения за неделю</small>}
     </div>
   )
 }
@@ -211,14 +208,20 @@ export function EaseLine({ goals, today, save }) {
   const ease = easeOn(goals.ease, today)
   if (!ease) return null
   const places = (ease.places ?? []).map((id) => PLACES[id].on)
+  const until = fmt(ease.until).replace(' ', '\u00a0')
   return (
     <section className="card ease-line" aria-label="Отдых">
       <span>
         <b>{ease.light ? 'Лёгкая неделя' : 'Пауза'}</b>
-        {ease.light && <small>Вдвое меньше подходов до {fmt(ease.until)}</small>}
-        {places.length > 0 && (
+        {!places.length ? (
+          <small>Вдвое меньше подходов до {until}</small>
+        ) : ease.light ? (
           <small>
-            До {fmt(ease.until)} без упражнений {places.join(', ')}
+            До {until} вдвое меньше подходов и без упражнений {places.join(', ')}
+          </small>
+        ) : (
+          <small>
+            До {until} без упражнений {places.join(', ')}
           </small>
         )}
       </span>
