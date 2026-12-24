@@ -38,6 +38,8 @@ globalThis.document = { getElementById: () => null }
 globalThis.location = { hash: '' }
 globalThis.window = new EventTarget()
 const { Dashboard } = await import('../src/main.jsx')
+// The browser gets these screens after the day is drawn.
+await (await import('../src/later.jsx')).fetchLater()
 delete globalThis.location
 delete globalThis.window
 delete globalThis.document
