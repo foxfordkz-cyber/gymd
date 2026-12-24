@@ -17,6 +17,7 @@ import {
   remindersOf,
   wanted,
 } from '../src/reminders.js'
+import { Clock } from '../server/clock.js'
 import { pushAddress, pushKeys, sender, vapid } from '../server/push.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
@@ -540,4 +541,68 @@ test('the demo keeps the switches in memory and calls nobody', async (t) => {
   assert.equal(goals.reminders.training.on, false)
   assert.equal(fetched.mock.callCount(), 0)
   assert.deepEqual(KINDS, Object.keys(goals.reminders))
+})
+
+// Storage and binding of a Durable Object, as small as the clock needs them.
+function clockOf(env) {
+  const made = { alarm: null, starts: 0 }
+  const storage = {
+    getAlarm: async () => made.alarm,
+    setAlarm: async (time) => void ((made.alarm = time), made.starts++),
+    deleteAlarm: async () => void (made.alarm = null),
+  }
+  made.object = new Clock({ storage }, env)
+  env.CLOCK = { idFromName: (name) => name, get: () => ({ fetch: () => made.object.fetch() }) }
+  // The runtime takes the alarm away before it calls the object.
+  made.ring = async (t) => {
+    t.mock.timers.setTime(made.alarm)
+    made.alarm = null
+    await made.object.alarm()
+  }
+  return made
+}
+
+test('the clock starts with the first phone, rings every quarter and rests without phones', async (t) => {
+  const { db, env, person, sent } = fixture(t)
+  const clock = clockOf(env)
+  const me = person()
+  await me.join('owner')
+  await me.call('goals', 'PUT', { week, reminders: on('training') })
+  assert.equal(clock.alarm, null)
+  t.mock.timers.setTime(at('17:31'))
+  await me.phone('one')
+  assert.equal(clock.alarm, at('17:45'))
+  await me.call('device')
+  assert.equal(clock.starts, 1, 'a running clock is not wound up again')
+  await clock.ring(t)
+  assert.equal(sent.length, 0)
+  assert.equal(clock.alarm, at('18:00'))
+  await clock.ring(t)
+  assert.equal(sent.length, 1)
+  await clock.ring(t)
+  assert.equal(sent.length, 1, 'once a day')
+  db.prepare('DELETE FROM devices').run()
+  await clock.ring(t)
+  assert.equal(clock.alarm, null)
+  t.mock.timers.setTime(at('19:01'))
+  await me.phone('two')
+  assert.equal(clock.alarm, at('19:15'))
+})
+
+test('a broken run does not stop the clock, a broken clock does not stop a request', async (t) => {
+  const { env, person } = fixture(t)
+  const clock = clockOf(env)
+  const me = person()
+  await me.join('owner')
+  t.mock.timers.setTime(at('17:31'))
+  await me.phone('one')
+  const quiet = t.mock.method(console, 'error', () => {})
+  const { DB } = env
+  env.DB = { prepare: () => assert.fail('the database is away') }
+  await clock.ring(t)
+  assert.equal(clock.alarm, at('18:00'))
+  env.DB = DB
+  env.CLOCK.get = () => ({ fetch: async () => assert.fail('no clock') })
+  assert.deepEqual(await me.phone('one'), { on: true })
+  assert.equal(quiet.mock.callCount(), 2)
 })
