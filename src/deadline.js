@@ -1,12 +1,17 @@
 // A goal with a date: 63 kg by the first of May. The pace follows from the date, and the limits of
 // norms.js decide whether the date can stand. Nothing here is a new limit.
-import { shift } from './day.js'
-import { daysTo, energyPerWeekKg, norm, paces, weekly } from './norms.js'
+import { fmt, shift } from './day.js'
+import { daysTo, energyPerWeekKg, minimumWeight, norm, paces, weekly } from './norms.js'
 
 // `goals.until` is the day, `goals.pace` the steady share of the body weight a week that leads there.
 export const LAST = 3 * 366
 export const between = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
 export const wayOf = (kg, weight) => (!weight || weight === kg ? 'keep' : weight < kg ? 'lose' : 'gain')
+// "1 мая", with the year when it is not the next first of May. Every screen names the day with this.
+export const dayName = (date, today) =>
+  between(today, date) > 330
+    ? fmt(date, { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '')
+    : fmt(date)
 const exact = (n) => Math.round(n * 1e4) / 1e4
 
 export const paceFor = (kg, weight, days) => exact(100 * Math.abs((weight / kg) ** (7 / days) - 1))
@@ -62,7 +67,8 @@ export function plan(body, weight, today, until) {
     // The norm stands in the way, not the pace.
     low: pace <= paces[aim].at(-1),
     date: soonest(body, weight, today),
-    weight: on() ? half / 2 : null,
+    // Who weighs too little and gains is not offered a goal that is still too low.
+    weight: on() && half / 2 >= minimumWeight(body.height) ? half / 2 : null,
   }
 }
 

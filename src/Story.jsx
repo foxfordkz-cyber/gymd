@@ -16,6 +16,7 @@ import { ErrorMsg } from './Tools'
 import { needConnection } from './api'
 import { findExercise } from './catalog'
 import { fmt, money, num, recall, remember, shift } from './day'
+import { dayName } from './deadline'
 import { Food } from './foodArt'
 import { picturesOf } from './foodPictures'
 import { inWords, plural } from './gym'
@@ -216,7 +217,7 @@ function Eaten({ story, goals }) {
   )
 }
 
-function Weight({ story: { weight } }) {
+function Weight({ story: { weight, today } }) {
   const { kg, was, change, goal, left, until } = weight
   return (
     <>
@@ -241,7 +242,7 @@ function Weight({ story: { weight } }) {
             {left === 0
               ? 'Вес на цели.'
               : until
-                ? `До цели ${num(left)} кг: ${num(goal)} кг к ${fmt(until)}.`
+                ? `До цели ${num(left)} кг: ${num(goal)} кг к ${dayName(until, today)}.`
                 : `До цели ${num(left)} кг.`}
           </p>
         )}

@@ -71,8 +71,7 @@ function Result({ result, missing, ask }) {
         {result.thin && result.aim === 'keep'
           ? 'Вес ниже нормы для роста, поэтому дефицит не предлагаю. '
           : ''}
-        Это расчёт по формуле Миффлина и Сан-Жеора. Через две недели сверим с дневником. При болезни,
-        беременности и приёме лекарств норму подбирает врач.
+        Это расчёт по формуле Миффлина и Сан-Жеора. Через две недели сверим с дневником.
       </p>
     </div>
   )
@@ -311,6 +310,10 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
               <summary>Норма {num(result.kcal)} ккал в день</summary>
               <Result result={result} />
             </details>
+          )}
+          {/* Never inside the fold: it matters before the goal is saved. */}
+          {!result.reason && !tooLow && (!way || way.ok) && (
+            <p className="tip">При болезни, беременности и приёме лекарств норму подбирает врач.</p>
           )}
         </>
       )}

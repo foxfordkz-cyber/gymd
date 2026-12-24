@@ -165,6 +165,43 @@ test('three weeks behind bring one new date, the norm stays', async ({ page }) =
   expect(saved.kcal).toBe(1530)
 })
 
+test('the day of the goal has its own word and one new date', async ({ page }) => {
+  const goal = page.locator('.weight-goal')
+  const near = days(shift(now, -9), 10)
+  const until = { ...dated, until: now }
+  await open(
+    page,
+    until,
+    near.map((date) => weigh(date, 64.1)),
+  )
+  await expect(goal).toContainText('Сегодня день цели. Осталось 1,1 кг, путь можно продолжить.')
+  await expect(goal).not.toContainText('позади')
+  await expect(goal.getByRole('button', { name: /^Перенести на/ })).toHaveCount(1)
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+})
+
+test('a goal reached before its day leads to a new goal', async ({ page }) => {
+  await open(
+    page,
+    dated,
+    days(shift(now, -9), 10).map((date) => weigh(date, 62.5)),
+  )
+  await expect(page.locator('.weight-goal')).toContainText('Цель достигнута.')
+  await page.getByRole('button', { name: 'Выбрать новую цель' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Сейчас 62,5 кг' })).toBeVisible()
+})
+
+test('the word about the doctor is seen without opening the norm', async ({ page }) => {
+  await open(page, dated)
+  await page.getByRole('button', { name: 'Изменить цель' }).click()
+  const says = dialog(page).getByText(
+    'При болезни, беременности и приёме лекарств норму подбирает врач.',
+  )
+  await expect(says).toHaveCount(1)
+  await expect(says).toBeVisible()
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+})
+
 test('the road, the helper and the story name the day of the goal', async ({ page }) => {
   const items = [
     ...december.filter((e) => e.type !== 'weight'),
