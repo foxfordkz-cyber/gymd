@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  endOn,
+  goalDay,
   lastAgain,
   onCourse,
   putCourse,
@@ -51,7 +53,9 @@ const trained = (...dates) =>
   dates.map((date, i) => ({ id: 't' + i, type: 'workouts', date, name: 'Приседания', kg: 40 }))
 const felt = (date, answers) => ({ id: 'f' + date, type: 'feeling', date, ...answers })
 const everyTime = (weeks) =>
-  trained(...Array.from({ length: weeks }, (_, n) => [0, 2, 4].map((d) => shift(today, n * 7 + d))).flat())
+  trained(
+    ...Array.from({ length: weeks }, (_, n) => [0, 2, 4].map((d) => shift(today, n * 7 + d))).flat(),
+  )
 const names = (day) => day?.lifts.map((l) => l.name) ?? null
 const numbers = (goals, items, date) =>
   weekLog(goals, items, date).map(({ week, why }) => (why ? `${week} ${why}` : String(week)))
@@ -83,7 +87,10 @@ test('a lighter week halves the sets and leaves the treadmill and the stretches 
     before.lifts.filter((l) => l.part),
   )
   assert.ok(after.lifts.some((l) => l.stages) && after.lifts.some((l) => l.moves))
-  assert.deepEqual([before, after].map((day) => exercises(day.lifts)[0].sets), [4, 2])
+  assert.deepEqual(
+    [before, after].map((day) => exercises(day.lifts)[0].sets),
+    [4, 2],
+  )
   // Before the pause and after it nothing is changed.
   for (const date of [today, '2026-12-30'])
     assert.deepEqual(plannedOn(at(goals, [], date), date), plannedOn(at(plain, [], date), date))
@@ -207,7 +214,9 @@ test('the coach leaves the numbers and the days of the plan by weeks to the plan
   const kinds = [1, 3, 5].map((d) => ({
     name: String(d),
     days: [d],
-    lines: [{ from: 1, to: 52, lift: { name: 'Кардио', sets: 1, reps: 1, part: 'cardio', minutes: 20 } }],
+    lines: [
+      { from: 1, to: 52, lift: { name: 'Кардио', sets: 1, reps: 1, part: 'cardio', minutes: 20 } },
+    ],
   }))
   const kept = told({ ...missed, goals: { ...gains, course: course(kinds) } }).step
   assert.notEqual(kept.turn?.of, 'days')
@@ -224,13 +233,32 @@ test('the plan and the goal end on the same day', () => {
     ['мамырға дейін', '2027-05-01'],
   ])
     assert.equal(untilIn('План ' + words, today), date, words)
-  // The last week comes again until the day of the goal.
+  // The last week comes again until the day of the goal, the first four stay what they were.
   const plain = withCourse(base)
-  const again = lastAgain(plain.course, today, '2027-05-01')
-  const now = '2027-04-26'
-  const goals = at({ ...plain, course: again }, everyTime(19), now)
-  const state = stateOf(goals, everyTime(19), now)
-  assert.deepEqual([state.week, state.over, state.end], [4, false, '2027-05-01'])
-  assert.equal(stateOf(at(goals, everyTime(19), '2027-05-02'), everyTime(19), '2027-05-02').over, true)
-  assert.equal('until' in lastAgain({ ...plain.course, until: '2027-01-10' }, today), false)
+  const may = '2027-05-01'
+  const course = checked({ course: endOn(plain.course, may, today) }).course
+  assert.deepEqual([course.weeks, course.until], [19, may])
+  const items = everyTime(19)
+  const goals = { ...plain, course }
+  for (const n of [0, 1, 2, 3]) {
+    const day = shift(today, 7 * n + 2)
+    assert.deepEqual(plannedOn(at(goals, items, day), day), plannedOn(at(plain, items, day), day))
+  }
+  const last = '2027-04-30'
+  const state = stateOf(at(goals, items, last), items, last)
+  assert.deepEqual([state.week, state.weeks, state.over, state.end], [19, 19, false, may])
+  assert.deepEqual(plannedOn(at(goals, items, last), last), plannedOn(at(plain, items, last), last))
+  assert.equal(stateOf(at(goals, items, '2027-05-02'), items, '2027-05-02').over, true)
+  // A goal that is nearer than the end of the plan ends it earlier.
+  assert.deepEqual(endOn(plain.course, '2027-01-03', today), { ...plain.course, until: '2027-01-03' })
+  // The goal was moved while the plan was in its third week.
+  const later = '2027-01-06'
+  const moved = endOn(at(goals, items, later).course, '2027-06-01', later)
+  assert.equal(stateOf(at({ ...plain, course: moved }, items, later), items, later).end, '2027-06-01')
+  assert.equal(moved.weeks, 24)
+  assert.equal('until' in lastAgain(course, today), false)
+  // A day that is over, too near or more than a year away is no end for a plan, and no goal is none.
+  assert.equal(goalDay({ until: may }, today), may)
+  for (const until of [undefined, '2026-12-20', '2026-12-24', '2028-05-01'])
+    assert.equal(goalDay({ until }, today), null, until)
 })

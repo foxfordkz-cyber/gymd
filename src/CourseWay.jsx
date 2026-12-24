@@ -32,6 +32,7 @@ export default function CourseWay({ course, at = 1, over }) {
         return (
           <g key={i} className={now ? 'now' : i + 1 < at || over ? 'been' : ''}>
             <path
+              className="course-week"
               d={`M${from} ${GROUND}V${a}L${from + slope} ${top[i]}H${to - slope}L${to} ${b}V${GROUND}z`}
             />
             {!many && week.minutes > 0 && (

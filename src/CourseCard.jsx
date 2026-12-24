@@ -4,16 +4,18 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
+  Flag,
   Repeat,
   Trash2,
   TrendingUp,
 } from 'lucide-react'
 import CourseWay from './CourseWay'
 import { ErrorMsg } from './Tools'
-import { canGrow, growOn, lastAgain, stateOf, toWeek } from './course'
+import { canGrow, endOn, goalDay, growOn, lastAgain, stateOf, toWeek } from './course'
 import { REASONS, newsOf, stepsLine } from './courseTalk'
 import { fmt } from './day'
 
+const dayName = (date) => fmt(date, { day: 'numeric', month: 'long' })
 const Advice = ({ text }) => (
   <ul>
     {text.split('. ').map((line) => (
@@ -28,7 +30,8 @@ export default function CourseCard({ goals, items, today, change, bring }) {
     [busy, lock] = useState(false),
     [sure, ask] = useState(false)
   const { course } = goals
-  const { week, weeks, why, over, end } = stateOf(goals, items, today)
+  const { week, weeks, why, stays, over, end } = stateOf(goals, items, today)
+  const goal = goalDay(goals, today)
   const put = (next) => async () => {
     lock(true)
     err('')
@@ -40,7 +43,8 @@ export default function CourseCard({ goals, items, today, change, bring }) {
       lock(false)
     }
   }
-  const news = week < weeks ? newsOf(course, week + 1) : []
+  const news = week < weeks && !stays ? newsOf(course, week + 1) : []
+  const reason = REASONS[stays ?? why]
   return (
     <section className="card course-card">
       <div className="course-head">
@@ -54,7 +58,15 @@ export default function CourseCard({ goals, items, today, change, bring }) {
         </button>
         <div>
           <h2>{over ? 'План пройден' : `Неделя ${week} из ${weeks}`}</h2>
-          {!over && <p>Последний день: {fmt(end, { day: 'numeric', month: 'long' })}</p>}
+          {!over && (
+            <p>
+              {end === goal ? (
+                <>Последний день: {dayName(end)}, как у цели</>
+              ) : (
+                <>Последний день: {dayName(end)}</>
+              )}
+            </p>
+          )}
         </div>
         <button
           className="icon"
@@ -66,25 +78,36 @@ export default function CourseCard({ goals, items, today, change, bring }) {
         </button>
       </div>
       <CourseWay course={course} at={week} over={over} />
-      {why && !over && <p>{REASONS[why]}.</p>}
+      {reason && !over && <p>{reason}.</p>}
       {stepsLine(course, week) && !over && <p>{stepsLine(course, week)}</p>}
       {!over && (
         <p className="course-next">
-          <small>{week < weeks ? 'Следующая неделя' : 'Последняя неделя'}</small>
+          <small>{week < weeks || stays ? 'Следующая неделя' : 'Последняя неделя'}</small>
           {news.map((line) => (
             <b key={line}>{line}</b>
           ))}
           {!news.length && (
-            <b>{week < weeks ? 'Такая же, как эта' : 'Дальше выберешь, как продолжить'}</b>
+            <b>{week < weeks || stays ? 'Такая же, как эта' : 'Дальше выберешь, как продолжить'}</b>
           )}
         </p>
       )}
       {over && (
         <div className="course-over">
-          <button className="primary full" disabled={busy} onClick={put(lastAgain(course, today))}>
-            <Repeat />
-            Повторить последнюю неделю
-          </button>
+          {goal ? (
+            <button
+              className="primary full"
+              disabled={busy}
+              onClick={put(endOn(lastAgain(course, today), goal, today))}
+            >
+              <Flag />
+              Повторять до дня цели, {dayName(goal)}
+            </button>
+          ) : (
+            <button className="primary full" disabled={busy} onClick={put(lastAgain(course, today))}>
+              <Repeat />
+              Повторить последнюю неделю
+            </button>
+          )}
           {canGrow(course) && (
             <button className="secondary full" disabled={busy} onClick={put(growOn(course, today))}>
               <TrendingUp />
@@ -103,6 +126,12 @@ export default function CourseCard({ goals, items, today, change, bring }) {
           <ChevronDown />
         </summary>
         {course.note && <Advice text={course.note} />}
+        {goal && !over && end !== goal && (
+          <button className="secondary full" disabled={busy} onClick={put(endOn(course, goal, today))}>
+            <Flag />
+            Закончить вместе с целью, {dayName(goal)}
+          </button>
+        )}
         <button className="danger" disabled={busy} onClick={sure ? put(null) : () => ask(true)}>
           <Trash2 />
           {sure ? 'Подтвердить удаление' : 'Убрать план по неделям'}

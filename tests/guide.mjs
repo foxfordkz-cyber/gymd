@@ -118,7 +118,7 @@ test('speed, incline and lengths in words', () => {
   )
   assert.equal(moveLine(cool.moves[0]), '30 сек на каждую сторону')
   assert.equal(moveLine(cool.moves[1]), '10 раз')
-  assert.deepEqual(guideLine(treadmill), ['15 мин', '5,5–6 км/ч, наклон 8 %'])
+  assert.deepEqual(guideLine(treadmill), ['15 мин', '5,5–6 км/ч', 'наклон 8 %'])
 })
 
 test('every drawn position keeps its strokes and stays inside the picture', () => {

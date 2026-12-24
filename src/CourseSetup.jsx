@@ -1,16 +1,16 @@
 import React, { useState } from 'react'
 import { CalendarCheck, Check, ChevronLeft, Minus, Plus } from 'lucide-react'
 import CourseWay from './CourseWay'
-import { PartThumb } from './Part'
+import { PartFacts, PartThumb } from './Part'
+import Stretch, { drawingOf } from './Stretch'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys } from './WeekPlan'
 import { findExercise } from './catalog'
-import { MAX_WEEKS, clashes, linesIn, putCourse, suggestDays } from './course'
+import { MAX_WEEKS, clashes, goalDay, linesIn, putCourse, suggestDays } from './course'
 import { newsOf, stepsLine } from './courseTalk'
 import { fmt, monday, shift } from './day'
 import { plural } from './gym'
-import { guideLine } from './guideSteps'
 import { exercises } from './parts'
 import { amount } from './schedule'
 
@@ -23,7 +23,7 @@ const weeksTo = (today, date) =>
     MAX_WEEKS,
     Math.max(1, Math.ceil((Date.parse(date) - Date.parse(monday(today)) + 864e5) / 6048e5)),
   )
-// The same three names as for a goal with a date.
+// The same names and days as for a goal with a date.
 const NAMED = [
   ['01-01', 'До Нового года'],
   ['03-01', 'До марта'],
@@ -31,12 +31,15 @@ const NAMED = [
   ['06-01', 'До лета'],
   ['09-01', 'До осени'],
 ]
-const namedEnds = (today) => {
+// Two days to choose from. The day of the goal comes first, so that both can end together.
+const namedEnds = (today, goal) => {
   const year = Number(today.slice(0, 4))
-  return [year, year + 1]
+  const all = [year, year + 1]
     .flatMap((y) => NAMED.map(([day, till]) => ({ date: `${y}-${day}`, till })))
     .filter(({ date }) => Date.parse(date) - Date.parse(today) >= 28 * 864e5)
-    .slice(0, 2)
+  if (!goal) return all.slice(0, 2)
+  const same = all.find(({ date }) => date === goal) ?? { date: goal, till: 'До дня цели' }
+  return [same, ...all.filter(({ date }) => date !== goal).slice(0, 1)]
 }
 
 // The calendar of the phone opens with the same tap.
@@ -79,13 +82,13 @@ export function CourseLines({ lifts, children }) {
       {lifts.map((lift) => (
         <li key={lift.name} className={children ? 'cut' : ''}>
           {lift.part ? (
-            <PartThumb kind={lift.part} name={lift.name} />
+            <PartThumb kind={lift.part} name={lift.name} part={lift} />
           ) : (
             <Thumb item={findExercise(lift.name)} name={lift.name} />
           )}
           <span>
             <b>{lift.name}</b>
-            <small>{lift.part ? guideLine(lift).join(' · ') : amount(lift)}</small>
+            {lift.part ? <PartFacts part={lift} /> : <small>{amount(lift)}</small>}
           </span>
           {children?.(lift)}
         </li>
@@ -94,11 +97,43 @@ export function CourseLines({ lifts, children }) {
   )
 }
 
+const titleOf = (kind, several) =>
+  [several && kind.name, kind.title].filter(Boolean).join(' · ') || 'Тренировка'
+// Stretches and joints as a row of drawn people, everything else as a line.
+function OwnLines({ lifts }) {
+  const drawn = lifts.filter((l) => l.moves?.some(drawingOf))
+  return (
+    <>
+      {drawn.map((lift) => (
+        <div className="course-moves" key={lift.name}>
+          <b>{lift.name}</b>
+          <PartFacts part={lift} />
+          <div>
+            {lift.moves.map(
+              (move) =>
+                drawingOf(move) && (
+                  <span className="thumb part-thumb" key={move.name}>
+                    <Stretch id={drawingOf(move)} still />
+                  </span>
+                ),
+            )}
+          </div>
+          <small>{lift.moves.map((move) => move.name).join(' · ')}</small>
+        </div>
+      ))}
+      <CourseLines lifts={lifts.filter((l) => !drawn.includes(l))} />
+    </>
+  )
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
 // A plan by weeks after the paste: the way, its days and its end. Everything has an answer already, so one
 // tap is enough.
 export default function CourseSetup({ goals, found, today, save, back, children }) {
+  const goal = goalDay(goals, today)
+  // A text that names no end takes the day of the goal.
   const [days, setDays] = useState(() => suggestDays(found, goals)),
-    [end, setEnd] = useState(found.until),
+    [end, setEnd] = useState(found.until ?? (found.guess ? goal : null)),
     [count, setCount] = useState(found.weeks),
     [replace, setReplace] = useState(true),
     [error, err] = useState(''),
@@ -113,10 +148,15 @@ export default function CourseSetup({ goals, found, today, save, back, children 
   const old = [...new Set(clashes(goals, found, days).map((l) => l.name))]
   const used = days.flat().length
   const news = weeks > 1 ? newsOf(course, 2) : []
-  const named = namedEnds(today)
-  const own = end && !named.some(({ date }) => date === end)
+  const named = namedEnds(today, goal)
+  const free = end && !named.some(({ date }) => date === end)
   const strong = days.flat().some((d) => exercises(goals.week?.[d]?.lifts ?? []).length)
   const empty = kinds.some((_, i) => !days[i].length)
+  // What every training of the week has is told once.
+  const several = kinds.length > 1
+  const week = course.kinds.map((kind) => linesIn(kind, 1))
+  const shared = several ? week[0].filter((l) => week.every((list) => list.some((x) => same(x, l)))) : []
+  const own = week.map((list) => list.filter((l) => !shared.some((x) => same(x, l))))
   const last = (n) => {
     setCount(n)
     setEnd(null)
@@ -140,9 +180,9 @@ export default function CourseSetup({ goals, found, today, save, back, children 
         Другой текст
       </button>
       <section className="card course-card">
-        <h3>
+        <h2>
           План на {weeks} {plural(weeks, 'неделю', 'недели', 'недель')}
-        </h3>
+        </h2>
         <CourseWay course={course} />
         {news.length > 0 && (
           <p className="course-next">
@@ -154,20 +194,39 @@ export default function CourseSetup({ goals, found, today, save, back, children 
         )}
         {stepsLine(course, 1) && <p>На первой неделе {stepsLine(course, 1)}.</p>}
       </section>
-      {kinds.map((kind, i) => (
-        <section className="card course-kind" key={i}>
-          <h3>
-            {[kind.name && kinds.length > 1 && kind.name, kind.title].filter(Boolean).join(' · ') ||
-              'Тренировка'}
-          </h3>
-          <DayKeys
-            label={'Дни · ' + (kind.title || kind.name || 'Тренировка')}
-            chosen={days[i]}
-            change={(chosen) => move(i, chosen)}
-          />
-          <CourseLines lifts={linesIn(course.kinds[i], 1)} />
+      {kinds.length > 0 && (
+        <section className="card course-kind">
+          {kinds.map((kind, i) => (
+            <div key={i}>
+              <h3>{titleOf(kind, several)}</h3>
+              <DayKeys
+                label={'Дни · ' + (kind.title || kind.name || 'Тренировка')}
+                chosen={days[i]}
+                change={(chosen) => move(i, chosen)}
+              />
+            </div>
+          ))}
         </section>
-      ))}
+      )}
+      {shared.length > 0 && (
+        <section className="card course-kind">
+          <h3>В каждой тренировке</h3>
+          <OwnLines lifts={shared} />
+        </section>
+      )}
+      {own.some((list) => list.length) && (
+        <section className="card course-kind">
+          {kinds.map(
+            (kind, i) =>
+              own[i].length > 0 && (
+                <div key={i}>
+                  <h3>{titleOf(kind, several)}</h3>
+                  <OwnLines lifts={own[i]} />
+                </div>
+              ),
+          )}
+        </section>
+      )}
       <section className="card course-ends">
         <h3>До какого числа</h3>
         {found.guess && <p>В тексте не сказано, сколько недель. Пока стоит {found.weeks}.</p>}
@@ -203,9 +262,14 @@ export default function CourseSetup({ goals, found, today, save, back, children 
               {till}
             </button>
           ))}
-          <OwnDay value={end} on={own} today={today} set={setEnd} />
+          <OwnDay value={end} on={free} today={today} set={setEnd} />
         </div>
-        <p>Последний день: {dayName(end ?? lastDay(today, weeks))}</p>
+        {end && end === goal ? (
+          <p>Последний день: {dayName(end)}, как у цели</p>
+        ) : (
+          <p>Последний день: {dayName(end ?? lastDay(today, weeks))}</p>
+        )}
+        {goal && end !== goal && <p>Цель по весу стоит на {dayName(goal)}.</p>}
         {weeks > found.weeks && <p>После недели {found.weeks} нагрузка остаётся такой же.</p>}
         {weeks < found.weeks && (
           <p>

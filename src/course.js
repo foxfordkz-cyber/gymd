@@ -97,7 +97,11 @@ export const overWeekday = (course, index, day) =>
 function layOver(course, index, week, day) {
   const kind = day && week && kindOn(course, index)
   if (!kind) return day
-  if (!layers.has(kind)) layers.set(kind, remembered((plain, n) => laid(kind, n, plain)))
+  if (!layers.has(kind))
+    layers.set(
+      kind,
+      remembered((plain, n) => laid(kind, n, plain)),
+    )
   return layers.get(kind)(day, week)
 }
 // The same day of the plan gives the same object, so a page does not redraw.
@@ -157,11 +161,24 @@ export const toWeek = ({ log, ...course }, week, today) => ({
   since: monday(today),
   week: Math.min(course.weeks, Math.max(1, week)),
 })
-// `end` is the day of the goal: the last week then comes again until that day.
-export const lastAgain = ({ until, ...course }, today, end) => ({
-  ...toWeek(course, course.weeks, today),
-  ...(end && { until: end }),
-})
+export const lastAgain = ({ until, ...course }, today) => toWeek(course, course.weeks, today)
+// The day of the goal, when a plan can still end on it.
+export const goalDay = ({ until }, today) =>
+  until >= shift(today, 6) && until <= shift(today, MAX_WEEKS * 7 - 7) ? until : null
+// The plan ends together with the goal: its last week comes again until that day.
+export function endOn({ log, ...course }, until, today) {
+  const week = log?.at(-1).week ?? course.week ?? 1
+  const weeks = Math.min(MAX_WEEKS, week + weeksBetween(monday(today), monday(until)))
+  if (weeks <= course.weeks) return { ...course, until }
+  const longer = (line) => (line.to === course.weeks ? { ...line, to: weeks } : line)
+  return {
+    ...course,
+    weeks,
+    until,
+    kinds: course.kinds.map((kind) => ({ ...kind, lines: kind.lines.map(longer) })),
+    ...(course.steps && { steps: course.steps.map(longer) }),
+  }
+}
 
 const main = (stages) => stages.reduce((a, b) => (b.sec > a.sec ? b : a))
 const minutesOf = (stages) => Math.round(stages.reduce((sum, s) => sum + s.sec, 0) / 6) / 10

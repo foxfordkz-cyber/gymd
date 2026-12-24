@@ -17,7 +17,8 @@ import Moves, { moveOf, onTreadmill } from './Moves'
 import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
 import { clock, goesOn } from './day'
-import { guideLine } from './guideSteps'
+import Stretch, { drawingOf } from './Stretch'
+import { guideLine, longest, walker } from './guideSteps'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
 import { MAX_PARTS, PARTS, addPart, kindOf, partAmount, usualPart, withMinutes } from './parts'
@@ -25,21 +26,37 @@ import { usePartTimer } from './usePartTimer'
 import './parts.css'
 
 const icons = { warm: Flame, cardio: HeartPulse, cool: Wind }
-export function PartThumb({ kind, name }) {
+export function PartThumb({ kind, name, part }) {
   const Icon = icons[kind]
-  const move = moveOf(name, kind)
-  return <span className="thumb part-thumb">{move ? <Moves id={move} still bare /> : <Icon />}</span>
+  const stretch = part?.moves?.map(drawingOf).find(Boolean)
+  const move = part?.stages ? walker(longest(part.stages)) : moveOf(name, kind)
+  return (
+    <span className="thumb part-thumb">
+      {stretch ? <Stretch id={stretch} still /> : move ? <Moves id={move} still bare /> : <Icon />}
+    </span>
+  )
 }
+// "10 мин · 5,5 км/ч · наклон 2–3 %": a line may break between the pieces only.
+export const PartFacts = ({ part, ...rest }) => (
+  <small {...rest}>
+    {guideLine(part).map((piece, i) => (
+      <React.Fragment key={piece}>
+        {i > 0 && ' · '}
+        <span className="part-fact">{piece}</span>
+      </React.Fragment>
+    ))}
+  </small>
+)
 
 // A planned warm-up, cardio or cool-down of the day. One tap on the tick writes it down.
 export function PartLine({ part, open, mark, busy }) {
   return (
     <div className="session-line planned">
       <button className="go" disabled={!mark} onClick={open}>
-        <PartThumb kind={part.part} name={part.name} />
+        <PartThumb kind={part.part} name={part.name} part={part} />
         <span>
           <b>{part.name}</b>
-          <small className="part-about">{guideLine(part).join(' · ')}</small>
+          <PartFacts part={part} className="part-about" />
         </span>
       </button>
       {mark && (

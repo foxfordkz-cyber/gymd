@@ -5,14 +5,13 @@ import { prepareSound, useAwake } from './Rest'
 import Stretch, { drawingOf, howOf } from './Stretch'
 import { ErrorMsg } from './Tools'
 import { clock, goesOn } from './day'
-import { lengthLine, lengthOf, longest, moveLine, paceLine, span, stepsOf } from './guideSteps'
+import { lengthLine, lengthOf, longest, moveLine, paceLine, span, stepsOf, walker } from './guideSteps'
 import { makeEntry } from './nutrition'
 import { partAmount } from './parts'
 import { useGuide } from './useGuide'
 import './guide.css'
 
 const sides = { left: 'Левая сторона', right: 'Правая сторона' }
-const walker = ({ way, kmh }) => (way === 'run' || kmh?.at(-1) > 7.5 ? 'run' : 'walk')
 const steepness = ({ up }) => (up ? up.reduce((a, b) => a + b, 0) / up.length : 0)
 
 // The way on the treadmill as a hill: as long as its minutes and as steep as it really is.
@@ -50,25 +49,38 @@ export function Slope({ stages, at = -1, share = 1 }) {
   )
 }
 
-// The two numbers to set on the treadmill.
-const Pace = ({ stage }) => (
-  <dl className="pace">
-    {(stage.kmh || stage.way) && (
-      <div>
-        <dd>{stage.kmh ? span(stage.kmh) : stage.way === 'run' ? 'Бег' : 'Шаг'}</dd>
-        <dt>{stage.kmh ? 'км/ч' : 'темп'}</dt>
-      </div>
-    )}
-    {stage.up && (
-      <div>
-        <dd>{span(stage.up)}</dd>
-        <dt>% наклон</dt>
-      </div>
-    )}
-  </dl>
-)
+// The two numbers to set on the treadmill, as plates. Both have one size, the largest that fits: `wide`
+// counts the signs, a comma is half as wide as a digit.
+const wide = (text) => [...text].reduce((sum, sign) => sum + (sign === ',' ? 0.5 : 1), 0)
+function Pace({ stage }) {
+  const speed = stage.kmh ? span(stage.kmh) : stage.way && (stage.way === 'run' ? 'Бег' : 'Шаг')
+  const plates = [
+    speed && [speed, stage.kmh ? 'км/ч' : 'темп'],
+    stage.up && [span(stage.up), '% наклон'],
+  ].filter(Boolean)
+  const sizes = plates.map(([value]) => Math.max(1.5, wide(value)))
+  return (
+    <div className="pace">
+      <dl
+        style={{
+          gridTemplateColumns: sizes.map((n) => `minmax(0, ${n}fr)`).join(' '),
+          '--signs': sizes.reduce((sum, n) => sum + n, 0),
+        }}
+      >
+        {plates.map(([value, unit]) => (
+          <div key={unit}>
+            <dd>{value}</dd>
+            <dt>{unit}</dt>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
 
-const titleOf = (step) => (step.name ? step.name : paceLine(step))
+// The other side of the same stretch is named by its side.
+const titleOf = (step, now) =>
+  !step.name ? paceLine(step) : step.name === now.name && step.side ? sides[step.side] : step.name
 
 // One thing at a time over the whole screen, to be read from two metres.
 function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
@@ -89,9 +101,9 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
           Свернуть
         </button>
         {!over && (
-          <span>
-            {at + 1} из {steps.length}
-          </span>
+          <button type="button" className="guide-stop" disabled={busy} onClick={() => finish(minutes)}>
+            Закончить
+          </button>
         )}
       </div>
       {stages ? (
@@ -99,50 +111,63 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
       ) : (
         <i className="guide-steps" aria-hidden="true">
           {steps.map((_, i) => (
-            <b key={i} className={over || i < at ? 'done' : i === at ? 'now' : ''} />
+            <b key={i} className={over || i < at ? 'behind' : i === at ? 'on' : ''} />
           ))}
         </i>
       )}
-      {!over && (stages || drawing) && (
-        <div className="part-stage">
-          {stages ? (
-            <Moves id={walker(step)} treadmill tilt={steepness(step)} still={paused} bare />
-          ) : (
-            <Stretch key={drawing + step.side} id={drawing} side={step.side} still={paused} />
-          )}
-        </div>
-      )}
+      <ErrorMsg value={error} />
       {over ? (
-        <div className="rest-clock guide-end">
-          <span>Готово</span>
-          <strong>{minutes}</strong>
-          <span>мин</span>
-        </div>
+        <>
+          <div className="rest-clock guide-end">
+            <span>Готово</span>
+            <strong>{minutes}</strong>
+            <span>мин</span>
+          </div>
+          <button type="button" className="part-done" disabled={busy} onClick={() => finish(minutes)}>
+            <Check />
+            {`Записать ${minutes} мин`}
+          </button>
+        </>
       ) : (
         <>
-          {stages ? (
-            <Pace stage={step} />
-          ) : (
-            <div className="guide-move">
-              <h2>{step.name}</h2>
-              {how && <p>{how}</p>}
+          {(stages || drawing) && (
+            <div className="part-stage">
+              {stages ? (
+                <Moves id={walker(step)} treadmill tilt={steepness(step)} still={paused} bare />
+              ) : (
+                <Stretch key={drawing + step.side} id={drawing} side={step.side} still={paused} />
+              )}
             </div>
           )}
-          <div className="rest-clock" role="timer">
-            <span>
-              {paused ? 'Пауза' : ready ? 'Приготовься' : (sides[step.side] ?? (stages && 'Осталось'))}
-            </span>
-            {(!waits || step.reps) && <strong>{waits ? step.reps : stages ? clock(left) : left}</strong>}
-            {waits ? step.reps && <span>раз</span> : !stages && <span>сек</span>}
+          <div className="guide-now">
+            {stages ? (
+              <Pace stage={step} />
+            ) : (
+              <div className="guide-move">
+                <h2>{step.name}</h2>
+                {how && <p>{how}</p>}
+              </div>
+            )}
+            <div className="rest-clock" role="timer">
+              <span>
+                {paused ? 'Пауза' : ready ? 'Приготовься' : (sides[step.side] ?? (stages && 'Осталось'))}
+              </span>
+              {(!waits || step.reps) && (
+                <p>
+                  <strong>{waits ? step.reps : stages ? clock(left) : left}</strong>
+                  {!stages && <b>{waits ? 'раз' : 'сек'}</b>}
+                </p>
+              )}
+            </div>
           </div>
           <p className={'guide-next' + (soon ? ' soon' : '')} aria-live="polite">
             {next ? (
               <>
                 <small>{soon ? 'Сейчас меняй' : 'Дальше'}</small>
-                <b>{titleOf(next)}</b>
+                <b>{titleOf(next, step)}</b>
               </>
             ) : (
-              <small>Это последнее</small>
+              <b>Это последнее</b>
             )}
           </p>
           <div className="rest-keys">
@@ -150,13 +175,12 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
               <SkipBack />
             </button>
             {waits ? (
-              <button type="button" className="skip" aria-label="Сделано" onClick={guide.skip}>
+              <button type="button" className="guide-check" aria-label="Сделано" onClick={guide.skip}>
                 <Check />
               </button>
             ) : (
               <button
                 type="button"
-                className="skip"
                 aria-label={paused ? 'Продолжить' : 'Пауза'}
                 onClick={paused ? guide.resume : guide.pause}
               >
@@ -169,16 +193,6 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
           </div>
         </>
       )}
-      <ErrorMsg value={error} />
-      <button
-        type="button"
-        className={over ? 'part-done' : 'guide-stop'}
-        disabled={busy}
-        onClick={() => finish(minutes)}
-      >
-        {over && <Check />}
-        {over ? `Записать ${minutes} мин` : 'Закончить'}
-      </button>
     </section>
   )
 }

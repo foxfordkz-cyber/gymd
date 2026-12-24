@@ -5,13 +5,13 @@
   height: auto;
   --mv-halo: var(--card);
 }
-.course-way > g:not(.course-walker) > path {
+.course-week {
   fill: #c3c8cf;
 }
-.course-way > .been > path {
-  fill: #8a909a;
+.been .course-week {
+  fill: #6d737d;
 }
-.course-way > .now > path {
+.now .course-week {
   fill: var(--red);
 }
 .course-way text {
@@ -34,10 +34,26 @@
 }
 
 /* After the paste */
-.course-kind {
+.course-kind,
+.course-kind > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
+}
+.course-kind > div {
+  gap: 8px;
+}
+.course-moves {
+  padding: 4px 0;
+}
+.course-moves > :is(b, small) {
+  display: block;
+}
+.course-moves > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 56px);
+  gap: 6px;
+  margin: 8px 0;
 }
 .course-kind h3 {
   margin: 0;
@@ -140,7 +156,10 @@
   align-items: center;
   text-align: center;
 }
-.course-head h2,
+.course-card h2 {
+  margin: 0;
+  font: 800 32px/34px var(--plate);
+}
 .course-head p {
   margin: 0;
 }
@@ -152,6 +171,12 @@
 .course-next small,
 .course-next b {
   display: block;
+}
+.course-next b {
+  color: var(--ink);
+}
+.course-more .secondary {
+  margin-top: 12px;
 }
 .course-over {
   display: grid;

@@ -74,14 +74,15 @@ const comma = (n) => String(n).replace('.', ',')
 export const span = (list) => list.map(comma).join('–')
 export const longest = (stages) => stages.reduce((a, b) => (b.sec > a.sec ? b : a))
 // "5,5–6 км/ч, наклон 8 %"
-export const paceLine = ({ kmh, up, way }) =>
+const paceOf = ({ kmh, up, way }) =>
   [
     way && !kmh && (way === 'run' ? 'Бег' : 'Шаг'),
     kmh && span(kmh) + ' км/ч',
     up && 'наклон ' + span(up) + ' %',
-  ]
-    .filter(Boolean)
-    .join(', ')
+  ].filter(Boolean)
+export const paceLine = (stage) => paceOf(stage).join(', ')
+// Nobody runs at the pace of a quick walk.
+export const walker = ({ way, kmh }) => (way === 'run' || kmh?.at(-1) > 7.5 ? 'run' : 'walk')
 export const lengthLine = (sec) =>
   sec % 60 ? (sec > 60 ? Math.floor(sec / 60) + ' мин ' : '') + (sec % 60) + ' сек' : sec / 60 + ' мин'
 // "По 30 секунд" and "10 раз" of one stretch or joint.
@@ -89,10 +90,10 @@ export const moveLine = ({ sec, reps, sides }) =>
   [sec ? lengthLine(sec) : reps && reps + ' раз', sides === 2 && 'на каждую сторону']
     .filter(Boolean)
     .join(' ')
-// One line for the list of the day: how long and how fast.
+// For the list of the day: how long, how fast, how steep and the advice, each a piece of its own.
 export const guideLine = (part) =>
   [
     partAmount(part),
-    part.stages && paceLine(longest(part.stages)),
+    ...(part.stages ? paceOf(longest(part.stages)) : []),
     ...(part.note?.split('. ') ?? []),
   ].filter(Boolean)
