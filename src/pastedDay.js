@@ -921,9 +921,10 @@ export function readPasted(text, { today, hour }) {
   }
 }
 
-// What the clipboard or another app has given: the plain text or, when it holds no table, the HTML beside it.
+// What the clipboard or another app has given. A table of the HTML knows its rows and empty cells, the plain text
+// beside it may be cells in a row.
 export function pastedFrom({ text = '', html = '' }, now) {
-  if (readPasted(text, now)) return text
   const other = html && fromHtml(html)
-  return other && readPasted(other, now) ? other : null
+  const ways = /<table/i.test(html) ? [other, text] : [text, other]
+  return ways.find((way) => way && readPasted(way, now)) || null
 }
