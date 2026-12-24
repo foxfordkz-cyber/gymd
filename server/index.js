@@ -16,6 +16,8 @@ import {
   readBody,
 } from './shared.js'
 import { digest, random, throttle, toHex } from './limits.js'
+import { pushKeys } from './push.js'
+import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { wasInReps } from '../src/catalog.js'
 import { exportData } from './export.js'
@@ -101,7 +103,12 @@ async function extendSession(db, session, headers) {
 
 async function accountResponse(env, user, accountGoals, headers) {
   accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
-  return json({ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)) }, 200, headers)
+  const pushKey = (await pushKeys(env))?.open ?? null
+  return json(
+    { user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+    200,
+    headers,
+  )
 }
 
 async function auth(request, env, register) {
@@ -596,7 +603,9 @@ async function route(request, env, url, headers) {
   const expected = request.headers.get('X-Gymd-Account')
   if (expected !== null && session?.user.id !== expected)
     throw new UserError('Войди в свой аккаунт ещё раз.', 401)
-  if (session && routeKey !== 'POST logout') await extendSession(db, session, headers)
+  // A reminder is asked for by the phone and not by a person, so it keeps nobody signed in.
+  if (session && !['POST logout', 'GET reminder'].includes(routeKey))
+    await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
   }
@@ -646,6 +655,14 @@ async function route(request, env, url, headers) {
     case 'POST steps/keys':
     case 'DELETE steps/keys':
       return stepKeys(db, user.id, request)
+    case 'GET device':
+    case 'PUT device':
+    case 'DELETE device':
+      return phone(request, env, session, url.origin)
+    case 'GET reminder':
+      return current(db, session)
+    case 'POST device/test':
+      return trial(env, session)
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
     case 'POST entries':
@@ -699,5 +716,9 @@ export default {
     result.headers.set('X-Content-Type-Options', 'nosniff')
     result.headers.set('Cross-Origin-Resource-Policy', 'same-origin')
     return result
+  },
+  // The time of the clock counts and not the planned one: a late run must not wake anybody at night.
+  async scheduled(event, env) {
+    await remind(env)
   },
 }

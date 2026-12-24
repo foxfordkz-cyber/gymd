@@ -71,7 +71,10 @@ export function full() {
 }
 
 const all = ['meals', 'workouts', 'weight', 'sleep', 'steps']
-export async function signIn(page, { entries = december, own = goals, shared = null } = {}) {
+export async function signIn(
+  page,
+  { entries = december, own = goals, shared = null, pushKey = null } = {},
+) {
   await page.clock.setFixedTime(new Date(today + 'T10:00:00'))
   const user = { id: 'me', name: 'Саша', username: 'sasha', admin: false }
   const friend = { id: 'friend', name: 'Женя', username: 'zhenya', admin: false, types: shared }
@@ -80,7 +83,7 @@ export async function signIn(page, { entries = december, own = goals, shared = n
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/', '')
     const json = (body) => route.fulfill({ json: body })
-    if (path === 'me') return json({ user, goals: own, aiConfigured: false })
+    if (path === 'me') return json({ user, goals: own, aiConfigured: false, pushKey })
     if (path === 'people')
       return json({ people: [{ ...user, types: all }, ...(shared ? [friend] : [])], shares: [] })
     if (path !== 'history') return route.fulfill({ status: 404, json: { error: 'Неизвестный запрос.' } })

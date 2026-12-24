@@ -10,7 +10,7 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | --- | --- |
 | POST register | `{username,password,invite,name?}` → signed-in session |
 | POST login | `{username,password}` → signed-in session |
-| GET me | `{user,goals,aiConfigured}` when signed in, otherwise `{user:null}` |
+| GET me | `{user,goals,aiConfigured,pushKey}` when signed in, otherwise `{user:null}`. `pushKey` is the public key for reminders, `null` when the site has no `VAPID_PRIVATE_KEY` |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
 | PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
@@ -74,6 +74,22 @@ Weight and sleep use the existing daily upsert. Water uses an absolute daily tot
 | tasks | `name, done?` with a boolean flag defaulting to false |
 
 Send numbers as JSON numbers. Date and field validation lives in `server/shared.js`. Test locally under Node 24 with `node --test tests/backend.mjs`. Tests use in-memory SQLite, synthetic credentials and a stub assistant.
+
+## Reminders
+
+`goals.reminders` holds `{training,food,weight}`, each `{on,at}` with a time from `07:00` to `21:30` in steps of half an hour. The field is optional and private like the other goals: other members and the assistant never receive it, the export contains it. The phones are kept apart from it, in the table `devices`.
+
+| Route | Input or result |
+| --- | --- |
+| GET device | `{on}`: whether this session has a phone that said yes |
+| PUT device | `{endpoint,lang,zone}` → `{on:true}`. `endpoint` is the address of a Web Push subscription at Google, Mozilla, Apple or Microsoft, other hosts are refused. `lang` is `ru` or `kk`, `zone` an IANA time zone. Five phones per member, 30 calls per hour |
+| DELETE device | `{}` → `{on:false}` |
+| POST device/test | `{}` → `{ok:true}`. Sends a trial to this phone at once, 10 per hour |
+| GET reminder | `{lang,reminders:[{kind,title,text}]}`: what the service worker shows after a push. It does not extend the session |
+
+A push message is empty. The push service learns the address of the phone, the address of this site and the time, nothing about the diary. The Worker signs the request with VAPID (RFC 8292), the public key is worked out from the secret. An address never appears in an answer or in the export.
+
+A cron trigger runs every 15 minutes. It reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
 
 ## Phone steps
 
