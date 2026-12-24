@@ -1,5 +1,6 @@
 import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
+import { eased } from './easier.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
 
@@ -37,7 +38,8 @@ export const MAX_LIFTS = 30
 export const amount = (lift) =>
   lift.part
     ? partAmount(lift)
-    : lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`
+    : (lift.volume || `${lift.sets} × ${plannedInSeconds(lift) ? lasting(lift.reps) : lift.reps}`) +
+      (lift.kg ? `, ${String(lift.kg).replace('.', ',')} кг` : '')
 
 // "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
 export function repsBySet({ sets, volume = '', sec }) {
@@ -251,8 +253,11 @@ export function weekPatch(goals, week, today) {
   return { week, weekSince: moved ? today : (goals.weekSince ?? today), perWeek: chosen.length }
 }
 
+// The training of a date, lighter while the person rests.
 export const plannedOn = (goals, date) =>
-  goals.week && date >= (goals.weekSince ?? '') ? goals.week[weekday(date)] : null
+  goals.week && date >= (goals.weekSince ?? '')
+    ? eased(goals.ease, date, goals.week[weekday(date)])
+    : null
 
 // Which of the given days still owe their planned training. A training on a free day covers the
 // earliest missed one before it, `moved` tells on what date that one was made up.

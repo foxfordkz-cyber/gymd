@@ -1,3 +1,5 @@
+import { changeGoals } from '../src/goalChanges.js'
+
 // A signed-in diary without a server. Every answer of the API comes from here, the records are
 // made up and the clock stands still on a Wednesday.
 export const today = '2026-12-23'
@@ -73,12 +75,14 @@ export function full() {
 const all = ['meals', 'workouts', 'weight', 'sleep', 'steps']
 export async function signIn(
   page,
-  { entries = december, own = goals, shared = null, pushKey = null } = {},
+  { entries = december, own = goals, shared = null, pushKey = null, feelings = null } = {},
 ) {
   await page.clock.setFixedTime(new Date(today + 'T10:00:00'))
   const user = { id: 'me', name: 'Саша', username: 'sasha', admin: false }
   const friend = { id: 'friend', name: 'Женя', username: 'zhenya', admin: false, types: shared }
   const asked = []
+  // The day that the clock of the page shows.
+  const now = () => page.evaluate(() => new Date().toLocaleDateString('sv'))
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/', '')
@@ -86,13 +90,34 @@ export async function signIn(
     if (path === 'me') return json({ user, goals: own, aiConfigured: false, pushKey })
     if (path === 'people')
       return json({ people: [{ ...user, types: all }, ...(shared ? [friend] : [])], shares: [] })
+    // With `feelings` the answers and the goals are kept like on the server. Without them this is a server
+    // from before the question.
+    if (feelings && path === 'feeling') {
+      const { date, ...said } = route.request().postDataJSON()
+      const old = feelings.find((e) => e.date === date)
+      const all = { ...old, ...said, id: 'feeling-' + date, type: 'feeling', date }
+      const row = Object.fromEntries(Object.entries(all).filter(([, value]) => value !== null))
+      feelings = [...feelings.filter((e) => e !== old), row]
+      return json({ entry: row })
+    }
+    if (feelings && path === 'goals') {
+      const body = route.request().postDataJSON()
+      const { decision, foodDay, previous, ...patch } = body
+      own = changeGoals(own, { ...own, ...patch }, body, entries, await now())
+      return json({ goals: own })
+    }
     if (path !== 'history') return route.fulfill({ status: 404, json: { error: 'Неизвестный запрос.' } })
     const [from, to, owner] = ['from', 'to', 'owner'].map((key) => url.searchParams.get(key))
     asked.push(from + ' ' + to)
     const types = owner === 'me' ? all : shared
     const seen = (e) =>
       owner === 'me' || types.includes(e.type === 'water' ? 'meals' : e.type === 'tasks' ? '' : e.type)
-    return json({ types, entries: entries.filter((e) => e.date >= from && e.date <= to && seen(e)) })
+    const within = (e) => e.date >= from && e.date <= to
+    return json({
+      types,
+      entries: entries.filter((e) => within(e) && seen(e)),
+      ...(feelings && owner === 'me' && { feelings: feelings.filter(within) }),
+    })
   })
   await page.goto('/')
   return asked
