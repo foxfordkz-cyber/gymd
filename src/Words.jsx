@@ -50,7 +50,7 @@ export default function Words({ words }) {
 
 // What a row was counted as, and how to put it right.
 export function RowNotes({ item, words, scanFor, turn }) {
-  const { id, said, own, food, claude, vague, label } = item
+  const { id, said, own, food, claude, vague, label, asked } = item
   const other = !food && otherForm(id)
   const note = noteOf(item)
   const key = item.key
@@ -58,12 +58,13 @@ export function RowNotes({ item, words, scanFor, turn }) {
   if (words.packing && words.packing.target === key)
     return <PackForm key={words.packing.at} words={words} />
   const pack = key && (vague || label)
-  if (!said && !note && !own && !claude && !(other && key)) return null
+  if (!said && !note && !own && !claude && !asked && !(other && key)) return null
   return (
     <div className="row-notes">
       {said && !food && <p>{'Считаю как «' + onPlate(id).name + '»'}</p>}
       {own && <p>Твой продукт</p>}
       {note && <p>{note}</p>}
+      {asked && <p>Об этом ты спрашиваешь. Убери, если не съешь.</p>}
       {claude && <p>{claude}</p>}
       {((other && key) || pack) && (
         <div>

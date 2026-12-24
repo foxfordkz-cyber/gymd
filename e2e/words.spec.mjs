@@ -250,3 +250,77 @@ test('a sentence in Kazakh is read and answered in Kazakh', async ({ page }) => 
   })
   expect(russian).not.toMatch(/считаю|упаковк|понято|ломтик|тарелк|каша|хлеб|выбрать/i)
 })
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+])
+  for (const lang of ['ru', 'kk'])
+    test(`the sentence and the usual meals stand first at ${width}x${height} (${lang})`, async ({
+      page,
+    }) => {
+      const say = lang === 'kk' ? kk : (text) => text
+      await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+      await page.setViewportSize({ width, height })
+      await signIn(page)
+      const saved = await savedMeals(page)
+      // One tap on the menu, and both can be used without scrolling.
+      const menu = page.getByRole('navigation')
+      await menu.getByRole('button', { name: say('Еда'), exact: true }).click()
+      const field = page.getByLabel(say('Напиши, что ешь'))
+      const plus = page.locator('.usual .usual-add').first()
+      await expect(field).toBeInViewport({ ratio: 1 })
+      await expect(plus).toBeInViewport({ ratio: 1 })
+      const [bar, last] = [await menu.boundingBox(), await plus.boundingBox()]
+      expect(last.y + last.height).toBeLessThanOrEqual(bar.y)
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+      // The plate of the day comes next and stays the big picture.
+      const [plate, usual] = [page.locator('.summary .table-top'), page.locator('.usual')]
+      expect((await plate.boundingBox()).y).toBeGreaterThan((await usual.boundingBox()).y)
+      expect((await plate.boundingBox()).width).toBeGreaterThan(width * 0.8)
+      await plus.click()
+      await expect.poll(() => saved.length).toBe(1)
+      expect(saved[0]).toMatchObject({ type: 'meals', date: today, name: 'Гречка с курицей' })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    })
+
+test('one field and one tap write a sentence, and only what was eaten', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Еда', exact: true }).click()
+  const card = page.locator('.say')
+  const field = card.getByLabel('Напиши, что ешь')
+  const write = card.getByRole('button', { name: /^Записать/ })
+  await field.fill('съела бургер и колу 0,5, можно ещё фри?')
+  await expect(card.getByRole('listitem')).toHaveCount(2)
+  await expect(card).toContainText('Об этом ты спрашиваешь, в запись не войдёт: Картофель фри')
+  // Enter closes the keyboard, it writes nothing.
+  await field.press('Enter')
+  expect(saved).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  await write.click()
+  await expect(field).toHaveValue('')
+  expect(saved).toHaveLength(1)
+  expect(saved[0].parts).toEqual([
+    { id: 'burger', grams: 220 },
+    { id: 174852, grams: 500 },
+  ])
+  // What nobody understood is named, and the plate opens instead of a record without it.
+  await field.fill('2 яйца и холодец 100 г')
+  await expect(card).toContainText('Не понято: холодец 100 г')
+  await expect(write).toHaveCount(0)
+  await card.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(rowsOf(page)).toHaveCount(1)
+  await expect(dialog(page).getByRole('region', { name: 'Не понято' })).toContainText('холодец 100 г')
+  // Closing the sheet leaves the sentence in the field, saving empties it.
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(field).toHaveValue('2 яйца и холодец 100 г')
+  await field.fill('2 яйца')
+  await card.getByRole('button', { name: 'Поправить' }).click()
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(field).toHaveValue('')
+  expect(saved).toHaveLength(2)
+})

@@ -55,6 +55,7 @@ import { toldOn } from './weekStory'
 import Suggest from './Suggest'
 import Together from './Together'
 import Usual from './Usual'
+import Say from './Say'
 import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, normForWeek, visibleGoals } from './norms'
 import FirstSteps from './FirstSteps'
@@ -1268,6 +1269,28 @@ function Dashboard({ session, exit }) {
             )}
           </>
         )}
+        {ready && page === 'food' && own && (
+          <div className="food-first">
+            <Say
+              key={date}
+              items={history}
+              date={date}
+              packs={packs}
+              foods={goals.foods}
+              add={(meal, id) => write(meal, null, id)}
+              open={(said, done) => show({ kind: 'edit', type: 'meals', plate: true, said, done })}
+            />
+            {date <= now && (
+              <Usual
+                items={history}
+                date={date}
+                today={now}
+                add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                change={(meal) => edit('meals', meal)}
+              />
+            )}
+          </div>
+        )}
         {ready && page === 'food' && (
           <div className="columns">
             <div className="col">
@@ -1322,15 +1345,6 @@ function Dashboard({ session, exit }) {
                   history={history}
                   goals={goals}
                   put={(meal) => edit('meals', meal)}
-                />
-              )}
-              {own && date <= now && (
-                <Usual
-                  items={history}
-                  date={date}
-                  today={now}
-                  add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
-                  change={(meal) => edit('meals', meal)}
                 />
               )}
               {own && date <= now && (
@@ -1761,7 +1775,7 @@ function Dashboard({ session, exit }) {
                     : write(
                         modal.initial?.habit ? { ...v, habit: modal.initial.habit } : v,
                         modal.initial,
-                      )
+                      ).then(modal.done)
                 }
               />
               {modal.habit && (

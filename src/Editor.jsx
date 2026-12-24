@@ -410,6 +410,8 @@ export default function Editor({
   photoFirst = false,
   // Starts from the foods, not from the numbers of a label.
   plate = false,
+  // The sentence that was written on the page.
+  said = '',
   // What is already eaten that day and the goals.
   day = null,
   // The goal of the sleep or the weight.
@@ -456,7 +458,7 @@ export default function Editor({
     setError('')
   }
   const words = useWords({
-    ...{ items, change: changePlate, recent, date, day, api, setBusy, setError },
+    ...{ items, change: changePlate, recent, date, day, api, setBusy, setError, said },
     meal: values.meal,
   })
   const choices = isMeal ? frequentMeals(recent) : []

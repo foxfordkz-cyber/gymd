@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { validPack } from './barcode.js'
 import { readFood } from './foodText.js'
 import { estimateDraft, mealRequest, mealTotals, number, usualMeals } from './nutrition.js'
@@ -54,9 +54,13 @@ export function newPacks(items) {
   return packs.length > 1 ? packs : packs[0]
 }
 
+// The usual meals of the person, so that their names are read as they were eaten.
+export const knownMeals = (entries, date, meal) =>
+  usualMeals(entries, date, meal, 60).map(({ meal: row }) => ({ ...row, asPlate: fromPlate(row) }))
+
 // A sentence becomes rows of the plate, and what was not understood waits below them.
-export function useWords({ items, change, recent, date, meal, day, api, setBusy, setError }) {
-  const [text, type] = useState('')
+export function useWords({ items, change, recent, date, meal, day, api, setBusy, setError, said }) {
+  const [text, type] = useState(said ?? '')
   const [last, remember] = useState(null)
   const [left, leave] = useState([])
   // The row or the words that get numbers from a pack, and the words that get a food from the shelf.
@@ -70,10 +74,7 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     () => ({
       packs: packs ?? [],
       foods: foods ?? [],
-      meals: usualMeals(recent, date, meal, 60).map(({ meal: row }) => ({
-        ...row,
-        asPlate: fromPlate(row),
-      })),
+      meals: knownMeals(recent, date, meal),
     }),
     [packs, foods, recent, date, meal],
   )
@@ -99,6 +100,14 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     choose(null)
     setError('')
   }
+
+  // The sentence that was written on the page is read at once.
+  const started = useRef(!said)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    read()
+  })
 
   // Puts the sentence back into the field and takes its rows away.
   function again() {
