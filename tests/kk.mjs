@@ -67,3 +67,13 @@ test('a goal with a date keeps its day whole in every month', () => {
       assert.equal(flat(`До цели 7 кг: 63 кг к ${day}.`), `Мақсатқа 7 кг қалды: ${own} күніне 63 кг.`)
     }
 })
+
+test('a change since a day keeps its sign, and a day on the road its order', () => {
+  const flat = (text) => say(text).replaceAll('\u00a0', ' ')
+  assert.equal(flat('−1,5 с 11 дек.'), '11 желтоқсаннан бері −1,5')
+  assert.equal(flat('+0,4 с 2 мая'), '2 мамырдан бері +0,4')
+  assert.equal(flat('К 1 июня'), '1 маусымға қарай')
+  assert.equal(flat('К 1 мая'), '1 мамырға қарай')
+  assert.equal(flat('К 20 сентября'), '20 қыркүйекке қарай')
+  assert.deepEqual(missed(['−1,5 с 11 дек.', '+0,4 с 2 мая']), [])
+})

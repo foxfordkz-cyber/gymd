@@ -2,9 +2,9 @@
 // before it reaches the screen. `words` maps a Russian text to a Kazakh one, `{}` stands for a value.
 const russian = /[а-яё]/i
 const number = /\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g
-// «63 кг к 20 декабря»: a month follows a number, it never takes the whole line for its day.
-const dated =
-  /\{\} (?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|янв|февр|мар|апр|июн|июл|авг|сент|окт|нояб|дек)(?![а-яё])/i
+// «63 кг к 20 декабря»: before a month stands a day, never the whole line in front of it.
+const month =
+  /^ (?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|янв|февр|мар|апр|июн|июл|авг|сент|окт|нояб|дек)(?![а-яё])/i
 const tidy = (text) => text.replace(/[\s\u00a0\u202f]+/g, ' ')
 // A number holds on to its thousands and to its unit.
 const glue = (text) =>
@@ -21,10 +21,6 @@ const either = (key) =>
   russian.test(key[0])
     ? `[${key[0].toLowerCase()}${key[0].toUpperCase()}]${escape(key.slice(1))}`
     : escape(key)
-
-// «Записать {}, {}» with a comma inside the name needs both ways of reading.
-const slots = (key) =>
-  dated.test(key) ? ['(\\d+)'] : key.split('{}').length > 2 ? ['(.*?)', '(.*)'] : ['(.*)']
 
 // «{2} / {1}» takes the values by number, «{}» in their order.
 function fill(text, values) {
@@ -46,14 +42,13 @@ export function translator(words) {
       // A pattern with a real phrase may hold a name nobody can translate.
       loose: letters(key) > 6,
       size: key.length,
-      tests: slots(key).map((slot) =>
+      // «Записать {}, {}» with a comma inside the name needs both ways of reading.
+      tests: (key.split('{}').length > 2 ? ['(.*?)', '(.*)'] : ['(.*)']).map((slot) =>
         RegExp(
-          '^' +
-            key
-              .split('{}')
-              .map((part, i) => (i || !part ? escape(part) : either(part)))
-              .join(slot) +
-            '$',
+          key.split('{}').reduce((read, part, i) => {
+            if (!i) return read + (part ? either(part) : '')
+            return read + (month.test(part) ? '(\\d+)' : slot) + escape(part)
+          }, '^') + '$',
           's',
         ),
       ),
@@ -97,12 +92,12 @@ export function translator(words) {
       for (const test of tests) {
         const match = test.exec(text)
         if (!match) break
-        const found = match.slice(1).map(look)
-        const whole = found.every((slot) => slot.whole)
+        const slots = match.slice(1).map(look)
+        const whole = slots.every((slot) => slot.whole)
         const read = {
           text: fill(
             small == null || small === lower(text) ? value : alike(value, text),
-            found.map((slot) => slot.text),
+            slots.map((slot) => slot.text),
           ),
           whole,
         }
