@@ -25,7 +25,7 @@ const people = [
   ['small, 18, gains', person('f', 18, 150, 45, 'gain', 0.25, 3), 1137, 1560, 1680, 80, 40, 250],
   // 976.5 × 1.2 = 1171.8. Even 1200 is more than she spends, so nothing is taken away.
   ['small, 60, loses', person('f', 60, 150, 50, 'lose', 0.5, 0), 977, 1170, 1170, 90, 45, 100],
-  // 1036.5 × 1.375 = 1425.2. − 302.5 gives 1120, the least is 1200.
+  // 1039 × 1.375 = 1428.6. − 302.5 gives 1130, the least is 1200.
   ['small, 60, trains', person('f', 60, 152, 55, 'lose', 0.5, 3), 1039, 1430, 1200, 100, 50, 90],
   // 2233.75 × 1.725 = 3853.2. + 121. The weight at BMI 25 is 95.06 kg.
   ['large, 18, gains', person('m', 18, 195, 110, 'gain', 0.1, 6), 2234, 3850, 3970, 170, 85, 630],
@@ -93,8 +93,8 @@ const old = {
 }
 
 test('a norm saved below the minimum is shown at the minimum, a typed one is refused', () => {
-  // 1039 kcal was the norm of this person before.
-  assert.equal(visibleGoals({ ...old, kcal: 1039, protein: 100 }, 55, today).kcal, 1200)
+  // 1130 kcal was the norm of this person before.
+  assert.equal(visibleGoals({ ...old, kcal: 1130, protein: 100 }, 55, today).kcal, 1200)
   const patch = { kcal: 1100 }
   assert.throws(
     () =>
