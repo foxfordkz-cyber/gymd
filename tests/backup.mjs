@@ -215,7 +215,8 @@ test('a copy that is not whole is refused', (t) => {
     sql.replace(/INSERT INTO settings .*/, 'DROP TABLE settings;'),
     /не совпала с дневником: settings/,
   )
-  refused(sql.slice(0, sql.length / 2), /повреждён/)
+  refused(sql.slice(0, sql.lastIndexOf("'")), /повреждён/)
+  refused(sql.slice(0, sql.lastIndexOf('INSERT')), /не совпала с дневником: settings/)
   refused('', /ни одной таблицы/)
 })
 
