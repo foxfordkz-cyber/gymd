@@ -1,5 +1,6 @@
 import calisthenics from './calisthenics.js'
 import videos from './videos.js'
+import { kazakhLift } from './kazakhLifts.js'
 import { exercise } from './names.js'
 
 // Muscle names follow the shapes in src/body.js.
@@ -824,8 +825,10 @@ export function findExercise(name) {
   if (!key) return null
   if (!found.has(key)) {
     if (found.size > 2000) found.clear()
+    const kazakh = kazakhLift(key)
     const item =
-      catalog.find((item) => exercise(item.name) === key) ?? byWidth.find((item) => item.match.test(key))
+      catalog.find((item) => exercise(item.name) === key) ??
+      (kazakh ? byId(kazakh) : byWidth.find((item) => item.match.test(key)))
     found.set(key, item ?? null)
   }
   return found.get(key)
