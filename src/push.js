@@ -2,6 +2,16 @@
 import { iso, recall, remember } from './day.js'
 import { lang } from './lang.js'
 
+// A tap on a reminder opens the site with its kind in the address. It counts once, also when the
+// person has to sign in first.
+let opened = /[?&]open=([a-z]+)/.exec(globalThis.location?.search)?.[1] ?? null
+if (opened) history.replaceState(null, '', location.pathname + location.hash)
+export function tapped() {
+  const kind = opened
+  opened = null
+  return kind
+}
+
 const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 // The person who said yes on this phone. Nobody else is signed up by it, not even after signing in here.

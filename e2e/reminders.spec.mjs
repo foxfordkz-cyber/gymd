@@ -68,10 +68,7 @@ async function phone(page, { answer = 'granted', permission = 'default', push = 
   })
   return state
 }
-const start = async (page, more) => {
-  await signIn(page, { pushKey, ...more })
-  // Registered after signIn, whose own route answers everything else with 404.
-}
+const start = (page, more) => signIn(page, { pushKey, ...more })
 const open = async (page, lang = 'ru') => {
   await page.getByRole('button', { name: words[lang][0] }).click()
   await dialog(page).getByRole('button', { name: words[lang][1] }).click()

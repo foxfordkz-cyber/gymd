@@ -33,7 +33,7 @@ const BLOCKED = {
     'Уведомления для Gymd запрещены. Разреши их в настройках телефона, в разделе уведомлений Gymd или браузера.',
 }
 
-export default function Reminders({ api, id, pushKey, demo, goals, save }) {
+export default function ReminderSheet({ api, id, pushKey, demo, goals, save }) {
   const [phone, tell] = useState(demo ? 'demo' : null),
     [busy, lock] = useState(false),
     [error, err] = useState(''),

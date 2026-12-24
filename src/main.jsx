@@ -66,8 +66,8 @@ import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
 import Month from './Month'
 import Progress from './Progress'
-import Reminders from './Reminders'
-import { keep, leave } from './push'
+import ReminderSheet from './ReminderSheet'
+import { keep, leave, tapped } from './push'
 import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
@@ -490,9 +490,8 @@ function Dashboard({ session, exit }) {
   const queue = picked?.names ?? (planned ? namesOf(planned) : [])
   const queueName = picked ? picked.name : planned?.name
   // A tap on a reminder: a new window has it in its address, an open one gets a message.
-  const [called, call] = useState(() => new URLSearchParams(location.search).get('open'))
+  const [called, call] = useState(tapped)
   useEffect(() => {
-    if (called) history.replaceState(history.state, '', location.pathname)
     const hear = ({ data }) => data?.open && call(data.open)
     navigator.serviceWorker?.addEventListener('message', hear)
     return () => navigator.serviceWorker?.removeEventListener('message', hear)
@@ -1605,7 +1604,7 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'reminders' && (
-            <Reminders
+            <ReminderSheet
               api={api}
               id={user.id}
               pushKey={me.pushKey}
