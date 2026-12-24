@@ -13,6 +13,7 @@ export const portions = {
   173420: { slice: 28.35 },
   173410: { tbsp: 14.2, slice: 5 },
   172388: { piece: 116 },
+  173617: { piece: 91 },
   168626: { slice: 68 },
   171061: { piece: 44 },
   168233: { piece: 81 },

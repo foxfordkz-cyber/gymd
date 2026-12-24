@@ -2,13 +2,15 @@
 // Everything comes from the diary, no model is asked. The rules and their sources: docs/coach.md.
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
-import { days, monday, num, shift } from './day.js'
+import { days, fmt, monday, num, shift } from './day.js'
+import { effort } from './feel.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
+import { planOn as datedPlan } from './deadline.js'
 import { enoughProtein, paces, weekly } from './norms.js'
-import { easedIn, improving, portionStep, readLong, restAnswer, whyStill } from './offers.js'
+import { easedIn, improving, portionStep, readLong, restAnswer, tooMuch, whyStill } from './offers.js'
 import { exercises } from './parts.js'
 import {
   FREE,
@@ -430,6 +432,9 @@ function raiseStep({ goals, items, start, end, load }) {
       const last = [...byDate].sort(([a], [b]) => b.localeCompare(a)).slice(0, 2)
       if (last.length < 2 || last[0][0] < start || last[1][0] < shift(start, -14)) return []
       if (last.some(([, list]) => list.length < lift.sets)) return []
+      // The marks of the sets say that it is enough.
+      const { hard = 0, failed = 0 } = effort(items, lift.name, end, 2) ?? {}
+      if (failed || hard >= 0.5) return []
       const done = last.flatMap(([, list]) =>
         [...list].sort((a, b) => b.reps - a.reps).slice(0, lift.sets),
       )
@@ -493,11 +498,18 @@ function normStep({ goals, live }) {
     }
   )
 }
-const paceStep = ({ goals }) =>
+const paceStep = ({ goals, today }) =>
   goals.pace > paces.lose[0] && {
     kind: 'about',
-    text: `Выбери темп спокойнее, сейчас ${String(goals.pace).replace('.', ',')}% в неделю.`,
-    button: 'Сменить темп',
+    ...(goals.until > today
+      ? {
+          text: `Поставь дату позже ${fmt(goals.until)}, и темп станет спокойнее.`,
+          button: 'Сменить дату',
+        }
+      : {
+          text: `Выбери темп спокойнее, сейчас ${String(goals.pace).replace('.', ',')}% в неделю.`,
+          button: 'Сменить темп',
+        }),
   }
 const plateStep = () => ({
   kind: 'plate',
@@ -1024,11 +1036,16 @@ const signs = {
     part: food.kcal / food.norm,
     low: Math.abs(food.kcal - food.norm) > food.norm * 0.1,
   }),
-  weight: ({ weight: { rate, plan, kg }, aim }) => ({
+  weight: ({ weight: { rate, plan, kg }, aim, goals, today }) => ({
     name: 'Вес',
     known: rate != null,
     value: rate == null ? '' : grams(rate) || '0\u00a0г',
-    note: aim === 'keep' || !plan ? 'в неделю' : `в неделю, план ${grams(plan)}`,
+    note:
+      aim === 'keep' || !plan
+        ? 'в неделю'
+        : goals.until > today
+          ? `в неделю, цель ${num(goals.weight)}\u00a0кг к ${fmt(goals.until)}`
+          : `в неделю, план ${grams(plan)}`,
     kg,
     low: rate != null && aim !== 'keep' && (Math.abs(rate) > quick(aim, kg, plan) || rate / plan < 0.25),
   }),
@@ -1106,10 +1123,12 @@ export function coach(items, goals, start, today) {
   const { end, aim, young } = facts
   const early = tooEarly(facts)
   const wrong = problems(facts)
-  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it.
+  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it, then
+  // an exercise that did not work out twice.
   const { group, ...answer } =
     wrong.find(({ topic }) => topic === 'fast') ??
     restAnswer(facts) ??
+    tooMuch(facts) ??
     early ??
     wrong[0] ??
     onTrack(facts)
@@ -1131,7 +1150,8 @@ export const summerOf = (today) => {
 const half = (kg) => Math.round(kg * 2) / 2
 
 // The planned and the real line of the weight, the records on the way and an honest range for the first
-// day of June. `low` and `high` are null when the diary gives no reason to look that far.
+// day of June, or for the date of the goal. `low` and `high` are null when the diary gives no reason to
+// look that far.
 export function wayToSummer(items, goals, today) {
   const a = assessment(items, goals, today)
   if (a.n.reason === 'young') return null
@@ -1140,7 +1160,8 @@ export function wayToSummer(items, goals, today) {
     .sort((x, y) => x.date.localeCompare(y.date))
   const last = rows.at(-1)
   if (!last) return null
-  const summer = summerOf(today)
+  const dated = !!goals.weight && goals.until > today
+  const summer = dated ? goals.until : summerOf(today)
   const aim = goals.weight ? (a.n.aim ?? goals.about?.aim) : null
   const since = goals.weight && goals.weightSince ? goals.weightSince : shift(today, -28)
   const first = rows.find((e) => e.date >= since) ?? last
@@ -1149,7 +1170,12 @@ export function wayToSummer(items, goals, today) {
   const kg = median(recent)
 
   const planned = goals.weight && goals.pace > 0 && (goals.weight - first.kg) * weekly(1, aim, 1) > 0
-  const planOn = (date) => (between(first.date, date) < 7 ? first.kg : onPlan(first, goals, date))
+  const planOn = (date) =>
+    dated
+      ? datedPlan(goals, date)
+      : between(first.date, date) < 7
+        ? first.kg
+        : onPlan(first, goals, date)
   const dates = []
   for (let date = from; date < summer; date = shift(date, 7)) dates.push(date)
   const plan = planned ? [...dates, summer].map((date) => ({ date, kg: planOn(date) })) : []
@@ -1186,6 +1212,7 @@ export function wayToSummer(items, goals, today) {
     records,
     aim,
     goal: goals.weight || null,
+    dated,
   }
   const unknown = (why) => ({ ...way, low: null, high: null, why })
   if (!goals.weight) return unknown('goal')

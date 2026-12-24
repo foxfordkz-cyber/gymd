@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
-import Conversation, { AskBar, useTalk } from './Conversation'
+import AskBar from './AskBar'
+import Conversation, { useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
+import { preparePhoto } from './Editor'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
 import Moves, { moveOf } from './Moves'
@@ -48,7 +50,11 @@ const QUESTIONS = {
   talk: 'Помощник',
 }
 export const titleOf = (id, goals, today) =>
-  id === 'training' && restsToday(goals, today) ? 'Когда следующая тренировка?' : QUESTIONS[id]
+  id === 'training' && restsToday(goals, today)
+    ? 'Когда следующая тренировка?'
+    : id === 'summer' && goals.weight && goals.until > today
+      ? `Успею ли я к ${fmt(goals.until)}?`
+      : QUESTIONS[id]
 
 // THE TILES
 
@@ -240,6 +246,13 @@ const REACH = {
   old: 'Для ответа нужен свежий вес.',
   goal: 'Для ответа нужна цель по весу.',
 }
+// The same answers for a goal with its own date.
+const reachOn = (is, { goal, summer }) =>
+  ({
+    yes: `Да, ${num(goal)} кг будет к ${fmt(summer)}.`,
+    maybe: `По плану ${num(goal)} кг выйдет к ${fmt(summer)}.`,
+    part: `К ${fmt(summer)} выйдет часть пути, ${num(goal)} кг будет позже.`,
+  })[is] ?? REACH[is]
 function ToSummer({ items, goals, today, hands }) {
   const way = useMemo(() => wayToSummer(items, goals, today), [items, goals, today])
   if (young(goals.about))
@@ -263,7 +276,7 @@ function ToSummer({ items, goals, today, hands }) {
   const is = reaches(way)
   return (
     <>
-      <Verdict>{REACH[is]}</Verdict>
+      <Verdict>{way.dated ? reachOn(is, way) : REACH[is]}</Verdict>
       <Summer {...{ items, goals, today }} aim={hands.aim} />
       {is === 'old' && (
         <button className="primary full" onClick={() => hands.record('weight')}>
@@ -729,7 +742,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
       send={(text, image) => ask(text, { image })}
       busy={turns.at(-1)?.busy}
       stop={talk.stop}
-      photo={claude && online && !place.minor}
+      photo={claude && online && !place.minor && preparePhoto}
     />
   )
   const notYet = (

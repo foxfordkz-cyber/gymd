@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Clock3, ChevronDown } from 'lucide-react'
 import { inSeconds } from './catalog'
 import { fmt, labels, lasting, money, num } from './day'
+import { FEEL, setMark } from './feel.js'
 import { inWords } from './gym'
 import { measures } from './nutrition'
 import { t } from './lang'
@@ -23,7 +24,11 @@ function describe(e) {
       : (kg == null ? '—' : num(kg)) + ' × ' + amount(reps)
   const sets = e.setsData
     ?.filter((s) => s.done || s.kg != null || s.reps != null)
-    .map((s) => (s.done ? '' : 'план ') + set(s))
+    .map((s) => {
+      const mark = setMark(s)
+      if (mark === 'failed') return set({ ...s, reps: s.reps ?? 0 }) + ' из ' + amount(s.aim)
+      return (s.done ? '' : 'план ') + set(s) + (mark ? ' (' + FEEL[mark].toLowerCase() + ')' : '')
+    })
     .join(', ')
   return [
     title,
