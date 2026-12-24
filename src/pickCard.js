@@ -23,7 +23,10 @@ export const OF_LIFT = [
   ...['name', 'exercise', 'muscle', 'lastReps', 'bestSeconds', 'sets', 'setFeel', 'sameResultFor'],
   ...['weeklySetsForMuscle', 'orderInTraining', 'heavier', 'daysSinceMuscle'],
 ]
-export const aboutLift = ({ when }) => when.some(({ signal }) => OF_LIFT.includes(signal))
+// How much a muscle got is no result of one exercise: such a card stands without a name of a lift.
+const OF_MUSCLE = ['muscle', 'weeklySetsForMuscle', 'daysSinceMuscle']
+export const aboutLift = ({ when }) =>
+  when.some(({ signal }) => OF_LIFT.includes(signal) && !OF_MUSCLE.includes(signal))
 
 // Together with the goal to lose weight each of these belongs to a doctor, not to a card.
 export const CARE = ['pregnancy', 'under18', 'lowWeight', 'eatingDisorder']

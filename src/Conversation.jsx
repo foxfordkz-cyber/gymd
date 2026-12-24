@@ -282,6 +282,9 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
             {line}
           </p>
         ))}
+        {turn.more && (
+          <Card card={turn.more} place={{ ...place.diary, ...place }} {...{ answers, hands }} />
+        )}
         {turn.busy && (
           <p className="talk-waits" role="status">
             {turn.look ? 'Смотрю дневник' : 'Думаю над ответом'}

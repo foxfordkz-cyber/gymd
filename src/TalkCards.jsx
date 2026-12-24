@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { Suspense, lazy } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 import { days, fmt, money, monday, num, shift, total } from './day'
 import { Food } from './foodArt'
@@ -13,6 +13,14 @@ import { Coins, Receipt } from './Shelf'
 import { GOAL, setText } from './alone.js'
 import { completedSets, sameExercise, strengthProgress } from './lifting'
 import { weightWay } from './weightWay.js'
+
+// The coaching cards come with the first question about them.
+const TaskAnswer = lazy(() => import('./TaskAnswer.jsx').catch(() => ({ default: () => null })))
+const TasksCard = ({ card, place }) => (
+  <Suspense fallback={null}>
+    <TaskAnswer card={card} items={place.items} today={place.today} />
+  </Suspense>
+)
 
 // One picture for one answer. Everything here is drawn from the diary on this phone.
 
@@ -460,7 +468,7 @@ function GoalCard({ card: { patch, was }, place: { goals } }) {
 const OWN = {
   ...{ day: DayCard, week: WeekCard, pair: PairCard, exercise: Stairs, weight: WeightCard },
   ...{ sleep: SleepCard, steps: StepsCard, water: WaterCard, money: MoneyCard, cheap: CheapCard },
-  ...{ note: NoteCard, plan: PlanCard, goal: GoalCard, rest: RestDay },
+  ...{ note: NoteCard, plan: PlanCard, goal: GoalCard, rest: RestDay, tasks: TasksCard },
 }
 // The big answers of the ready questions stand in the talk as they are.
 const READY = {

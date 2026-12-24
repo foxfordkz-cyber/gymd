@@ -305,3 +305,66 @@
     animation: none;
   }
 }
+
+/* The same cards as an answer of the helper. */
+.task-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.task-answer > section,
+.task-answer > details[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.task-answer h4 {
+  font: 800 27px/28px var(--plate);
+}
+.task-answer > details {
+  border-top: 1px solid var(--line);
+}
+.task-answer > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.task-answer > details > summary::-webkit-details-marker {
+  display: none;
+}
+.task-answer > details > summary svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  transition: transform 0.2s var(--ease);
+}
+.task-answer > details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.task-open {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.task-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-facts dt {
+  color: var(--mute);
+}
+.task-facts dd {
+  font: 800 22px/24px var(--plate);
+}

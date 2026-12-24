@@ -397,6 +397,9 @@ function exercise({ ask, name: words }, { items }) {
   }
 }
 
+// For the coaching cards: how one exercise of the diary goes.
+export const progressOf = (name, diary) => exercise({ ask: 'progress', name }, diary)
+
 function move({ from, to }, { goals, today }) {
   const about = { kind: 'plan' }
   const at = (day) => (day.ahead == null ? day.weekday : weekday(shift(today, day.ahead)))

@@ -3,6 +3,7 @@
 // conversation is stored here: the phone keeps it and sends the last turns with every question.
 import { dayNames, weekday } from '../src/schedule.js'
 import { careOf, needsCare, plain } from '../src/askedAbout.js'
+import { cardTopics } from '../src/cardTopics.js'
 import { shift } from '../src/day.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
@@ -41,9 +42,12 @@ export function firstLook(question, talk = []) {
   const said = plain(question)
   // «А завтра?» belongs to what was said before.
   if (needsCare(said) || (talk.length && said.length < 16)) return []
-  return LOOK.filter(([, , words]) => words.test(said))
-    .slice(0, 2)
-    .map(([name, input]) => ({ name, input }))
+  const looks = LOOK.filter(([, , words]) => words.test(said)).map(([name, input]) => ({ name, input }))
+  // The task for such a question goes first, the numbers of the subject beside it.
+  return [...(cardTopics(question) ? [{ name: 'tasks', input: { question } }] : []), ...looks].slice(
+    0,
+    2,
+  )
 }
 
 const line = (value) => `data: ${JSON.stringify(value)}\n\n`
@@ -157,7 +161,7 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
   const first = image || careful ? [] : firstLook(question, talk)
   const seen = await Promise.all(first.map(({ name, input }) => look(name, input)))
   // One clear subject: its picture is on the screen before Claude has said a word.
-  if (seen.length === 1) show(seen[0].card, false)
+  if (seen.length === 1 || first[0]?.name === 'tasks') show(seen[0].card, false)
 
   const messages = talk.flatMap(({ me, it }) => [
     { role: 'user', content: me },

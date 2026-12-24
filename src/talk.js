@@ -3,6 +3,7 @@
 // server keeps nothing: the last turns travel with every question.
 import { alone, careFor, dayWith, kindWords, unsure, writeCard } from './alone.js'
 import { plain } from './askedAbout.js'
+import { addsTask, cardTopics } from './cardTopics.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
 import { lang } from './lang.js'
@@ -85,7 +86,9 @@ export function saidIn({ card, head, text, saved }) {
         ? `Предложено записать: ${foods(card.rows)}.`
         : card?.kind === 'pair'
           ? `Сравнение: ${foods(card.rows)}.`
-          : ''
+          : card?.kind === 'tasks'
+            ? `Показаны задания: ${card.cards.map(({ name }) => name).join(', ')}.`
+            : ''
   return [eaten, about, head, ...text, saved && !saved.undone && 'Записано касанием человека.']
     .filter(Boolean)
     .join(' ')
@@ -257,6 +260,21 @@ export function conversation(id, demo) {
     }
   }
 
+  // The coaching cards are a large file, so their answer comes a moment later. `otherwise` stands when no
+  // card fits or the file could not be loaded.
+  async function tasks(turn, { diary, account }, otherwise) {
+    let found = null
+    try {
+      const { cardTalk } = await import('./cardTalk.js')
+      found = await cardTalk(turn.me, { ...diary, id: demo ? null : account })
+    } catch {
+      // Without a network the first question gets the usual answer.
+    }
+    const stopped = turns.find(({ id }) => id === turn.id)?.stopped
+    patch(turn.id, { ...(!stopped && (found ?? otherwise)), busy: false })
+    keep()
+  }
+
   // The person has asked something else or does not want to wait. What has arrived stays.
   function halt() {
     const now = turns.find((turn) => turn.busy)
@@ -291,8 +309,12 @@ export function conversation(id, demo) {
         saved: null,
       },
     }
-    if (own) Object.assign(turn, own)
-    else if (me.length > LONGEST) Object.assign(turn, LONG)
+    const topics = image || care ? null : cardTopics(me)
+    let otherwise = null
+    if (own) {
+      Object.assign(turn, own)
+      if (addsTask(topics, own.about)) otherwise = own
+    } else if (me.length > LONGEST) Object.assign(turn, LONG)
     else if (reach && place.online) Object.assign(turn, { busy: true, by: 'claude' })
     else if (care) Object.assign(turn, kindWords(care))
     else {
@@ -306,10 +328,17 @@ export function conversation(id, demo) {
       else Object.assign(turn, place.minor ? YOUNG : image ? PHOTO : place.claude ? OFFLINE : NO_KEY)
       turn.retry = reach && !place.online
       turn.connect = !place.claude && !place.minor
+      if (topics) {
+        const { card, head, text, next, retry, connect } = turn
+        otherwise = { card, head, text, next, retry, connect }
+        Object.assign(turn, { card: null, head: null, text: [], next: [], retry: false, connect: false })
+      }
     }
+    if (otherwise) turn.busy = true
     set([...turns.filter(({ id }) => id !== again), turn])
     keep()
-    if (turn.busy) claude(turn, place)
+    if (otherwise) tasks(turn, place, otherwise)
+    else if (turn.busy) claude(turn, place)
     return turn
   }
 

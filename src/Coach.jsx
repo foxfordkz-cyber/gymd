@@ -10,6 +10,7 @@ import { ErrorMsg } from './Tools'
 import { findExercise, groupOf } from './catalog'
 // With the extension: Windows takes "./coach" for this very file.
 import { SETS, SMALL, coach, coachWeek, wayToSummer } from './coach.js'
+import { stays } from './coachNow'
 import { days, fmt, num, recall, remember, shift } from './day'
 import { dayName } from './deadline'
 import { plural, trainingDays } from './gym'
@@ -58,21 +59,6 @@ async function follow(step, today, goals, hands) {
 // These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
 // new step would follow every tap.
 const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
-// These cannot wait for the next week.
-const NOW = ['fast', 'pain', 'tired']
-
-// The answer that stays all week after its button was pressed, or the fresh one.
-const stays = (kept, fresh, start, goals, today) =>
-  kept?.start === start &&
-  !NOW.includes(fresh.topic) &&
-  (undoable(kept.undo, goals, today) || kept.undo?.kind !== 'ease')
-// What the coach says now, for the parts of the page that must not contradict it.
-export function answerNow({ items, goals, today, id }) {
-  const start = coachWeek(today, new Date().getHours())
-  const fresh = coach(items, goals, start, today)
-  const kept = id ? recall('coach-' + id, null) : null
-  return stays(kept, fresh, start, goals, today) ? kept : fresh
-}
 
 // The answer for the last full week. `on` is false while nobody looks at it or records are missing.
 export function useCoach({ on, items, goals, today, id, hands }) {

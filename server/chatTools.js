@@ -3,6 +3,7 @@
 // person who asks: the owner comes from the session and is no input. The tools that begin with `offer` change
 // nothing. They return a card, and only the tap of the person writes.
 import { catalog, findExercise, plannedInSeconds } from '../src/catalog.js'
+import { cardTopics } from '../src/cardTopics.js'
 import { coach, coachWeek, wayToSummer } from '../src/coach.js'
 import { AFTER, MORNING, PLACES } from '../src/wellbeing.js'
 import { LONGEST, days, lasting, monday, shift, total } from '../src/day.js'
@@ -127,6 +128,12 @@ export const TOOLS = [
   tool(
     'coach',
     'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, чего не хватает в еде.',
+  ),
+  tool(
+    'tasks',
+    'Задания из карточек тренера с источниками, до трёх под вопрос и дневник: как научиться движению, почему стоит вес или результат, мало времени, какая-то мышца, сон, белок, шаги, техника. Зови на вопросы «как» и «что делать». Карточки появляются на экране сами.',
+    { question: { ...str, description: 'Вопрос человека его словами' } },
+    ['question'],
   ),
   tool(
     'offer_food',
@@ -652,6 +659,54 @@ async function coachTool(_, diary) {
   }
 }
 
+// The cards are a large file: it is read with the first question about them.
+async function tasksTool({ question }, diary) {
+  requireValue(typeof question === 'string' && question.length <= 600, 'Передай вопрос человека.')
+  const { goals, today, hour } = diary
+  const [{ FACTS, answerCards, openText, shownCard }, { allCards }] = await Promise.all([
+    import('../src/cardAnswer.js'),
+    import('../src/cardFiles.js'),
+  ])
+  const none = ['подходящей карточки нет, ответь сам и коротко']
+  if (!cardTopics(question)) return { lines: none }
+  const items = await diary.items(364, [...ALL, 'feeling'])
+  const told = coach(items, goals, coachWeek(today, hour), today)
+  const found = answerCards(question, { items, saved: goals, today, cards: allCards, told })
+  if (found.doctor)
+    return { lines: ['про еду и вес этому человеку сейчас отвечает врач, советов не давай'] }
+  return {
+    card: found.cards.length ? shownCard(found) : null,
+    lines: [
+      ...(found.cards.length
+        ? [
+            'На экране уже стоят эти задания. Ответь по первому, с числами человека, и ничего к ним не добавляй.',
+          ]
+        : found.coach || found.early
+          ? []
+          : none),
+      ...found.cards.flatMap(({ card, lift, amount, facts, open }) => [
+        `задание: ${card.ru.title}${lift ? `, ${quote(lift)}` : ''}`,
+        `что делать: ${card.ru.say}`,
+        `почему: ${card.ru.why}`,
+        `засчитано, когда: ${card.task.success}`,
+        amount &&
+          `его числа: ${amount.sets} × ${amount.timed ? lasting(amount.reps) : amount.reps}${amount.kg ? `, ${n(amount.kg)} кг` : ''}`,
+        ...facts.map(({ signal, value }) => `${small(FACTS[signal])}: ${n(value)}`),
+        ...open.map((w) => `${small(openText(w))} В дневнике этого нет, спроси.`),
+        PROOF[card.proof],
+      ]),
+      found.coach && told.step?.text && `про это сейчас говорит тренер: ${told.step.text}`,
+      found.early && 'для этого движения пока рано: сначала 12 недель обычных тренировок',
+    ],
+  }
+}
+// Never more than a card can prove.
+const PROOF = {
+  strong: 'это проверено в исследованиях',
+  fair: 'об этом есть отдельные исследования, не говори «доказано»',
+  practice: 'это опыт тренеров, не говори «доказано»',
+}
+
 // --- the offers ---
 
 async function offerFood({ foods, meal, date }, diary) {
@@ -813,6 +868,7 @@ const RUN = {
   weight: weightTool,
   habits: habitsTool,
   coach: coachTool,
+  tasks: tasksTool,
   offer_food: offerFood,
   offer_note: offerNote,
   offer_move: offerMove,

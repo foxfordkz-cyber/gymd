@@ -113,14 +113,25 @@ export function coachSpeaks(told, card, lift) {
   return coachOnLift(told, card, lift)
 }
 // Only a changed plan is about an exercise, «Следующая завтра» names one by the way.
+const coachLift = (told) =>
+  told?.step?.kind === 'week' || told?.step?.raises ? (told.step.name ?? null) : null
+export const coachOnSame = (told, lift) => {
+  const name = coachLift(told)
+  return !!name && !!lift && sameExercise(name, lift)
+}
 export function coachOnLift(told, card, lift) {
   if (!told) return false
-  const { step } = told
-  const name = step?.kind === 'week' || step?.raises ? step.name : null
+  const name = coachLift(told)
   const own = [lift, card.task.exercise].filter(Boolean)
   if (name && own.some((x) => sameExercise(x, name))) return true
   const group = told.group ?? (name && groupOf(findExercise(name)?.main[0]))
-  return !!group && own.some((x) => groupOf(findExercise(x)?.main[0]) === group)
+  if (!group) return false
+  // A card for a muscle has no exercise of its own.
+  const muscles = card.when.filter(({ signal }) => signal === 'muscle').flatMap(({ value }) => value)
+  return (
+    own.some((x) => groupOf(findExercise(x)?.main[0]) === group) ||
+    muscles.includes(['biceps', 'triceps'].includes(group) ? 'arms' : group)
+  )
 }
 
 // THE NUMBERS OF A TASK
@@ -247,7 +258,7 @@ export function offers({ items, saved, today, files, told, kept }) {
       : food
   return { training, food: second, doctor, signals }
 }
-const lastOf = (items, name) => {
+export const lastOf = (items, name) => {
   if (!name) return null
   const rows = items.filter((e) => e.type === 'workouts' && sameExercise(e.name, name) && e.setsData)
   const last = rows.reduce((a, b) => (a && a.date > b.date ? a : b), null)

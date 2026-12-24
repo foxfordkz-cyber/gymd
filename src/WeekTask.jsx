@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react'
 import { Sources, plain, wordsOf } from './CardWords'
-import { answerNow } from './Coach.jsx'
 import { Dial, Glass, Moon, Peak, Person } from './Scenes'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
@@ -20,6 +19,7 @@ import {
   tick,
 } from './cardWeek'
 import { findExercise } from './catalog'
+import { answerNow } from './coachNow'
 import { Food } from './foodArt'
 import { fmt, lasting, num, recall, remember, shift } from './day'
 import { plural, trainingDays } from './gym'
@@ -124,7 +124,7 @@ const Walk = () => (
     </g>
   </svg>
 )
-function Picture({ card, lift, kg }) {
+export function Picture({ card, lift, kg }) {
   const { by } = ruleOf(card)
   const name = lift ?? card.task.exercise
   if (name && !['cardio', 'tap'].includes(by)) return <Thumb item={findExercise(name)} name={name} />
@@ -166,7 +166,7 @@ function Often({ card }) {
     </p>
   )
 }
-const Amount = ({ amount: { sets, reps, kg, timed } }) => (
+export const Amount = ({ amount: { sets, reps, kg, timed } }) => (
   <b className="task-amount">
     {sets} × {timed ? lasting(reps) : reps}
     {kg > 0 && `, ${num(kg)} кг`}

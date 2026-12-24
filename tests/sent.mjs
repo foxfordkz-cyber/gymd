@@ -61,6 +61,8 @@ const LOOKS = [
   ['weight', {}],
   ...['sleep', 'water', 'steps'].map((kind) => ['habits', { kind }]),
   ['coach', {}],
+  ['tasks', { question: 'вес не уходит, что делать' }],
+  ['tasks', { question: 'жим ногами не растёт' }],
 ]
 const CHAT = async (t, items) => {
   const { DB, person } = base(t)

@@ -28,11 +28,11 @@ export const Sources = ({ card }) => (
     <p>{PROOF[card.proof]}</p>
     <ul>
       {card.sources.map(({ title, author, year, url }) => (
-        <li key={url} translate="no">
-          <a href={url} target="_blank" rel="noreferrer">
+        <li key={url}>
+          <a href={url} target="_blank" rel="noreferrer" translate="no">
             {title}
           </a>
-          <small>{[author, year].filter(Boolean).join(', ')}</small>
+          <small translate="no">{[author, year].filter(Boolean).join(', ')}</small>
         </li>
       ))}
     </ul>
