@@ -84,7 +84,21 @@ import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
 import { OutboxLine, Pending } from './OutboxView'
-import { days, fmt, iso, labels, local, monday, month, num, recall, remember, shift, total } from './day'
+import {
+  days,
+  fmt,
+  goesOn,
+  iso,
+  labels,
+  local,
+  monday,
+  month,
+  num,
+  recall,
+  remember,
+  shift,
+  total,
+} from './day'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
@@ -315,6 +329,7 @@ function Dashboard({ session, exit }) {
     setYear(change)
   }
   const store = (entry, gone) => {
+    if (entry.type === 'workouts' && entry.date === today.current) trained.current = Date.now()
     if (entry.pending) return
     place(entry, gone)
     reload()
@@ -375,14 +390,18 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
-  // Coming back the next morning opens the new day, unless a window is still open.
+  // Coming back the next morning opens the new day, unless a window is still open or a training of this
+  // evening is going on: the next exercise belongs to the same training.
   const today = useRef(iso()),
+    trained = useRef(0),
     windowOpen = useRef(false)
   windowOpen.current = !!modal
+  const stays = () =>
+    windowOpen.current || (goesOn(today.current) && Date.now() - trained.current < 5400000)
   useEffect(() => {
     const fn = () => {
       if (document.hidden) return
-      if (!windowOpen.current) {
+      if (!stays()) {
         const before = today.current
         today.current = iso()
         pick((shown) => (shown === before ? today.current : shown))
@@ -391,7 +410,7 @@ function Dashboard({ session, exit }) {
     }
     document.addEventListener('visibilitychange', fn)
     const timer = setInterval(() => {
-      if (!windowOpen.current && today.current !== iso()) fn()
+      if (!stays() && today.current !== iso()) fn()
     }, 60000)
     return () => {
       clearInterval(timer)

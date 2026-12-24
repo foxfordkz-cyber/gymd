@@ -11,7 +11,7 @@ import {
   LONGEST,
   clock,
   fmt,
-  iso,
+  goesOn,
   lasting,
   num,
   recall,
@@ -180,7 +180,7 @@ export function Lift({
     tapped = useRef(false),
     table = useRef(null),
     dial = useRef(null)
-  useAwake(date === iso())
+  useAwake(goesOn(date))
 
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
@@ -264,7 +264,7 @@ export function Lift({
     const parsed = all.map(quietly(timed))
     celebrate(newRecord(items, date, name, parsed, i, inReps))
     const after = all.findIndex((r) => !r.done)
-    if (date !== iso() || after < 0) return
+    if (!goesOn(date) || after < 0) return
     const target = guide[after].suggestion ?? {
       ...parsed[i],
       reps: ladder[after] || next.goal || parsed[i].reps,
@@ -513,7 +513,7 @@ export function Lift({
             Добавить вес
           </button>
         )}
-        {timed && current >= 0 && date === iso() && (
+        {timed && current >= 0 && goesOn(date) && (
           <button className="primary full time-key" onClick={() => start()}>
             <Timer />
             Засечь
