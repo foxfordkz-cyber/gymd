@@ -260,6 +260,8 @@ function unfold(parts) {
 
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
+// A wrap of a tortilla with chicken, not the Japanese rolls and not the salad.
+const WRAP = /ролл[а-я]* (?:в лепешк|(?:с )?(?:цезар|кур))[а-я]*|цезар[а-я]* ролл[а-я]*/g
 const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
 const OTHER_PUREE = /(?:яблоч|фрукт|ягод|груш|банан|тыкв|овощ|морков)[а-я]* пюре/g
 const OTHER_BAKE = /(?:картоф|мяс|макарон|овощ|рисов|курин|рыбн)[а-я]* запеканк/g
@@ -279,7 +281,7 @@ function firstFood(text) {
 
 // The foods in a name read by inRussian. Every place holds the forms of one food, dry and cooked.
 function named(said) {
-  let rest = said
+  let rest = said.replace(WRAP, 'твистер')
   // A fillet alone is chicken, but not when the fish or the turkey is named.
   if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
   // These are made of something else than the dish with the same name.
@@ -450,7 +452,8 @@ export const uses = [
 export const usesFor = (aim) => (aim === 'lose' ? [uses[4], uses[1], uses[0], uses[2], uses[3]] : uses)
 
 // Foods for one sitting that close a gap: ready to eat, no spices, and never above the upper level.
-const ASIDE = /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин/
+const ASIDE =
+  /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин|Растворимый|Ролл/
 const PORTIONS = [
   [/орех|Миндаль|Кешью|Арахис|Семечки|Кунжут|Курага|Изюм|Финики|Шоколад|Мёд|Сыр/, 30],
   [/Хлеб/, 60],

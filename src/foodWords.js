@@ -38,10 +38,9 @@ export const FOODS = [
   [171477, 'куриц|курочк|=кура|=куру|=куры|=курой|куриц гриль|курятин'],
   [171477, 'курин филе|курин грудк|курин =грудок|куриц филе|филе|грудк|=грудок|курин мяс|курин'],
   [171077, 'сыр куриц|сыр курин филе|сыр грудк'],
-  [
-    172388,
-    'курин бедр|курин =бедер|бедр|бедрышк|курин голен|голен|окорочок|=окорочка|окорочк|курин ножк|курин =ножек',
-  ],
+  [172388, 'курин бедр|курин =бедер|бедр|бедрышк'],
+  [173617, 'курин голен|голен|голяшк|курин ножк|курин =ножек|ножк|=ножек|=ножка', { one: true }],
+  [173617, 'окорочок|=окорочка|окорочк|курин окорочок|курин окорочк', { as: 'Окорочок', one: true }],
   [171496, 'индейк|индюш|индейк филе|индюшк|мяс индейк'],
   [171797, 'фарш|говяж фарш'],
   [174031, 'говядин|говяж|говядинк|говяж мяс'],
@@ -155,6 +154,7 @@ export const FOODS = [
   [172968, 'колбас|колбаск|варен колбас|докторск колбас'],
   [173468, '=соль|=соли|=солью'],
   [173227, '=чай|=чая|=чаю|=чаем|=чаек|=чайку|=чайка|=чайком|черн =чай|зелен =чай|черн =чая|зелен =чая'],
+  [171898, '=кофе =3в1|=3в1|=кофе =2в1', { one: true }],
   [171890, '=кофе|=кофеек|=кофейку|=кофейка|=кофейком|=американо|=эспрессо|=кофейка'],
 
   ['plov', 'плов|пловчик|плова'],
@@ -196,6 +196,11 @@ export const FOODS = [
   ['tsezar', '=цезарь|=цезаря|=цезарем|салат =цезарь|салат =цезаря|салат цезар'],
   ['rolly', 'ролл|=сушки =роллы|=роллы'],
   ['rolly', '=суши', { as: 'Суши' }],
+  // A wrap of a tortilla, not the Japanese rolls and not the salad.
+  [
+    170778,
+    '=ролл =цезарь|=ролл =цезаря|цезар =ролл|=цезарь =ролл|цезар ролл|ролл куриц|курин ролл|твистер|шейкер ролл|врап|=врап',
+  ],
   ['hotdog', '=хот =дог|=хот =дога|=хотдог|хотдог|=хот =доги|=хот =догов'],
 ]
 
@@ -226,7 +231,13 @@ export const SALADS = new Set([169975, 170393, 170457, 168409, 169146, 169276])
 
 // How the food was made, how big or how good it was: says nothing about which food it is.
 export const PLAIN =
-  /^(?:варен(?!ь|ик)|отварн|свар[еи]н|запечен|печен(?:ый|ая|ое|ые|ого|ой|ую|ым|ых)|тушен(?!к)|паров|пропарен|свеж|горяч|холодн|тепл|домашн|вкусн|больш|маленьк|небольш|средн|полн|цел(?:ый|ая|ое|ую|ого|ой|ых|ые)|обычн|прост(?:ой|ая|ое|ого|ую|ые|ых)|немно|чут|чуток|крупн|мелк|спел|зрел|готов|бел(?:ый|ая|ое|ого|ой|ую|ые|ых|ым)|черн|зелен|красн|желт|нарезн|нарезан|порезан|тонк|толст|куриное$|куриные$|куриных$|густ|рассыпчат|слабен|крепк|ыстык|суык|улкен|кишкентай|кишкене|дамди|толык|орташа|аздап|азырак|азгантай|балгын|уй$|жас$)/
+  /^(?:варен(?!ь|ик)|отварн|свар[еи]н|запечен|печен(?:ый|ая|ое|ые|ого|ой|ую|ым|ых)|тушен(?!к)|паров|пропарен|свеж|горяч|гриль$|холодн|тепл|домашн|вкусн|больш|маленьк|небольш|средн|полн|цел(?:ый|ая|ое|ую|ого|ой|ых|ые)|обычн|прост(?:ой|ая|ое|ого|ую|ые|ых)|немно|чут|чуток|крупн|мелк|спел|зрел|готов|бел(?:ый|ая|ое|ого|ой|ую|ые|ых|ым)|черн|зелен|красн|желт|нарезн|нарезан|порезан|тонк|толст|куриное$|куриные$|куриных$|густ|рассыпчат|слабен|крепк|ыстык|суык|улкен|кишкентай|кишкене|дамди|толык|орташа|аздап|азырак|азгантай|балгын|уй$|жас$)/
+// Small, medium and large: only where a place sells three sizes, see SIZES. Elsewhere the word says nothing.
+export const SIZE = [
+  /^(?:маленьк|мини$|малая$|малый$|малую$|кишкентай|кишкене|киши$|s$)/,
+  /^(?:средн(?:ий|яя|ее|юю|его|ей|ие|их)$|стандартн|орташа|m$)/,
+  /^(?:больш(?:ой|ая|ую|ое|ого|ие|их|им)$|огромн|улкен|l$|xl$|xxl$)/,
+]
 export const DRY = /^(?:сух(?!ар)|сухом|кургак)/
 export const RAW = /^(?:сыр(?:ой|ое|ая|ые|ого|ую|ых|ом)$|шики)/
 export const COOKED = /^(?:варен(?!ь|ик)|отварн|свар[еи]н|готов|вареном|пискен|писирилген|кайнатылган)/
@@ -308,7 +319,7 @@ export const MEASURES = {
   tsp: [/^$/, 'ч. ложка', 'ч. ложки', 'ч. ложек'],
   cup: [/^(?:стакан[а-я]*|стопк[а-я]*)$/, 'стакан', 'стакана', 'стаканов'],
   mug: [
-    /^(?:чаш(?:к[а-я]*|ек|еч[а-я]*)|круж(?:к[а-я]*|ек|еч[а-я]*)|кесе[а-я]*|касе[а-я]*|пиал[а-я]*|шыны[а-я]*)$/,
+    /^(?:чаш(?:[аеуи]|ей|к[а-я]*|ек|еч[а-я]*)|круж(?:к[а-я]*|ек|еч[а-я]*)|кесе[а-я]*|касе[а-я]*|пиал[а-я]*|шыны[а-я]*)$/,
     ...['чашка', 'чашки', 'чашек'],
   ],
   plate: [
@@ -325,45 +336,70 @@ export const MEASURES = {
   bar: [/^(?:плитк[а-я]*|плиток)$/, 'плитка', 'плитки', 'плиток'],
   scoop: [/^(?:скуп[а-я]*|мерник[а-я]*)$/, 'мерная ложка', 'мерные ложки', 'мерных ложек'],
   bottle: [/^(?:бутыл[а-я]*|ботелке[а-я]*)$/, 'бутылка', 'бутылки', 'бутылок'],
+  // Only for the note: the eggs of a fried egg and a pizza that was not cut.
+  egg: [/^$/, 'яйцо', 'яйца', 'яиц'],
+  whole: [/^$/, 'пицца', 'пиццы', 'пицц'],
 }
 
-// The weight of one thing that USDA does not have, in grams.
-// Almaty: the mean weight of one piece on the markets, Albuquerque et al., 2022, Int J Public Health,
-// doi 10.3389/ijph.2022.1604558, table 2, like the recipes in src/micro.js.
-// GOST 32750-2014: one manty weighs 30 to 50 g. GOST 33394-2015: one pelmen weighs 3 to 25 g. The middle of
-// both. GOST 27844-88, table 1: a sliced loaf weighs 0.4 kg.
-// USDA: a pierogi of 169779, a pancake of 175009, a slice of pizza of 173292.
+// The weight of one thing that neither src/foodPortions.js nor the pieces of src/plateFoods.js have, in grams.
+// GOST 27844-88, table 1: a sliced loaf weighs 0.4 kg. USDA 173292: a pizza of 14 inches (35 cm) weighs 853 g and
+// has eight slices. A fried egg is an egg of 50 g with its oil, 93 % of the recipe in src/micro.js. A cup of ice
+// cream has 80 g on the label. A bag of coffee "3 in 1" has 16 g.
 export const WEIGHTS = {
-  baursak: { piece: 63 },
-  samsa: { piece: 96 },
-  belyash: { piece: 119 },
-  cheburek: { piece: 124 },
-  pirozhok: { piece: 123 },
-  lepeshka: { piece: 60 },
-  doner: { piece: 385 },
-  manty: { piece: 40 },
-  pelmeni: { piece: 14 },
-  vareniki: { piece: 38 },
-  bliny: { piece: 38 },
-  pizza: { slice: 107 },
+  glazunya: { egg: 53.8 },
+  pizza: { slice: 107, whole: 853 },
+  167575: { piece: 80, cup: 80, can: 80 },
+  171898: { piece: 16, pack: 16, cup: 16, plate: 16 },
   0: { cup: 237 },
   174924: { loaf: 400 },
   172684: { loaf: 400 },
   172688: { loaf: 400 },
 }
 
-// Small things that people count and neither USDA nor the recipes weigh one by one.
-export const UNWEIGHED = new Set([
-  175180,
-  173941,
-  168165,
-  170162,
-  172430,
-  170562,
-  170556,
-  'syrniki',
-  'rolly',
+// Small, medium and large in grams. Fries: USDA 170698. Burger: USDA 170694 (a plain hamburger), the usual one,
+// and 350 g on the menus of docs/portions.md. Pizza: a whole one of 25, 30 and 35 cm, the first two have the
+// share of the area of USDA 173292.
+export const SIZES = {
+  170698: [71, 117, 154],
+  burger: [97, 220, 350],
+  pizza: [421, 607, 853],
+}
+
+// A heaped tablespoon of food from a plate, in grams. Cooked rice and pasta: 10 g of carbohydrate in one heaped
+// tablespoon (NHS West Suffolk, leaflet 7052-1, https://www.wsh.nhs.uk) and 28.2 or 30.9 g in 100 g (USDA 169757,
+// 168928). Other grains and pilaf are taken like rice. A spoon of soup is its volume, 15 ml. What stands in no
+// source is 30 g, an estimate.
+const like = (grams, ids) => ids.map((id) => [id, grams])
+export const SPOONS = new Map([
+  ...like(35, ['plov', 169757, 170686, 170285, 168871, 170287, 172421, 173740, 173757, 172429]),
+  ...like(32, [168928]),
+  ...like(25, [169756, 170685, 169702, 172420]),
+  ...like(15, ['borsch', 'sorpa', 'kozhe', 'chicksoup', 'okroshka', 'shubat']),
 ])
+export const SPOON = 30
+
+// Soups: "суп лагман" and "борщ суп" are one bowl.
+export const SOUPS = new Set(['borsch', 'sorpa', 'kozhe', 'okroshka', 'lagman', 'chicksoup'])
+// Parts of a chicken: "курица гриль ножка" is the leg.
+export const CHICKEN = new Set([173617, 172388, 171477])
+// "С маслом" is butter here and oil everywhere else.
+export const BUTTERED = new Set(
+  ['bliny', 'baursak', 'lepeshka', 'shelpek', 'syrniki', 'pyure', 'pelmeni', 'manty', 'vareniki'].concat(
+    [170440, 169999],
+  ),
+)
+// "Йогурт 2,5" is its fat, not two and a half cups. A whole number is meant so only where nobody eats that many.
+export const FATTY = new Map([
+  [172182, [5, 9]],
+  [171257, [10, 15, 20, 25]],
+  [172217, []],
+  [172225, []],
+  [171284, []],
+  [171304, []],
+])
+
+// Small things that people count and neither USDA nor the recipes weigh one by one.
+export const UNWEIGHED = new Set([173941, 168165, 170162, 172430, 170562, 170556])
 
 // The filling belongs to these dishes: "самса с мясом" is one food. A sauce or a drink still comes beside it.
 export const FILLED = new Set(
@@ -386,7 +422,9 @@ export const BESIDE = new Set([
   'baursak',
   'lepeshka',
 ])
+// Drinks for which "0,5" is half a litre. DRINKS are those that milk and sugar are added to.
 export const DRINKS = new Set([173227, 171890])
+export const LIQUIDS = new Set([0, 173227, 171890, 172217, 172225, 169098, 'shubat'])
 export const BREADS = new Set([174924, 172684, 172688])
 
 // Letters that sound alike, for typing mistakes, and Latin letters that look like Cyrillic ones, typed inside

@@ -22,6 +22,7 @@ PORTIONS = {
     173420: {"slice": (1, "oz")},
     173410: {"tbsp": (1, "tbsp"), "slice": (1, 'pat (1" sq, 1/3" high)')},
     172388: {"piece": (1, "thigh without skin")},
+    173617: {"piece": (1, "drumstick with skin")},
     168626: {"slice": (1, "slice")},
     171061: {"piece": (1, "liver")},
     168233: {"piece": (1, "chop, excluding refuse (yield from 1 raw chop, with refuse, weighing 151 g)")},
