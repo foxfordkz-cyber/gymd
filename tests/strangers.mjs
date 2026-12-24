@@ -1,0 +1,122 @@
+// What has to hold before people who do not know each other use one installation.
+import assert from 'node:assert/strict'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+
+if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
+const { default: worker } = await import('../server/index.js')
+
+const site = 'https://example.test'
+const code = 'synthetic code for this test'
+const password = 'just-for-local-tests'
+const day = '2026-12-23'
+
+// The whole Worker with a database in memory. The clock stands at three in the afternoon in Almaty.
+function fixture(t, start = Date.parse(day + 'T10:00:00Z')) {
+  let now = start
+  t.mock.method(Date, 'now', () => now)
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec('PRAGMA foreign_keys = ON')
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'))
+  const bound = (stmt, args) => ({
+    first: () => stmt.get(...args) ?? null,
+    run: () => stmt.run(...args),
+    all: () => ({ results: stmt.all(...args) }),
+  })
+  const env = {
+    OWNER_INVITE_HASH: createHash('sha256').update(code).digest('hex'),
+    DB: {
+      prepare(sql) {
+        const stmt = db.prepare(sql)
+        return { bind: (...args) => bound(stmt, args), ...bound(stmt, []) }
+      },
+      batch: (list) => list.map((query) => query.all()),
+    },
+  }
+  const person = (ip = '203.0.113.1') => ({
+    cookie: '',
+    async call(route, method = 'GET', data, status = 200, from = ip) {
+      const request = new Request(site + '/api/' + route, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: site,
+          Cookie: this.cookie,
+          'CF-Connecting-IP': from,
+        },
+        body: data === undefined ? null : JSON.stringify(data),
+      })
+      const response = await worker.fetch(request, env)
+      const body = await response.json()
+      assert.equal(response.status, status, route + ' ' + JSON.stringify(body))
+      const cookie = response.headers.get('Set-Cookie')
+      if (cookie) this.cookie = cookie.split(';')[0]
+      return body
+    },
+    async join(username, invite = code) {
+      const body = { username, password, invite, name: username }
+      this.id = (await this.call('register', 'POST', body)).user.id
+      return this
+    },
+    login(username, status, from, word = password) {
+      return this.call('login', 'POST', { username, password: word }, status, from)
+    },
+    async invite() {
+      return (await this.call('invites', 'POST', {})).invite
+    },
+    async record(type, data) {
+      return (await this.call('entries', 'POST', { type, date: day, ...data })).entry
+    },
+    async today(more = '') {
+      return (await this.call('day?date=' + day + more)).entries
+    },
+  })
+  const pair = async () => {
+    const owner = await person().join('owner')
+    return [owner, await person('203.0.113.2').join('guest', await owner.invite())]
+  }
+  return { db, env, person, pair, wait: (ms) => (now += ms) }
+}
+
+test('wrong passwords from a foreign network do not keep a person out', async (t) => {
+  const { person, pair } = fixture(t)
+  await pair()
+  const stranger = person('198.51.100.7')
+  for (let i = 0; i < 12; i++) await stranger.login('guest', 401, undefined, 'a wrong password ' + i)
+  for (let i = 0; i < 100; i++) await stranger.login('guest', 429, undefined, 'a wrong password')
+  await person('203.0.113.2').login('guest')
+})
+
+test('guesses from many networks together have a limit too', async (t) => {
+  const { person, pair, wait } = fixture(t)
+  await pair()
+  for (let i = 0; i < 100; i++)
+    await person().login('guest', 401, `198.51.100.${Math.floor(i / 10)}`, 'a wrong password')
+  await person('203.0.113.2').login('guest', 429)
+  wait(15 * 60000)
+  await person('203.0.113.2').login('guest')
+})
+
+test('one IPv6 network counts as one address', async (t) => {
+  const { person, pair } = fixture(t)
+  await pair()
+  const at = (i) => '2001:db8:1:2::' + i.toString(16)
+  for (let i = 1; i <= 35; i++) await person().login('nobody' + i, 401, at(i))
+  await person().login('nobody', 429, at(99))
+  await person().login('guest', 200, '2001:db8:1:3::1')
+})
+
+test('wrong reset codes from a foreign network do not spoil the right one', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const reset = await owner.call('resets', 'POST', { user: guest.id })
+  const send = (who, value, status) =>
+    who.call('reset', 'POST', { username: 'guest', code: value, password }, status)
+  const stranger = person('198.51.100.7')
+  for (let i = 0; i < 12; i++) await send(stranger, 'wrong', 403)
+  await send(stranger, 'wrong', 429)
+  await send(person('203.0.113.2'), reset.code, 200)
+})

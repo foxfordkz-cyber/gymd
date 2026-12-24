@@ -15,7 +15,7 @@ import {
   entryData,
   readBody,
 } from './shared.js'
-import { digest, random, throttle, toHex } from './limits.js'
+import { digest, network, random, throttle, toHex } from './limits.js'
 import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
@@ -121,10 +121,14 @@ async function auth(request, env, register) {
   )
   const password = newPassword(body.password)
 
-  const ip = request.headers.get('CF-Connecting-IP') || 'local'
-  const limits = [[`auth-ip:${ip}`, 35]]
-  if (!register) limits.push([`login:${username}`, 12])
+  // Few attempts from one network, more from all of them together: whoever knows a user name must
+  // not be able to keep its owner out with wrong passwords.
+  const from = network(request)
+  const limits = [[`auth-ip:${from}`, 35]]
+  if (!register) limits.push([`login:${username} ${from}`, 12])
   await throttle(db, limits, 15 * 60000)
+  // Counted apart: what the line above has turned away must not use up the attempts of the others.
+  if (!register) await throttle(db, [[`login:${username}`, 100]], 15 * 60000)
 
   let account
   if (register) {
@@ -253,10 +257,10 @@ async function resetPassword(request, env) {
   const username = text(body.username, 32).toLowerCase()
   const code = text(body.code, 256)
   const password = newPassword(body.password)
-  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  const from = network(request)
   const limits = [
-    [`auth-ip:${ip}`, 35],
-    [`reset:${username}`, 12],
+    [`auth-ip:${from}`, 35],
+    [`reset:${username} ${from}`, 12],
   ]
   await throttle(db, limits, 15 * 60000)
   const member = await db.prepare('SELECT id FROM users WHERE username=?').bind(username).first()
