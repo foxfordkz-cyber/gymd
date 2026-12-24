@@ -227,7 +227,7 @@ function wording(line, numbers, after, loaded) {
   const kg = /\d+(?:[.,]\d+)?\s*(?:кг|kg)(?![а-яa-z])/i.exec(line)?.[0]
   const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
   const rest = more.join('').replace(/\s*\|\s*/g, '. ')
-  const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).split(/(?<=[;,.]\s)/)
+  const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).match(/.*?[;,.]\s|.+$/g) ?? []
   const note = joined(pieces.filter((m) => trimmed(m) || !kg).join(''))
   return { ...((loaded || SPECIAL.test(volume)) && { volume }), ...(note && { note }) }
 }

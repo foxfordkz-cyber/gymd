@@ -460,7 +460,7 @@ function build({ part, sure, items }, withSets = true) {
   const words = lines.map(({ line }) =>
     alone
       ? (tidy(even(line).slice(0, alone.time.at)) + ' ' + even(line).slice(alone.time.end)).replace(
-          /\s+\.\s*|(?<=\p{Ll}) {2,}(?=\p{Lu})/u,
+          /\s+\.\s*|\s{2,}(?=\p{Lu})/u,
           '. ',
         )
       : line,
