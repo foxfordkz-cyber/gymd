@@ -142,8 +142,15 @@ function nearest(word) {
 }
 
 const TOKEN =
-  /(?<mix>[23]\s?в\s?1(?!\d)|7\s?-?\s?(?:up|ап)(?![a-zа-я]))|(?<half>1\/2|1\/4|3\/4|[½¼¾])|(?<number>\d+(?:[.,]\d+)?)(?<percent>\s?%)?|(?<tbsp>(?:ст\.?\s?л(?:ож[а-я]*)?|столов[а-я]*\s+лож[а-я]*|ас\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<tsp>(?:ч\.?\s?л(?:ож[а-я]*)?|чайн[а-я]*\s+лож[а-я]*|ш[аә]й\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<scoop>мерн[а-я]*\s+лож[а-я]*)|(?<short>(?:гр?|кг|мл|л|шт)\.(?=\s*[а-яәғқңөұүһі\d(]))|(?<word>по-[а-я]+ски(?![а-я])|[a-zа-яәғқңөұүһі]+)|(?<open>[«“„"])|(?<close>[»”])|(?<sign>[,;.\n+!?()&/])/gu
-const HALVES = { '1/2': 0.5, '½': 0.5, '1/4': 0.25, '¼': 0.25, '3/4': 0.75, '¾': 0.75 }
+  /(?<mix>[23]\s?в\s?1(?!\d)|7\s?-?\s?(?:up|ап)(?![a-zа-я]))|(?<half>(?:1\/[2-8]|2\/3|3\/4)(?![\d/])|[½¼¾⅓⅔])|(?:(?<low>\d+(?:[.,]\d+)?)\s?(?:[-–—−]|\.{2,3}|…)\s?)?(?<number>\d+(?:[.,]\d+)?)(?<percent>\s?%)?|(?<times>[*×✕])|(?<tbsp>(?:ст\.?\s?л(?:ож[а-я]*)?|столов[а-я]*\s+лож[а-я]*|ас\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<tsp>(?:ч\.?\s?л(?:ож[а-я]*)?|чайн[а-я]*\s+лож[а-я]*|ш[аә]й\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<scoop>мерн[а-я]*\s+лож[а-я]*)|(?<short>(?:гр?|кг|мл|л|шт)\.(?=\s*[а-яәғқңөұүһі\d(]))|(?<word>по-[а-я]+ски(?![а-я])|[a-zа-яәғқңөұүһі]+)|(?<open>[«“„"])|(?<close>[»”])|(?<sign>[,;.\n+!?()&/])/gu
+const HALVES = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 }
+const partOf = (text) => HALVES[text] ?? Number(text[0]) / Number(text[2])
+
+// «100-150 г» is the middle of the two. «Яйца 2-100 г» and «200-1 шт» are two numbers with a dash between them.
+const isRange = (low, high) =>
+  low > 0 && high <= low * 5 && (high > low || (low >= 10 && high * 5 >= low))
+const middle = (low, high) => Math.round((low + high) * 50) / 100
+const numberIn = (text) => Number(text.replace(',', '.'))
 
 function lettersOf(text) {
   const small = [...text].map((letter) => {
@@ -180,7 +187,8 @@ function tokensOf(text) {
   const tokens = []
   let quote = false
   for (const found of line.matchAll(TOKEN)) {
-    const { mix, half, number, percent, tbsp, tsp, scoop, short, word, open, close, sign } = found.groups
+    const { mix, half, low, times, number, percent, tbsp, tsp, scoop, short, word } = found.groups
+    const { open, close, sign } = found.groups
     const from = found.index
     const to = from + found[0].length
     const add = (token) => tokens.push({ from, to, ...token })
@@ -190,9 +198,22 @@ function tokensOf(text) {
     else if (quote && word) add({ word, quoted: true })
     // «Кофе 3 в 1» and «7 up» are names, not three or seven of something.
     else if (mix) add({ word: mix.replace(/[\s-]/g, '').replace('ап', 'up') })
-    else if (half) add({ number: HALVES[half] })
-    else if (percent) add({ word: number + '%', percent: Number(number.replace(',', '.')) })
-    else if (number) add({ number: Number(number.replace(',', '.')), digits: true })
+    else if (half) add({ number: partOf(half), part: true })
+    else if (number) {
+      const [first, last] = [low, number].map((text) => text && numberIn(text))
+      const both = low && isRange(first, last)
+      if (low && !both) add({ number: first, digits: true, to: from + low.length })
+      const value = both ? middle(first, last) : last
+      if (percent) add({ word: String(value).replace('.', ',') + '%', percent: value })
+      else
+        add({
+          number: value,
+          digits: true,
+          // Two or three cups are cups and not two and a half litres.
+          ...(both && { range: Number.isInteger(first) && Number.isInteger(last) }),
+          dash: /[-–—−]\s*$/.test(line.slice(0, from)),
+        })
+    } else if (times) add({ word: 'х' })
     else if (tbsp || tsp || scoop) add({ measure: tbsp ? 'tbsp' : tsp ? 'tsp' : 'scoop', exact: true })
     else if (short) add({ measure: measureOf(short.slice(0, -1)) })
     else if (sign) add({ sign })
@@ -214,6 +235,37 @@ function tokensOf(text) {
   return { tokens, kazakh }
 }
 
+const isDigits = (token) => token?.digits && token.number > 0
+// «От 100 до 150 г», «100 или 150 г», «100 г - 150 г», «100+50 г»: two numbers are one, and so are their units.
+function twoNumbers(tokens) {
+  const out = []
+  for (let i = 0; i < tokens.length; i++) {
+    const [a, b, c, d] = tokens.slice(i, i + 4)
+    const between = isDigits(a) && isDigits(c) && /^(?:до|или|либо|не|немесе|я)$/.test(b.word)
+    if (between && isRange(a.number, c.number)) {
+      if (out.at(-1)?.word === 'от') out.pop()
+      out.push({ ...c, from: a.from, number: middle(a.number, c.number), range: true })
+      i += 2
+    } else if (isDigits(a) && b?.sign === '+' && isDigits(c)) {
+      out.push({ ...c, from: a.from, number: a.number + c.number })
+      i += 2
+    } else if (
+      isDigits(a) &&
+      b?.measure &&
+      isDigits(c) &&
+      c.dash &&
+      d?.measure === b.measure &&
+      isRange(a.number, c.number) &&
+      // «Рис 100 г - 150 г курицы» are two foods.
+      [out.at(-1), tokens[i + 4]].some((beside) => !beside || beside.sign)
+    ) {
+      out.push({ ...c, from: a.from, number: middle(a.number, c.number) }, d)
+      i += 3
+    } else out.push(a)
+  }
+  return out
+}
+
 // "Полбанки", "полбатона", "пол-яблока".
 function halfOf(rest) {
   const measure = measureOf(rest)
@@ -226,7 +278,17 @@ function joinNumbers(tokens) {
   const out = []
   for (const token of tokens) {
     const last = out.at(-1)
+    // «1 1/2 стакана», «1½».
+    if (token.part && Number.isInteger(last?.number)) {
+      out[out.length - 1] = { ...last, number: last.number + token.number, digits: false, to: token.to }
+      continue
+    }
     if (token.number != null && last?.number != null && token.said && last.said) {
+      // «Две-три котлеты», «екі-үш кесе».
+      if (token.number === last.number + 1 && last.number < 10) {
+        out[out.length - 1] = { ...last, number: last.number + 0.5, to: token.to }
+        continue
+      }
       const both =
         token.number === 100 && last.number < 10
           ? last.number * 100
@@ -257,7 +319,7 @@ function joinNumbers(tokens) {
 const GREETING =
   /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
 const TIME =
-  /(?:^|\s)(?:в|сағат|сагат)\s+\d{1,2}(?:[:.]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?д[ае])?(?=[\s,.]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
+  /(?:^|[\s(,])(?:(?:в|сағат|сагат)\s+\d{1,2}(?:[:.-]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?[дт][ае])?|\d{1,2}:\d\d|\d{1,2}-[дт][ае]|\d{1,2}\s+(?:час(?:а|ов)?\s+)?(?:утра|вечера|дня|ночи))(?=[\s,.:;)]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
 
 // «Куриные котлеты» are cutlets and «яблочный сок» is juice: the food in the adjective tells which ones and
 // is not on the plate a second time. The word belongs to the noun after it or to the one before it.
@@ -316,6 +378,8 @@ const isPlain = (word) => {
 const isJoint = (plain) =>
   [WITH, WITHOUT, FROM, ON, NEXT, SKIP].some((some) => some.test(plain)) || plain === 'по'
 
+const pick = ({ number, said, digits, range }) => ({ number, said, digits, range })
+
 // From words to things: a food, an amount, a joint between foods, a word nobody knows.
 function things(tokens, kazakh) {
   const out = []
@@ -335,8 +399,7 @@ function things(tokens, kazakh) {
     if (token.sign) add({ kind: 'next', strong: true })
     else if (token.quoted) add({ kind: 'name', words: [word] })
     else if (token.percent != null) add({ kind: 'percent', percent: token.percent })
-    else if (token.number != null)
-      add({ kind: 'number', number: token.number, said: token.said, digits: token.digits })
+    else if (token.number != null) add({ kind: 'number', ...pick(token) })
     else {
       const plain = inPlainLetters(word ?? '')
       let food = word && foodAt(words, i, kazakh)
@@ -362,7 +425,10 @@ function things(tokens, kazakh) {
       else if (/^(?:по)?полам$/.test(plain)) add({ kind: 'shared', by: 2 })
       else if (ON.test(plain)) add({ kind: 'on' })
       else if (plain === 'по') add({ kind: 'per' })
-      else if (/^[xх]$/.test(plain) && out.at(-1)?.kind === 'number') add({ kind: 'times' })
+      else if (/^[xх]$/.test(plain) && /^(?:number|measure)$/.test(out.at(-1)?.kind))
+        add({ kind: 'times' })
+      // «2 йогурта х 125 г» are two of 125 g each.
+      else if (/^[xх]$/.test(plain) && tokens[i + 1]?.number) add({ kind: 'per' })
       else if (kazakh && isAdded(word)) add({ kind: 'added' })
       else if (kazakh && isNot(word)) add({ kind: 'not' })
       else if (NEXT.test(plain) || (kazakh && /^(?:мен|пен|бен)$/.test(plain))) add({ kind: 'next' })
@@ -466,6 +532,13 @@ function amounts(list) {
     if (first.kind === 'number' && second?.kind === 'times' && third?.kind === 'number') {
       const unit = list[i + 3]?.kind === 'measure' ? list[i + 3] : null
       put({ number: first.number * third.number, measure: unit?.measure }, unit ? 4 : 3)
+    } else if (
+      first.kind === 'number' &&
+      second?.kind === 'measure' &&
+      third?.kind === 'times' &&
+      list[i + 3]?.kind === 'number'
+    ) {
+      put({ number: first.number * list[i + 3].number, measure: second.measure }, 4)
     } else if (first.kind === 'number') {
       const unit = list[i + 1 + skipped]
       if (unit?.kind === 'measure')
@@ -473,11 +546,7 @@ function amounts(list) {
           { number: first.number, measure: unit.measure, exact: unit.exact, said: first.said },
           2 + skipped,
         )
-      else
-        put(
-          { number: first.number, said: first.said, digits: first.digits, entire: first.entire },
-          second?.kind === 'times' ? 2 : 1,
-        )
+      else put({ ...pick(first), entire: first.entire }, second?.kind === 'times' ? 2 : 1)
     } else if (first.kind === 'measure') {
       const turned =
         second?.kind === 'number' && third?.kind !== 'measure' && /^(?:g|ml|piece)$/.test(first.measure)
@@ -572,8 +641,12 @@ function readChunk(things, mentions, rest, before) {
     if (!last.added && role !== 'from') main = last
     mentions.push(last)
   }
-  things.forEach((thing, at) => {
+  things.forEach((one, at) => {
     const next = things[at + 1]
+    const isEach = things[at - 1]?.kind === 'per'
+    // «2 по 100» are grams, «2 по 3» are pieces.
+    const bare = isEach && one.kind === 'amount' && !one.measure && one.digits && one.number > 15
+    const thing = bare ? { ...one, measure: 'g' } : one
     if (thing.kind === 'food') {
       // «Плов с бараниной салат»: only the first word is added to the pilaf.
       if (role === 'with' && last?.role === 'with' && !isInstrumental(thing.words.at(-1))) role = null
@@ -603,7 +676,7 @@ function readChunk(things, mentions, rest, before) {
       if (last && last.percent == null) last.percent = thing.percent
       else percent = thing.percent
     } else if (thing.kind === 'amount') {
-      const each = things[at - 1]?.kind === 'per' && last?.amount
+      const each = isEach && last?.amount
       // «Пиво 2 банки по 0,5» are two halves of a litre.
       const litres = !thing.measure && thing.digits && LIQUIDS.has(last?.food) && thing.number < 3
       if (each && (isWeight(thing) || litres)) {
@@ -630,7 +703,8 @@ function readChunk(things, mentions, rest, before) {
         things.slice(at + 1).some(({ kind, other }) => kind === 'food' || other) &&
         !isWeight(thing)
       if (free && !toNext) last.amount = thing
-      else if (waiting && !waiting.measure && thing.measure)
+      // «2 по 100 г творога» and «2 большие тарелки», but not «2 100 г».
+      else if (waiting && !waiting.measure && thing.measure && (isEach || thing.alone))
         waiting = { ...thing, number: waiting.number * thing.number }
       else waiting = thing
     } else if (thing.kind === 'shared') {
@@ -813,7 +887,7 @@ function gramsOf(id, mention) {
   // «Полбатона» is half a loaf, «2 батона» too.
   if (!measure && BREADS.has(id) && (number === 0.5 || mention.loaf)) measure = 'loaf'
   // «Кола 0,5» and «кофе 0.45» are litres, «3 яйца жареных» are eggs, «половина пиццы» is half of the whole one.
-  if (!measure && digits && LIQUIDS.has(id) && number < 3 && !Number.isInteger(number))
+  if (!measure && digits && !amount.range && LIQUIDS.has(id) && number < 3 && !Number.isInteger(number))
     return { grams: round(number * 1000) }
   if ((!measure || measure === 'piece') && number <= 15 && WEIGHTS[id]?.egg) measure = 'egg'
   if (!measure && number <= 5 && WEIGHTS[id]?.whole) measure = 'whole'
@@ -1117,7 +1191,7 @@ export function readFood(text, mine = {}) {
     marked[first] = { from: raw[first].from, to: raw[at.at(-1)].to, own: item, word: raw[first].word }
     for (const place of others) marked[place] = null
   }
-  const tokens = joinNumbers(marked.filter(Boolean))
+  const tokens = joinNumbers(twoNumbers(marked.filter(Boolean)))
   const pieces = []
   let run = []
   const flush = () => {
