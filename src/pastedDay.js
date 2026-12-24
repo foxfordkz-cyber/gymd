@@ -286,13 +286,13 @@ const HEADS = [
   ['carbs', /углевод|carb|к[өо]м[іи]рсу|^[уcк]$/],
   [
     'name',
-    /продукт|блюд|еда|food|item|product|dish|наименован|назван|описан|descript|съеден|напит|та[ғг]ам|[өо]н[іи]м|азы[қк]|^что/,
+    /продукт|блюд|еда|food|item|product|dish|наименован|назван|описан|descript|съеден|напит|та[ғг]ам|тама[қк](?!тан)|[өо]н[іи]м|азы[қк]|^что/,
   ],
   [
     'grams',
     /порци|^вес|масса|кол-?во|количеств|грамм|об[ъ]?ем|amount|portion|weight|serving|quantit|^size|м[өо]лшер|салма[қк]|к[өо]лем|сколько/,
   ],
-  ['meal', /при[е]м|врем|meal|time|when|когда|уа[қк]ыт|мезг[іи]л|кезе[ңн]/],
+  ['meal', /при[е]м|тама[қк]тан|врем|meal|time|when|когда|уа[қк]ыт|мезг[іи]л|кезе[ңн]/],
 ]
 function columnOf(cell) {
   const said = low(bare(cell))
@@ -825,7 +825,10 @@ function goalIn(lines) {
       return [value(found[1]), value(found[2] ?? found[1])]
     const before = said.slice(0, at.index)
     const [, a, b] =
-      RegExp(`(?:из|of)\\s+${range(KCAL)}\\s*(?:${KCAL})\\D{0,20}$`, 'i').exec(before) ?? []
+      RegExp(
+        `(?:из|of|reach|hit|meet)\\s+(?:your |the )?${range(KCAL)}\\s*(?:${KCAL})\\D{0,20}$`,
+        'i',
+      ).exec(before) ?? []
     if (a) return [value(a), value(b ?? a)]
   }
   return null
@@ -863,6 +866,10 @@ function collect(text) {
     lines = []
     state.meal = null
   }
+  // «Завтрак | 290 | …» in a second table is the sum of a meal, its foods stand in the first one.
+  const bySum = ({ name }) => !!onlyMeal(name)
+  const real = tables.some(({ rows }) => rows.some((row) => !bySum(row)))
+  if (real) for (const table of tables) table.rows = table.rows.filter((row) => !bySum(row))
   let read = tables.filter(({ rows }) => rows.length)
   if (read.some(({ idea }) => !idea)) read = read.filter(({ idea }) => !idea)
   // A copied talk holds the same day twice, the last answer has all of it.
