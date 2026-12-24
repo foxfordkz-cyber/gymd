@@ -10,6 +10,7 @@ import { findExercise } from './catalog'
 import { MAX_WEEKS, linesIn } from './course'
 import { clashes, goalDay, putCourse, suggestDays } from './coursePlan'
 import { newsOf, stepsLine } from './courseTalk'
+import { namedDates } from './deadline'
 import { fmt, monday, shift } from './day'
 import { plural } from './gym'
 import { exercises } from './parts'
@@ -24,20 +25,10 @@ const weeksTo = (today, date) =>
     MAX_WEEKS,
     Math.max(1, Math.ceil((Date.parse(date) - Date.parse(monday(today)) + 864e5) / 6048e5)),
   )
-// The same names and days as for a goal with a date.
-const NAMED = [
-  ['01-01', 'До Нового года'],
-  ['03-01', 'До марта'],
-  ['05-01', 'До мая'],
-  ['06-01', 'До лета'],
-  ['09-01', 'До осени'],
-]
-// Two days to choose from. The day of the goal is one of them, so that both can end together.
+// Two days to choose from, named as for a goal with a date. The day of the goal is one of them, so that both
+// can end together.
 const namedEnds = (today, goal) => {
-  const year = Number(today.slice(0, 4))
-  const all = [year, year + 1]
-    .flatMap((y) => NAMED.map(([day, till]) => ({ date: `${y}-${day}`, till })))
-    .filter(({ date }) => Date.parse(date) - Date.parse(today) >= 28 * 864e5)
+  const all = namedDates(today)
   if (!goal) return all.slice(0, 2)
   const same = all.find(({ date }) => date === goal) ?? { date: goal, till: 'До дня цели' }
   return [same, ...all.filter(({ date }) => date !== goal).slice(0, 1)].sort((a, b) =>

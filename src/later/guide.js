@@ -1,3 +1,5 @@
-// The treadmill, the joints and the stretches of a plan as one big screen, with their drawn people.
+// A warm-up, the treadmill and the stretches: their form with a timer, and the big screen of a plan with
+// its drawn people.
 export { default as Guide } from '../Guide.jsx'
+export { default as PartForm } from '../PartForm.jsx'
 export { FirstStretch } from '../Stretch.jsx'

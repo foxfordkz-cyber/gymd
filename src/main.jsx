@@ -59,6 +59,7 @@ import {
   Helper,
   Money,
   Month,
+  PartForm,
   Product,
   Progress,
   Protein,
@@ -138,7 +139,6 @@ import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { known } from './goalLists'
-import { PartForm } from './Part'
 import { hasGuide } from './guideSteps'
 import { useCourse } from './useCourse'
 import { overWeekday, refit } from './course'
@@ -286,8 +286,7 @@ function Dashboard({ session, exit }) {
     [year, setYear] = useState(null),
     [sheet, show] = useState(null),
     [told, tell] = useState(null)
-  const guided = sheet?.kind === 'part' && !sheet.initial && hasGuide(sheet.part)
-  const modal = useArrived(sheet, sheets[guided ? 'guide' : sheet?.kind])
+  const modal = useArrived(sheet, sheets[sheet?.kind])
   const [error, err] = useState(''),
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
