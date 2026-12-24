@@ -404,6 +404,11 @@ test('the server takes only a date and a pace that the form could have sent', ()
   // By May she would need less than the lowest norm of a person without trainings.
   const idle = { week: Array(7).fill(null), about: { ...about, aim: 'lose' }, kcal: 1434 }
   assert.throws(() => set(idle, { weight: 63, until: may, pace: 0.5745 }, items), /дат/)
+  // One light morning below the goal: the page counts from the weight of several days, and may go on.
+  const near = [63.6, 63.5, 63.6, 63.4, 62].map((kg, i) => weigh(shift('2027-05-03', i - 4), kg))
+  const { state, offer } = standing(near, start, '2027-05-03')
+  assert.equal(state, 'over')
+  assert.equal(set(start, offer, near, '2027-05-03').until, offer.until)
   // The page may still have the day before.
   const first = soonest(her, 63, today)
   const pace = plan(her, 63, today, first).pace
