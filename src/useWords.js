@@ -1,0 +1,190 @@
+import { useMemo, useRef, useState } from 'react'
+import { validPack } from './barcode.js'
+import { readFood } from './foodText.js'
+import { estimateDraft, mealRequest, mealTotals, number, usualMeals } from './nutrition.js'
+import { MOST, firstGrams, fromPlate, keyOf, pieceOf, titleOf } from './plateFoods.js'
+import { MEASURES } from './foodWords.js'
+import { num } from './day.js'
+import { plural } from './gym.js'
+
+const stepFrom = (grams) => (grams <= 50 ? 5 : 50)
+const per100 = (row, grams) =>
+  Object.fromEntries(['kcal', 'protein', 'fat', 'carbs'].map((key) => [key, (row[key] * 100) / grams]))
+
+// The label that was typed or scanned, checked like every other label.
+export function labelOf(values, { said, code } = {}) {
+  const pack = {
+    ...(code && { code }),
+    name: String(values.name ?? '').trim(),
+    ...(said && { said }),
+    kcal: number(values.kcal, 'Калории', 0, 950),
+    protein: number(values.protein, 'Белки', 0, 100),
+    fat: number(values.fat, 'Жиры', 0, 100),
+    carbs: number(values.carbs, 'Углеводы', 0, 100),
+    grams: number(values.grams, 'Вес порции', 0.001, 10000),
+  }
+  if (!validPack(pack))
+    throw new Error(
+      'Проверь название и данные на 100 г. До 950 ккал, каждого нутриента до 100 г, вместе до 105 г.',
+    )
+  return pack
+}
+
+// "2 ломтика, считаю по 29 г": which weight was taken when the person gave none.
+export function noteOf({ id, note, grams, food }) {
+  if (!note) return ''
+  if (note.whole) return 'Вместе ' + num(note.whole) + '\u00a0г'
+  if (note.last) return 'Как в прошлый раз, ' + num(grams) + '\u00a0г'
+  if (note.usual) return 'Вес не указан, беру ' + num(grams) + '\u00a0г'
+  const { count, measure, each } = note
+  const names = (measure === 'piece' && !food && pieceOf(id)?.[1]) || MEASURES[measure].slice(1)
+  const whole = Number.isInteger(count)
+  const many = num(count) + '\u00a0' + (whole ? plural(count, ...names) : names[1])
+  if (count === 1) return many + ', считаю ' + num(each) + '\u00a0г'
+  if (count < 1) return many + ', считаю целиком ' + num(each) + '\u00a0г'
+  return many + ', считаю по ' + num(each) + '\u00a0г'
+}
+
+// The new labels of a plate go to the diary with the meal, also without a connection.
+export function newPacks(items) {
+  const packs = items
+    .filter(({ pack, grams }) => pack && Number(grams) > 0)
+    .map(({ pack, grams }) => ({ ...pack, grams: Number(grams) }))
+  return packs.length > 1 ? packs : packs[0]
+}
+
+// A sentence becomes rows of the plate, and what was not understood waits below them.
+export function useWords({ items, change, recent, date, meal, day, api, setBusy, setError }) {
+  const [text, type] = useState('')
+  const [last, remember] = useState(null)
+  const [left, leave] = useState([])
+  // The row or the words that get numbers from a pack, and the words that get a food from the shelf.
+  const [packing, pack] = useState(null)
+  const [choosing, choose] = useState(null)
+  const count = useRef(0)
+  const next = () => 'said-' + ++count.current
+  const packs = day?.packs
+  const foods = day?.goals?.foods
+  const mine = useMemo(
+    () => ({
+      packs: packs ?? [],
+      foods: foods ?? [],
+      meals: usualMeals(recent, date, meal, 60).map(({ meal: row }) => ({ ...row, asPlate: fromPlate(row) })),
+    }),
+    [packs, foods, recent, date, meal],
+  )
+  const without = (list, gone) => list.filter((row) => row !== gone)
+
+  function read() {
+    const { rows, rest } = readFood(text, mine)
+    if (!rows.length && !rest.length)
+      return setError('Не вижу еды. Напиши, например: 2 яйца и кофе с молоком.')
+    const room = MOST - items.length
+    const added = rows
+      .slice(0, room)
+      .map((row) => ({ ...row, key: next(), ...(row.food && { step: stepFrom(row.grams) }) }))
+    const over = rows.slice(room).map((row) => ({ text: titleOf(row), name: titleOf(row), grams: row.grams }))
+    const words = [...rest, ...over].map((row) => ({ ...row, key: next() }))
+    change([...items, ...added])
+    leave([...left, ...words])
+    remember({ text: text.trim(), keys: [...added, ...words].map(({ key }) => key) })
+    type('')
+    pack(null)
+    choose(null)
+    setError('')
+  }
+
+  // Puts the sentence back into the field and takes its rows away.
+  function again() {
+    const own = ({ key }) => last.keys.includes(key)
+    change(items.filter((item) => !own(item)))
+    leave(left.filter((words) => !own(words)))
+    type(last.text)
+    remember(null)
+    pack(null)
+    choose(null)
+  }
+
+  // A food of the shelf for words that were not understood, with their weight.
+  function picked(id) {
+    change([...items, { id, key: next(), grams: choosing.grams ?? firstGrams(id) }])
+    leave(without(left, choosing))
+    choose(null)
+  }
+
+  const open = (target, values, more) => {
+    const own = items.find((item) => keyOf(item) === target)
+    const words = left.find(({ key }) => key === target)
+    const { label } = own ?? {}
+    pack({
+      target,
+      at: ++count.current,
+      said: label?.said ?? label?.name ?? (own ? titleOf(own) : words.name || words.text),
+      ownGrams: !own,
+      code: label?.code,
+      ...more,
+      values: {
+        ...(label ?? { name: own ? titleOf(own) : words.name || words.text }),
+        ...Object.fromEntries(Object.entries(values ?? {}).filter(([, value]) => value != null && value !== '')),
+        grams: own?.grams ?? words?.grams ?? '',
+      },
+    })
+  }
+
+  // The numbers of the pack take the place of the guess and are kept as an own product.
+  function keep(values) {
+    const { target, said, code } = packing
+    const own = items.find((item) => keyOf(item) === target)
+    const made = labelOf({ ...values, grams: own ? own.grams || 100 : values.grams }, { said, code })
+    const { name } = made
+    const food = { name, ...per100(made, 100) }
+    if (own)
+      change(
+        items.map((item) =>
+          item === own ? { id: own.id, key: own.key, grams: own.grams, food, pack: made, own: true } : item,
+        ),
+      )
+    else {
+      const words = left.find(({ key }) => key === target)
+      if (items.length >= MOST) throw new Error('В одном блюде может быть до 12 продуктов.')
+      const { grams } = made
+      change([...items, { id: null, key: next(), grams, food, pack: made, own: true, step: stepFrom(grams) }])
+      leave(without(left, words))
+    }
+    pack(null)
+  }
+
+  // Only the words that nobody understood go to Claude.
+  async function ask() {
+    setError('')
+    try {
+      const { payload } = mealRequest({ configured: true, date, text: left.map((row) => row.text).join(', ') })
+      setBusy('ai')
+      const result = await api('ai', payload)
+      const draft = estimateDraft(result.meal, null)
+      const made = mealTotals(draft, draft.originalGrams)
+      if (items.length >= MOST) throw new Error('В одном блюде может быть до 12 продуктов.')
+      const { grams } = made
+      change([
+        ...items,
+        {
+          ...{ id: null, key: next(), grams, step: stepFrom(grams) },
+          food: { name: draft.name, ...per100(made, grams) },
+          claude: result.note || 'Проверьте размер порции и состав.',
+        },
+      ])
+      leave([])
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return {
+    ...{ text, type, read, last, again },
+    ...{ left, drop: (words) => leave(without(left, words)), ask },
+    ...{ choosing, choose, picked },
+    ...{ packing, open, keep, cancel: () => pack(null) },
+  }
+}

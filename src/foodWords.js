@@ -325,3 +325,8 @@ export const BESIDE = new Set([
 ])
 export const DRINKS = new Set([173227, 171890])
 export const BREADS = new Set([174924, 172684, 172688])
+
+// Letters that sound alike, for typing mistakes, and Latin letters that look like Cyrillic ones, typed inside
+// a Cyrillic word.
+export const SOUNDS = { о: 'а', е: 'и', я: 'и', э: 'и', ы: 'и', д: 'т', б: 'п', г: 'к', в: 'ф', з: 'с', ж: 'ш', ъ: '', ь: '' }
+export const TWINS = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', h: 'н', b: 'в', i: 'і' }

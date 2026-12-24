@@ -3,7 +3,7 @@
 // is not understood stays as it was written.
 import { energy } from './nutrition.js'
 import { dishShares, onPlate } from './micro.js'
-import { MOST, firstGrams, pieceOf, shortName } from './plateFoods.js'
+import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
 import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
 import {
@@ -26,6 +26,8 @@ import {
   PLAIN,
   RAW,
   SKIP,
+  SOUNDS,
+  TWINS,
   WEIGHTS,
   WITH,
   WITHOUT,
@@ -68,7 +70,6 @@ function apart(a, b, most) {
 }
 
 // A letter that sounds alike is a smaller mistake than another one: "агурец", "памидор".
-const SOUNDS = { о: 'а', е: 'и', я: 'и', э: 'и', ы: 'и', д: 'т', б: 'п', г: 'к', в: 'ф', з: 'с', ж: 'ш', ъ: '', ь: '' }
 const sound = (text) =>
   text.replace(/[оеяэыдбгвзжъь]/g, (letter) => SOUNDS[letter]).replace(/(.)\1+/g, '$1')
 
@@ -100,8 +101,6 @@ function similar(word) {
   return best && !best.unsure ? best : null
 }
 
-// Latin letters that look like Cyrillic ones, typed inside a Cyrillic word.
-const TWINS = { a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т', h: 'н', b: 'в', i: 'і' }
 const TOKEN =
   /(?<half>1\/2|1\/4|3\/4|[½¼¾])|(?<number>\d+(?:[.,]\d+)?)(?<percent>\s?%)?|(?<tbsp>(?:ст\.?\s?л(?:ож[а-я]*)?|столов[а-я]*\s+лож[а-я]*|ас\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<tsp>(?:ч\.?\s?л(?:ож[а-я]*)?|чайн[а-я]*\s+лож[а-я]*|ш[аә]й\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<scoop>мерн[а-я]*\s+лож[а-я]*)|(?<short>(?:гр?|кг|мл|л|шт)\.(?=\s*[а-яәғқңөұүһі\d(]))|(?<word>[a-zа-яәғқңөұүһі]+)|(?<open>[«“„"])|(?<close>[»”])|(?<sign>[,;.\n+!?()&/])/gu
 const HALVES = { '1/2': 0.5, '½': 0.5, '1/4': 0.25, '¼': 0.25, '3/4': 0.75, '¾': 0.75 }
@@ -582,8 +581,9 @@ const stemOf = (word) => {
     if (ENDING.test(word.slice(end))) return word.slice(0, end)
   return word
 }
-const wordsIn = (text) =>
-  (lettersOf(text).match(/[a-zа-яәғқңөұүһі]+/g) ?? []).filter((word) => !SMALL_WORDS.test(word))
+const isOwnWord = ({ word, measure, number, percent }) =>
+  word && !measure && number == null && percent == null && !SMALL_WORDS.test(word)
+const wordsIn = (text) => tokensOf(text).tokens.filter(isOwnWord).map(({ word }) => word)
 const sameWord = (a, b) => {
   if (a === b || stemOf(a) === stemOf(b)) return true
   const least = Math.min(a.length, b.length)
@@ -604,6 +604,7 @@ function ownList({ packs = [], foods = [], meals = [] }) {
   return [
     ...packs.map((pack) => ({
       kind: 'pack',
+      label: pack,
       name: pack.name,
       calls: [pack.said, pack.name],
       portion: pack.grams,
@@ -631,9 +632,20 @@ function ownList({ packs = [], foods = [], meals = [] }) {
       })),
   ].map((own) => ({
     ...own,
+    like: closest(own),
     percent: percentIn(own.name),
     calls: own.calls.filter(Boolean).map(wordsIn).filter((words) => words.length),
   }))
+}
+
+// The food of the table behind an own product, for the vitamins. Its calories have to be near too: a bar with
+// oats is no porridge.
+function closest({ name, food }) {
+  const said = readFood(name).rows
+  if (said.length !== 1 || said[0].id == null) return null
+  const { id } = said[0]
+  const near = (one) => Math.abs(onPlate(one).kcal - food.kcal) <= 0.25 * food.kcal
+  return (formsOf(id) ?? [id]).find(near) ?? null
 }
 
 // Every word of a name, one after another. Amounts and small words between them do not matter: "кашу 40г
@@ -642,7 +654,7 @@ function findOwn(tokens, own) {
   const said = tokens.flatMap((token, at) =>
     token.sign
       ? [{ at, end: true }]
-      : token.word && !token.measure && token.number == null && token.percent == null && !SMALL_WORDS.test(token.word)
+      : isOwnWord(token)
         ? [{ at, word: token.word }]
         : [],
   )
@@ -696,8 +708,9 @@ function ownFor(mention, own) {
 
 // --- the answer ---
 
-// { rows, rest }. A row is { id, grams, note, said, as, food }: `said` are the words of the person when the row
-// is counted as another food, `food` the numbers of an own product. `rest` is what nobody knows.
+// { rows, rest }. A row is { id, grams, note, said, vague, food, own, label }: `said` are the words of the person
+// when the row is counted as another food, `food` the numbers of an own product and `label` its pack. `rest`
+// is what nobody knows: { text, name, grams }.
 export function readFood(text, mine = {}) {
   const line = String(text ?? '')
   // The places of the letters stay, so what is left can be shown as it was written.
@@ -730,7 +743,16 @@ export function readFood(text, mine = {}) {
   function span(list) {
     const from = Math.min(...list.map((thing) => thing.from))
     const to = Math.max(...list.map((thing) => thing.to))
-    return { from, text: line.slice(from, to).trim() }
+    const amount = list.find(({ kind }) => kind === 'amount') ?? null
+    const names = list.filter(({ kind }) => kind !== 'amount')
+    const first = Math.min(...names.map((thing) => thing.from))
+    const last = Math.max(...names.map((thing) => thing.to))
+    return {
+      from,
+      text: line.slice(from, to).trim(),
+      name: amount && amount.from > first && amount.from < last ? '' : cap(line.slice(first, last).trim()),
+      grams: amount && isWeight(amount) ? gramsOf(0, { amount }).grams : null,
+    }
   }
   const spanOf = (mention) => span([mention, ...mention.names, ...(mention.amount ? [mention.amount] : [])])
   const put = (row) => rows.push(row)
@@ -750,7 +772,7 @@ export function readFood(text, mine = {}) {
       if (item.parts)
         for (const part of item.parts)
           put({ id: part.id, grams: round((part.grams * grams) / item.portion), note: { last: true } })
-      else put({ id: null, grams, note, food: item.food, own: true })
+      else put({ id: item.like, grams, note, food: item.food, own: true, ...(item.label && { label: item.label }) })
       continue
     }
     if (mention.food == null) {
@@ -787,8 +809,8 @@ export function readFood(text, mine = {}) {
       note: note ?? null,
       ...((words || mention.as) && {
         said: { head: mention.as ?? plainName(mention.id), words: words.replace('.', ',') || null },
-        // A label on the pack knows better, unless the words only say how it was cooked.
-        pack: names.some(({ changed }) => !changed) || !!fat,
+        // The label of the pack knows better, unless the words only say how it was cooked.
+        vague: names.some(({ changed }) => !changed) || !!fat,
       }),
     }
     mention.row = row
@@ -798,9 +820,12 @@ export function readFood(text, mine = {}) {
   return {
     rows: plate.slice(0, MOST),
     rest: [
-      ...left.sort((a, b) => a.from - b.from).map(({ text: words }) => words),
-      ...plate.slice(MOST).map((row) => row.said?.head ?? row.food?.name ?? shortName(row.id)),
-    ].filter(Boolean),
+      ...left.sort((a, b) => a.from - b.from).map(({ from, ...words }) => words),
+      ...plate.slice(MOST).map((row) => {
+        const name = titleOf(row)
+        return { text: name, name, grams: row.grams }
+      }),
+    ],
   }
 }
 
