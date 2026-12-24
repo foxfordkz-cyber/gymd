@@ -6,6 +6,7 @@ import { calendar } from '../src/kkDates.js'
 import { dishNames, foodNames } from '../src/micro.js'
 import { groupNames, shortName } from '../src/plateFoods.js'
 import { translator } from '../src/translate.js'
+import { PLACES } from '../src/wellbeing.js'
 import { allWords } from '../tools/words.mjs'
 
 const say = translator({ ...calendar, ...words })
@@ -52,20 +53,79 @@ test('foods, exercises and muscles are all named in Kazakh', () => {
   assert.deepEqual(missed(programs.map(({ name }) => name)), [])
 })
 
-test('a goal with a date keeps its day whole in every month', () => {
-  const months = Object.entries(calendar).filter(([ru]) => /^\{\} [а-я]{3,}$/.test(ru))
-  const long = months.filter(([ru]) => /[ая]$/.test(ru)).map((pair) => pair.map((s) => s.slice(3)))
-  assert.equal(long.length, 12)
+test('a goal with a date keeps its day whole and takes the right ending in every month', () => {
+  const to = {
+    января: 'қаңтарға',
+    февраля: 'ақпанға',
+    марта: 'наурызға',
+    апреля: 'сәуірге',
+    мая: 'мамырға',
+    июня: 'маусымға',
+    июля: 'шілдеге',
+    августа: 'тамызға',
+    сентября: 'қыркүйекке',
+    октября: 'қазанға',
+    ноября: 'қарашаға',
+    декабря: 'желтоқсанға',
+  }
   const flat = (text) => say(text).replaceAll('\u00a0', ' ')
-  for (const [ru, kk] of long)
-    for (const year of ['', ' 2028']) {
-      const [day, own] = [`20 ${ru}${year}`, `20 ${kk}${year}`]
-      assert.equal(flat(`63,5 кг к ${day}`), `${own} күніне 63,5 кг`)
-      assert.equal(flat(`Держать 63 кг до ${day}`), `${own} күніне дейін 63 кг ұстау`)
-      assert.equal(flat(`Путь к ${day}`), `${own} күніне дейінгі жол`)
-      assert.equal(flat(`Перенести на ${day}`), `${own} күніне ауыстыру`)
-      assert.equal(flat(`До цели 7 кг: 63 кг к ${day}.`), `Мақсатқа 7 кг қалды: ${own} күніне 63 кг.`)
+  for (const [ru, kk] of Object.entries(to))
+    for (const [year, own] of [
+      ['', `20 ${kk}`],
+      [' 2028 г.', `2028 жылғы 20 ${kk}`],
+    ]) {
+      const day = `20 ${ru}${year}`
+      assert.equal(flat(`63,5 кг к ${day}`), `${own} 63,5 кг`)
+      assert.equal(flat(`Держать 63 кг до ${day}`), `${own} дейін 63 кг сақтау`)
+      assert.equal(flat(`Путь к ${day}`), `${own} дейінгі жол`)
+      assert.equal(flat(`Перенести на ${day}`), `${own} ауыстыру`)
+      assert.equal(flat(`До цели 7 кг: 63 кг к ${day}.`), `Мақсатқа 7 кг қалды: ${own} 63 кг.`)
+      assert.equal(
+        flat(`До ${day} без упражнений на колено`),
+        `${own} дейін тізеге күш түсетін жаттығу жоқ`,
+      )
     }
+  const later = (day) => flat(`Поставь дату позже ${day}, и темп станет спокойнее.`)
+  assert.equal(later('3 июня'), 'Күнді 3 маусымнан кейінге қой, сонда қарқын баяулайды.')
+  assert.equal(later('3 июля'), 'Күнді 3 шілдеден кейінге қой, сонда қарқын баяулайды.')
+  assert.equal(later('3 сентября'), 'Күнді 3 қыркүйектен кейінге қой, сонда қарқын баяулайды.')
+})
+
+test('a place that hurts is said as the own one, in every verdict of the coach', () => {
+  const own = {
+    Шея: 'Мойның',
+    Плечо: 'Иығың',
+    Локоть: 'Шынтағың',
+    Кисть: 'Білезігің',
+    Поясница: 'Белің',
+    Бедро: 'Саның',
+    Колено: 'Тізең',
+    Стопа: 'Аяқ басың',
+  }
+  assert.deepEqual(
+    Object.keys(own),
+    Object.values(PLACES).map(({ name }) => name),
+  )
+  for (const { name, on } of Object.values(PLACES)) {
+    const now = `${name} болит`
+    const again = `${name} болит, уже 3 раза за 4\u00a0недели`
+    assert.equal(
+      say(`${now}: дай этому месту неделю отдыха.`),
+      `${own[name]} ауырады: бұл жерге бір апта күш түсірме.`,
+    )
+    assert.equal(say(`${again}.`), `${own[name]} 4 аптада 3 рет ауырды.`)
+    for (const text of [now, again]) {
+      const verdict = say(`${text}, а в плане недели 2\u00a0упражнения ${on}.`)
+      assert.ok(verdict.startsWith(say(text) + ', ал апта жоспарында ' + say(on)), verdict)
+      assert.deepEqual(missed([`${text}, но в плане недели нет упражнений ${on}.`]), [])
+    }
+  }
+  assert.equal(
+    say(
+      'Уже 3\u00a0ответа подряд «тяжело» или «сил нет», а сна 5\u00a0ч 48\u00a0мин за ночь.',
+    ).replaceAll('\u00a0', ' '),
+    'Қатарынан 3 рет «ауыр» немесе «күш жоқ» деп белгіледің, ал ұйқы түніне 5 сағ 48 мин.',
+  )
 })
 
 test('a change since a day keeps its sign, and a day on the road its order', () => {

@@ -197,11 +197,13 @@ test('in Kazakh the goal reads as one language at 320px', async ({ page }) => {
   await signIn(page, { own: dated, entries: [weigh('2026-12-22', 70)] })
   await page.getByRole('navigation').getByRole('button', { name: 'Тамақ' }).click()
   await page.getByRole('group', { name: 'Тамақ' }).getByRole('button', { name: 'Мақсат' }).click()
-  await expect(page.locator('.weight-goal')).toContainText('1 мамыр күніне 63 кг')
+  await expect(page.locator('.weight-goal')).toContainText('1 мамырға 63 кг')
   await expect(page.locator('.weight-goal')).toContainText('Аптасына шамамен 400 г, жайлы қарқын')
   await page.getByRole('button', { name: 'Өзгерту', exact: true }).click()
-  await expect(dialog(page).locator('.way-says')).toContainText('1 мамыр күніне 63 кг')
+  await expect(dialog(page).locator('.way-says')).toContainText('1 мамырға 63 кг')
   await dialog(page).getByRole('button', { name: 'Наурызға' }).click()
-  await expect(dialog(page).locator('.way-early')).toContainText('1 наурыз күніне жету тым жылдам')
+  await expect(dialog(page).locator('.way-early')).toContainText(
+    '1 наурызға үлгеру үшін қарқын тым жылдам',
+  )
   expect(await extra(page)).toBeLessThanOrEqual(0)
 })

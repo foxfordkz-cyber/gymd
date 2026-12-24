@@ -22,10 +22,24 @@ const either = (key) =>
     ? `[${key[0].toLowerCase()}${key[0].toUpperCase()}]${escape(key.slice(1))}`
     : escape(key)
 
+// «{}ға» and «{}дан» stand for every form of the ending: 1 мамырға, 10 қыркүйекке, 3 маусымнан.
+const endings = {
+  ға: ['ға', 'ге', 'қа', 'ке', 'ға', 'ге'],
+  дан: ['дан', 'ден', 'тан', 'тен', 'нан', 'нен'],
+}
+function ended(word, ending) {
+  const vowel = word.toLowerCase().match(/[аәеиоөуұүыіэ](?=[^аәеиоөуұүыіэ]*$)/)?.[0]
+  const last = /[бвгғдкқпстфхцчшщ]$/i.test(word) ? 2 : /[мнң]$/i.test(word) ? 4 : 0
+  return word + endings[ending][last + (vowel && 'әеиөүіэ'.includes(vowel) ? 1 : 0)]
+}
+
 // «{2} / {1}» takes the values by number, «{}» in their order.
 function fill(text, values) {
   let next = 0
-  return text.replace(/\{(\d*)\}/g, (_, n) => values[n ? n - 1 : next++] ?? '')
+  return text.replace(/\{(\d*)\}(?:(ға|дан)(?![а-яёәғқңөұүһі]))?/g, (_, n, ending) => {
+    const value = values[n ? n - 1 : next++] ?? ''
+    return ending ? ended(value, ending) : value
+  })
 }
 
 export function translator(words) {
