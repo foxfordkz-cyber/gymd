@@ -8,6 +8,8 @@ import { evenClock } from './times.js'
 
 export const PARTS = { warm: 'Разминка', cardio: 'Кардио', cool: 'Заминка' }
 export const MAX_PARTS = 10
+// The lines below one heading, "Разминка:" and its moves.
+const MAX_ITEMS = 30
 const USUAL = { warm: 10, cardio: 20, cool: 5 }
 
 const shown = (n) => String(Math.round(n * 10) / 10).replace('.', ',')
@@ -522,6 +524,10 @@ export function follow({ home, put, read, skip, known }) {
     const found = readPart(line, lift)
     const body = !lift && BODY.test(line)
     if (now && !body && inside(line, place, found)) {
+      if (now.items.length >= MAX_ITEMS) {
+        skip(line)
+        return true
+      }
       now.items.push({ line, lift: lift ?? (now.part.part === 'cardio' ? null : known(line)) })
       now.last = marker
       now.soft = false

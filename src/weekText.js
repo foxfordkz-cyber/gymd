@@ -5,6 +5,7 @@ import { groupNames, plural } from './gym.js'
 import { counts, letters } from './kazakh.js'
 import { exercise, strengthNames, strengthProgress } from './lifting.js'
 import {
+  MAX_PARTS,
   addPart,
   append,
   exercises,
@@ -910,6 +911,12 @@ export function readWeek(text) {
     const lap = rounds && !lone && !readLift(line) && !apart && readOnce(line, rounds)
     if (lap) {
       last = { lift: add(lap), marked, indent }
+      continue
+    }
+    // Nobody warms up eleven times. A text that repeats itself would only take long to read.
+    if (!lone && (part || kindOf(line)) && home().filter((l) => l.part).length >= MAX_PARTS) {
+      skipped.push(line)
+      last = null
       continue
     }
     if (lone) reading.end()
