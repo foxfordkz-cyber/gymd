@@ -15,7 +15,7 @@ import { canGrow, endOn, goalDay, growOn, lastAgain, stateOf, toWeek } from './c
 import { REASONS, newsOf, stepsLine } from './courseTalk'
 import { fmt } from './day'
 
-const dayName = (date) => fmt(date, { day: 'numeric', month: 'long' })
+const dayName = (date) => fmt(date, { day: 'numeric', month: 'long' }).replace(' ', '\u00a0')
 const Advice = ({ text }) => (
   <ul>
     {text.split('. ').map((line) => (

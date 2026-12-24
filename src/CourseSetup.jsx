@@ -15,7 +15,7 @@ import { exercises } from './parts'
 import { amount } from './schedule'
 
 const inWeeks = (n) => n + ' ' + plural(n, 'неделя', 'недели', 'недель')
-const dayName = (date) => fmt(date, { day: 'numeric', month: 'long' })
+const dayName = (date) => fmt(date, { day: 'numeric', month: 'long' }).replace(' ', '\u00a0')
 // Until which Sunday a number of weeks lasts, and how many weeks a date gives.
 const lastDay = (today, weeks) => shift(monday(today), weeks * 7 - 1)
 const weeksTo = (today, date) =>
