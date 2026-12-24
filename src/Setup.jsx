@@ -3,9 +3,11 @@ import { ArrowRight, Check } from 'lucide-react'
 import { ErrorMsg } from './Tools'
 import { WeekChoice, firstChoice, weekOf } from './WeekPlan'
 import { num, shift } from './day'
-import { daysAt, minimumWeight, norm, paces } from './norms'
+import { ageOf, daysAt, minimumWeight, norm, paces } from './norms'
 import { firstWeight } from './newDiary'
 import Forecast, { percent } from './Forecast'
+import GoalDay, { WeightAim } from './GoalDay'
+import { plan } from './deadline'
 import { number } from './nutrition'
 import { plannedDays, weekPatch } from './schedule'
 
@@ -73,7 +75,9 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
   const year = Number(today.slice(0, 4))
   const about = goals.about ?? {}
   const steps = only === 'norm' ? ['about', 'aim'] : ['about', 'week', 'aim']
-  const [step, go] = useState(0),
+  // Everything about the person is known: the goal is one screen, the first step waits behind the pencil.
+  const known = only === 'norm' && about.sex && about.height && kg && ageOf(about, year) >= 18
+  const [step, go] = useState(known ? 1 : 0),
     [values, set] = useState({
       sex: about.sex ?? null,
       age: about.born ? String(year - about.born) : '',
@@ -81,6 +85,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
       kg: comma(kg),
       wanted: comma(goals.weight),
       pace: goals.pace,
+      until: goals.until > today ? goals.until : null,
     }),
     [choice, change] = useState(() => firstChoice(goals)),
     [sample, offer] = useState(null),
@@ -104,7 +109,9 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
   const body = name === 'aim' ? read() : {}
   const wanted = Number(values.wanted.replace(',', '.'))
   const aim = !wanted || wanted === body.kg ? 'keep' : wanted < body.kg ? 'lose' : 'gain'
-  const pace = paces[aim].includes(values.pace) ? values.pace : (paces[aim][1] ?? 0)
+  const way = values.until && plan({ ...body, trainings }, wanted || body.kg, today, values.until)
+  const usual = paces[aim].includes(values.pace) ? values.pace : (paces[aim][1] ?? 0)
+  const pace = way ? way.pace : usual
   const result = norm({ ...body, aim, pace, trainings })
   // The chosen pace can need less food than the minimum allows, then the real pace is shown.
   const days = result.limited ? daysAt(body.kg, wanted, result.rate) : null
@@ -113,6 +120,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
     feasible: result.rate,
     eta: days && shift(today, days),
   }
+  const lowest = Math.ceil(minimumWeight(body.height) * 10) / 10
   const tooLow = wanted > 0 && wanted < minimumWeight(body.height)
 
   async function submit(e) {
@@ -129,10 +137,14 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
         }
         return go(step + 1)
       }
-      const target = result.reason
+      const typed = result.reason
         ? null
         : number(values.wanted, 'Желаемый вес', 25, 400, { optional: true })
+      const until = result.reason ? null : values.until
+      // A weight is kept until a day as well.
+      const target = typed ?? (until ? weight : null)
       if (target && tooLow) throw Error('Цель ниже ИМТ 18,5.')
+      if (until && !way.ok) throw Error('Выбери другую дату или вес.')
       lock(true)
       const { kcal, protein, fat, carbs } = result
       await save({
@@ -140,6 +152,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
           about: { sex: values.sex, born: age && year - age, height, aim: result.aim ?? 'keep' },
           weight: target,
           pace: target ? pace : null,
+          ...((until || goals.until) && { until }),
           ...(result.reason
             ? { kcal: null, protein: null, fat: null, carbs: null }
             : { kcal, protein, fat, carbs }),
@@ -167,11 +180,13 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
   )
   return (
     <form className="stack setup" onSubmit={submit}>
-      <div className="setup-steps" role="img" aria-label={`Шаг ${step + 1} из ${steps.length}`}>
-        {steps.map((s, i) => (
-          <i key={s} className={i <= step ? 'on' : ''} />
-        ))}
-      </div>
+      {!known && (
+        <div className="setup-steps" role="img" aria-label={`Шаг ${step + 1} из ${steps.length}`}>
+          {steps.map((s, i) => (
+            <i key={s} className={i <= step ? 'on' : ''} />
+          ))}
+        </div>
+      )}
       {name === 'about' && (
         <>
           <div>
@@ -199,42 +214,74 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
         <>
           {!result.reason && (
             <>
-              <h3>Сейчас {num(body.kg)} кг</h3>
-              {input('wanted', 'Желаемый вес, кг', 'Оставь пустым для поддержки')}
+              <WeightAim
+                kg={body.kg}
+                wanted={wanted}
+                least={minimumWeight(body.height)}
+                set={(n) => put({ wanted: comma(n) })}
+                number={input('wanted', 'Желаемый вес, кг', comma(body.kg))}
+                edit={() => go(0)}
+              />
               {sample != null && wanted === sample && <p>Число для примера, поставь своё.</p>}
               {tooLow ? (
-                <p className="tip">
-                  Цель ниже ИМТ 18,5. Минимум {num(Math.ceil(minimumWeight(body.height) * 10) / 10)} кг.
-                </p>
-              ) : aim === 'keep' ? (
-                <p>Держать текущий вес</p>
+                <div className="tip stack">
+                  <p>Цель ниже ИМТ 18,5. Минимум {num(lowest)} кг.</p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => put({ wanted: comma(lowest) })}
+                  >
+                    Поставить {num(lowest)} кг
+                  </button>
+                </div>
               ) : (
-                <>
-                  <h3>{aim === 'lose' ? 'Снижение' : 'Набор'} за неделю</h3>
-                  <Pills
-                    label="Темп"
-                    list={paces[aim].map((v) => [v, percent(v)])}
-                    value={pace}
-                    change={(pace) => put({ pace })}
-                  />
-                  <Forecast
-                    kg={body.kg}
-                    weight={wanted}
-                    aim={aim}
-                    pace={pace}
-                    today={today}
-                    review={review}
-                  />
-                </>
+                <GoalDay
+                  body={{ ...body, trainings }}
+                  wanted={wanted}
+                  until={values.until}
+                  today={today}
+                  least={result.least}
+                  take={(patch) =>
+                    put('wanted' in patch ? { ...patch, wanted: comma(patch.wanted) } : patch)
+                  }
+                >
+                  {aim === 'keep' ? (
+                    <p>Держать текущий вес</p>
+                  ) : (
+                    <>
+                      <h3>{aim === 'lose' ? 'Снижение' : 'Набор'} за неделю</h3>
+                      <Pills
+                        label="Темп"
+                        list={paces[aim].map((v) => [v, percent(v)])}
+                        value={pace}
+                        change={(pace) => put({ pace })}
+                      />
+                      <Forecast
+                        kg={body.kg}
+                        weight={wanted}
+                        aim={aim}
+                        pace={pace}
+                        today={today}
+                        review={review}
+                      />
+                    </>
+                  )}
+                </GoalDay>
               )}
             </>
           )}
-          {(result.reason || !tooLow) && <Result result={result} ask={() => go(0)} />}
+          {(result.reason || !(tooLow || way)) && <Result result={result} ask={() => go(0)} />}
+          {way?.ok && !tooLow && !result.reason && (
+            <details className="fold way-norm">
+              <summary>Норма {num(result.kcal)} ккал в день</summary>
+              <Result result={result} />
+            </details>
+          )}
         </>
       )}
       <ErrorMsg value={error} />
       <div className="session-keys">
-        {step > 0 && (
+        {step > 0 && !known && (
           <button type="button" className="secondary" onClick={() => go(step - 1)}>
             Назад
           </button>

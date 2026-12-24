@@ -1,0 +1,89 @@
+import React, { useMemo, useState } from 'react'
+import { ErrorMsg } from './Tools'
+import WayRoad from './WayRoad'
+import { PaceWords, dayName, goalName } from './GoalDay'
+import { num } from './day'
+import { planOn } from './deadline'
+import { standing } from './standing'
+
+function sentence(at, a, today) {
+  const { state, off, aim, need, offer, until } = at
+  const slow = aim === 'lose' ? off > 0 : off < 0
+  if (a.rapid) return null
+  if (state === 'none') return `Здесь появится твоё место. Не хватает взвешиваний: ${need}.`
+  if (state === 'there') return 'Цель достигнута, дальше остаётся держать вес.'
+  if (state === 'over')
+    return aim === 'keep'
+      ? 'Срок прошёл. Вес можно держать дальше.'
+      : `${dayName(until, today)} уже позади, а путь продолжается.`
+  if (state === 'out') return 'Вес три недели держится в стороне от цели.'
+  // The check of the norm has its own words and its own button below.
+  if (a.proposal) return null
+  if (state === 'floor') return offer && 'При наименьшей норме цель выйдет позже, и это нормально.'
+  if (state === 'behind' && offer) return 'Три недели вес идёт медленнее плана, это не страшно.'
+  if (state === 'ahead' && offer) return 'Три недели впереди плана, цель может быть раньше.'
+  if (state === 'on') return aim === 'keep' ? 'Вес держится.' : 'Всё идёт по плану.'
+  return slow
+    ? 'Чуть позади плана. Неделя ничего не решает.'
+    : 'Чуть впереди плана. Неделя ничего не решает.'
+}
+
+// The page of the goal while it has a date: the planned way and the place on it.
+export default function OnTheWay({ items, goals, today, a, save, edit }) {
+  const [busy, lock] = useState(false)
+  const [error, err] = useState('')
+  const at = useMemo(() => standing(items, goals, today, a), [items, goals, today, a])
+  if (!at) return null
+  const { aim, from, until, goal, kg, place, part, state, offer } = at
+  const says = sentence(at, a, today)
+  // A date that passed without a new one to offer, and a kept weight that moved away.
+  const ask = !offer && ['over', 'out'].includes(state)
+  async function move() {
+    lock(true)
+    err('')
+    try {
+      await save(offer)
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <div className="way-card way-now-card">
+      <WayRoad
+        from={from}
+        to={until}
+        change={goal - planOn(goals, from)}
+        place={place}
+        due={aim === 'keep' || state === 'none' ? null : part}
+      />
+      <div className="way-says">
+        <strong>{goalName(aim, goal, until, today)}</strong>
+        {aim !== 'keep' && state !== 'over' && (
+          <p>
+            <PaceWords kg={kg ?? goal} aim={aim} pace={goals.pace} />
+          </p>
+        )}
+        <ul className="way-key">
+          {kg && <li className="me">Ты здесь, около {num(kg)} кг</li>}
+          {aim !== 'keep' && kg && Math.abs(place - part) > 0.06 && (
+            <li className="due">Место по плану</li>
+          )}
+        </ul>
+        {says && <p className="way-word">{says}</p>}
+        {offer && !a.rapid && (
+          <button className="secondary full" disabled={busy} onClick={move}>
+            Перенести на {dayName(offer.until, today)}
+          </button>
+        )}
+        {ask && (
+          <button className="secondary full" onClick={() => edit()}>
+            {state === 'over' ? 'Выбрать новую дату' : 'Выбрать новую цель'}
+          </button>
+        )}
+        <ErrorMsg value={error} />
+      </div>
+    </div>
+  )
+}

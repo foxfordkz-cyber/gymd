@@ -321,7 +321,7 @@ export function Summer({ items, goals, today, aim }) {
   return (
     <section className="card summer">
       <div className="card-head">
-        <h2>Путь к лету</h2>
+        <h2>{way.dated ? 'Путь к ' + fmt(summer) : 'Путь к лету'}</h2>
         <small>
           До {fmt(summer)} {left} {plural(left, 'неделя', 'недели', 'недель')}
         </small>
@@ -353,7 +353,7 @@ export function Summer({ items, goals, today, aim }) {
       <p>{why[way.why](way)}</p>
       {low != null && (
         <>
-          <b className="summer-goal">Цель {num(goals.weight)} кг</b>
+          {!way.dated && <b className="summer-goal">Цель {num(goals.weight)} кг</b>}
           <Forecast
             kg={kg}
             weight={goals.weight}
@@ -361,6 +361,7 @@ export function Summer({ items, goals, today, aim }) {
             pace={goals.pace}
             today={today}
             review={review}
+            until={way.dated ? goals.until : null}
           />
         </>
       )}

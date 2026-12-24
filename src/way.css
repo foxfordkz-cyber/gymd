@@ -1,0 +1,194 @@
+/* A goal with a date: the dial, by when, and the planned way as a road. */
+.way-aim {
+  padding-bottom: 12px;
+}
+.way-now {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+}
+.stack .way-now h3 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 32px;
+}
+.way-now .lucide {
+  width: 18px;
+}
+.way-aim label {
+  position: relative;
+  z-index: 1;
+  width: 148px;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.way-aim label input {
+  padding: 4px 12px;
+  border-color: transparent;
+  font: 700 40px/44px var(--plate);
+}
+.way-aim label input:focus-visible {
+  font-size: 40px;
+}
+.way-aim .drag-slide {
+  margin-top: 12px;
+}
+.way-when h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.way-when > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.way-when button,
+.way-when label {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-weight: 500;
+  background: var(--card);
+}
+.way-when button[aria-pressed='true'],
+.way-when label.on {
+  color: #fff;
+  background: var(--ink);
+}
+.way-when label {
+  position: relative;
+  cursor: pointer;
+}
+/* The field covers its name, so the tap opens the calendar of the phone. */
+.way-when input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.way-when label:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.way-card {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--card);
+}
+.way-road {
+  width: 100%;
+  background: #dbe7f6;
+}
+.way-months {
+  position: relative;
+  height: 26px;
+  margin-top: -1px;
+  background: #c67f43;
+}
+.way-months small {
+  position: absolute;
+  top: 2px;
+  translate: -50% 0;
+  font-size: 13px;
+  color: #fff;
+}
+.way-says,
+.way-early {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 16px;
+}
+.way-says {
+  gap: 4px;
+}
+.way-says > strong {
+  font: 800 34px/36px var(--plate);
+  text-wrap: balance;
+}
+.way-early p {
+  color: var(--ink);
+}
+.way-norm {
+  margin: 0;
+}
+/* The number stands in the line that opens it. */
+.way-norm .norm {
+  padding: 0 0 16px;
+  background: none;
+}
+.way-norm .norm > strong {
+  display: none;
+}
+.way-norm .norm dl {
+  margin-top: 0;
+}
+/* On the page of the goal the picture goes from edge to edge of its card. */
+.weight-goal .way-card {
+  margin-inline: -20px;
+  border-radius: 0;
+}
+.weight-goal .way-says {
+  padding: 14px 20px 0;
+}
+.way-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.way-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.way-key li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d9303c;
+}
+.way-key .due::before {
+  border-radius: 2px;
+  background: #1d4c9f;
+}
+.weight-goal .way-word {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.way-says button {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .way-flag {
+    animation: way-flag 500ms var(--ease) both;
+  }
+  @keyframes way-flag {
+    from {
+      transform: translateY(14px) scaleY(0);
+    }
+  }
+}
+@media (max-width: 359px) {
+  .way-aim label {
+    width: 132px;
+  }
+  .way-when button,
+  .way-when label {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+}

@@ -108,6 +108,7 @@ function weight(items, goals, dates) {
     was,
     change: was == null ? null : tenth(kg - was),
     goal: goals.weight || null,
+    ...(goals.weight && goals.until > dates.at(-1) && { until: goals.until }),
     left: goals.weight ? tenth(Math.abs(goals.weight - kg)) : null,
   }
 }
