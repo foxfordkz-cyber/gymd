@@ -105,11 +105,12 @@ test('sleep and weight begin on one line, also when only one of them has a goal'
   await signIn(page, { own: { ...goals, sleep: 8 } })
   await expect(page.locator('.measure.sleep')).toContainText('Цель')
   await expect(page.locator('.measure.weight')).not.toContainText('Цель')
-  const [sleep, weight] = [
-    await box(page.locator('.sleep > span')),
-    await box(page.locator('.weight > span')),
-  ]
-  expect(Math.abs(sleep.top - weight.top)).toBeLessThan(1)
+  // Both in one frame: the card rises when the page opens, so one after the other they differ.
+  const [sleep, weight] = await page
+    .locator('.sleep > span, .weight > span')
+    .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top))
+  expect(weight).toBeDefined()
+  expect(Math.abs(sleep - weight)).toBeLessThan(1)
 })
 
 for (const lang of ['ru', 'kk'])
