@@ -320,7 +320,8 @@ test('care pleases for a day and heals nothing', () => {
   assert.equal(look({ stroke: 2 }).mood, 'calm')
   const bad = dayOf(he, thursday, { steps: 0.05, sleep: 3 })
   const two = person(he, thursday, bad, { [wednesday]: bad })
-  for (const care of [{}, { stroke: 50 }]) assert.equal(alone(two, thursday, 22, { care }).mood, 'sleepy')
+  for (const care of [{}, { stroke: 50 }])
+    assert.equal(alone(two, thursday, 22, { care }).mood, 'sleepy')
 })
 
 test('it grows with the days together and never gives anything back', () => {
