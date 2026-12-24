@@ -183,6 +183,15 @@ div.pasted-more small {
   background: var(--card);
 }
 @media (max-width: 379px) {
+  /* Beside the camera there is no room for the word. */
+  .talk-bar .icon ~ .talk-paste {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  .icon ~ .talk-paste span {
+    display: none;
+  }
   .pasted-meal,
   .pasted-written {
     padding: 10px;

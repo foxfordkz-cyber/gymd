@@ -156,7 +156,7 @@ export function AskBar({ send, busy, stop, photo, dock, given }) {
         )}
         <textarea
           aria-label="Спроси своими словами"
-          placeholder={dock ? 'Спроси что угодно' : 'Можно ещё картошку фри?'}
+          placeholder={dock ? 'Спроси что угодно' : 'Можно ещё фри?'}
           rows={1}
           maxLength={20000}
           enterKeyHint="send"
@@ -174,9 +174,9 @@ export function AskBar({ send, busy, stop, photo, dock, given }) {
             <Square />
           </button>
         ) : !text && !image ? (
-          <button type="button" className="talk-paste" onClick={paste}>
+          <button type="button" className="talk-paste" aria-label="Вставить" onClick={paste}>
             <ClipboardPaste />
-            Вставить
+            <span>Вставить</span>
           </button>
         ) : (
           <button className="primary" aria-label="Спросить" disabled={!text.trim() && !image}>
