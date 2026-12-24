@@ -20,7 +20,6 @@ export async function sharedWaits() {
   }
 }
 
-const LINK = /https?:\/\/\S+/g
 // { text, photo, link } or null. `link` tells that the other app gave only an address.
 export async function takeShared(now = Date.now()) {
   try {
@@ -33,9 +32,8 @@ export async function takeShared(now = Date.now()) {
     await drop()
     if (!note || !(now - note.at < DAY)) return null
     const text = [note.title, note.text, note.url].filter(Boolean).join('\n').trim()
-    const words = text.replace(LINK, '').replace(/[^\p{L}\p{N}]/gu, '')
-    const link = !photo && words.length < 60 && LINK.test(text)
-    LINK.lastIndex = 0
+    const words = text.replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]/gu, '')
+    const link = !photo && words.length < 60 && /https?:\/\//.test(text)
     return text || photo ? { text: link ? '' : text.slice(0, 20000), photo: photo ?? null, link } : null
   } catch {
     // A browser without this storage has nothing shared either.
