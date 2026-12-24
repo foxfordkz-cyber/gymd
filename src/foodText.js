@@ -38,7 +38,6 @@ import {
   OTHER,
   OWN_ENDING,
   PLAIN,
-  PLATES,
   RAW,
   SALADS,
   SIZE,
@@ -787,8 +786,8 @@ function weigh(id, measure, mention) {
     case 'plate':
       if (size && !own.whole) return size
       return typeof id === 'number' && cup && !LIQUIDS.has(id)
-        ? round(Math.max(cup, firstGrams(id)) * (PLATES[mention?.size] ?? 1))
-        : round(firstGrams(id) * (PLATES[mention?.size] ?? 1))
+        ? Math.max(cup, firstGrams(id))
+        : firstGrams(id)
     case 'slice':
       // A lump of sugar and a piece of meat, but not a whole apple.
       if (size && own.whole) return (own.slice * size) / own.whole
