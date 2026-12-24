@@ -31,13 +31,15 @@ function nextDate(goals, kg, rate, today) {
   return best > 0 ? shift(today, daysTo(kg, weight, about.aim, best)) : null
 }
 
-// Has the weight fallen faster than the limit over the last four weeks, by its middles or by the pace that
-// the coach reads? The coach then asks to slow down, so nothing here may ask to hurry.
-function tooFast(items, from, now, rates, today) {
+// Has the weight fallen faster than the limit over the last four weeks? The middles of these weeks can tell
+// it, and so can the slope that the coach reads. The coach keeps one answer for a week, so every day of the
+// last week counts. The coach then asks to slow down, and nothing here may ask to hurry.
+function tooFast(items, from, now, rate, today, cycle) {
   const before = middle(items, [shift(from, 6), shift(today, -21)].sort().at(-1), 7)
   const fell =
     before.kg && before.day < now.day && (now.kg - before.kg) / (between(before.day, now.day) / 7)
-  return [fell || 0, ...rates].some((rate) => rate < (-now.kg * paces.lose.at(-1)) / 100)
+  const slopes = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => slopeOf(items, from, shift(today, -n), cycle).rate)
+  return [fell || 0, rate, ...slopes].some((kg) => kg < (-now.kg * paces.lose.at(-1)) / 100)
 }
 
 // { state, kg, off, need, offer }: `off` is how far the weight is from the plan, `offer` is one new date
@@ -84,7 +86,8 @@ export function standing(items, goals, today, a = assessment(items, goals, today
       ? null
       : { until: date, pace: paceFor(kg, weight, between(today, date)) }
   // Without food in the diary the scales tell the pace, as for the coach.
-  const own = slopeOf(items, from, today, about.cycle === true).rate
+  const cycle = about.cycle === true
+  const own = slopeOf(items, from, today, cycle).rate
   const rate = a.unstable ? null : (a.rate ?? own)
   const next = allowed(nextDate(goals, kg, rate, today))
   if (passed) return say(end, { ...more, offer: offer(next) })
@@ -104,7 +107,7 @@ export function standing(items, goals, today, a = assessment(items, goals, today
       next &&
       (slow
         ? later(next)
-        : between(next, until) >= 7 && !(down && tooFast(items, from, now, [a.rate, own], today)))
+        : between(next, until) >= 7 && !(down && tooFast(items, from, now, a.rate, today, cycle)))
     return say(slow ? 'behind' : 'ahead', { ...more, offer: useful ? offer(next) : null })
   }
   return say(Math.abs(off) > NEAR ? 'near' : 'on', more)
