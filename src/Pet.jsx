@@ -99,6 +99,8 @@ function PetHome({ api, id, date, data, hands, reminders, people, goals, save, p
           news={news}
           done={() => {
             seeNews(pet)
+            // Whoever does not wait for the jump sees it big at once.
+            grow(true)
             tell(null)
             play({ act: 'hop', ms: 700 })
           }}

@@ -207,6 +207,14 @@ test('on a day of training the start of it stays above the pet', async ({ page }
   expect((await start.boundingBox()).y).toBeLessThan((await card(page).boundingBox()).y)
 })
 
+test('a pet that cannot be drawn does not take the diary along', async ({ page }) => {
+  // `today` is missing, no server answers like that.
+  await signIn(page, { pet: petServer({ pet: { ...pet(), today: undefined } }).answer })
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('.pet-card, .pet-none')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible()
+})
+
 test('without an answer about the pet the diary is as it was', async ({ page }) => {
   await signIn(page)
   await expect(page.locator('.pet-none')).toBeVisible()
