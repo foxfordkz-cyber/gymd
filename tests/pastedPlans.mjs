@@ -189,7 +189,7 @@ test('sets to failure keep their number and their words', () => {
   for (const [, , , volume] of day) assert.match(volume, /failure|упора|макс/)
 })
 
-// 300 of 345 when they were looked at for the first time. Two of their faults were repaired after that.
+// 300 of 345 values were right at the first look, before the faults found there were repaired too.
 test('the ten plans that were kept aside are read no worse than before', () => {
   const { wrong } = score(aside, modules)
   assert.ok(wrong.length <= 2, wrong.join('\n'))
