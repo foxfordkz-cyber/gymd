@@ -65,7 +65,7 @@ export const portions = {
   169941: { piece: 168 },
   169134: { piece: 282 },
   172430: { cup: 146, handful: 28.35 },
-  170187: { cup: 117, handful: 28.35 },
+  170187: { piece: 4, cup: 117, handful: 28.35 },
   170567: { piece: 1.2, cup: 143, handful: 28.35 },
   170162: { handful: 28.35 },
   170562: { cup: 140 },

@@ -74,7 +74,7 @@ PORTIONS = {
     169941: {"piece": (1, 'fruit (2-1/2" dia)')},
     169134: {"piece": (1, 'pomegranate (4" dia)')},
     172430: {"cup": (1, "cup"), "handful": (1, "oz")},
-    170187: {"cup": (1, "cup, chopped"), "handful": (1, "oz (14 halves)")},
+    170187: {"piece": (7, "cup, in shell, edible yield (7 nuts)"), "cup": (1, "cup, chopped"), "handful": (1, "oz (14 halves)")},
     170567: {"piece": (1, "almond"), "cup": (1, "cup, whole"), "handful": (1, "oz (23 whole kernels)")},
     170162: {"handful": (1, "oz")},
     170562: {"cup": (1, "cup")},
@@ -116,7 +116,8 @@ def main(path):
     for fdc, measures in PORTIONS.items():
         shown = []
         for measure, (amount, words) in measures.items():
-            grams = weights[fdc, amount, words]
+            # Seven nuts are one row with the amount 1.
+            grams = weights[fdc, 1 if amount == 7 else amount, words]
             # A third of a cup of protein powder is one scoop, not a third of one.
             each = grams if amount < 1 else grams / amount
             shown.append(f"{measure}: {float(f'{each:.4g}'):g}")

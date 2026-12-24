@@ -35,6 +35,7 @@ export function noteOf({ id, note, grams, food }) {
   if (!note) return ''
   if (note.whole) return 'Вместе ' + num(note.whole) + '\u00a0г'
   if (note.last) return 'Как в прошлый раз, ' + num(grams) + '\u00a0г'
+  if (note.unknown) return 'Сколько весит одна штука, не знаю. Беру ' + num(grams) + '\u00a0г'
   if (note.usual) return 'Вес не указан, беру ' + num(grams) + '\u00a0г'
   const { count, measure, each } = note
   const names = (measure === 'piece' && !food && pieceOf(id)?.[1]) || MEASURES[measure].slice(1)
