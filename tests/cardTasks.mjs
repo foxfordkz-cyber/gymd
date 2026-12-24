@@ -378,6 +378,13 @@ test('the typical questions get a task in both languages', () => {
     assert.deepEqual(named(ask(question, people.hungry)), ['food-gain-low-appetite'], question)
 })
 
+test('two people together get a card about the two of them', () => {
+  assert.deepEqual(named(ask('как нам тренироваться вдвоём', people.good)), ['recovery-train-together'])
+  assert.deepEqual(named(ask('готовим ужин вместе с женой, как делить', people.good)), [
+    'food-one-dinner',
+  ])
+})
+
 test('what only the person knows is said with the card, the numbers of the diary stand beside it', () => {
   const [hang, lower] = ask('как научиться подтягиваться', people.good).cards
   assert.deepEqual(hang.open.map(openText), ['Подходит, если секунд в удержании меньше 30.'])

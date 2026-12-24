@@ -362,6 +362,7 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
       ...(topic === 'plan' && daysOf(said) && { trainingsPerWeek: daysOf(said) }),
       ...(topic === 'back2' && /болезн/.test(said) && { said: 'recovered' }),
       ...(topic === 'together' && {
+        peopleTogether: 2,
         said: /ужин|ед[аыу]|готов/.test(said) ? 'sharedDinner' : 'trainTogether',
       }),
     }
