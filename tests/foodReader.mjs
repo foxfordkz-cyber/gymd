@@ -50,3 +50,26 @@ test('a time of the day is no amount', () => {
     ['7 утра кофе, 2 часа дня суп', { Кофе: 200, Суп: 350 }],
   ])
 })
+
+// The foods that a sentence is counted as, by their numbers in the table.
+const counted = (sentence) => readFood(sentence).rows.map(({ id }) => id)
+
+test('two words that are another food are never counted as one of them', () => {
+  for (const [sentence, wrong] of [
+    ['салат греческий 250 г', 169249],
+    ['греческий салат', 169249],
+    ['сельдь под шубой 200 г и 50 г водки', 175117],
+    ['селедка под шубой', 175117],
+    ['перепелиные яйца 5 шт', 173424],
+    ['фаршированный перец 2 шт со сметаной', 170108],
+    ['вяленая рыба', 171956],
+    ['жеміс салаты 200 г', 169249],
+    ['жасымық сорпасы бір тостаған', 'sorpa'],
+  ])
+    assert.ok(!counted(sentence).includes(wrong), sentence)
+  // They stand on the plate or in the rest, but never nowhere.
+  for (const sentence of ['салат греческий 250 г', 'перепелиные яйца 5 шт', 'жеміс салаты 200 г']) {
+    const { rows, rest } = readFood(sentence)
+    assert.equal(rows.length + rest.length, 1, sentence)
+  }
+})
