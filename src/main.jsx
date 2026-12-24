@@ -781,7 +781,7 @@ function Dashboard({ session, exit }) {
     plan: 'Список дел',
     add: 'Добавить',
     setup: 'Настроим за минуту',
-    norm: 'Норма на день',
+    norm: 'Цель и норма',
     maker: 'План недели',
     import: 'План от ИИ',
     planDay: modal?.kind === 'planDay' && dayHeading(modal.index, now),

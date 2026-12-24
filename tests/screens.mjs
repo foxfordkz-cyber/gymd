@@ -7,6 +7,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mealOf } from '../src/plateFoods.js'
 import { mealDraft } from '../src/nutrition.js'
+import { assessment } from '../src/weight.js'
 
 // Load the real JSX with Vite's transformer. No CSS or browser required.
 registerHooks({
@@ -47,6 +48,8 @@ const { default: Progress } = await import('../src/Progress.jsx')
 const { Session } = await import('../src/Training.jsx')
 const { Lift } = await import('../src/Lift.jsx')
 const { default: Editor } = await import('../src/Editor.jsx')
+const { default: Setup } = await import('../src/Setup.jsx')
+const { default: OnTheWay } = await import('../src/OnTheWay.jsx')
 const date = '2027-01-01'
 const render = (component, props) =>
   renderToStaticMarkup(React.createElement(component, props)).replaceAll('\u00a0', ' ')
@@ -617,4 +620,53 @@ test('a weight of this training or of the last one brings the kilograms back', (
     assert.match(html, /Кг</, other)
     assert.doesNotMatch(html, /Добавить вес/, other)
   }
+})
+
+// A goal with a date: she wants 63 kg by the first of May.
+const dated = {
+  week: [
+    { name: 'А', lifts: [] },
+    null,
+    { name: 'Б', lifts: [] },
+    null,
+    { name: 'В', lifts: [] },
+    null,
+    null,
+  ],
+  about: { sex: 'f', born: 2005, height: 160, aim: 'lose' },
+  ...{ weight: 63, until: '2027-05-01', pace: 0.5745, weightSince: '2026-12-24', kcal: 1530 },
+}
+test('the word about the doctor stands outside the fold of the norm', () => {
+  const props = { goals: dated, kg: 70, today: '2026-12-24', only: 'norm', save: async () => {} }
+  const says = /При болезни, беременности и приёме лекарств норму подбирает врач\./g
+  const html = render(Setup, props)
+  assert.match(html, /<details class="fold way-norm">/)
+  assert.equal(html.replace(/<details.*?<\/details>/gs, '').match(says)?.length, 1)
+  assert.equal(html.match(says).length, 1)
+  // Without a date there is no fold, and it is said once as well.
+  const free = render(Setup, { ...props, goals: { ...dated, until: null, pace: 0.5 } })
+  assert.equal(free.match(says)?.length, 1)
+})
+test('the page of the goal has a word and a button for the day itself and for the goal reached', () => {
+  const page = (on, kg, goals = dated) => {
+    const items = kg
+      ? [0, 1, 2, 3, 4, 5].map((n) => ({
+          ...{ id: 'w' + n, type: 'weight', kg },
+          date: new Date(Date.parse(on) - (5 - n) * 864e5).toISOString().slice(0, 10),
+        }))
+      : [{ id: 'w', type: 'weight', kg: 66, date: '2027-04-01' }]
+    const a = assessment(items, goals, on)
+    return text(OnTheWay, { items, goals, today: on, a, save: async () => {}, edit() {} })
+  }
+  const day = page('2027-05-01', 64.1)
+  assert.match(day, /Сегодня день цели\. Осталось 1,1 кг, путь можно продолжить\./)
+  assert.match(day, /Перенести на/)
+  assert.doesNotMatch(day, /позади/)
+  assert.match(page('2027-05-01'), /Взвесься, и увидишь, где ты\. .*Выбрать новую дату/)
+  assert.match(page('2027-05-02', 64.1), /1 мая уже позади, а путь продолжается\./)
+  assert.match(page('2027-05-01', 62.5), /Сегодня день цели, и она достигнута\..*Выбрать новую цель/)
+  // The norm is still the one of the way, so the page leads to a new goal.
+  assert.match(page('2027-04-20', 62.5), /Цель достигнута\..*Выбрать новую цель/)
+  const kept = { ...dated, weight: 70, pace: 0, about: { ...dated.about, aim: 'keep' } }
+  assert.match(page('2027-05-01', 70, kept), /Сегодня последний день срока\. Вес можно держать дальше\./)
 })

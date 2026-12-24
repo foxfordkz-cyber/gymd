@@ -232,6 +232,8 @@ export function goals(v) {
     ...macros(v, true),
     sleep: number(v.sleep, 24, { optional: true, positive: true }),
     weight: number(v.weight, 1000, { optional: true, positive: true }),
+    // The day of the goal. Only when given: goals without a date keep their shape.
+    ...(v.until == null ? {} : { until: dateKey(v.until) }),
     // Trainings a week.
     perWeek: number(v.perWeek, 7, { optional: true, positive: true, integer: true }),
     // Money for food a week, in tenge.

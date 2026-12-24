@@ -5,7 +5,7 @@ import { findExercise } from './catalog.js'
 import { daysAt, energyPerWeekKg, formula, nutrients, visibleGoals, weekly } from './norms.js'
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
-function median(values) {
+export function median(values) {
   const sorted = [...values].sort((a, b) => a - b)
   return mean(sorted.slice(Math.floor((sorted.length - 1) / 2), Math.floor(sorted.length / 2) + 1))
 }
