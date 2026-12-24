@@ -337,10 +337,14 @@
   position: relative;
   display: grid;
   place-items: end center;
-  width: 62px;
+  flex: 0 1 62px;
+  min-width: 44px;
   height: 62px;
   pointer-events: auto;
   touch-action: none;
+}
+.pet-bowl svg {
+  max-width: 100%;
 }
 .pet-bowl.pulled {
   z-index: 2;
@@ -366,8 +370,8 @@
 }
 .pet-ball {
   position: absolute;
-  right: max(4px, calc(50% - 168px));
-  bottom: 80px;
+  left: max(4px, calc(50% - 170px));
+  bottom: 74px;
   width: 48px;
   height: 48px;
 }
@@ -506,27 +510,32 @@
 /* CLOTHES */
 .pet-clothes ul {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
 .pet-clothes li button {
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 6px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   width: 100%;
   height: 100%;
-  padding: 10px 4px;
+  padding: 8px;
   border-radius: 14px;
-  font-size: 13px;
-  line-height: 16px;
-  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
   background: var(--soft);
 }
 .pet-clothes li svg {
-  width: 100%;
-  max-width: 64px;
+  width: 52px;
+}
+@media (max-width: 359px) {
+  .pet-clothes li button {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
 }
 .pet-clothes li button:disabled {
   color: var(--mute);
@@ -606,7 +615,8 @@
   background: #c4dbf1;
 }
 .pet-kind .pet {
-  margin-bottom: 8px;
+  width: 126%;
+  margin: -14px -13% 6px;
 }
 .pet-kind b {
   font: 800 30px/30px var(--plate);
@@ -623,6 +633,12 @@
 .pet-portrait .pet {
   width: 240px;
 }
+.pet-portrait-low {
+  padding: 4px;
+}
+.pet-portrait-low .pet {
+  width: 150px;
+}
 .pet-start h3 {
   margin-top: 8px;
   font: 800 28px/30px var(--plate);
@@ -633,7 +649,7 @@
 }
 .pet-seen li {
   padding-left: 16px;
-  border-left: 3px solid var(--line);
+  border-left: 3px solid #c3c9d0;
 }
 .pet-people {
   display: grid;
@@ -662,6 +678,7 @@
   display: grid;
 }
 .pet-call b {
+  color: var(--ink);
   font: 800 36px/38px var(--plate);
   overflow-wrap: anywhere;
 }
@@ -677,6 +694,13 @@
   padding: 0 14px 0 0;
   overflow: hidden;
   text-align: left;
+}
+@media (max-width: 359px) {
+  .pet-card {
+    grid-template-columns: 104px minmax(0, 1fr) 20px;
+    gap: 10px;
+    padding-right: 10px;
+  }
 }
 .pet-view {
   position: relative;
@@ -700,6 +724,12 @@
   display: grid;
   gap: 2px;
   padding: 12px 0;
+  font-size: 15px;
+  line-height: 21px;
+}
+/* On a day of rest it stands right under the weekdays. */
+.week ~ .columns .col > :is(.pet-card, .pet-none):first-child {
+  margin-top: 12px;
 }
 .pet-line b {
   overflow: hidden;
@@ -727,7 +757,8 @@
   display: flex;
 }
 .pet-none .pet {
-  width: 46px;
+  width: 62px;
+  margin: -8px -7px 0;
 }
 .pet-none b {
   font-weight: 500;

@@ -72,7 +72,12 @@ export default function PetWorld({ pet, stage, date, time, finds, act, play, car
   const night = time === 'night',
     asleep = night && !act,
     away = pet.visit === 'away'
-  const bowls = pet.today.bowls.slice(-MOST)
+  const bowls = pet.today.bowls.slice(-MOST),
+    found = ['find', 'back'].includes(act?.about) && findOf(pet, date)
+  // The bored kitten has its wool already, and who is ill has tea.
+  const has = pet.mood === 'ill' || (pet.kind === 'cat' && pet.mood === 'bored')
+  const plays =
+    pet.things.includes('wool') && !away && !found && !has && !['play', 'back'].includes(act?.act)
 
   const toward = (e) => {
     const box = touch.current.getBoundingClientRect()
@@ -188,9 +193,9 @@ export default function PetWorld({ pet, stage, date, time, finds, act, play, car
           />
         </>
       )}
-      {['find', 'back'].includes(act?.about) && findOf(pet, date) && (
+      {found && (
         <svg className="pet-find" viewBox="-20 -36 40 40" width="60" height="60" aria-hidden="true">
-          {FINDS[findOf(pet, date)]}
+          {FINDS[found]}
         </svg>
       )}
       <div className="pet-bowls">
@@ -205,7 +210,7 @@ export default function PetWorld({ pet, stage, date, time, finds, act, play, car
           </button>
         )}
       </div>
-      {pet.things.includes('wool') && !away && act?.act !== 'play' && (
+      {plays && (
         <button
           className="pet-ball"
           aria-label="Поиграть"

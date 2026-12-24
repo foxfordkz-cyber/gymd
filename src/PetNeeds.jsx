@@ -16,7 +16,7 @@ export const daysWord = (n) => `${n} ${plural(n, 'день', 'дня', 'дней
 const SHAPES = {
   food: {
     tone: '#e09a12',
-    path: 'M4 22h40c0 10-5 17-11 20H15C9 39 4 32 4 22zM10 19C12 9 18 5 24 5s12 4 14 14z',
+    path: 'M3 23h42c0 9-5 15-11 17.5V44H14v-3.5C8 38 3 32 3 23zM8 20c-1-5 3-8 7-7 1-6 9-9 13-4 5-1 8 2 8 6 4 0 5 3 4 5z',
   },
   light: { tone: '#4f7fc6', path: 'M41 4C23 5 11 14 10 31L4 42l5 3 6-10c17 1 29-10 26-31z' },
   power: {
@@ -183,13 +183,18 @@ export function Clothes({ pet, busy, change }) {
     <section className="card pet-clothes">
       <h3>{pet.days ? `Вместе ${daysWord(pet.days)}` : 'Первый день вместе'}</h3>
       <p>
-        {pet.next
-          ? `Подрастёт через ${daysWord(pet.next - pet.days)}.`
-          : 'Рост закончен, жизнь продолжается.'}{' '}
-        {next &&
-          (next.text
-            ? `Новая привычка через ${daysWord(next.at - pet.days)}.`
-            : `Новая вещь через ${daysWord(next.at - pet.days)}.`)}
+        <span>
+          {pet.next
+            ? `Подрастёт через ${daysWord(pet.next - pet.days)}.`
+            : 'Рост закончен, жизнь продолжается.'}
+        </span>{' '}
+        {next && (
+          <span>
+            {next.text
+              ? `Новая привычка через ${daysWord(next.at - pet.days)}.`
+              : `Новая вещь через ${daysWord(next.at - pet.days)}.`}
+          </span>
+        )}
       </p>
       <ul>
         {things.map((thing) => {

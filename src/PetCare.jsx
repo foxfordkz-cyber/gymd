@@ -115,7 +115,7 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
         )}
         {row(
           'name',
-          'Имя',
+          'Имя питомца',
           <span translate="no">{pet.name}</span>,
           <form
             className="stack"
@@ -125,7 +125,7 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
             }}
           >
             <input
-              aria-label="Имя"
+              aria-label="Имя питомца"
               value={name}
               maxLength={24}
               autoComplete="off"

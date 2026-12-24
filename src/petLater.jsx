@@ -24,7 +24,9 @@ export const Pet = (props) => (
 // Who has a pet sees its place from the beginning, so nothing on the day moves down.
 export const PetCard = (props) => (
   <Suspense
-    fallback={recall('pet-' + props.id, null) && <div className="card" style={{ height: 128 }} />}
+    fallback={
+      recall('pet-' + props.id, null) && <div className="card pet-card" style={{ height: 128 }} />
+    }
   >
     <Card {...props} />
   </Suspense>

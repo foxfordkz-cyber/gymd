@@ -116,7 +116,7 @@ export function PetStart({ api, id, date, people, gone, step, turn }) {
             />
           </div>
           <label>
-            Имя
+            Имя питомца
             <input
               value={name}
               maxLength={24}
@@ -144,6 +144,9 @@ export function PetStart({ api, id, date, people, gone, step, turn }) {
       )}
       {step === 'who' && (
         <>
+          <div className={'pet-portrait pet-portrait-low pet-kind-' + kind}>
+            <PetArt kind={kind} stage={1} mood="calm" fit />
+          </div>
           <p>Вдвоём каждый даёт половину. Норма у каждого своя, сравнений нет.</p>
           <People
             people={others}
@@ -184,6 +187,9 @@ export function PetInvite({ api, id, date, invite }) {
       <p className="pet-call">
         <b translate="no">{invite.from.name}</b>
         <span>Зовёт тебя к общему питомцу. Ты даёшь половину того, чем он живёт.</span>
+      </p>
+      <p>
+        Имя питомца: <span translate="no">{invite.name}</span>
       </p>
       <h3>Что увидит другой человек</h3>
       <Seen />
