@@ -436,6 +436,7 @@ test('an overload before the first word and a broken input of a tool are tried o
   assert.equal((await ask('что скажешь')).error, 'Claude занят. Попробуйте позже.')
   assert.equal(sent.length, 2)
   // A key that is refused or a limit is no accident.
+  script.length = 0
   for (const status of [401, 429, 400]) {
     sent.length = 0
     script.push({ status, error: 'some_error' })

@@ -70,7 +70,7 @@ export function firstLook(question, talk = []) {
     .map(([name, input]) => ({ name, input }))
 }
 
-// Claude was too busy to begin, or it wrote the input of a tool that is no JSON. Nobody has seen a word yet, so
+// Claude was too busy to begin, or it wrote the input of a tool that is no JSON. It has not said a word yet, so
 // the same request goes once more. A lost connection does not: Claude may have answered and counted it.
 const passing = (error) =>
   error instanceof Anthropic.APIError
@@ -237,15 +237,18 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
       beat = performance.now()
       send({ wait: true })
     })
-    stream.on('text', (delta) => answer.push(delta))
+    let said = false
+    stream.on('text', (delta) => {
+      said = true
+      answer.push(delta)
+    })
     let message
     try {
       message = await stream.finalMessage()
     } catch (error) {
-      if (!again || answer.shown || signal.aborted || !passing(error)) throw error
+      if (!again || said || signal.aborted || !passing(error)) throw error
       again = false
       round--
-      answer.forget()
       await new Promise((done) => setTimeout(done, PAUSE))
       continue
     } finally {
