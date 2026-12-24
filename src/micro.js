@@ -85,7 +85,10 @@ export function reference(nutrient, about, year) {
   const age = ageOf(about, year)
   const at = age == null || !about?.sex ? null : groupOf(age)
   if (at == null) return null
-  return { aim: nutrient[about.sex]?.[at] ?? null, most: nutrient.most?.[at] ?? null }
+  // The norm of iron falls at 51 because the tables take the menopause for granted. Who follows the
+  // cycle still loses iron and keeps the norm of the years before.
+  const from = nutrient.key === 'fe' && about.sex === 'f' && about.cycle === true ? Math.min(at, 2) : at
+  return { aim: nutrient[about.sex]?.[from] ?? null, most: nutrient.most?.[at] ?? null }
 }
 
 const foods = table.map(([id, name, words, values]) => ({

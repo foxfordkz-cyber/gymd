@@ -2,7 +2,7 @@ import { days, shift } from './day.js'
 import { trainingDays } from './gym.js'
 import { strengthNames, strengthProgress } from './lifting.js'
 import { findExercise } from './catalog.js'
-import { energyPerWeekKg, formula, nutrients, visibleGoals, weekly } from './norms.js'
+import { daysAt, energyPerWeekKg, formula, nutrients, visibleGoals, weekly } from './norms.js'
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
 function median(values) {
@@ -162,7 +162,13 @@ export function assessment(items, saved, today) {
   const cycle = goals.about.cycle === true
   const required = cycle ? 8 : 2
   result.required = required
-  result.limited = n.aim === 'lose' && goals.weight < kg && goals.pace > 0 && goals.kcal === n.rest
+  // The norm stands at the minimum and the pace would need less. The weight of a morning moves the
+  // minimum by a few kcal, so a small distance is the same thing.
+  result.limited =
+    n.aim === 'lose' &&
+    goals.weight < kg &&
+    goals.pace > 0 &&
+    (goals.kcal === n.least || (n.limited && goals.kcal > 0 && goals.kcal - n.least <= 60))
   const missing = weeks.slice(-required)
   result.needFood = missing.reduce((sum, w) => sum + Math.max(0, 5 - w.foodDays), 0)
   result.needWeight = missing.reduce((sum, w) => sum + Math.max(0, 3 - w.weighIns), 0)
@@ -210,8 +216,8 @@ export function assessment(items, saved, today) {
   const reached = loss ? current <= goals.weight : current >= goals.weight
   const desired = reached ? 0 : weekly(current, n.aim, goals.pace)
   const target = Math.round((spend + desired * energyPerWeekKg) / 10) * 10
-  const kcal = Math.max(saved.kcal, n.rest)
-  const gap = kcal - n.rest
+  const kcal = Math.max(saved.kcal, n.least)
+  const gap = kcal - n.least
   if (result.unstable) return result
   if (loss && !reached) {
     const marked = window.filter((r) => r.kcal && goals.foodDays?.[r.date] === true).length >= 10
@@ -224,8 +230,8 @@ export function assessment(items, saved, today) {
     if (result.limited) {
       // Project the same ten-gram pace shown on the card.
       result.feasible = Math.min(0, Math.round((100 * (kcal - spend)) / energyPerWeekKg) / 100)
-      if (!result.checkFood && result.feasible <= -0.05 && kg > goals.weight)
-        result.eta = shift(today, Math.ceil((7 * (kg - goals.weight)) / -result.feasible))
+      const left = daysAt(kg, goals.weight, result.feasible)
+      if (!result.checkFood && left) result.eta = shift(today, left)
     }
   }
   if (!goals.kcal || goals.review?.date >= end || goals.review?.decided > shift(today, -7)) return result
@@ -235,7 +241,7 @@ export function assessment(items, saved, today) {
   // A small miss, or a possible early water gain, needs more evidence.
   if (active.length < 4 && Math.abs(delta) > 0.6) return result
   if (active.length < 4 && !loss && !reached && rate > 0 && rate < 2 * desired) return result
-  const next = Math.max(n.rest, goals.kcal - 150, Math.min(goals.kcal + 150, target))
+  const next = Math.max(n.least, goals.kcal - 150, Math.min(goals.kcal + 150, target))
   // Intake may differ from the saved norm. Don't suggest a step in the wrong direction.
   if (
     (next - goals.kcal) * delta <= 0 ||
