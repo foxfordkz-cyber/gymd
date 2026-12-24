@@ -39,6 +39,7 @@ jobs:
           node .speed-ci/sizes.mjs "$PWD" "$RUNNER_TEMP/sizes-new"
       - name: Update
         run: |
+          set -o pipefail
           node .speed-ci/next.mjs ../new-dist ../next-dist
           node .speed-ci/update.mjs ../base-dist ../new-dist | tee "$RUNNER_TEMP/update.txt"
           node .speed-ci/update.mjs ../new-dist ../next-dist | tee -a "$RUNNER_TEMP/update.txt"

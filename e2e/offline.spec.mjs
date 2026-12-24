@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './diary.mjs'
+import { goals, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 
 test('the installed app opens without a network and never stores diary data', async ({
@@ -59,6 +59,24 @@ test('offline every screen opens, also one that was never opened before', async 
   await expect(page.locator('dialog .shelf-foods button').first()).toBeVisible()
 })
 
+test('a set is ticked with the tap, a refusal takes the tick back', async ({ page }) => {
+  const day = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
+  await signIn(page, { own: { ...goals, week: Array(7).fill(day) } })
+  const slow = Promise.withResolvers()
+  await page.route('**/api/entries', async (route) => {
+    await slow.promise
+    await route.fulfill({ status: 400, json: { error: 'Проверь запись.' } })
+  })
+  await page.locator('.session .primary').first().click()
+  const tick = page.locator('.lift .tick').first()
+  await expect(tick).toHaveAttribute('aria-pressed', 'false')
+  await page.locator('.lift .done').click()
+  await expect(tick).toHaveAttribute('aria-pressed', 'true')
+  slow.resolve()
+  await expect(page.locator('.lift').getByRole('alert')).toContainText('Проверь запись.')
+  await expect(tick).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('files of a build are kept for a year, a missing one is not kept', async ({ request }) => {
   const [script] = /\/assets\/index-[^"]+\.js/.exec(await (await request.get('/')).text())
   const kept = async (path) => {
@@ -85,24 +103,27 @@ test.describe('right after a deploy', () => {
   test.use({ serviceWorkers: 'block' })
 
   // The script is missing on the first `most` loads of the page. WebKit asks for it twice on each load.
-  async function without(page, most) {
+  async function without(page, most, name = 'index') {
     const seen = { loads: 0 }
     page.on('request', (request) => request.isNavigationRequest() && seen.loads++)
-    await page.route(/\/assets\/index-.*\.js$/, (route) =>
+    await page.route(new RegExp(`/assets/${name}-.*\\.js$`), (route) =>
       seen.loads <= most ? route.fulfill({ status: 404, body: '' }) : route.continue(),
     )
     return seen
   }
 
-  test('the page comes back by itself when its script was not there yet', async ({ page }) => {
-    const seen = await without(page, 1)
-    await page.goto('/')
-    await expect(page.getByText('Обновляю сайт…')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
-    expect(seen.loads).toBe(2)
-    // The next start counts its attempts from the beginning.
-    expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
-  })
+  for (const name of ['index', 'first', 'react'])
+    test(`the page comes back by itself when its script was not there yet, ${name}`, async ({
+      page,
+    }) => {
+      const seen = await without(page, 1, name)
+      await page.goto('/')
+      await expect(page.getByText('Обновляю сайт…')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+      expect(seen.loads).toBe(2)
+      // The next start counts its attempts from the beginning.
+      expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+    })
 
   test('a screen that was not there yet opens the site again', async ({ page }) => {
     let there = false

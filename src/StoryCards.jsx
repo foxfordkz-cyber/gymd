@@ -91,12 +91,14 @@ export function StoryCard({ items, goals, today, seen, whole, open, coach }) {
     [items, goals, start, today, fresh],
   )
   if (!story) return null
+  // The story and the step of the coach come in one file. Both lines appear together, not one by one.
+  const ready = whole && coach !== undefined
   return (
-    <button className="card story-card" disabled={!whole} onClick={() => open(start)}>
+    <button className="card story-card" disabled={!ready} onClick={() => open(start)}>
       <Circle story={story} />
       <span>
         <b>Итоги недели</b>
-        <small>{whole && inShort(story)}</small>
+        <small>{ready && inShort(story)}</small>
         {coach?.answer.start === start && <span className="story-next">{coach.answer.verdict}</span>}
       </span>
       <ChevronRight />

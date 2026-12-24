@@ -111,7 +111,10 @@ function site(dist, next = false) {
     ? readdirSync(join(dist, 'assets')).filter((name) => /\.js$/.test(name) && !/^react-/.test(name))
     : []
   const renamed = (text) =>
-    changed.reduce((all, name) => all.replaceAll(name, name.replace(/\.js$/, 'x.js')), text)
+    changed.reduce(
+      (all, name) => all.replaceAll(name, name.replace(/\.js$/, 'x.js')),
+      next ? text.replace(/^const VERSION = '/, '$&next-') : text,
+    )
   const headersOf = rules(dist)
   for (const name of readdirSync(dist, { recursive: true })) {
     const file = join(dist, name)

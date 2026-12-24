@@ -7,3 +7,4 @@ const fix = (file) => writeFileSync(file, names.reduce((t, n) => t.replaceAll(n,
 for (const n of readdirSync(to + '/assets').filter((n) => /\.js$/.test(n))) fix(to + '/assets/' + n)
 for (const n of names) renameSync(to + '/assets/' + n, to + '/assets/' + n.replace(/\.js$/, 'x.js'))
 fix(to + '/index.html'); fix(to + '/sw.js')
+writeFileSync(to + '/sw.js', readFileSync(to + '/sw.js', 'utf8').replace("const VERSION = '", "const VERSION = 'next-"))

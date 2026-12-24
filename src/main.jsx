@@ -968,9 +968,7 @@ function Dashboard({ session, exit }) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   // On the day of a training its main button comes first, the card of the week stands below it.
-  const story = stories && page === 'day' && date === now && (
-    <StoryCard {...stories} whole={whole && coach !== undefined} coach={coach} />
-  )
+  const story = stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
