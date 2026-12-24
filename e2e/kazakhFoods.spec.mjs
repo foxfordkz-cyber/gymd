@@ -12,7 +12,7 @@ const entries = [
   ['Сүзбе бал қосылған', { meal: 'Завтрак', grams: 220, kcal: 236, protein: 21, fat: 5, carbs: 28 }],
   ['Сүт қосылған шай', { meal: 'Завтрак', grams: 250, kcal: 40, protein: 2, fat: 2, carbs: 3 }],
   ['Тауық қосылған қарақұмық', { meal: 'Обед', grams: 350, kcal: 430, protein: 53, fat: 7, carbs: 40 }],
-  ['Шұбат', { meal: 'Перекус', grams: 200, kcal: 150, protein: 8, fat: 8, carbs: 9 }],
+  ['Талқан', { meal: 'Перекус', grams: 200, kcal: 150, protein: 8, fat: 8, carbs: 9 }],
 ].map(([name, fields], i) => meal(name, fields, i))
 const button = (page, name, options) => page.getByRole('button', { name: kk(name), ...options })
 const extra = (page) =>
@@ -35,7 +35,7 @@ test('meals named in Kazakh are counted for the vitamins, an unknown one is name
   await expect(line('Сүзбе бал қосылған')).toContainText(/сүзбе 2% .*бал /)
   await expect(line('Сүт қосылған шай')).toContainText(/сүт 3,25% .*шай /)
   await expect(line('Тауық қосылған қарақұмық')).toContainText(/тауық филесі .*қарақұмық /)
-  await expect(how).toContainText('Танылмады және есептелмеді: Шұбат.')
+  await expect(how).toContainText('Танылмады және есептелмеді: Талқан.')
   expect(await extra(page)).toBeLessThanOrEqual(0)
 })
 
