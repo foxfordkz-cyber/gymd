@@ -54,12 +54,14 @@ question_and_work() {
 adb install -r "$apk"
 adb logcat -c
 adb shell am start -W -n "$id/.MainActivity" > /dev/null
-see "Телефон не подключён"
+# Without Health Connect the app asks for it first, with a key and without one.
+if [ "$(adb shell getprop ro.build.version.sdk)" -lt 34 ]; then first="Нужен Health Connect"; else first="Телефон не подключён"; fi
+see "$first"
 adb exec-out screencap -p > "$out/1-start.png"
 
 # The link as a browser sends it. Health Connect asks its question without another tap.
 adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'https://gymd.invalid/steps-app#key=$key' $id" > /dev/null
-if [ "$(adb shell getprop ro.build.version.sdk)" -lt 34 ]; then
+if [ "$first" = "Нужен Health Connect" ]; then
     see "Установить Health Connect"
     adb exec-out screencap -p > "$out/2-install.png"
 else
