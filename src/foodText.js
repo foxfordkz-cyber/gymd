@@ -233,7 +233,8 @@ const TIME =
 // «Куриные котлеты» are cutlets and «яблочный сок» is juice: the food in the adjective tells which ones and
 // is not on the plate a second time. The word belongs to the noun after it or to the one before it.
 function describes(tokens, at, food, last, kazakh) {
-  const { word } = tokens[at]
+  const words = tokens.map((token) => token.word ?? '')
+  const word = words[at]
   // «Арахисовая паста» is no pasta.
   if (NOT_THAT.some(([first, second]) => first.test(word) && second.test(tokens[at + 1]?.word)))
     return { kind: 'name', other: true, many: 2 }
@@ -245,16 +246,13 @@ function describes(tokens, at, food, last, kazakh) {
     owned.number == null &&
     !OWN_ENDING.test(inPlainLetters(owned.word))
   ) {
-    const words = tokens.map((token) => token.word ?? '')
     const head = /[ыі]$/.test(owned.word) && foodAt(words, at + 1, kazakh)
     if (head?.many === 1 && !head.kind)
       return SALADS.has(food.food) && head.as === 'Салат' ? { ...food, many: 2 } : told(head.food, food)
   }
   // «Филе трески» and «стейк лосося» name the fish.
-  if (CUTS.test(word) && food?.many === 1 && tokens[at + 1]?.word) {
-    const words = tokens.map((token) => token.word ?? '')
-    if (MEATS.has(foodAt(words, at + 1, kazakh)?.food)) return { kind: 'skip', many: 1 }
-  }
+  if (CUTS.test(word) && food?.many === 1 && MEATS.has(foodAt(words, at + 1, kazakh)?.food))
+    return { kind: 'skip', many: 1 }
   if (food?.many > 1 || !OF_FOOD.test(word)) return null
   let next = at + 1
   while (tokens[next]?.word && !tokens[next].measure && isPlain(tokens[next].word)) next++
@@ -270,7 +268,6 @@ function describes(tokens, at, food, last, kazakh) {
     // «Капустный салат» is cabbage.
     if (/^салат/.test(noun.word) && SALADS.has(own?.food))
       return { ...own, kind: 'food', many: next - at + 1 }
-    const words = tokens.map((token) => token.word ?? '')
     return told(foodAt(words, next, kazakh)?.food, own)
   }
   if (last && (last.kind === 'food' || last.other) && !BREADS.has(food?.food)) return { kind: 'name' }
@@ -614,8 +611,6 @@ const isPlural = (word = '') => /[ыи]$/.test(word)
 const isFilling = ({ added, main, id }) => added && FILLED.has(main?.id) && !BESIDE.has(id)
 const SANDWICH = /^(?:бутер|сэндвич)/
 
-// An amount at the end may belong to everything before it: "самса с мясом 2 шт", «кофе с молоком 250 мл»,
-// «гречка с курицей 300 г».
 // «Стейк из лосося» is salmon and «салат из огурцов и помидоров» is cucumbers and tomatoes. Any other dish
 // stays what it is.
 const isMadeOf = (main, { id, food }) =>
@@ -646,6 +641,8 @@ function splitAmount(mention, _, all) {
   })
 }
 
+// An amount at the end may belong to everything before it: "самса с мясом 2 шт", «кофе с молоком 250 мл»,
+// «гречка с курицей 300 г».
 function shareAmount(mention) {
   const { main, amount, added, id } = mention
   if (!added || !main) return
