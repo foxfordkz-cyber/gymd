@@ -81,6 +81,8 @@ export class Known {
   has({ value, unit }) {
     // «1 или 2 ложки», «на 100 г продукта» are no numbers of the diary.
     if (!unit && value <= 2) return true
+    // The number for help is nobody's record.
+    if (!unit && value === 112) return true
     if (unit === 'г' && value === 100) return true
     const units = this.#seen.get(value)
     if (!units) return false

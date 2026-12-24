@@ -2,7 +2,7 @@
 // looks into the diary through the tools of chatTools.js, code counts and Claude only talks. Nothing of the
 // conversation is stored here: the phone keeps it and sends the last turns with every question.
 import { dayNames, weekday } from '../src/schedule.js'
-import { needsCare, plain } from '../src/askedAbout.js'
+import { careOf, needsCare, plain } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
@@ -17,7 +17,8 @@ import { currentDay, safeAccountGoals } from './weight.js'
 // Questions, not requests: one question is up to ROUNDS requests, `withinDay` watches what they cost.
 export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60, allMonth: 2000 }
 const ROUNDS = 4
-const MAX_TOKENS = 3000
+// A new week of trainings is the longest thing that Claude writes, thinking counts as well.
+const MAX_TOKENS = 6000
 export const TURNS = 8
 
 // What most questions of a kind need is read before Claude is asked. It saves a whole round on the way to the
@@ -129,6 +130,8 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
   const { today, hour } = diary
   const known = new Known().add(question, true).add(earlier, true).add(`${today} ${hour}`)
   for (const { me, it } of talk) known.add(me, true).add(it, true)
+  // A question about vomiting, starving or hating oneself: no diary, no card and no number, also in what follows.
+  const careful = [question, ...talk.map(({ me }) => me)].some((said) => careOf(said) === 'eating')
   let card = null,
     offered = false
   const answer = new Answer({
@@ -137,6 +140,7 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     // The card of a food says yes or how much by itself.
     headless: () => card?.kind === 'eat',
     offered: () => offered,
+    careful,
   })
   const show = (next, offer) => {
     if (!next) return
@@ -150,7 +154,7 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     return result
   }
 
-  const first = image ? [] : firstLook(question, talk)
+  const first = image || careful ? [] : firstLook(question, talk)
   const seen = await Promise.all(first.map(({ name, input }) => look(name, input)))
   // One clear subject: its picture is on the screen before Claude has said a word.
   if (seen.length === 1) show(seen[0].card, false)
@@ -187,7 +191,7 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
         system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
         cache_control: { type: 'ephemeral' },
         tools: TOOLS,
-        tool_choice: { type: round < ROUNDS ? 'auto' : 'none' },
+        tool_choice: { type: round < ROUNDS && !careful ? 'auto' : 'none' },
         output_config: { effort: 'low' },
         messages,
       },

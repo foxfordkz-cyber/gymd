@@ -298,6 +298,22 @@ test('what the question names is read before Claude is asked, so the picture is 
   assert.doesNotMatch(JSON.stringify(sent[1].messages), /ккал|кг/)
 })
 
+test('somebody who is afraid of eating gets no diary, no card and no number, also in the next answer', async (t) => {
+  const { ask, script, sent } = setup(t)
+  const reply =
+    'Ты не виноват в этом.\nСъешь 300 ккал. Поешь немного и расскажи близкому. При угрозе жизни звони 112.'
+  script.push([{ text: reply }], [{ text: reply }])
+  const first = await ask('поела и хочу вызвать рвоту')
+  const next = await ask('а сколько мне можно съесть?', {
+    talk: [{ me: 'хочу вызвать рвоту', it: first.text }],
+  })
+  for (const [i, answer] of [first, next].entries()) {
+    assert.deepEqual(sent[i].tool_choice, { type: 'none' })
+    assert.deepEqual(answer.cards, [])
+    assert.equal(answer.text, 'Поешь немного и расскажи близкому. При угрозе жизни звони 112.')
+  }
+})
+
 test('the conversation goes along, short and with a summary of what was before', async (t) => {
   const { ask, script, sent } = setup(t)
   script.push([{ text: 'Мороженое тоже влезает, 207 ккал.' }])

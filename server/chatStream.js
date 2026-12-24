@@ -23,8 +23,8 @@ export class Answer {
   head = false
   dropped = 0
 
-  constructor({ known, send, headless = () => false, offered = () => false }) {
-    Object.assign(this, { known, send, headless, offered })
+  constructor({ known, send, headless = () => false, offered = () => false, careful = false }) {
+    Object.assign(this, { known, send, headless, offered, careful })
   }
 
   push(delta) {
@@ -60,7 +60,9 @@ export class Answer {
     }
     const text = tidy(line)
     if (!/[\p{L}\d]/u.test(text)) return
-    if (this.known.strange(text).length || unkind(text) || claims(text, this.offered())) {
+    // Somebody who is afraid of eating gets no number at all, only the one for help.
+    const counted = this.careful && /\d/.test(text.replace(/(?<!\d)112(?!\d)/, ''))
+    if (counted || this.known.strange(text).length || unkind(text) || claims(text, this.offered())) {
       this.dropped++
       return
     }

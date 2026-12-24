@@ -51,7 +51,11 @@ export const SYSTEM =
   Object.values(RULES).join('\n\n') +
   '\n\nУпражнения, которые сайт знает, пиши точно так: ' +
   exerciseNames.join(', ') +
-  '.'
+  '.' +
+  // The words of the documentation for a quick first word, "Prompting Claude Sonnet 5.6". They have to stand last.
+  '\n\nUse absolutely minimal thinking, however long or hard the request is. Go on instinct and reply immediately. ' +
+  'Even one line of thinking is a noticeable delay. Your reply should still be complete. ' +
+  "If you're missing information, look it up before you reply."
 
 // What no sentence of an answer may say, whatever the model was told. «Не пропускай ужин» is fine.
 const UNKIND = [
