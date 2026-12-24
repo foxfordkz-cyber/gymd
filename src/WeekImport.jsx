@@ -356,7 +356,8 @@ export default function WeekImport({ goals, items, today, api, configured, initi
             onPaste={(e) => {
               // Who already has a plan may paste it into the first field.
               const value = e.clipboardData.getData('text/plain')
-              if (!/\n/.test(value) || !read(value)?.days.some((day) => day.lifts.length)) return
+              const plan = /\n/.test(value) && read(value)
+              if (!(plan && (plan.course || plan.days.some((day) => day.lifts.length)))) return
               e.preventDefault()
               take(value)
             }}
