@@ -98,3 +98,18 @@ CREATE TABLE IF NOT EXISTS step_keys (
   created INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS step_keys_by_owner ON step_keys(owner);
+
+-- Phones that said yes to reminders. A phone leaves together with its session. `endpoint` is the
+-- secret address of the phone at its push service, `state` the last reminder of every kind.
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  session TEXT NOT NULL UNIQUE REFERENCES sessions(hash) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  site TEXT NOT NULL,
+  lang TEXT NOT NULL CHECK (lang IN ('ru','kk')),
+  zone TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(state))
+);
+CREATE INDEX IF NOT EXISTS devices_by_owner ON devices(owner);
