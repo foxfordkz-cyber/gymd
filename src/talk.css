@@ -184,11 +184,6 @@
   width: 96px;
   height: 96px;
 }
-@media (max-height: 700px) {
-  .talk-plate {
-    max-width: 176px;
-  }
-}
 .talk-sent {
   color: var(--mute);
 }
@@ -199,6 +194,12 @@
   width: 100%;
   max-width: 230px;
   margin: -4px auto;
+}
+/* Room for the button on a small phone. */
+@media (max-height: 700px) {
+  .talk-plate {
+    max-width: 176px;
+  }
 }
 .talk-plate > .day-plate {
   max-width: none;
@@ -453,7 +454,7 @@
   width: 100%;
   height: auto;
 }
-.talk-night small {
+.talk-it .talk-night small {
   color: #dbe6ff;
 }
 .talk-cheap i {
