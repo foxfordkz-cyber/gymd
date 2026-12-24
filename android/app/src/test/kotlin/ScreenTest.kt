@@ -240,7 +240,10 @@ class ScreenTest {
                     val screen = activity.findViewById<ViewGroup>(android.R.id.content)
                     whole(screen, "$name $language $wide")
                     val picture = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
-                    screen.draw(Canvas(picture))
+                    val canvas = Canvas(picture)
+                    // The colour behind the screen belongs to the window and not to its content.
+                    activity.window.decorView.background.apply { setBounds(0, 0, screen.width, screen.height) }.draw(canvas)
+                    screen.draw(canvas)
                     File(folder, "$name-${language.take(2)}-$wide.png").outputStream().use {
                         picture.compress(Bitmap.CompressFormat.PNG, 100, it)
                     }
@@ -256,7 +259,8 @@ class ScreenTest {
         if (view !is TextView) return
         val room = view.width - view.totalPaddingLeft - view.totalPaddingRight
         for (line in 0 until view.layout.lineCount) {
-            assertTrue("$where: ${view.text}", view.layout.getLineWidth(line) <= room + 1)
+            // Without the space at the end of a line: nobody sees that one hang over.
+            assertTrue("$where: ${view.text}", view.layout.getLineMax(line) <= room + 1)
             // A word that does not fit is torn in the middle.
             val end = view.layout.getLineEnd(line)
             val torn = end < view.text.length && view.text[end - 1].isLetter() && view.text[end].isLetter()

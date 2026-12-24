@@ -32,7 +32,8 @@ async function start(page, { lang = 'ru', ...more } = {}) {
 }
 
 test.describe('Android', () => {
-  test.use({ userAgent: android })
+  // In WebKit the service worker's requests pass by page.route.
+  test.use({ userAgent: android, serviceWorkers: 'block' })
 
   test('one tap makes one key and hands it to the app and to nobody else', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 640 })
@@ -92,7 +93,7 @@ test.describe('Android', () => {
 })
 
 test.describe('iPhone', () => {
-  test.use({ userAgent: iphone })
+  test.use({ userAgent: iphone, serviceWorkers: 'block' })
   test('an iPhone is offered the Shortcuts and not the app', async ({ page }) => {
     await start(page, { stepsApp: true })
     await tab(page, 'Тело')
