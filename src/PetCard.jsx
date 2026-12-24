@@ -1,32 +1,20 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { recall, remember } from './day'
-import { art } from './foodArt'
-import { picturesOf } from './foodPictures'
 import PetArt from './petArt'
 import PetRoom, { seasonOf, timeOf } from './PetRoom'
+import { drawn } from './PetWorld'
 import { answerTo, useActs } from './petActs'
-import { known, load, newsOf, usePet } from './petStore'
+import { known, newsOf, useFresh, usePet } from './petStore'
 import { HABITS, THINGS, knows, lineOf, says, sleepOf } from './petWords'
-
-export const drawn = (dish) => (dish == null ? undefined : art[picturesOf(dish)[0]])
 
 // The pet on the day: a look into its room and one sentence. `changed` is anything that is new after
 // every entry of the diary.
 export default function PetCard({ api, id, date, changed, open }) {
   const { data, error } = usePet(id)
-  const [act, play] = useActs()
+  const [act, play] = useActs(data?.pet?.kind, timeOf(new Date().getHours()) === 'night')
   const before = useRef(null)
-  useEffect(() => {
-    // Several entries in a row are one question.
-    const timer = setTimeout(() => load(api, id, date), before.current ? 500 : 0)
-    return () => clearTimeout(timer)
-  }, [id, date, changed])
-  useEffect(() => {
-    const back = () => document.hidden || load(api, id, date)
-    document.addEventListener('visibilitychange', back)
-    return () => document.removeEventListener('visibilitychange', back)
-  }, [id, date])
+  useFresh(api, id, date, changed)
   const pet = data?.pet
   useEffect(() => {
     const answer = pet && answerTo(before.current, pet)
@@ -78,7 +66,7 @@ export default function PetCard({ api, id, date, changed, open }) {
 
 function NoPet({ id, invites, open }) {
   const [invite] = invites
-  const [away, put] = React.useState(() => recall('pet-off-' + id, false))
+  const [away, put] = useState(() => recall('pet-off-' + id, false))
   if (invite)
     return (
       <button className="card pet-card pet-invited" onClick={open}>

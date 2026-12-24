@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { recall, remember } from './day'
 
 // The pet as the server knows it, shared by the card on the day and by its own screen.
@@ -40,6 +40,22 @@ export const load = (api, owner, date) =>
   ask(owner, () => api(`pet?date=${date}&zone=${encodeURIComponent(zone())}`)).catch(() => {})
 export const send = (api, owner, path, body, method = 'POST') =>
   ask(owner, () => api(path, { ...body, zone: zone() }, method))
+
+// Asks again after every entry of the diary (`changed`) and when the phone comes back to the site.
+export function useFresh(api, owner, date, changed) {
+  const first = useRef(true)
+  useEffect(() => {
+    // Several entries in a row are one question.
+    const timer = setTimeout(() => load(api, owner, date), first.current ? 0 : 500)
+    first.current = false
+    return () => clearTimeout(timer)
+  }, [owner, date, changed])
+  useEffect(() => {
+    const back = () => document.hidden || load(api, owner, date)
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [owner, date])
+}
 
 export const known = (owner) => recall('pet-' + owner, null)
 

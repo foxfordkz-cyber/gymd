@@ -83,7 +83,7 @@ const LINES = {
     stroke: ['Хорошо. Можно помедленнее.', 'Да, вот здесь.'],
     fed: ['Жую. Спешить некуда.', 'Вкусно. Очень.'],
     train2: ['Раз. Отдых. Два.'],
-    play: ['Мандарин вверх. Мандарин вниз.', 'Держу равновесие. Не дыши.'],
+    play: ['Мандарин вверх. Мандарин вниз.', 'Держу равновесие. Не торопи.'],
     both: ['Тренировка есть у вас обоих. Дай пять.'],
     five: ['Есть пять. Неспешно.'],
     find: ['Смотри, что я несу с прогулки.'],
@@ -135,7 +135,7 @@ export const THINGS = [
   { id: 'blanket', at: 21, name: 'Накидка с орнаментом' },
   { id: 'bell', at: 60, name: 'Колокольчик' },
 ]
-export const thingName = ({ name }, kind) => name[kind] ?? name
+export const thingName = ({ name, text = name }, kind) => text[kind] ?? text
 
 // Habits come with the days together, most of them in the weeks when the first things are not new any
 // more. No chance is involved, everybody gets them on the same day.

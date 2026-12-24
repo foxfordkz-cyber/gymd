@@ -8,8 +8,8 @@ import { seeNews, send } from './petStore'
 import { NAMES } from './petWords'
 
 const KINDS = {
-  cat: ['Котёнок', 'Любопытный, быстрый, лезет в каждую коробку.'],
-  capy: ['Капибара', 'Спокойная. Любит тёплую воду и мандарины.'],
+  cat: ['Котёнок', 'Любопытство, быстрые лапы и любовь к коробкам.'],
+  capy: ['Капибара', 'Спокойствие, тёплая вода и мандарин на голове.'],
 }
 
 // What the other one sees, in the words of the contract between the two, before anybody says yes.
@@ -20,6 +20,27 @@ export const Seen = () => (
     <li>Калории, вес, еда и тренировки не видны. Их открывает только доступ к дневнику.</li>
   </ul>
 )
+
+export const People = ({ people, busy, pick }) =>
+  people.length > 0 && (
+    <ul className="pet-people">
+      {people.map((person, i) => (
+        <li key={person.id}>
+          <button disabled={busy} onClick={() => pick(person.id)}>
+            <span
+              className="mate"
+              style={{ background: COATS[(i % (COATS.length - 1)) + 1] }}
+              aria-hidden="true"
+            >
+              {[...person.name][0]?.toUpperCase()}
+            </span>
+            <b translate="no">{person.name}</b>
+            <span>Позвать</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
 
 function useSending(api, id) {
   const [busy, lock] = useState(false),
@@ -124,28 +145,11 @@ export function PetStart({ api, id, date, people, gone, step, turn }) {
       {step === 'who' && (
         <>
           <p>Вдвоём каждый даёт половину. Норма у каждого своя, сравнений нет.</p>
-          {others.length > 0 && (
-            <ul className="pet-people">
-              {others.map((person, i) => (
-                <li key={person.id}>
-                  <button
-                    disabled={busy}
-                    onClick={() => start({ name: name.trim(), kind, invite: person.id })}
-                  >
-                    <span
-                      className="mate"
-                      style={{ background: COATS[(i % (COATS.length - 1)) + 1] }}
-                      aria-hidden="true"
-                    >
-                      {[...person.name][0]?.toUpperCase()}
-                    </span>
-                    <b translate="no">{person.name}</b>
-                    <span>Позвать</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <People
+            people={others}
+            busy={busy}
+            pick={(invite) => start({ name: name.trim(), kind, invite })}
+          />
           <button
             className="secondary"
             disabled={busy}

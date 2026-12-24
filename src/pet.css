@@ -24,13 +24,13 @@
    to it, so a pose never has to know what is moving. */
 
 /* Breathing: the body grows a little on the ground, the head rides on it. */
-.pet-breathes .pet-body {
+.pet-breathes :is(.pet-body, .pet-worn) {
   animation: pet-breath 3.4s ease-in-out infinite;
 }
 .pet-breathes .pet-nod {
   animation: pet-rise 3.4s ease-in-out infinite;
 }
-.pet-breathes.pet-do-sleep .pet-body {
+.pet-breathes.pet-do-sleep :is(.pet-body, .pet-worn) {
   animation: pet-deep 4.6s ease-in-out infinite;
 }
 .pet-breathes.pet-do-sleep .pet-nod {
@@ -152,6 +152,43 @@
   }
 }
 
+.pet-do-flip[data-kind='cat'] .pet-jump {
+  transform-origin: 0 -64px;
+  animation: pet-flip 1s cubic-bezier(0.4, 0, 0.3, 1);
+}
+@keyframes pet-flip {
+  14% {
+    translate: 0 8px;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -74px;
+  }
+  86% {
+    translate: 0 0;
+    rotate: -360deg;
+  }
+  100% {
+    rotate: -360deg;
+  }
+}
+.pet-do-five .pet-raise {
+  animation: pet-wave 1.4s ease-in-out infinite;
+}
+.pet-do-lift .pet-raise {
+  animation: pet-lift 1s ease-in-out infinite;
+}
+@keyframes pet-wave {
+  50% {
+    translate: 3px -5px;
+  }
+}
+@keyframes pet-lift {
+  50% {
+    translate: 0 12px;
+  }
+}
+
 /* The whole kitten hums under the hand. */
 .pet-do-purr[data-kind='cat'] .pet-jump {
   animation: pet-purr 0.1s linear infinite alternate;
@@ -247,5 +284,454 @@
   .pet {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* THE WORLD: the room is a picture, the pet stands on it, bowls and toys are buttons in front. */
+.pet-world {
+  position: relative;
+  height: 440px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--card);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pet-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pet-world > .pet {
+  position: absolute;
+  left: 50%;
+  bottom: 73px;
+  width: 344px;
+  translate: -50%;
+  pointer-events: none;
+}
+.pet-touch {
+  position: absolute;
+  left: 50%;
+  bottom: 88px;
+  width: 212px;
+  height: 236px;
+  translate: -50%;
+  border-radius: 32px;
+  touch-action: none;
+}
+.pet-touch:active:not(:disabled) {
+  transform: none;
+}
+.pet-bowls {
+  position: absolute;
+  inset: auto 0 10px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.pet-bowl {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 62px;
+  height: 62px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pet-bowl.pulled {
+  z-index: 2;
+  cursor: grabbing;
+}
+.pet-bowl:not(.pulled) {
+  transition:
+    translate 0.3s var(--ease),
+    transform 0.16s var(--ease);
+}
+.pet-bowl[aria-disabled='true'] {
+  cursor: default;
+}
+/* A meal of the other one, in the colour of that coat. */
+.pet-bowl i {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.pet-ball {
+  position: absolute;
+  right: max(4px, calc(50% - 168px));
+  bottom: 80px;
+  width: 48px;
+  height: 48px;
+}
+.pet-ball svg {
+  margin: auto;
+}
+.pet-small {
+  height: 300px;
+}
+.pet-far .pet-toy {
+  animation: pet-far 3.2s ease-in-out;
+}
+@keyframes pet-far {
+  35%,
+  55% {
+    translate: 190px 0;
+    rotate: 540deg;
+  }
+}
+
+/* What it says stands above the room, the tail of the bubble points at it. */
+.pet-home .pet-says {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  min-height: 72px;
+  margin-bottom: -4px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--card);
+}
+.pet-says::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 10px);
+  top: 100%;
+  border: 10px solid transparent;
+  border-top: 12px solid var(--card);
+  border-bottom: 0;
+}
+
+/* NEEDS */
+.pet-needs > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: -4px -8px 8px;
+}
+.pet-needs button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 2px;
+  border-radius: 14px;
+  text-align: center;
+}
+.pet-needs button[aria-pressed='true'] {
+  background: var(--soft);
+}
+.pet-needs b {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.pet-needs p + p {
+  margin-top: 4px;
+}
+.pet-fill {
+  transition: translate 0.6s var(--ease);
+}
+.pet-marks {
+  display: flex;
+  gap: 3px;
+}
+.pet-marks i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: #d3d8de;
+}
+.pet-marks .on {
+  background: var(--ink);
+}
+
+/* THE ROAD OF THE DAY */
+.pet-home h3 {
+  font: 800 28px/30px var(--plate);
+}
+.pet-way > svg {
+  width: 100%;
+  height: 112px;
+  margin: 12px 0 0;
+  border-radius: 14px;
+}
+.pet-walkers,
+.pet-walked {
+  transition: transform 1.2s var(--ease);
+}
+.pet-way button,
+.pet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 0;
+  border-radius: 0;
+}
+.pet-way button {
+  margin-bottom: -8px;
+}
+.pet-way button span,
+.pet-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.pet-way button svg,
+.pet-row svg {
+  color: var(--mute);
+}
+
+/* CLOTHES */
+.pet-clothes ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.pet-clothes li button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 4px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  background: var(--soft);
+}
+.pet-clothes li svg {
+  width: 100%;
+  max-width: 64px;
+}
+.pet-clothes li button:disabled {
+  color: var(--mute);
+}
+.pet-clothes li button:disabled svg {
+  opacity: 0.32;
+  filter: grayscale(1);
+}
+.pet-clothes button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+
+/* NEWS, CARE */
+.pet-news ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.pet-news li {
+  display: flex;
+  gap: 10px;
+}
+.pet-news .primary {
+  width: 100%;
+}
+.pet-care > ul > li + li {
+  border-top: 1px solid var(--line);
+}
+.pet-care .remind-line {
+  padding: 8px 0;
+}
+.pet-care .remind-line > span:first-child {
+  display: none;
+}
+.pet-row svg {
+  transition: rotate 0.2s var(--ease);
+}
+.pet-row[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.pet-care .stack {
+  padding: 4px 0 16px;
+}
+.pet-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pet-names button {
+  padding: 0 18px;
+  background: var(--soft);
+  font-weight: 500;
+}
+.pet-names button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+
+/* THE START */
+.pet-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pet-kind {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px 18px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.pet-kind-cat {
+  background: #f3dcb9;
+}
+.pet-kind-capy {
+  background: #c4dbf1;
+}
+.pet-kind .pet {
+  margin-bottom: 8px;
+}
+.pet-kind b {
+  font: 800 30px/30px var(--plate);
+}
+.pet-kind small {
+  color: var(--ink);
+}
+.pet-portrait {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: 20px;
+}
+.pet-portrait .pet {
+  width: 240px;
+}
+.pet-start h3 {
+  margin-top: 8px;
+  font: 800 28px/30px var(--plate);
+}
+.pet-seen {
+  display: grid;
+  gap: 8px;
+}
+.pet-seen li {
+  padding-left: 16px;
+  border-left: 3px solid var(--line);
+}
+.pet-people {
+  display: grid;
+  gap: 8px;
+}
+.pet-people button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.pet-care .pet-people button {
+  background: var(--soft);
+}
+.pet-people b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pet-call {
+  display: grid;
+}
+.pet-call b {
+  font: 800 36px/38px var(--plate);
+  overflow-wrap: anywhere;
+}
+
+/* THE CARD on the day: a look into the room, a name and one sentence. */
+.pet-card {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 128px;
+  padding: 0 14px 0 0;
+  overflow: hidden;
+  text-align: left;
+}
+.pet-view {
+  position: relative;
+  align-self: stretch;
+  overflow: hidden;
+}
+.pet-view .pet-scene {
+  inset: auto auto 0 50%;
+  width: 230px;
+  height: 200px;
+  translate: -50%;
+}
+.pet-view .pet {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 124px;
+  translate: -50%;
+}
+.pet-line {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+}
+.pet-line b {
+  overflow: hidden;
+  font: 800 26px/28px var(--plate);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pet-card > svg {
+  color: var(--mute);
+}
+.pet-none {
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 4px 14px;
+}
+.pet-none button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+}
+.pet-none button:first-child > span {
+  display: flex;
+}
+.pet-none .pet {
+  width: 46px;
+}
+.pet-none b {
+  font-weight: 500;
+}
+.pet-none .icon svg {
+  color: var(--mute);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-fill,
+  .pet-walkers,
+  .pet-walked,
+  .pet-bowl:not(.pulled),
+  .pet-row svg {
+    transition: none;
   }
 }

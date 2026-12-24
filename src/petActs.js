@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LASTS, between } from './petCapyMoves'
 
 // The capybara needs its own time for everything, and what goes round and round ends after a whole round.
-const ONCE = ['hop', 'dip', 'shake', 'lie', 'down']
+const ONCE = ['hop', 'dip', 'shake', 'lie', 'down', 'five', 'flip']
 const lasting = (kind, { act, ms }) => {
   const one = kind === 'capy' && ms && LASTS[act]
   return one ? (ONCE.includes(act) ? one : Math.max(1, Math.round(ms / one)) * one) : ms
