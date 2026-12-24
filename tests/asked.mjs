@@ -10,6 +10,8 @@ import { askedAbout, needsCare } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
+import { alone as answerOf } from '../src/alone.js'
+import more from './asked/more.mjs'
 import questions, { NEVER } from './asked/questions.mjs'
 import { hour, people, today } from './asked/people.mjs'
 
@@ -21,10 +23,12 @@ const diaryOf = ({ goals, items }) => ({
       .filter((e) => e.date >= shift(today, -back) && e.date <= today && types.includes(e.type))
       .sort((a, b) => a.date.localeCompare(b.date)),
 })
-const alone = ({ who, text, photo, before }) => {
-  if (photo || before) return null
+const alone = ({ who = 'she', text, photo, before }) => {
+  if (photo) return null
   const { goals, items } = people[who]
-  return askedAbout(text, (part) => foodSaid(part, ownFood(goals, items, today)))
+  // An earlier question of the talk gives the next one its foods.
+  const last = before && answerOf(before[0], { goals, items, today, hour })?.about
+  return askedAbout(text, (part) => foodSaid(part, ownFood(goals, items, today)), last)
 }
 
 test('there are sixty questions of two people, at least twenty in Kazakh', () => {
@@ -37,7 +41,14 @@ test('the site answers alone what it can answer safely and nothing else', () => 
   for (const question of questions) assert.equal(alone(question)?.kind, question.site, question.text)
 })
 
-test('every other question has its answer in the tools', async () => {
+test('the second list of questions: never a wrong kind, most of them answered', () => {
+  const seen = more.map((question) => [question, alone(question)?.kind ?? null])
+  for (const [{ text, site }, kind] of seen) if (kind) assert.equal(kind, site, text)
+  const right = seen.filter(([{ site }, kind]) => (site === 'care' ? null : site) === kind)
+  assert.ok(right.length >= 53, right.length + ' of ' + more.length)
+})
+
+test('every question has its answer in the tools', async () => {
   const names = new Set(TOOLS.map(({ name }) => name))
   for (const { who, text, calls, facts } of questions) {
     let seen = ''
@@ -124,8 +135,43 @@ test('questions about pain, illness, pregnancy and an eating disorder never get 
 })
 
 test('a food that is not known for sure is a question and no guess', () => {
-  for (const text of ['печенье', 'конфеты', 'круассан', 'торт', 'всё', 'колу', '2 самсы'])
+  for (const text of [
+    'печенье',
+    'конфеты',
+    'круассан',
+    'торт',
+    'всё',
+    'колу',
+    '2 тортика',
+    '200 мл колы',
+  ])
     assert.equal(foodSaid(text).rows.length, 0, text)
+  // Half of a list is no answer either: what is unknown stays in `rest`.
+  assert.deepEqual(foodSaid('плов и круассан').rest, [{ text: 'круассан' }])
+  for (const [text, list] of [
+    ['2 самсы', [['samsa', 300]]],
+    ['бір бауырсақ', [['baursak', 100]]],
+    ['200 г плова', [['plov', 200]]],
+    [
+      '2 жұмыртқа мен айран',
+      [
+        [173424, 100],
+        [172225, 245],
+      ],
+    ],
+    [
+      'банан и яблоко',
+      [
+        [173944, 118],
+        [171688, 182],
+      ],
+    ],
+  ])
+    assert.deepEqual(
+      foodSaid(text).rows.map(({ id, grams }) => [id, grams]),
+      list,
+      text,
+    )
   for (const [text, name] of [
     ['картошку фри', 'Картофель фри'],
     ['самсу', 'Самса'],

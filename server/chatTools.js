@@ -11,13 +11,13 @@ import { trainingDays } from '../src/gym.js'
 import { completedSets, lastWorkout, sameExercise, strengthProgress } from '../src/lifting.js'
 import { compared, mayEat, reasonOf, verdictOf, weekOf } from '../src/mayEat.js'
 import { suggest } from '../src/nextMeal.js'
-import { daysTo, minimumWeight, weekly, young } from '../src/norms.js'
+import { minimumWeight, young } from '../src/norms.js'
 import { mealNow, usualMeals } from '../src/nutrition.js'
 import { PARTS, makePart, partNamed } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
 import { lacks, muscles } from '../src/questions.js'
 import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
-import { assessment, latestWeight } from '../src/weight.js'
+import { weightWay } from '../src/weightWay.js'
 import { DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
@@ -526,27 +526,16 @@ async function planTool({ exercise }, diary) {
 async function weightTool(_, diary) {
   const { goals, today } = diary
   const items = await diary.items(120, ['weight', 'meals', 'workouts'])
-  const rows = items.filter((e) => e.type === 'weight' && e.kg)
-  const last = latestWeight(items, today)
   if (young(goals.about, Number(today.slice(0, 4))))
     return { lines: ['До 18 лет цели и прогноз веса сайт не считает.'] }
-  if (!last) return { lines: ['вес не записан'] }
-  const is = assessment(items, goals, today)
+  const now = weightWay(items, goals, today)
+  if (!now) return { lines: ['вес не записан'] }
+  const { last, is, rows, start: month, apart, planned, real, least } = now
   const way = wayToSummer(items, goals, today)
-  const month = rows.find((e) => e.date >= shift(last.date, -30))
-  const least = goals.about?.height ? minimumWeight(goals.about.height) : null
   const signed = (value) => (value > 0 ? '+' : value < 0 ? '−' : '') + n(Math.abs(value))
-  const aim = is.n.aim
-  const left = goals.weight ? goals.weight - last.kg : 0
-  const planned =
-    goals.pace > 0 && left * weekly(1, aim, 1) > 0 && daysTo(last.kg, goals.weight, aim, goals.pace)
-  // The pace of the diary, only when it leads to the goal.
-  const real =
-    Math.abs(is.rate) >= 0.05 && is.rate * left > 0 && !is.unstable && Math.ceil((7 * left) / is.rate)
   // Tens of grams, like the page of the goal.
   const pace = (kg) => signed(Math.round(kg * 100) * 10)
   const tape = items.filter((e) => e.type === 'weight' && e.waist)
-  const apart = month ? Math.round((Date.parse(last.date) - Date.parse(month.date)) / DAY) : 0
   return {
     card: { kind: 'weight' },
     lines: [
@@ -561,13 +550,13 @@ async function weightTool(_, diary) {
         : 'темп: пока рано судить, взвешиваний мало',
       is.unstable && 'вес сейчас скачет, это вода и еда, а не жир',
       is.rapid && 'вес уходит слишком быстро, это не хвалить, предложить есть больше',
-      planned && `по плану цель около ${shift(today, planned)}`,
-      real && `по нынешнему темпу около ${shift(today, real)}`,
+      planned && `по плану цель около ${planned}`,
+      real && `по нынешнему темпу около ${real}`,
       is.eta && `при нынешней норме около ${is.eta}`,
       goals.weight && !planned && !real && 'дату назвать пока нельзя',
       way?.low != null && `прогноз на ${way.summer}: от ${n(way.low)} до ${n(way.high)} кг`,
       goals.kcal && `норма: ${whole(goals.kcal)} ккал`,
-      least && `нижняя граница здорового веса: ${n(Math.ceil(least * 10) / 10)} кг`,
+      least && `нижняя граница здорового веса: ${n(least)} кг`,
       tape.length > 1 &&
         `талия: ${n(tape[0].waist)} см, ${tape[0].date} → ${n(tape.at(-1).waist)} см, ${tape.at(-1).date}`,
       ...rows.slice(-7).map((e) => `${e.date}: ${n(e.kg)} кг`),

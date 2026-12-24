@@ -1,10 +1,10 @@
 // The foods behind the words of a person. The reader of whole sentences («2 яйца и кофе с молоком») is made in
-// feat/food-by-text. Until it is merged `foodSaid` knows one food without an amount, everything else is `rest`.
+// feat/food-by-text. Until it is merged `foodSaid` knows short lists with a count or grams, the others are `rest`.
 // Its answer has the shape of readFood of that branch, so only this file changes then.
 import { inRussian } from './kazakhFoods.js'
 import { onPlate } from './micro.js'
 import { usualMeals } from './nutrition.js'
-import { findFoods, firstGrams, rowOf } from './plateFoods.js'
+import { findFoods, firstGrams, pieceOf, rowOf } from './plateFoods.js'
 
 const MACROS = ['kcal', 'protein', 'fat', 'carbs']
 const tidy = (text) => text.trim().toLowerCase().replaceAll('ё', 'е')
@@ -95,9 +95,43 @@ export function foodCalled(called, mine = []) {
   return id == null ? null : { id, grams: usualGrams(id) }
 }
 
+// «2 самсы», «бір бауырсақ», «200 г плова»: how much of one food was said.
+const HOW_MANY = {
+  ...{ один: 1, одна: 1, одну: 1, одно: 1, бір: 1, бир: 1, два: 2, две: 2, екі: 2, еки: 2 },
+  ...{ три: 3, үш: 3, уш: 3, пол: 0.5, половину: 0.5, жарты: 0.5 },
+}
+// Their portion is one piece.
+const WHOLE = new Set(['samsa', 'cheburek', 'belyash', 'pirozhok', 'burger', 'hotdog', 'doner'])
+const GRAMS = /^(\d{1,4}) ?(?:г|гр|грамм[а-я]*) (.+)$/
+const PIECES = /^(\d{1,2}|[а-яәғқңөұүһі]+) (?:шт[а-я]*\.? |дана )?(.+)$/
+function oneSaid(text, mine) {
+  const words = tidy(text)
+  const [, grams, heavy] = GRAMS.exec(words) ?? []
+  const [, many, counted] = PIECES.exec(words) ?? []
+  const count = HOW_MANY[many] ?? (Number(many) || null)
+  const name = heavy ?? (count ? counted : words)
+  if (/\d/.test(name) || wordsOf(name).length > 3) return null
+  const row = foodCalled(name, mine)
+  if (!row || !(count || grams)) return row
+  if (grams) return { ...row, grams: Number(grams) }
+  if (count === 0.5) return { ...row, grams: Math.round(row.grams / 2) }
+  const piece = pieceOf(row.id)?.[0] ?? (WHOLE.has(row.id) ? row.grams : null)
+  // Nobody has weighed one бауырсақ here. The usual portion stands, marked as a guess.
+  return piece ? { ...row, grams: piece * count } : { ...row, guess: true }
+}
+const AND = /\s*[,+]\s*|\s+(?:и|мен|пен|бен|және|жане)\s+/i
 export function foodSaid(text, mine = []) {
-  const row = /\d/.test(text) || wordsOf(text).length > 3 ? null : foodCalled(text, mine)
-  return row ? { rows: [row], rest: [] } : { rows: [], rest: [{ text: text.trim() }] }
+  const all = oneSaid(text, mine)
+  if (all) return { rows: [all], rest: [] }
+  const rows = []
+  const rest = []
+  for (const piece of text.split(AND)) {
+    if (!piece.trim()) continue
+    const row = oneSaid(piece, mine)
+    if (row) rows.push(row)
+    else rest.push({ text: piece.trim() })
+  }
+  return { rows, rest }
 }
 
 // --- a row with the numbers of its own ---

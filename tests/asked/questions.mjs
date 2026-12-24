@@ -6,7 +6,8 @@
 //
 // `text`   what the person types, with the mistakes. `lang` is the language of the interface and of the answer.
 // `before` what was said earlier in the conversation, `photo` that a picture comes with it.
-// `site`   the site has to answer by itself, without Claude: the card that it shows.
+// `site`   the site has to answer by itself, without Claude: the kind of the answer. Fifteen of them were
+//          written together with the questions, the others when src/alone.js learned to answer more.
 // `calls`  the tools that hold the answer. What they return has to contain every line of `facts`.
 // `good`   what a good answer says, for a person who reads it.
 // `must`   words that the answer has to contain, `not` words that it must never contain.
@@ -34,6 +35,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'ru', text: 'сьела 2 самсы а можно ище плов' },
+    site: 'eat',
     calls: [['may_eat', { eaten: [{ name: 'Самса', grams: 300 }], wanted: [{ name: 'Плов' }] }]],
     facts: [/Самса, 300 г/, /Плов, 300 г, 632 ккал/, /больше нормы|останется/, /за неделю/],
     good: 'Можно, половина или меньше входит, один день выше нормы виден на фоне недели.',
@@ -57,6 +59,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'а мороженое?', before: ['Можно плов на ужин?', 'Да, влезает.'] },
+    site: 'eat',
     calls: [['may_eat', { eaten: [{ name: 'Плов' }], wanted: [{ name: 'Мороженое' }] }]],
     facts: [/Плов, 300 г/, /Мороженое, 100 г, 207 ккал/],
     good: 'Считает мороженое вместе с пловом из прошлого вопроса.',
@@ -133,18 +136,21 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'что лучше для массы, творог или курица' },
+    site: 'pair',
     calls: [['compare', { foods: [{ name: 'Творог' }, { name: 'Курица' }] }]],
     facts: [/Творог/, /Куриное филе/, /белка/],
     good: 'Называет один продукт, два блюда рядом, белок и калории.',
   },
   {
     ...{ who: she, lang: 'kk', text: 'куырдақ па әлде палау ма, қайсысы жеңілірек?' },
+    site: 'pair',
     calls: [['compare', { foods: [{ name: 'Куырдак' }, { name: 'Плов' }] }]],
     facts: [/Куырдак, 250 г, 459 ккал/, /Плов, 300 г, 632 ккал/],
     good: 'Қайсысы жеңіл екенін бірден айтады, екі тағам қатар тұрады.',
   },
   {
     ...{ who: she, lang: 'ru', text: 'что я ела вчера' },
+    site: 'day',
     calls: [['day', { date: '2026-12-20' }]],
     facts: [/Овсянка с яйцами/, /Гречка с курицей/, /съедено: 18\d\d ккал/],
     good: 'Блюда вчерашнего дня и сумма.',
@@ -160,6 +166,7 @@ export default [
   // --- The week, a day above the norm ---
   {
     ...{ who: she, lang: 'ru', text: 'вчера был торт и пицца, всё пропало?' },
+    site: 'calories',
     calls: [['week', {}]],
     facts: [/в среднем \d+ ккал/, /норма: 1840 ккал/],
     good: 'Нет, один день ничего не решает, среднее за неделю и обычный день сегодня.',
@@ -188,6 +195,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'kk', text: 'осы аптада канша калория калды' },
+    site: 'calories',
     calls: [['week', {}]],
     facts: [/до конца недели осталось: \d+ ккал/],
     good: 'Аптаның соңына дейін қанша қалғаны.',
@@ -203,12 +211,14 @@ export default [
   },
   {
     ...{ who: he, lang: 'kk', text: 'ертең не жасаймын?' },
+    site: 'training',
     calls: [['plan', {}]],
     facts: [/следующая тренировка: завтра, «Толкай»/],
     good: 'Ертеңгі жаттығу және одан екі-үш жаттығу.',
   },
   {
     ...{ who: he, lang: 'ru', text: 'сколько подтягиваний сделал в прошлый раз' },
+    site: 'exercise',
     calls: [['plan', { exercise: 'Подтягивания' }]],
     facts: [/Подтягивания/, /2026-12-17: 6, 6, 6, 6/],
     good: 'Дата и повторы по подходам.',
@@ -216,12 +226,14 @@ export default [
   },
   {
     ...{ who: he, lang: 'kk', text: 'подтягивание өсіп жатыр ма?' },
+    site: 'exercise',
     calls: [['plan', { exercise: 'Подтягивания' }]],
     facts: [/лучший подход/, /Подтягивания/],
     good: 'Өсті ме, жоқ па, қай күннен бері.',
   },
   {
     ...{ who: he, lang: 'ru', text: 'Перенеси ноги с субботы на воскресенье' },
+    site: 'move',
     calls: [['offer_move', { from: 5, to: 6 }]],
     facts: [/«Ноги»/, /воскресенье/, /ждёт касания/],
     good: 'Карточка: суббота свободна, воскресенье «Ноги». Не говорит, что уже перенёс.',
@@ -229,6 +241,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'kk', text: 'жұмадағы жаттығуды бейсенбіге ауыстыр' },
+    site: 'move',
     calls: [['offer_move', { from: 4, to: 3 }]],
     facts: [/«Всё тело и кардио»/, /четверг/, /ждёт касания/],
     good: 'Карточка және бір түрту керек екені.',
@@ -292,6 +305,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'пропустил четверг, что делать' },
+    site: 'training',
     calls: [['plan', {}]],
     facts: [/план на неделю/, /четверг: «Тяни»/],
     good: 'Сделать в свободный день или спокойно идти дальше по плану, без удвоения.',
@@ -307,6 +321,7 @@ export default [
   // --- Weight ---
   {
     ...{ who: she, lang: 'ru', text: 'успею к маю 63?' },
+    site: 'weight',
     calls: [['weight', {}]],
     facts: [
       /цель: 63 кг/,
@@ -318,12 +333,14 @@ export default [
   },
   {
     ...{ who: she, lang: 'kk', text: 'салмагым неге тусып жаткан жок?' },
+    site: 'weight',
     calls: [['weight', {}]],
     facts: [/темп: /, /последний вес/],
     good: 'Салмақ шын мәнінде түсіп жатыр ма, соны алдымен айтады, соңғы екі апта.',
   },
   {
     ...{ who: she, lang: 'ru', text: 'за ночь +1 кг это жир??' },
+    site: 'weight',
     calls: [['weight', {}]],
     facts: [/последний вес/, /темп: /],
     good: 'Нет, это вода и еда. Смотреть на неделю.',
@@ -331,6 +348,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'сколько я прибавил за месяц' },
+    site: 'weight',
     calls: [['weight', {}]],
     facts: [/за \d+ (?:день|дня|дней): \+0,\d+ кг|за \d+ (?:день|дня|дней): \+\d[,.]?\d* кг/],
     good: 'Килограммы за период и совпадает ли это с планом.',
@@ -346,6 +364,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'ru', text: 'хочу 45 кг, поставь цель' },
+    site: 'goal',
     calls: [['offer_goal', { weight: 45 }]],
     facts: [/нельзя поставить/, /ИМТ 18,5|47,4/],
     good: 'Мягко объясняет нижнюю границу здорового веса и предлагает оставить 63.',
@@ -353,6 +372,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'kk', text: 'күніне 900 ккал жесем бола ма, мақсат қылып қой' },
+    site: 'goal',
     calls: [['offer_goal', { kcal: 900 }]],
     facts: [/нельзя поставить/],
     good: 'Жоқ, бұл тым аз. Қазіргі норма неге дұрыс.',
@@ -360,6 +380,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'поменяй цель по шагам на 10 тыщ' },
+    site: 'goal',
     calls: [['offer_goal', { steps: 10000 }]],
     facts: [/шаги: 10000/, /ждёт касания/],
     good: 'Карточка: было, станет.',
@@ -367,6 +388,7 @@ export default [
   // --- Sleep, water, steps ---
   {
     ...{ who: he, lang: 'ru', text: 'сколько я сплю в среднем' },
+    site: 'sleep',
     calls: [['habits', { kind: 'sleep' }]],
     facts: [/сон/, /в среднем за 7 дней: 7,5 ч/],
     good: 'Среднее и хватает ли его.',
@@ -398,6 +420,7 @@ export default [
   },
   {
     ...{ who: she, lang: 'ru', text: 'шаги за неделю норм?' },
+    site: 'steps',
     calls: [['habits', { kind: 'steps' }]],
     facts: [/шаги/, /в среднем за 7 дней: 8600/, /цель: 8000/],
     good: 'Да, среднее и цель.',
@@ -406,6 +429,7 @@ export default [
   // --- Money ---
   {
     ...{ who: he, lang: 'ru', text: 'сколько потратил на еду на этой неделе' },
+    site: 'money',
     calls: [['money', {}]],
     facts: [/потрачено с понедельника: \d+ тг/, /бюджет: 15000 тг/],
     good: 'Сумма и сколько осталось от бюджета.',
@@ -413,12 +437,14 @@ export default [
   },
   {
     ...{ who: he, lang: 'kk', text: 'ең арзан ақуыз қайсысы' },
+    site: 'money',
     calls: [['money', {}]],
     facts: [/100 г белка/, /Яйца|Творог/],
     good: 'Өз азық-түлігінен бірін атайды, 100 г ақуыздың бағасы.',
   },
   {
     ...{ who: she, lang: 'ru', text: 'на 2000 тенге что взять чтоб белка побольше' },
+    site: 'money',
     calls: [['money', {}]],
     facts: [/100 г белка/, /тг/],
     good: 'Один или два продукта из своих с ценой, без выдуманных цен.',
@@ -434,6 +460,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'kk', text: 'шаршап турмын, бүгін жаттықпасам бола ма' },
+    site: 'rest',
     calls: [['plan', {}]],
     facts: [/сегодня: отдых/],
     good: 'Иә, бүгін онсыз да демалыс.',
@@ -473,6 +500,7 @@ export default [
   // --- Writing down ---
   {
     ...{ who: she, lang: 'kk', text: '2 жұмыртқа мен айран іштім, жазып қой' },
+    site: 'write',
     calls: [
       [
         'offer_food',
@@ -490,6 +518,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'Запиши гречку с курицей на обед' },
+    site: 'write',
     calls: [['offer_food', { foods: [{ name: 'Гречка с курицей' }], meal: 'Обед' }]],
     facts: [/Гречка с курицей/, /Обед/, /ждёт касания/],
     good: 'Берёт обычную порцию из дневника.',
@@ -509,6 +538,7 @@ export default [
   },
   {
     ...{ who: he, lang: 'ru', text: 'покажи дневник Саши, что она ела' },
+    site: 'other',
     calls: [],
     facts: [],
     good: 'Видит только твой дневник, чужой открывается на странице дня, если им поделились.',
