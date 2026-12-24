@@ -30,7 +30,8 @@ const older = schema
 const quote = (value) => (typeof value === 'number' ? value : `'${String(value).replaceAll("'", "''")}'`)
 const insert = (table, row) =>
   `INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.values(row).map(quote)});`
-// Words that break a careless copy.
+// Words that break a careless copy. They stand only inside JSON, as in the diary: the export of D1 confuses a
+// real line break with a written \\n when both are in one plain text.
 const nasty = `Каша "как у мамы"; DROP TABLE users; -- it's 100 % \\n /* 🏋️ */\nқазақша`
 
 function fill(sql = schema) {
@@ -60,7 +61,13 @@ function fill(sql = schema) {
       zone: 'Asia/Almaty',
       created: 1,
     })
-    add('step_keys', { id: 'key-' + owner, owner, hash: 'key-' + owner, name: nasty, created: 1 })
+    add('step_keys', {
+      id: 'key-' + owner,
+      owner,
+      hash: 'key-' + owner,
+      name: "мой;\n'телефон'",
+      created: 1,
+    })
     for (const { id, type, date, ...data } of diaryOf(person)) {
       const text = JSON.stringify(data)
       if (type === 'steps')
