@@ -69,7 +69,8 @@ function levelOf(items, weeks) {
 
 // Home, a bar or a gym: what the plan and the last four weeks hold.
 export function placeOf(goals, items, today) {
-  const recent = items.filter((e) => e.type === 'workouts' && e.date > shift(today, -28))
+  const month = shift(today, -28)
+  const recent = items.filter((e) => e.type === 'workouts' && e.date > month)
   const names = [
     ...(goals.week ?? []).flatMap((day) => exercises(day?.lifts ?? []).map(({ name }) => name)),
     ...recent.map(({ name }) => name),
@@ -165,17 +166,19 @@ function liftsOf(items, goals, today) {
   const done = items.filter((e) => e.type === 'workouts' && e.date <= today)
   const rested = recovery(items, today)
   const look = outfit(goals, items, today)
-  const recent = done.filter((e) => e.date > shift(today, -28))
+  // Worked out once, not for every record.
+  const [month, five, season] = [28, 35, 90].map((n) => shift(today, -n))
+  const recent = done.filter((e) => e.date > month)
   const trained = [...trainingDays(items)].filter((d) => d <= today).sort()
   const weeks = trained.length ? Math.min(4, Math.max(1, Math.ceil(between(trained[0], today) / 7))) : 0
   const best = (row) => {
     const { loaded, sessions } = strengthProgress(items, row.name, !inSeconds(row))
-    const near = sessions.filter((s) => s.date > shift(today, -35))
+    const near = sessions.filter((s) => s.date > five)
     return near.length ? { loaded, value: Math.max(...near.map((s) => s.value)) } : null
   }
   const hard = hardSets(recent, best).count
   const heaviest = new Map()
-  for (const row of done.filter((e) => e.date > shift(today, -90)))
+  for (const row of done.filter((e) => e.date > season))
     for (const { kg } of completedSets(row)) {
       const load = findExercise(row.name)?.load
       if (load && load !== 'body') heaviest.set(load, Math.max(heaviest.get(load) ?? 0, kg))
@@ -226,12 +229,13 @@ function trainingOf(items, goals, today) {
   const trained = trainingDays(items)
   const past = [...trained].filter((d) => d <= today).sort()
   const weeks = past.length ? Math.min(4, Math.max(1, Math.ceil(between(past[0], today) / 7))) : 1
-  const near = past.filter((d) => d > shift(today, -28))
+  const month = shift(today, -28)
+  const near = past.filter((d) => d > month)
   const last = past.at(-1)
   const since = last && last < shift(today, -1) ? between(last, today) - 1 : 0
   const cardio = new Set(
     items
-      .filter((e) => e.type === 'workouts' && e.date > shift(today, -28) && e.date <= today)
+      .filter((e) => e.type === 'workouts' && e.date > month && e.date <= today)
       .filter((e) => kindOf(e.name) === 'cardio' || findExercise(e.name)?.cardio)
       .map((e) => e.date),
   )

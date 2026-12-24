@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react'
 import { Sources, plain, wordsOf } from './CardWords'
 import { Dial, Glass, Moon, Peak, Person } from './Scenes'
@@ -410,7 +410,11 @@ const ForDoctor = ({ off }) => (
 )
 
 // `day`: one offer at a time stands on the page of the day, the page of the progress shows both.
-export default function WeekTask({ items, saved, goals, today, id, day, hands }) {
+export default function WeekTask({ items: now, ...props }) {
+  // A glass of water is drawn at once, the choice of the cards follows it.
+  return <Tasks items={useDeferredValue(now)} {...props} />
+}
+function Tasks({ items, saved, goals, today, id, day, hands }) {
   const [all, fill] = useState(loadedCards)
   const [kept, keep] = useState(() => (id ? recall('cards-' + id, null) : null))
   useEffect(() => {
