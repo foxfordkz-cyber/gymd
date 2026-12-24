@@ -47,6 +47,12 @@ test('the weekdays do not touch the card below them', async ({ page }) => {
     const card = await box(page.locator('.week ~ .columns .card').first())
     expect(card.top - week.bottom, name).toBeGreaterThanOrEqual(12)
   }
+  // A Monday of rest with the card of the last week.
+  await page.clock.setFixedTime(new Date('2026-12-21T10:00:00'))
+  await page.reload()
+  await tab(page, 'День')
+  const story = await box(page.locator('.week ~ .story-card'))
+  expect(story.top - (await box(page.locator('.week'))).bottom).toBeGreaterThanOrEqual(12)
 })
 
 test('the week shows a training that no plan asked for', async ({ page }) => {
