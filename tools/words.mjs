@@ -93,6 +93,7 @@ const unseen = new Set([
   'askedAbout.js',
   'chatRules.js',
   'chatTools.js',
+  'courseWeek.js',
   'eatWords.js',
   'foodSaid.js',
   'numbers.js',
