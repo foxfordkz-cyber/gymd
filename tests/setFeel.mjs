@@ -14,6 +14,7 @@ import {
 import { fromPlan, strengthProgress, targets } from '../src/lifting.js'
 import { daySummary, openWork, trainingDays } from '../src/gym.js'
 import { tooMuch } from '../src/offers.js'
+import { catalog } from '../src/catalog.js'
 import { coach } from '../src/coach.js'
 import { allEasy, mustRest, tiredNow } from '../src/wellbeing.js'
 import { entryData } from '../server/shared.js'
@@ -171,6 +172,27 @@ test('a new weight of the plan that did not go is not asked for again', () => {
   assert.deepEqual(numbers(fromPlan(guide, tried, today, 'Жим лёжа', plan)), [[62.5, 4]])
 })
 
+test('the heavier weight of the plan waits after a set that did not work out', () => {
+  const plan = { name: 'Жим лёжа', sets: 3, reps: 12, kg: 80 }
+  const asked = (...items) => fromPlan(next(items), items, today, 'Жим лёжа', plan)
+  const last = bench('2026-12-21', set(60, 12), failed(60, 8, 12), failed(60, 6, 12))
+  const once = asked(last)
+  assert.deepEqual(numbers(once), [
+    [60, 12],
+    [60, 8],
+    [60, 6],
+  ])
+  assert.match(once[0].reason, /повторов меньше/)
+  const twice = asked(last, bench('2026-12-18', set(60, 12), failed(60, 8, 12), failed(60, 8, 12)))
+  assert.ok(twice.every(({ suggestion }) => suggestion.kg === 55))
+  // Otherwise the plan goes first, and then no sentence about the last training stands above its numbers.
+  for (const feel of ['easy', 'right', 'hard']) {
+    const rows = asked(bench('2026-12-21', set(60, 12, feel), set(60, 12, feel), set(60, 12, feel)))
+    assert.deepEqual(numbers(rows), Array(3).fill([80, 12]))
+    assert.ok(rows.every(({ by }) => !by))
+  }
+})
+
 test('a set that gave nothing is over but not done', () => {
   assert.deepEqual([set(60, 8), none(60, 12), { done: false }].map(passed), [true, true, false])
   const row = on(today, 'Жим лёжа', set(60, 12), none(60, 12))
@@ -265,12 +287,17 @@ test('a tap marks a set, another one changes it, the same one takes it back', ()
   assert.deepEqual([stepMark(row, 1).reps, stepMark(row, 1).done], [1, true])
   for (let i = 0; i < 20; i++) row = stepMark(row, 1)
   assert.equal(row.reps, 11)
-  // Who typed 8 already is not asked to count again, who did more than planned aimed at that.
-  assert.deepEqual(tapMark(set(60, 8), 'failed', 12).reps, 8)
-  assert.deepEqual(
-    [13, 14],
-    [tapMark(set(60, 14), 'failed', 12).reps, tapMark(set(60, 14), 'failed', 12).aim],
-  )
+  // A number of its own is what came out: it stays, also above the plan and without any plan.
+  const typed = (reps, plan, timed) => {
+    const { reps: did, aim } = tapMark(set(60, reps), 'failed', plan, timed)
+    return [did, aim]
+  }
+  assert.deepEqual(typed(8, 12), [8, 12])
+  assert.deepEqual(typed(11, 10), [11, 12])
+  assert.deepEqual(typed(14, 12), [14, 15])
+  assert.deepEqual(typed(8, 0), [8, 9])
+  assert.deepEqual(typed(47, 40, true), [47, 50])
+  assert.deepEqual(typed(10000, 12), [9999, 10000])
   assert.equal(setMark(tapMark(set(60, 1), 'failed', 1)), 'failed')
 })
 
@@ -302,6 +329,32 @@ test('the marks answer how the training went', () => {
   assert.equal(guessAfter(rows('easy', 'hard')), 'right')
   assert.equal(guessAfter(rows('right', 'hard', 'hard')), 'hard')
   assert.equal(guessAfter([on(today, 'Жим лёжа', set(60, 8, 'hard'), none(60, 8))]), 'hard')
+  // Fewer than half of the sets do not speak for the others, in one exercise or in several.
+  assert.equal(guessAfter(rows('hard', undefined)), 'hard')
+  assert.equal(guessAfter(rows('hard', undefined, undefined)), null)
+  assert.equal(guessAfter([...rows('hard', 'hard'), ...rows(...Array(3))]), null)
+})
+
+test('one marked set does not make a whole training hard or easy', () => {
+  const empty = ['2026-12-21', '2026-12-22'].map((date) => ({
+    ...{ id: 'f' + date, type: 'feeling', date },
+    morning: 'empty',
+  }))
+  const day = (date, ...feels) => [
+    bench(date, ...feels.map((feel) => set(60, 8, feel))),
+    on(date, 'Приседания', ...Array(4).fill(set(80, 8))),
+  ]
+  assert.equal(tiredNow([...empty, ...day('2026-12-21', 'hard')], null, today), null)
+  // An exercise without a single mark counts too.
+  assert.equal(tiredNow([...empty, ...day('2026-12-21', 'hard', 'hard')], null, today), null)
+  assert.equal(
+    tiredNow([...empty, ...day('2026-12-21', ...Array(4).fill('hard'))], null, today)?.times,
+    3,
+  )
+  const three = (n) =>
+    ['2026-12-17', '2026-12-19', '2026-12-21'].flatMap((date) => day(date, ...Array(n).fill('easy')))
+  assert.equal(allEasy(three(1), today), false)
+  assert.equal(allEasy(three(4), today), true)
 })
 
 test('the coach takes the answer from the marks when nobody tapped one', () => {
@@ -392,6 +445,90 @@ test('without a weight the easier step is an easier movement', () => {
     [step.turn.from.name, step.turn.to.name],
     ['Подтягивания', 'Австралийские подтягивания'],
   )
+})
+
+// The plan of one exercise after its offers were accepted as long as there are any, ten times at the most.
+function accept(name, plan, items) {
+  let goals = { ...gains, week: [{ name: 'День', lifts: [{ name, ...plan }] }, ...Array(6).fill(null)] }
+  const offers = []
+  for (let i = 0; i < 10; i++) {
+    const step = tooMuch(facts(items, goals))?.step
+    if (!step) break
+    goals = { ...goals, week: step.week }
+    offers.push(step.week[0].lifts[0])
+  }
+  return offers
+}
+
+test('an accepted offer does not come again before the next training, for every exercise', () => {
+  let some = 0
+  for (const { name, timed } of catalog)
+    for (const kg of [0, 2, 2.5, 60])
+      for (const did of [0, 1, 8, 11]) {
+        const sec = timed && { sec: true }
+        const last = did ? failed(kg, did, 12) : none(kg, 12)
+        const items = ['2026-12-18', '2026-12-21'].map((date) => ({
+          ...on(date, name, set(kg, 12), last),
+          ...sec,
+        }))
+        for (const weight of kg ? [{}, { kg }] : [{}]) {
+          const plan = { sets: 3, reps: 12, ...weight, ...sec }
+          const offers = accept(name, plan, items)
+          const what = [name, kg, did, JSON.stringify(offers)].join(' ')
+          assert.ok(offers.length < 2, what)
+          for (const lift of offers) {
+            some++
+            assert.equal(lift.sets, 3, what)
+            assert.ok(lift.reps >= did, what)
+            // Another movement, a weight that can be put on, or fewer repetitions.
+            const lighter = lift.kg > 0 && lift.kg < kg
+            assert.ok(lift.name !== name || lighter || lift.reps < 12, what)
+            assert.ok(lift.kg === undefined || lift.kg > 0, what)
+          }
+        }
+      }
+  assert.ok(some > 500, String(some))
+})
+
+test('a plan that is really too heavy becomes easier with every two trainings until it works', () => {
+  // The person does what is possible today and taps «Не вышло» whenever that is less than asked for: by the
+  // grey numbers, or by the plan with `stubborn`.
+  const train = (name, plan, able, stubborn) => {
+    let lift = { name, sets: 3, ...plan }
+    let items = []
+    let asked = []
+    for (let i = 0; i < 40; i++) {
+      const date = new Date(Date.parse('2026-01-05') + i * 3 * 864e5).toISOString().slice(0, 10)
+      const guide = fromPlan(targets(items, date, name, 3), items, date, name, lift)
+      const own = { kg: lift.kg ?? 0, reps: lift.reps }
+      asked = guide.map(({ suggestion }) => (stubborn ? own : (suggestion ?? own)))
+      const sets = asked.map(({ kg, reps }) => {
+        const did = Math.min(reps, able(kg))
+        return did === reps ? set(kg, reps) : did ? failed(kg, did, reps) : none(kg, reps)
+      })
+      items = [...items, on(date, name, ...sets)]
+      const goals = { ...gains, week: [{ name: 'День', lifts: [lift] }, ...Array(6).fill(null)] }
+      const step = tooMuch({ items, known: items, goals, today: date, end: date })?.step
+      if (step) lift = step.week[0].lifts[0]
+      if (lift.name !== name) break
+    }
+    return { lift, asked }
+  }
+  for (const stubborn of [false, true]) {
+    const bar = train('Жим лёжа', { reps: 12, kg: 80 }, (kg) => (kg > 60 ? 0 : 12), stubborn)
+    assert.ok(bar.lift.kg <= 60, JSON.stringify(bar))
+    assert.ok(bar.asked.every(({ kg }) => kg <= 60))
+    const knees = train('Отжимания с колен', { reps: 20 }, () => 5, stubborn)
+    // One more is the usual next try.
+    assert.ok(
+      knees.asked.every(({ reps }) => reps <= 6 && reps >= 3),
+      JSON.stringify(knees),
+    )
+    // Not a single one: another movement, although one repetition is the least a plan can hold.
+    const pull = train('Подтягивания', { reps: 1 }, () => 0, stubborn)
+    assert.equal(pull.lift.name, 'Австралийские подтягивания')
+  }
+  assert.equal(train('Отжимания с колен', { reps: 20 }, () => 5, true).lift.reps, 5)
 })
 
 test('the coach says it for the week and gives nothing heavier to a hard exercise', () => {

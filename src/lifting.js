@@ -121,9 +121,14 @@ export const fromPlan = (guide, items, date, name, lift, careful = false) => {
     // Tried is enough: what did not go is not asked for again.
     (completedSets(row).some((set) => set.kg >= lift.kg) ||
       !!row.setsData?.some((set) => set.feel === 'failed' && set.kg >= lift.kg))
-  return careful || !lift?.kg || items.some(lifted)
+  // What did not work out last time gets nothing heavier, and the reason of the marks (`by`) never stands
+  // above the numbers of the plan.
+  const less = guide.some(({ by }) => by === 'less' || by === 'easier')
+  return careful || less || !lift?.kg || items.some(lifted)
     ? guide
-    : guide.map((row) => (row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row))
+    : guide.map((row) =>
+        row.prior ? { ...row, by: undefined, suggestion: { kg: lift.kg, reps: lift.reps } } : row,
+      )
 }
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
