@@ -62,6 +62,7 @@ const DAYS_LAST = new RegExp(
   `^(.{0,80}?)(?:^|[\\s(,:–—-])(${ANY_DAY}(?:(?:[\\s,/+&.–—-]|и\\s|and\\s|ж[әа]не\\s){1,5}${ANY_DAY}){1,6})[\\s).:!]{0,5}$`,
   'iu',
 )
+const BEHIND = new RegExp(`\\((${ANY_DAY}(?:[\\s,/+&]{1,5}${ANY_DAY}){0,6})\\)[\\s.:]{0,5}$`, 'iu')
 // "Каждый день: Кор", "По будням". They take the days that no other training asks for.
 const MANY = [
   [
@@ -98,7 +99,7 @@ const TITLE =
 const TIMES = '\\s*[xх×*]\\s*'
 const RANGE = '(\\d{1,6})(?:\\s*[-–—]\\s*\\d{1,6})?'
 const TILL_FAILURE =
-  'шег[іи]не дей[іи]н|шарша[ғг]анша|болдыр[ғг]анша|барынша|[қк]анша (?:шы[қк]са|келсе)|шама\\S* (?:кел|жет)генше'
+  '(?:un)?til(?:l)? failure|to failure|до упора|шег[іи]не дей[іи]н|шарша[ғг]анша|болдыр[ғг]анша|барынша|[қк]анша (?:шы[қк]са|келсе)|шама\\S* (?:кел|жет)генше'
 const LOADED = new RegExp(
   `(\\d{1,6}(?:[.,]\\d{1,6})?)\\s*(?:кг|kg)?${TIMES}(\\d{1,6})${TIMES}(\\d{1,6})`,
   'i',
@@ -108,7 +109,7 @@ const SETS = new RegExp(
   'i',
 )
 const WORDS = new RegExp(
-  `(\\d{1,6})(?:\\s*[-–—]\\s*\\d{1,6})?\\s*(?:подход[а-я]*|сет[а-я]*|sets?)[\\s,.:;–—-]*(?:(?:по|of|на|x|х|×)\\s*)?(?:${RANGE}|(макс|max|до отказа|amrap))`,
+  `(\\d{1,6})(?:\\s*[-–—]\\s*\\d{1,6})?\\s*(?:подход[а-я]*|сет[а-я]*|sets?)[\\s,.:;–—-]*(?:(?:по|of|на|x|х|×)\\s*)?(?:${RANGE}|(макс|max|до отказа|${TILL_FAILURE}|amrap))`,
   'i',
 )
 // "Присед 4 по 12", but "гантели 2 по 12 кг" are two dumbbells.
@@ -145,7 +146,7 @@ const SHARED =
 const BREAK = /отдых|пауз|перерыв|демалыс|[үу]з[іи]л[іи]с|тыны[ғг]|rest|break/i
 // Words that sets and repetitions alone would lose: "8–12 на ногу", "до отказа", "60 кг", "12, 10, 8".
 const SPECIAL =
-  /\d\s*[-–—/]\s*\d|\d{1,6},\d{1,6},\d{1,6}|\d\s*[мm](?![а-яёa-z])|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|[әа]р ?(?:б[іи]р ?)?(?:ая|[қк]ол|жа[қк]|тарап|б[үу]й)|ек[іи] (?:ая|[қк]ол|жа[қк])|шег[іи]не|шарша|болдыр|барынша|[қк]анша|шама\S* (?:кел|жет)|each|side|leg|arm|max|amrap|kg/i
+  /\d\s*[-–—/]\s*\d|\d{1,6},\d{1,6},\d{1,6}|\d\s*[мm](?![а-яёa-z])|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|[әа]р ?(?:б[іи]р ?)?(?:ая|[қк]ол|жа[қк]|тарап|б[үу]й)|ек[іи] (?:ая|[қк]ол|жа[қк])|шег[іи]не|шарша|болдыр|барынша|[қк]анша|шама\S* (?:кел|жет)|each|side|leg|arm|max|amrap|failure|упора|kg/i
 // "Кеңес: 7-8 сағат ұйықта" is no thing to tick off.
 const ADVICE = /^(?:ке[ңн]ес|ескерту|ма[ңн]ызды)(?!\p{L})|(?:^|\s)[ұу]й[ықк]/iu
 const LENGTH =
@@ -167,7 +168,7 @@ const plain = (line) =>
     .replace(/^[#>\s]+/, '')
     .replace(/[*_`~]+/g, (mark, at, all) =>
       // "3*8" is a multiplication, "**bold**" is not.
-      mark === '*' && /\d/.test(all[at - 1] ?? '') && /\d/.test(all[at + 1] ?? '') ? '×' : '',
+      mark === '*' && /\d/.test(all[at - 1] ?? '') && /[\p{L}\d]/u.test(all[at + 1] ?? '') ? '×' : '',
     )
     .replace(/^\s*(?:[-–—•·▪◦+]|\d{1,6}[.)](?!\d)|[a-zа-я]\d[.):])\s*/i, '')
     .replace(/\s+/g, ' ')
@@ -201,7 +202,10 @@ export const joined = (...parts) =>
   )
 const inOrder = (s) =>
   s
-    .replace(/\s*(?:повт[а-я]*|раза?|рет(?:тен)?|[қк]айталау[а-я]*|reps?)(?![а-яa-z])\.?/gi, '')
+    .replace(
+      /\s*(?:повт[а-я]*|раза?|рет(?:тен)?|[қк]айталау[а-я]*|reps?)(?![а-яa-z])(?:\.(?!\s+(?:отдых|пауза|демалыс|rest)))?/gi,
+      '',
+    )
     .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1–')
     .replace(/(\d|кг|kg)\s*[xх×*]\s*(?=[\dмmпaшбқк])/gi, '$1 × ')
     .trim()
@@ -213,7 +217,9 @@ function measure(n, after) {
   const unit = Object.keys(COUNTED).find((key) => COUNTED[key].test(after))
   if (unit !== 'time') return { n: Number(n), unit }
   const [word] = COUNTED.time.exec(after)
-  if (BREAK.test(after.slice(word.length).trim().split(' ')[0])) return {}
+  // "60 сек. отдых" is a pause, "60 секунд. Отдых: 45 секунд" begins a new sentence.
+  const next = after.slice(word.length).trim().split(' ')[0]
+  if (BREAK.test(next) && !(word.endsWith('.') && /^\p{Lu}/u.test(next))) return {}
   return { n: toSeconds(n, word.trim()), unit }
 }
 
@@ -398,6 +404,12 @@ function readHeading(line) {
     if (list.length && /^\s*[-–—]\s*$/.test(rest.slice(0, rest.length - next.length))) dashes++
     if (!list.includes(day)) list.push(day)
     rest = next.replace(WEEKDAYS[day], '')
+  }
+  // "День 1: Верх тела (Понедельник)"
+  const behind = numbered && !list.length && BEHIND.exec(rest)
+  if (behind) {
+    list.push(...readHeading(behind[1]).list)
+    rest = rest.slice(0, behind.index)
   }
   // "Пн-Пт" is five days. "Пн-Чт: Верх" next to "Вт-Пт: Низ" are two days each.
   const [from, to] = list
@@ -992,7 +1004,7 @@ export function readWeek(text) {
       (marked ? indent > last.indent : advice || line.length > 40 || /[.!]$/.test(line))
     )
       last.lift.note = joined(last.lift.note, line)
-    else if (current) skipped.push(line)
+    else (current ? skipped : unread).push(line)
   }
   reading.settle(days)
   // "План на Пн/Ср/Пт" above "День 1", "День 2" and "День 3" gives them their weekdays.

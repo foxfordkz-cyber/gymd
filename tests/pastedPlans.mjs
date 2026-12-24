@@ -151,3 +151,46 @@ test('words around the plan are kept', () => {
   const found = readWeek('Вот твой план!\nПей 2 литра воды.\nВторник: Ноги\nПриседания 3x8')
   assert.deepEqual(found.unread, ['Вот твой план!', 'Пей 2 литра воды.'])
 })
+
+test('the weekday of a numbered day may stand in brackets behind its name', () => {
+  const found = readWeek('## День 1: Спина (Вторник)\nТяга 3x8\n## Day 2: Legs (Thu/Sat)\nSquat 3x8')
+  assert.deepEqual(
+    found.days.map((d) => [d.days.join(), d.name]),
+    [
+      ['1', 'Спина'],
+      ['3,5', 'Legs'],
+    ],
+  )
+})
+
+test('the rest in a sentence behind the amount goes into the note', () => {
+  const [day] = lifts(
+    'Вторник\nВыпады: 3 подхода по 12 повторений. Отдых: 90 секунд.\nПланка: 3 подхода по 20 секунд. Отдых: 45 секунд.',
+  )
+  assert.deepEqual(day, [
+    ['Выпады', 3, 12, undefined, 'Отдых: 90 секунд'],
+    ['Планка', 3, 20, undefined, 'Отдых: 45 секунд'],
+  ])
+})
+
+test('advice below the last day of rest is kept', () => {
+  const found = readWeek('Вторник: Ноги\nПриседания 3x8\n\nСреда: отдых\n\nСовет: спи дольше.')
+  assert.deepEqual([...found.unread, ...found.skipped], ['Совет: спи дольше.'])
+})
+
+test('sets to failure keep their number and their words', () => {
+  const [day] = lifts(
+    'Tuesday\nDips - 4 sets to failure\nБрусья 2 подхода до упора\nПодтягивания 5*макс',
+  )
+  assert.deepEqual(
+    day.map((l) => l[1]),
+    [4, 2, 5],
+  )
+  for (const [, , , volume] of day) assert.match(volume, /failure|упора|макс/)
+})
+
+// 300 of 345 when they were looked at for the first time. Two of their faults were repaired after that.
+test('the ten plans that were kept aside are read no worse than before', () => {
+  const { wrong } = score(aside, modules)
+  assert.ok(wrong.length <= 2, wrong.join('\n'))
+})
