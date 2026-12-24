@@ -32,7 +32,10 @@ const WORDS = [
 
   ['индейка', 'күркетауық төс|сан? ет|фарш?, күрке тауық төс|сан? ет|фарш?'],
   ['печень куриная', 'тауық бауыр'],
-  ['бедро', 'тауық сан|сирақ|бұт|балтыр ет?'],
+  ['бедро', 'тауық сан|бұт ет?'],
+  ['куриная ножка', 'тауық сирақ|балтыр ет?'],
+  ['твистер', 'орама|ролл цезарь, цезарь орама|ролл, нанға оралған тауық'],
+  ['растворимый кофе с сахаром', 'қантты еритін кофе'],
   ['куриное филе', 'тауық төс ет?'],
   ['курица', 'тауық ет|фарш?, балапан ет'],
   ['грудка', 'төс ет?'],
@@ -371,7 +374,9 @@ export function kazakhFoodAt(words, at, plain = false) {
   if (WITHOUT.test(word) && phrases.some(({ words: [own] }) => word.startsWith(own.stem)))
     return { many: 1, none: true }
   const fits = (of, same) =>
-    of.words.every((own, n) => at + n < words.length && same(words[at + n], own, n === of.words.length - 1))
+    of.words.every(
+      (own, n) => at + n < words.length && same(words[at + n], own, n === of.words.length - 1),
+    )
   const phrase =
     phrases.find((of) => fits(of, isWord)) ??
     (plain && plainPhrases.find((of) => of.words[0].stem !== 'ет' && fits(of, isPlainWord)))

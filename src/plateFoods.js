@@ -12,9 +12,13 @@ const egg = ['яйцо', 'яйца', 'яиц']
 const slice = ['ломтик', 'ломтика', 'ломтиков']
 const spoon = ['ст. ложка', 'ст. ложки', 'ст. ложек']
 const cup = ['стакан', 'стакана', 'стаканов']
+const part = ['кусок', 'куска', 'кусков']
+const clove = ['зубчик', 'зубчика', 'зубчиков']
+const ear = ['початок', 'початка', 'початков']
 // The weight of one piece, USDA FoodData Central, foodPortions of the same food (a large egg, a regular
-// slice, a tablespoon, a cup, a medium fruit or vegetable without peel and stone). Foods that are not
-// here go by weight only.
+// slice, a tablespoon, a cup, a medium fruit or vegetable without peel and stone). What USDA does not have
+// was weighed in Almaty or is counted on menus. docs/portions.md names the source of every weight. Foods
+// that are not here go by weight only.
 const pieces = {
   171287: [50, egg],
   173424: [50, egg],
@@ -36,8 +40,36 @@ const pieces = {
   170108: [119, ['перец', 'перца', 'перцев']],
   170393: [61, ['морковка', 'морковки', 'морковок']],
   170440: [167, ['картофелина', 'картофелины', 'картофелин']],
+  169928: [150, ['персик', 'персика', 'персиков']],
+  169949: [66, ['слива', 'сливы', 'слив']],
+  171697: [35, ['абрикос', 'абрикоса', 'абрикосов']],
+  169941: [168, ['хурма', 'хурмы', 'хурмы']],
+  169134: [282, ['гранат', 'граната', 'гранатов']],
+  167746: [58, ['лимон', 'лимона', 'лимонов']],
+  167765: [286, slice],
+  169999: [103, ear],
+  169230: [3, clove],
+  172388: [116, ['бедро', 'бедра', 'бёдер']],
+  172968: [52, ['сосиска', 'сосиски', 'сосисок']],
+  175180: [5.5, ['креветка', 'креветки', 'креветок']],
+  173617: [91, ['ножка', 'ножки', 'ножек']],
+  baursak: [25, ['баурсак', 'баурсака', 'баурсаков']],
+  manty: [60, ['мант', 'манта', 'мантов']],
+  pelmeni: [14, ['пельмень', 'пельменя', 'пельменей']],
+  vareniki: [38, ['вареник', 'вареника', 'вареников']],
+  kotleta: [75, ['котлета', 'котлеты', 'котлет']],
+  syrniki: [50, ['сырник', 'сырника', 'сырников']],
+  bliny: [38, ['блин', 'блина', 'блинов']],
+  samsa: [96, ['самса', 'самсы', 'самс']],
+  cheburek: [124, ['чебурек', 'чебурека', 'чебуреков']],
+  belyash: [119, ['беляш', 'беляша', 'беляшей']],
+  pirozhok: [123, ['пирожок', 'пирожка', 'пирожков']],
+  lepeshka: [60, ['лепёшка', 'лепёшки', 'лепёшек']],
+  rolly: [28, ['ролл', 'ролла', 'роллов']],
+  pizza: [107, part],
+  doner: [385, ['донер', 'донера', 'донеров']],
 }
-const measures = [slice, spoon, cup]
+const measures = [slice, spoon, cup, part, clove, ear]
 export const pieceOf = (id) => pieces[id] ?? null
 
 // "2 яйца", "3 ломтика": only while the grams are whole pieces.
@@ -58,8 +90,19 @@ const SMALL = {
   169640: 20,
   169655: 5,
   171009: 15,
-  174924: 30,
+  // Dry: one portion before cooking. A cooked one is two or three times as heavy.
   173904: 50,
+  170685: 65,
+  169756: 65,
+  169702: 65,
+  172420: 65,
+  168927: 75,
+  // A wrap from a café, a bag of coffee with sugar, a cup of ice cream.
+  170778: 200,
+  171898: 16,
+  167575: 80,
+  // A bowl of porridge.
+  173905: 234,
   173941: 30,
   168165: 30,
   168191: 30,
@@ -71,6 +114,23 @@ const SMALL = {
   167587: 30,
   170876: 30,
   170877: 30,
+  // A small can, a patty, a pinch, a few sprigs.
+  175139: 92,
+  171797: 85,
+  173468: 1.5,
+  170416: 10,
+  172233: 10,
+  // What is served by several pieces: 2 sausages, 16 shrimps, 4 baursaks, 5 manty and so on.
+  172968: 104,
+  175180: 88,
+  baursak: 100,
+  manty: 300,
+  pelmeni: 252,
+  vareniki: 228,
+  syrniki: 150,
+  bliny: 152,
+  rolly: 224,
+  pizza: 214,
 }
 const groups = [
   [
@@ -103,6 +163,7 @@ const groups = [
       'burger',
       'pizza',
       'hotdog',
+      170778,
       170698,
       171177,
     ],
@@ -116,8 +177,8 @@ const groups = [
     'Мясо и рыба',
     150,
     [
-      171477, 172388, 171496, 174031, 171797, 175087, 172544, 168233, 175168, 175120, 171956, 173681,
-      171986, 175117, 175139, 175180, 168626, 171061, 172968,
+      171477, 172388, 173617, 171496, 174031, 171797, 175087, 172544, 168233, 175168, 175120, 171956,
+      173681, 171986, 175117, 175139, 175180, 168626, 171061, 172968,
     ],
   ],
   [
@@ -160,13 +221,13 @@ const groups = [
       171009,
     ],
   ],
-  ['Напитки', 200, [173227, 171890, 169098]],
+  ['Напитки', 200, [173227, 171890, 171898, 169098]],
 ]
 export const groupNames = groups.map(([name]) => name)
 
 const usual = new Map(groups.flatMap(([, grams, ids]) => ids.map((id) => [id, grams])))
 for (const { id, grams } of dishNames) usual.set(id, grams)
-export const firstGrams = (id) => pieces[id]?.[0] ?? SMALL[id] ?? usual.get(id) ?? 100
+export const firstGrams = (id) => SMALL[id] ?? pieces[id]?.[0] ?? usual.get(id) ?? 100
 export const stepOf = (id) => pieces[id]?.[0] ?? (firstGrams(id) <= 50 ? 5 : 50)
 
 // "Куриное филе запечённое" is short for the plate, "Рис сухой" keeps the word that changes the calories.
