@@ -234,6 +234,8 @@ export const FACTS = {
 
 // --- the words of the question ---
 
+const HANGING = ['pullup', 'dip']
+const COUNTED = [...HANGING, 'pushup']
 const LEARN =
   /науч|перв(?:ое|ый)|с нуля|не могу|не умею|не получа|ни раз|ни одно|освоить|уйрен|алмаймын|бир де/
 const COUNT = [
@@ -372,7 +374,9 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
         ...common,
         ...{ exercise: familyOf(title) ?? undefined, muscle: muscleOf(title) ?? undefined },
         // «How do I learn it» is said by somebody who cannot do one yet, the form of the movement comes later.
-        ...(wants && LEARN.test(said) ? { lastReps: 0 } : { name: title }),
+        // A one-legged squat or a muscle-up is measured by an easier movement, of which nothing is known.
+        ...(COUNTED.includes(wants) && LEARN.test(said) && { lastReps: 0 }),
+        ...(!(HANGING.includes(wants) && LEARN.test(said)) && { name: title }),
       },
     })
     const places = name

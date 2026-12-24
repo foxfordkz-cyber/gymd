@@ -404,9 +404,20 @@ test('a lift of which the coach speaks, and a norm that he changes, are left to 
   assert.deepEqual([kg.cards, kg.coach], [[], true])
 })
 
+test('who cannot do one push-up yet starts from the knees', () => {
+  for (const question of ['как научиться отжиматься', 'не могу отжиматься'])
+    assert.equal(named(ask(question, people.good))[0], 'training-push-up-from-knees', question)
+})
+
 test('a movement that is too hard for a beginner says so, an easier card is no surprise', () => {
   const early = ask('хочу пистолет', people.good)
   assert.deepEqual([early.cards, early.early], [[], true])
+  for (const question of [
+    'как научиться приседать на одной ноге',
+    'бір аяқпен отырып-тұруды қалай үйренем',
+    'как научиться выходу силой',
+  ])
+    assert.equal(ask(question, people.good).early, true, question)
 })
 
 test('no card for pain, illness, a child, an eating disorder, and none for «what for»', () => {
