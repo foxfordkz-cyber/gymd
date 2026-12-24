@@ -163,6 +163,11 @@ export const HABITS = [
 ]
 export const knows = (pet, id) => pet.days >= HABITS.find((habit) => habit.id === id).at
 
+// What it carries home: from a walk, or from a visit as a present.
+const FOUND = ['leaf', 'feather', 'stone', 'cone', 'shell']
+export const findOf = ({ today, visit }, date) =>
+  today.find ?? (visit === 'back' ? FOUND[dayOf(date) % FOUND.length] : null)
+
 export const NAMES = { cat: ['Тучка', 'Айран', 'Носочек'], capy: ['Булка', 'Бауырсак', 'Мандарин'] }
 
 // The pose of tonight. Every night another one of those it knows.

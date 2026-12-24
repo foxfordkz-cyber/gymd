@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { recall, remember } from './day'
+import { findOf } from './petWords'
 
 // The pet as the server knows it, shared by the card on the day and by its own screen.
 let state = { owner: null, data: null, error: null }
@@ -70,9 +71,9 @@ export function newsOf(pet, all) {
 export const seeNews = (pet) => remember('pet-seen-' + pet.id, { stage: pet.stage, days: pet.days })
 
 // Finds of the walks stay on this phone, the newest last.
-export function findsOf(pet) {
+export function findsOf(pet, date) {
   const old = recall('pet-finds-' + pet.id, [])
-  const { find } = pet.today
+  const find = findOf(pet, date)
   if (!find || old.at(-1) === find) return old
   const next = [...old.filter((id) => id !== find), find]
   remember('pet-finds-' + pet.id, next)

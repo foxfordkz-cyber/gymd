@@ -3,11 +3,11 @@ import { art } from './foodArt'
 import { picturesOf } from './foodPictures'
 import { COATS } from './sharedWeek'
 import PetArt from './petArt'
-import PetRoom, { seasonOf } from './PetRoom'
+import PetRoom, { FINDS, seasonOf } from './PetRoom'
 import { EAT } from './petActs'
 import { Bowl, EmptyBowl, Wool } from './petThings'
 import { Crown } from './petCapy'
-import { knows, sleepOf } from './petWords'
+import { findOf, knows, sleepOf } from './petWords'
 
 export const drawn = (dish) => (dish == null ? undefined : art[picturesOf(dish)[0]])
 
@@ -186,6 +186,11 @@ export default function PetWorld({ pet, stage, date, time, finds, act, play, car
             }}
           />
         </>
+      )}
+      {['find', 'back'].includes(act?.about) && findOf(pet, date) && (
+        <svg className="pet-find" viewBox="-20 -36 40 40" width="60" height="60" aria-hidden="true">
+          {FINDS[findOf(pet, date)]}
+        </svg>
       )}
       <div className="pet-bowls">
         {bowls.map((bowl) => (

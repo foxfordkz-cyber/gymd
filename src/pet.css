@@ -374,6 +374,11 @@
 .pet-ball svg {
   margin: auto;
 }
+.pet-find {
+  position: absolute;
+  left: max(6px, calc(50% - 164px));
+  bottom: 86px;
+}
 .pet-small {
   height: 300px;
 }
@@ -729,6 +734,18 @@
 }
 .pet-none .icon svg {
   color: var(--mute);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet-find {
+    transform-origin: 50% 100%;
+    animation: pet-find 0.6s 0.5s var(--ease) backwards;
+  }
+  @keyframes pet-find {
+    from {
+      transform: translate(70px, -30px) scale(0.3);
+      opacity: 0;
+    }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pet-fill,

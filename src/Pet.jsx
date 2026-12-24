@@ -49,7 +49,7 @@ function PetHome({ api, id, date, data, hands, reminders, people, goals, save, p
     [busy, lock] = useState(false)
   const [news, tell] = useState(() => newsOf(pet, [...THINGS, ...HABITS]))
   const [grown, grow] = useState(!news)
-  const [finds] = useState(() => findsOf(pet))
+  const [finds] = useState(() => findsOf(pet, date))
   const before = useRef(null)
   // It stands there small for a second, then it jumps and is bigger.
   useEffect(() => {
