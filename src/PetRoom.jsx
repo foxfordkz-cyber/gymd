@@ -423,7 +423,7 @@ function Spring({ time, season, finds, lights }) {
       <path d="M0 346h560v154H0z" fill={wood[0]} />
       <path d="M0 346h560v7H0z" fill={wood[2]} />
       <path
-        d="M0 372h560v4H0zM0 404h560v4H0zM0 440h560v5H0zM0 478h560v5H0zM130 353h4v19h-4zM398 353h4v19h-4zM250 376h4v28h-4zM500 376h4v28h-4zM92 408h4v32h-4zM350 408h4v32h-4z"
+        d="M0 372h560v4H0zM0 404h560v4H0zM0 440h560v5H0zM0 478h560v5H0zM130 353h4v19h-4zM398 353h4v19h-4zM250 376h4v28h-4zM500 376h4v28h-4zM92 408h4v32h-4zM446 408h4v32h-4z"
         fill={wood[1]}
       />
       <g transform="translate(446 372)">
@@ -446,7 +446,8 @@ function Spring({ time, season, finds, lights }) {
   )
 }
 
-// `lights` hang in the room and swim on the water in the evening. `finds` stand on the shelf of the kitten, at the spring they lie on the wood.
+// `lights` hang in the room and swim on the water in the evening. `finds` stand on the shelf of the kitten,
+// at the spring they lie on the wood.
 export default function PetRoom({ kind, ...rest }) {
   const World = kind === 'capy' ? Spring : Home
   return (

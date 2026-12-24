@@ -290,6 +290,7 @@
 /* THE WORLD: the room is a picture, the pet stands on it, bowls and toys are buttons in front. */
 .pet-world {
   position: relative;
+  container-type: inline-size;
   height: 440px;
   overflow: hidden;
   border-radius: 20px;
@@ -304,11 +305,13 @@
   width: 100%;
   height: 100%;
 }
+/* On a narrow phone it is a little smaller, its feet stay on the same line. */
 .pet-world > .pet {
+  --wide: min(344px, 100cqi);
   position: absolute;
   left: 50%;
-  bottom: 73px;
-  width: 344px;
+  bottom: calc(94px - 0.0625 * var(--wide));
+  width: var(--wide);
   translate: -50%;
   pointer-events: none;
 }
