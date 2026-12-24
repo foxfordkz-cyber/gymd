@@ -134,3 +134,21 @@ for (const lang of ['ru', 'kk'])
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
   })
+
+test('the words beside the signs of the coach stay inside the card at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await signIn(page, { own: {}, entries: [] })
+  await tab(page, 'Тело')
+  await expect(page.locator('.coach-sign')).toHaveCount(3)
+  const room = await page.locator('.coach-sign span > *').evaluateAll((all) =>
+    all.map((e) => {
+      const text = document.createRange()
+      text.selectNodeContents(e)
+      const card = e.closest('.card')
+      const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight)
+      return [e.textContent, edge - text.getBoundingClientRect().right]
+    }),
+  )
+  expect(room.map(([word]) => word)).toContain('Тренировки')
+  expect(room.filter(([, left]) => left < 0)).toEqual([])
+})
