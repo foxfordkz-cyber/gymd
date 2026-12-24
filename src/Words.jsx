@@ -4,6 +4,7 @@ import { onPlate } from './micro'
 import { otherForm } from './foodText'
 import { noteOf } from './useWords'
 import { num } from './day'
+import { titleOf } from './plateFoods'
 import './words.css'
 
 const shown = (value) => (typeof value === 'number' ? String(value).replace('.', ',') : (value ?? ''))
@@ -89,6 +90,67 @@ export function RowNotes({ item, words, scanFor, turn }) {
         </div>
       )}
     </div>
+  )
+}
+
+// A food whose weight nobody eats, «курица 100-1500 г»: it waits for the grams and is not on the plate.
+export function HowMuch({ words }) {
+  if (!words.unsure.length) return null
+  return (
+    <section className="words-left" aria-label="Сколько?">
+      <strong>Сколько?</strong>
+      <ul>
+        {words.unsure.map((row) => (
+          <Grams key={row.key} {...{ words, row }} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+function Grams({ words, row }) {
+  const [grams, type] = useState('')
+  const [error, warn] = useState('')
+  function done() {
+    try {
+      words.weighed(row, grams)
+    } catch (e) {
+      warn(e.message)
+    }
+  }
+  return (
+    <li>
+      <b translate="no">{row.text}</b>
+      <button type="button" className="words-drop" aria-label="Убрать" onClick={() => words.drop(row)}>
+        <X />
+      </button>
+      <p>Такой вес похож на опечатку. Напиши граммы.</p>
+      <div className="words-grams">
+        <label>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={6}
+            aria-label={titleOf(row.row) + ', граммы'}
+            value={grams}
+            onChange={(e) => {
+              type(e.target.value)
+              warn('')
+            }}
+            onKeyDown={onEnter(done)}
+          />
+          г
+        </label>
+        <button type="button" onClick={done}>
+          Положить на тарелку
+        </button>
+      </div>
+      {error && (
+        <p className="ge-error" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
   )
 }
 

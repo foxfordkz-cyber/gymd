@@ -22,8 +22,10 @@ export default function Say({ items, date, packs, foods, add, open }) {
     () => ({ packs: packs ?? [], foods: foods ?? [], meals: knownMeals(items, date, meal) }),
     [packs, foods, items, date, meal],
   )
-  const { eaten, asked, rest } = useMemo(() => readFood(text, mine), [text, mine])
+  const { eaten, asked, rest, ask = [] } = useMemo(() => readFood(text, mine), [text, mine])
   const { rows } = eaten
+  // Nothing is written while a word or a weight is open.
+  const clean = !rest.length && !ask.length
   const questions = asked.rows.map(titleOf).join(', ')
   const clear = () => {
     type('')
@@ -48,7 +50,7 @@ export default function Say({ items, date, packs, foods, add, open }) {
     // Enter closes the keyboard and shows what was read. Only the button writes.
     e.preventDefault()
     e.target.blur()
-    if (text.trim() && !rows.length && !asked.rows.length && !rest.length)
+    if (text.trim() && !rows.length && !asked.rows.length && !rest.length && !ask.length)
       err('Не вижу еды. Напиши, например: 2 яйца и кофе с молоком.')
   }
   return (
@@ -69,7 +71,7 @@ export default function Say({ items, date, packs, foods, add, open }) {
           onKeyDown={onEnter}
         />
       </label>
-      {(rows.length > 0 || rest.length > 0 || questions) && (
+      {(rows.length > 0 || rest.length > 0 || ask.length > 0 || questions) && (
         <div className="say-read" aria-live="polite">
           {rows.length > 0 && (
             <ul>
@@ -90,13 +92,18 @@ export default function Say({ items, date, packs, foods, add, open }) {
               Не понято: <b translate="no">{rest.map((row) => row.text).join(', ')}</b>
             </p>
           )}
-          {questions && rows.length > 0 && !rest.length && (
+          {ask.length > 0 && (
+            <p>
+              Сколько это в граммах? <b translate="no">{ask.map((row) => row.text).join(', ')}</b>
+            </p>
+          )}
+          {questions && rows.length > 0 && clean && (
             <p>
               Об этом ты спрашиваешь, в запись не войдёт: <b>{questions}</b>
             </p>
           )}
           <div className="say-keys">
-            {rows.length > 0 && !rest.length ? (
+            {rows.length > 0 && clean ? (
               <>
                 <button type="button" className="primary" disabled={busy} onClick={put}>
                   {'Записать ' + num(Math.round(mealOf(rows).kcal)) + '\u00a0ккал'}

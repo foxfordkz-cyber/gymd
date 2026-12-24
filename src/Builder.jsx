@@ -4,7 +4,7 @@ import { macros, num } from './day'
 import { Food } from './foodArt'
 import { DayPlate } from './Plate'
 import { ScanButton } from './PackScanner'
-import Words, { Left, RowNotes } from './Words'
+import Words, { HowMuch, Left, RowNotes } from './Words'
 import {
   MOST,
   findFoods,
@@ -240,6 +240,7 @@ export default function Builder({
       </div>
       {words && <Words words={words} />}
       {spoken && rows}
+      {words && <HowMuch words={words} />}
       {words && <Left {...{ words, scanFor, claude, busy }} />}
       <Shelf
         key={choosing?.key ?? 'shelf'}

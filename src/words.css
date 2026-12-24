@@ -80,6 +80,26 @@
 .words-left li > div {
   grid-column: 1 / -1;
 }
+.gymd-editor .words-left li p {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.gymd-editor .words-left .words-grams {
+  align-items: stretch;
+}
+.words-grams label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gymd-editor .words-grams input {
+  width: 96px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-color: var(--line);
+  background: #fff;
+}
 .gymd-editor .words-left li button {
   background: var(--card);
 }

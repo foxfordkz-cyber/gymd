@@ -106,6 +106,38 @@ test('the tap that saves reads an unread sentence first', async ({ page }) => {
   await expect(rowsOf(page)).toHaveCount(1)
 })
 
+test('a weight that nobody eats is asked for and not entered', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Еда', exact: true }).click()
+  // On the page there is no button that writes it, only the one that opens the plate.
+  await page.getByLabel('Напиши, что ешь').fill('15000 г курицы и 2 яйца')
+  await expect(page.getByText('Сколько это в граммах? 15000 г курицы')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Записать/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Положить на тарелку', exact: true }).click()
+  await expect(rowsOf(page)).toHaveCount(1)
+  const asked = dialog(page).getByRole('region', { name: 'Сколько?' })
+  await expect(asked).toContainText('15000 г курицы')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await asked.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(asked.getByRole('alert')).toBeVisible()
+  await asked.getByLabel(/граммы$/).fill('150')
+  await asked.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(asked).toHaveCount(0)
+  await expect(
+    rowsOf(page)
+      .last()
+      .getByLabel(/граммы$/),
+  ).toHaveValue('150')
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(saved[0].parts).toEqual([
+    { id: 173424, grams: 100 },
+    { id: 171477, grams: 150 },
+  ])
+})
+
 test('the numbers of the pack are kept, then the same words give the exact product', async ({
   page,
 }) => {

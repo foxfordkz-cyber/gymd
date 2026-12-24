@@ -3,6 +3,7 @@
 // is not understood stays as it was written.
 import { energy } from './nutrition.js'
 import { dishShares, onPlate } from './micro.js'
+import { believable } from './foodLimits.js'
 import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
 import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
@@ -1100,7 +1101,8 @@ const plainOf = ({ word }) => inPlainLetters(word ?? '')
 // { rows, rest, eaten, asked }. A row is { id, grams, note, said, vague, food, own, label, asked }: `said` are the words of the person
 // when the row is counted as another food, `food` the numbers of an own product and `label` its pack. `rest`
 // is what nobody knows: { text, name, grams, asked }. `eaten` and `asked` are the same rows and the same rest in
-// two halves: what was eaten and what the person asks about.
+// two halves: what was eaten and what the person asks about. `ask` is there only when the app has to ask before
+// it writes: { why: 'amount', text, row } is a food whose weight nobody eats, its row comes without grams.
 export function readFood(text, mine = {}) {
   const line = String(text ?? '')
   // The places of the letters stay, so what is left can be shown as it was written.
@@ -1166,7 +1168,11 @@ export function readFood(text, mine = {}) {
   }
   const spanOf = (mention) =>
     span([mention, ...mention.names, ...(mention.amount ? [mention.amount] : [])])
-  const put = (row) => rows.push(row)
+  const wordsOf = new Map()
+  const put = (row, mention) => {
+    rows.push(row)
+    wordsOf.set(row, mention)
+  }
 
   // The food comes before what is added to it: "сүт қосылған шай" says the milk first.
   for (const added of [false, true])
@@ -1197,15 +1203,18 @@ export function readFood(text, mine = {}) {
             ...ask,
           })
       else
-        put({
-          id: closest(item),
-          grams,
-          note,
-          food: item.food,
-          own: true,
-          ...ask,
-          ...(item.label && { label: item.label }),
-        })
+        put(
+          {
+            id: closest(item),
+            grams,
+            note,
+            food: item.food,
+            own: true,
+            ...ask,
+            ...(item.label && { label: item.label }),
+          },
+          mention,
+        )
       continue
     }
     if (mention.food == null) {
@@ -1228,7 +1237,6 @@ export function readFood(text, mine = {}) {
     if (role === 'on' && main && (dish || mention.id === 0)) continue
     if (mention.added && main?.food === 0) continue
     const { grams, note } = gramsOf(mention.id, mention)
-    if (!(grams > 0)) continue
     const said = nameOf(line, names)
     const { percent } = mention
     const fat = percent != null && Math.abs(onPlate(mention.id).fat - percent) > 1 ? percent + '%' : null
@@ -1245,9 +1253,14 @@ export function readFood(text, mine = {}) {
       }),
     }
     mention.row = row
-    put(row)
+    put(row, mention)
   }
-  const plate = together(rows)
+  const { kept: plate, unsure } = believable(together(rows))
+  const ask = unsure.map((row) => {
+    const mention = wordsOf.get(row)
+    const text = mention ? spanOf(mention).text : titleOf(row)
+    return { why: 'amount', text, row: { ...row, grams: null, note: null } }
+  })
   const answer = {
     rows: plate.slice(0, MOST),
     rest: [
@@ -1264,7 +1277,7 @@ export function readFood(text, mine = {}) {
     rows: answer.rows.filter((row) => !!row.asked === asked),
     rest: answer.rest.filter((row) => !!row.asked === asked),
   })
-  return { ...answer, eaten: half(false), asked: half(true) }
+  return { ...answer, eaten: half(false), asked: half(true), ...(ask.length && { ask }) }
 }
 
 const dishPart = (dish, id) => {
