@@ -1,5 +1,6 @@
 import React from 'react'
 import { d } from './petPath'
+import './petCapyMoves.css'
 
 // The capybara: a loaf on short legs with a blunt snout, a mandarin on its head and all the time in the
 // world. The same parts as the kitten, in the same places.
