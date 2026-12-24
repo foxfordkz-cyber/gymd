@@ -21,8 +21,10 @@ const ROUNDS = 4
 // A new week of trainings is the longest thing that Claude writes, thinking counts as well.
 const MAX_TOKENS = 6000
 export const TURNS = 8
-// The phone gives an answer up after 20 quiet seconds, and a new week of trainings takes Claude longer to write.
+// The phone gives an answer up after 20 quiet seconds. A new week of trainings takes Claude longer to write, and
+// it may think without a word. After a minute and a half the silence is real.
 const BEAT = 5000
+const BEATS = 18
 const PAUSE = 800
 
 // What most questions of a kind need is read before Claude is asked. It saves a whole round on the way to the
@@ -131,6 +133,8 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   }
   const diary = { ...reader(db, user.id, { goals, today }), hour }
   const usages = []
+  let beats = 0
+  const beat = setInterval(() => (++beats > BEATS ? clearInterval(beat) : send({ wait: true })), BEAT)
   const work = converse({
     key,
     diary,
@@ -148,6 +152,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
       // Never expose prompts, raw upstream errors or lines of the diary.
       send({ error: known instanceof UserError ? known.message : 'Ответ не дошёл. Спроси ещё раз.' })
     })
+    .finally(() => clearInterval(beat))
     .then(() => spend(db, user.id, MODEL, usages).catch(() => {}))
     .finally(() => writer.close().catch(() => {}))
   ctx?.waitUntil?.(work)
@@ -214,7 +219,6 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
 
   const client = connect(key)
   let again = true
-  let beat = performance.now()
   for (let round = 1; ; round++) {
     const stream = client.messages.stream(
       {
@@ -234,9 +238,6 @@ async function converse({ key, diary, question, image, talk, earlier, kazakh, se
     stream.on('streamEvent', (event) => {
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use')
         send({ look: event.content_block.name })
-      if (performance.now() - beat < BEAT) return
-      beat = performance.now()
-      send({ wait: true })
     })
     let said = false
     stream.on('text', (delta) => {

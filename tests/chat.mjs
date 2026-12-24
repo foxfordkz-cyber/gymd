@@ -445,14 +445,29 @@ test('an overload before the first word and a broken input of a tool are tried o
   }
 })
 
-test('the phone hears something while Claude writes a long plan', async (t) => {
+test('the phone hears something while Claude thinks or writes a long plan, but not for ever', async (t) => {
   const { ask, script } = setup(t)
-  let clock = 0
-  t.mock.method(performance, 'now', () => (clock += 1000))
+  const beats = []
+  const stopped = []
+  t.mock.method(globalThis, 'clearInterval', (id) => stopped.push(id))
+  t.mock.method(globalThis, 'setInterval', (beat, pause) => {
+    beats.push([beat, pause])
+    return 'beat'
+  })
   const lifts = Array.from({ length: 8 }, () => ({ name: 'Отжимания', sets: 3, reps: 10 }))
   script.push([{ tool: 'offer_week', input: { days: [{ weekday: 1, name: 'Верх', lifts }] } }])
+  // Claude is quiet for ten minutes.
+  const before = globalThis.fetch
+  const quiet = t.mock.method(globalThis, 'fetch', async (...input) => {
+    if (!stopped.length) for (let i = 0; i < 120; i++) beats[0][0]()
+    return before(...input)
+  })
   const { got, cards } = await ask('составь план')
-  assert.ok(got.filter((event) => event.wait).length > 3)
+  quiet.mock.restore()
+  assert.equal(beats.length, 1)
+  assert.ok(beats[0][1] <= 10000)
+  assert.equal(got.filter((event) => event.wait).length, 18)
+  assert.ok(stopped.includes('beat'))
   assert.equal(cards[0].kind, 'plan')
   assert.deepEqual(cards[0].changed, [1])
 })
