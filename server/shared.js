@@ -4,7 +4,7 @@ import { LONGEST } from '../src/day.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, validPack } from '../src/barcode.js'
-import { KINDS, TIMES } from '../src/reminders.js'
+import { KINDS, TIMES, remindersOf } from '../src/reminders.js'
 import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
@@ -205,9 +205,10 @@ function about(v) {
 const reminders = (rows) =>
   Object.fromEntries(
     KINDS.map((kind) => {
-      const { on, at } = rows[kind] ?? {}
+      // A page from before the pet does not send it.
+      const { on, at, daily } = rows[kind] ?? (kind === 'pet' ? remindersOf(null).pet : {})
       requireValue(typeof on === 'boolean' && TIMES.includes(at), 'Проверь напоминания.')
-      return [kind, { on, at }]
+      return [kind, { on, at, ...(kind === 'pet' && { daily: daily === true }) }]
     }),
   )
 

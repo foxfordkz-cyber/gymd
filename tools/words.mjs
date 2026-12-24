@@ -78,7 +78,8 @@ export function wordsOf(file, source) {
   return [...found]
 }
 
-// Texts that only the program reads: patterns of pasted plans, instructions for Claude, food data.
+// Texts that only the program reads: patterns of pasted plans, instructions for Claude, food data. The
+// lines of the pet hold both languages themselves.
 const unseen = new Set([
   'weekText.js',
   'kazakh.js',
@@ -91,6 +92,7 @@ const unseen = new Set([
   'kk.js',
   'kkDates.js',
   'translate.js',
+  'petLines.js',
 ])
 export function allWords(root = new URL('..', import.meta.url)) {
   const files = ['src/', 'server/'].flatMap((dir) =>

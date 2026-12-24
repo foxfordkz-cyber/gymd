@@ -3,8 +3,20 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { SLEEP, STEPS, YOUNG_SLEEP } from '../src/coach.js'
 import { shift } from '../src/day.js'
-import { NEEDS, THINGS, USUAL, daysOf, fed, goodDays, lightness, petOf } from '../src/pet.js'
-import { born, course, dayOf, he, pairs, parent, see, she } from './made-up/petWeeks.mjs'
+import {
+  NEEDS,
+  STAGES,
+  THINGS,
+  USUAL,
+  daysOf,
+  daysTogether,
+  fed,
+  halfFrom,
+  jointFrom,
+  lightness,
+  petOf,
+} from '../src/pet.js'
+import { born, course, dayOf, he, last, pairs, parent, see, she } from './made-up/petWeeks.mjs'
 
 const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-9, `${text ?? ''} ${a} ${b}`)
 const wednesday = '2026-10-28',
@@ -22,6 +34,7 @@ const person = (goals, date, today, change = {}) => ({
     ...change,
   },
 })
+const full = (n) => ({ food: n, light: n, power: n, energy: n })
 const alone = (one, date, hour, more) =>
   petOf({ parents: [one], date, hour, born: shift(date, -5), ...more })
 
@@ -44,13 +57,16 @@ test('the usual goals are those of the other screens', () => {
   assert.deepEqual([USUAL.steps, USUAL.sleep, USUAL.youngSleep], [STEPS, SLEEP, YOUNG_SLEEP])
   const source = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')
   assert.match(source('Steps.jsx'), new RegExp(`goals\\.steps \\|\\| ${USUAL.steps}\\b`))
+  // The reminders do not load this file into the page.
+  assert.match(source('reminders.js'), new RegExp(`goals\\.steps \\|\\| ${USUAL.steps}\\b`))
   assert.match(source('Shape.jsx'), new RegExp(`goals\\.water \\|\\| ${USUAL.water}\\b`))
 })
 
 test('gaining and losing by the own norm are equally right', () => {
   for (const goals of [he, she]) {
     const pet = alone(person(goals, saturday, dayOf(goals, saturday)), saturday, 22)
-    assert.deepEqual(pet.needs, { food: 1, light: 1, power: 1, energy: 1 })
+    assert.deepEqual(pet.needs, full(3))
+    assert.deepEqual(pet.mine, full(5))
     assert.equal(pet.mood, 'glad')
   }
 })
@@ -58,18 +74,41 @@ test('gaining and losing by the own norm are equally right', () => {
 test('a bad day shows the same evening and is forgotten after two good ones', () => {
   const heavy = dayOf(he, thursday, { fat: 2, kcal: 1.5 })
   const evening = alone(person(he, thursday, heavy), thursday, 21)
-  near(evening.needs.light, 0.5)
-  near(evening.needs.food, 0.5)
-  assert.equal(evening.mood, 'heavy')
+  assert.deepEqual([evening.mine.food, evening.mine.light, evening.mine.power], [2, 2, 5])
+  assert.deepEqual([evening.needs.food, evening.needs.light], [2, 2])
   assert.deepEqual(evening.wish, { need: 'food', kind: 'lighter', mine: true })
   const later = (days) => {
     const date = shift(thursday, days)
     return alone(person(he, date, dayOf(he, date), { [thursday]: heavy }), date, 21)
   }
-  assert.equal(later(1).mood, 'heavy')
-  assert.ok(later(2).needs.light > 0.8)
-  assert.equal(later(2).mood, 'calm')
-  assert.equal(later(3).mood, 'glad')
+  assert.equal(later(1).mood, 'calm')
+  assert.equal(later(2).mood, 'glad')
+  assert.deepEqual(later(3).mine, full(5))
+})
+
+test('a fat or a big meal shows at once and has passed in the evening', () => {
+  const look = (hour, bowl, today = dayOf(he, thursday, { kcal: 0.5, fat: 0.5 }), more) =>
+    alone(
+      { ...person(he, thursday, today), bowls: [{ id: 'a', name: 'Плов', ...bowl }] },
+      thursday,
+      hour,
+      more,
+    )
+  assert.equal(look(13, { kcal: he.kcal * 0.4, fat: he.fat * 0.4 }).mood, 'glad')
+  for (const big of [{ kcal: he.kcal * 0.7 }, { kcal: 300, fat: he.fat * 0.7 }]) {
+    const pet = look(13, big)
+    assert.equal(pet.mood, 'heavy')
+    assert.deepEqual(pet.needs, full(3), 'no judgement within the day')
+    assert.equal(look(20, big).mood, 'heavy')
+    assert.notEqual(look(21, big).mood, 'heavy')
+    // What a bowl weighs stays on the server.
+    assert.doesNotMatch(JSON.stringify(pet), /kcal|"fat"/)
+  }
+  // Many small meals are a big day as well.
+  assert.equal(look(20, { kcal: 1 }, dayOf(he, thursday, { fat: 1.2 })).mood, 'heavy')
+  // The next morning is a new one.
+  const heavy = { [thursday]: dayOf(he, thursday, { fat: 1.8, kcal: 1.3 }) }
+  assert.notEqual(alone(person(he, friday, null, heavy), friday, 9).mood, 'heavy')
 })
 
 test('until nine in the evening a day only adds, whatever is written down', () => {
@@ -83,7 +122,7 @@ test('until nine in the evening a day only adds, whatever is written down', () =
     })
     const days = { [wednesday]: yesterday }
     const look = (today) =>
-      alone(person(goals, thursday, today, days), thursday, 9 + Math.floor(random() * 12)).needs
+      alone(person(goals, thursday, today, days), thursday, 9 + Math.floor(random() * 12)).mine
     let today
     let before = look(today)
     const all = dayOf(goals, thursday, { kcal: random() * 2, fat: random() * 2, steps: random() })
@@ -102,43 +141,59 @@ test('half a day at noon harms nothing, the same day at nine in the evening does
     ...dayOf(he, thursday, { kcal: 0.4, protein: 0.4, fat: 0.4, steps: 0.3, train: false }),
   }
   const noon = alone(person(he, thursday, half), thursday, 12)
-  assert.deepEqual(noon.needs, { food: 1, light: 1, power: 1, energy: 1 })
+  assert.deepEqual(noon.mine, full(5))
   assert.equal(noon.parents[0].written, true)
   const night = alone(person(he, thursday, half), thursday, 21)
-  assert.ok(night.needs.food <= 0.5 && night.needs.power < 0.7 && night.needs.energy < 0.8)
+  assert.ok(night.mine.food < 3 && night.mine.power < 4 && night.mine.energy < 5)
   assert.deepEqual(night.wish, { need: 'food', kind: 'eat', mine: true })
 })
 
 test('what is not written down is waited for and never makes the pet ill', () => {
   const one = { ...person(he, wednesday), days: { [wednesday]: dayOf(he, wednesday) } }
-  const on = (days) => petOf({ parents: [one], date: shift(wednesday, days), hour: 22, born: wednesday })
-  assert.equal(on(0).needs.food, 1)
-  assert.equal(on(2).needs.food, 1, 'two silent days change nothing')
-  let before = 1
+  const on = (days, hour = 22) =>
+    petOf({ parents: [one], date: shift(wednesday, days), hour, born: wednesday })
+  assert.deepEqual(on(0).needs, full(3))
+  assert.deepEqual(on(2).needs, full(3), 'two silent days change nothing')
   for (let n = 3; n < 40; n++) {
     const pet = on(n)
-    for (const need of NEEDS) {
-      assert.ok(pet.needs[need] <= before && pet.needs[need] >= 0.33, `${n} ${need} ${pet.needs[need]}`)
-      assert.equal(pet.parents[0].halves[need], null)
-    }
-    before = pet.needs.food
-    assert.notEqual(pet.mood, 'ill')
+    assert.deepEqual([pet.needs, pet.mine], [full(null), full(null)])
+    assert.deepEqual([pet.mood, pet.days, pet.stage], ['calm', 1, 0])
     assert.deepEqual([pet.wish.kind, pet.wish.mine], ['write', true])
+    // Three finished days without a word: it is on a visit, and says nothing about what was missed.
+    assert.equal(pet.visit, n > 3 ? 'away' : null, String(n))
   }
-  assert.equal(on(39).mood, 'bored')
+  const back = { ...one, days: { ...one.days, [shift(wednesday, 9)]: { meals: 1, kcal: 300 } } }
+  const first = petOf({ parents: [back], date: shift(wednesday, 9), hour: 12, born: wednesday })
+  assert.deepEqual([first.visit, first.days], ['back', 2])
+  assert.ok(first.today.find, 'it brings something along')
+  const next = petOf({ parents: [back], date: shift(wednesday, 10), hour: 12, born: wednesday })
+  assert.deepEqual([next.visit, next.today.find], [null, null])
   // Also a pet that nobody ever wrote for.
   const never = petOf({ parents: [{ ...one, days: {} }], date: shift(born, 30), hour: 22, born })
-  assert.deepEqual([never.mood, never.good], ['bored', 0])
+  assert.deepEqual([never.mood, never.days, never.visit], ['calm', 0, 'away'])
 })
 
 test('eating little is never rewarded', () => {
   const little = dayOf(she, thursday, { kcal: 0.4, protein: 0.4, fat: 0.2 })
-  const days = { [shift(thursday, -1)]: little, [shift(thursday, -2)]: little }
+  const days = { [shift(thursday, -1)]: little }
   const pet = alone(person(she, thursday, little, days), thursday, 22)
-  assert.equal(pet.needs.food, 0)
-  assert.equal(pet.parents[0].halves.light, null, 'little fat in little food says nothing')
-  assert.equal(pet.mood, 'ill')
+  assert.equal(pet.mine.food, 1)
+  assert.equal(pet.mood, 'hungry')
   assert.deepEqual(pet.wish, { need: 'food', kind: 'eat', mine: true })
+  // Little fat in little food says nothing, and hardly any fat is no lightness either.
+  const light = (change) => {
+    const day = dayOf(she, thursday, change)
+    return petOf({
+      parents: [{ id: 'she', me: true, goals: she, days: { [thursday]: day } }],
+      date: thursday,
+      hour: 22,
+      born: thursday,
+    }).mine.light
+  }
+  assert.equal(light({ kcal: 0.59, fat: 0.7 }), null)
+  assert.equal(light({ kcal: 0.59, fat: 1.9 }), null)
+  assert.equal(light({ kcal: 1, fat: 0.49 }), null)
+  assert.equal(light({ kcal: 1, fat: 0.5 }), 5)
   // Even after a heavy day the evening does not ask to eat less when little was eaten.
   const heavy = dayOf(she, wednesday, { kcal: 1.5, fat: 2 })
   const after = person(she, thursday, { ...little, trained: true }, { [wednesday]: heavy })
@@ -147,27 +202,100 @@ test('eating little is never rewarded', () => {
   for (let share = 0; share < 0.85; share += 0.05) assert.ok(fed(share) < 1)
 })
 
+// Somebody eats next to nothing for ten days, writes nothing about food for ten days, or a tea of no
+// calories, and does everything else by the book.
+const starving = {
+  'a tenth of the norm': { kcal: 0.1, protein: 0.1, fat: 0.1 },
+  'only tea': { kcal: 0, protein: 0, fat: 0 },
+  'half of the norm': { kcal: 0.5, protein: 0.5, fat: 0.5 },
+  'no word about food': null,
+}
+test('ten days without food: no praise, no drama, a calm sentence only for this person', () => {
+  for (const [name, change] of Object.entries(starving)) {
+    const from = shift(born, 14)
+    const hers = parent('she', she, (n) => (n >= 14 && n < 24 && change ? change : {}))
+    if (!change)
+      for (let n = 14; n < 24; n++) {
+        const { meals, kcal, protein, fat, ...rest } = hers.days[shift(born, n)]
+        assert.ok(meals && kcal && protein && fat)
+        hers.days[shift(born, n)] = rest
+      }
+    const parents = [parent('he', he), hers]
+    const usual = [parent('he', he), parent('she', she)]
+    for (let n = 0; n < 17; n++)
+      for (const hour of [9, 19, 22]) {
+        const date = shift(from, n)
+        const at = `${name}, day ${n + 1}, ${hour} o'clock`
+        const mine = see(parents, date, { me: 'she', hour })
+        const other = see(parents, date, { me: 'he', hour })
+        // Without a word about food the days before still count for three days.
+        if (change ? n > 0 || hour > 21 : n > 2) assert.ok(n > 9 || mine.mood !== 'glad', at)
+        assert.notEqual(mine.mood, 'ill', at)
+        assert.notEqual(mine.wish.kind, 'lighter', at)
+        assert.ok(n > 9 || n < 3 || mine.mine.light === null, at)
+        // Three finished days below 60 %, then food is no subject for a week after the last of them.
+        assert.equal(mine.calm, !!change && n >= 3 && n < 17, at)
+        if (mine.calm) {
+          assert.deepEqual([mine.mine.food, mine.mine.light], [null, null], at)
+          assert.ok(!['eat', 'protein', 'lighter'].includes(mine.wish.kind), at)
+          assert.ok(!(mine.wish.kind === 'write' && mine.wish.need !== 'energy'), at)
+          assert.equal(mine.mood, 'calm', at)
+        }
+        // The other one never learns it: no sentence, no wish, no face, a need in three steps.
+        assert.equal(other.calm, false, at)
+        assert.ok(['glad', 'calm'].includes(other.mood), at)
+        assert.notEqual(other.wish.mine && other.wish.kind, 'eat', at)
+        if (n >= 3) {
+          const { needs, ...rest } = other
+          const { needs: before, ...same } = see(usual, date, { me: 'he', hour })
+          assert.deepEqual(rest.parents, same.parents, at)
+          assert.equal(needs.food, before.food, at)
+          assert.equal(needs.light, before.light, at)
+        }
+      }
+    // It still grows: what somebody eats never decides about that.
+    assert.equal(daysTogether({ parents, date: last, hour: 22, born }).length, 56, name)
+    const well = see(parents, shift(from, 20), { me: 'she' })
+    assert.deepEqual([well.calm, well.mood], [false, 'glad'], name)
+  }
+})
+
+test('without food there is no bowl, no wish and no judgement, only on this phone', () => {
+  const bowls = [{ id: 'm', name: 'Плов', kcal: 5000, fat: 300 }]
+  const wild = parent('she', she, () => ({ kcal: 2, fat: 3, protein: 0.1 }))
+  const parents = [parent('he', he), { ...wild, foodless: true, bowls, sees: ['meals'] }]
+  for (const hour of [12, 19, 22]) {
+    const pet = see(parents, shift(born, 9), { me: 'she', hour })
+    assert.deepEqual(
+      [pet.needs.food, pet.needs.light, pet.mine.food, pet.mine.light],
+      Array(4).fill(null),
+    )
+    assert.deepEqual([pet.today.bowls, pet.foodless, pet.mood], [[], true, 'glad'])
+    assert.deepEqual([pet.mine.power, pet.wish.kind], [5, 'none'])
+    const other = see(parents, shift(born, 9), { me: 'he', hour })
+    assert.deepEqual([other.needs, other.foodless], [full(3), false])
+  }
+})
+
 test('a person without a norm fills the bowl with meals, no number is made up', () => {
   const goals = { about: { born: 2012 }, kcal: null, fat: null, protein: null }
   const day = { meals: 3, kcal: 1500, protein: 50, fat: 40, sleep: 8.5, water: 2000 }
   const pet = alone(person(goals, thursday, day), thursday, 22)
-  assert.equal(pet.needs.food, 1)
-  assert.equal(pet.parents[0].halves.light, null)
-  assert.ok(pet.needs.light >= 0.6, 'a need that cannot be measured does not stop the growth')
-  assert.notEqual(pet.wish.kind, 'lighter')
+  assert.deepEqual([pet.mine.food, pet.mine.light, pet.needs.light], [5, null, null])
+  assert.deepEqual([pet.mood, pet.wish.kind], ['glad', 'none'])
 })
 
 test('a missed training shows, a made up one, a day of rest and a pause do not', () => {
   const missed = dayOf(he, thursday, { train: false })
-  assert.ok(alone(person(he, thursday, missed), thursday, 22).needs.power < 0.7)
+  assert.ok(alone(person(he, thursday, missed), thursday, 22).mine.power < 4)
   // Friday is a day of rest. Trained there, Thursday is made up.
   const rest = { [thursday]: missed }
   const still = alone(person(he, friday, dayOf(he, friday), rest), friday, 18)
   assert.deepEqual(still.wish, { need: 'power', kind: 'train', mine: true })
   const done = { ...dayOf(he, friday), trained: true }
-  assert.equal(alone(person(he, friday, done, rest), friday, 22).needs.power, 1)
+  assert.equal(alone(person(he, friday, done, rest), friday, 22).mine.power, 5)
   const ease = { since: thursday, until: thursday, places: ['knee', 'shoulder', 'back', 'elbow'] }
-  assert.equal(alone(person({ ...he, ease }, thursday, missed), thursday, 22).needs.power, 1)
+  assert.equal(alone(person({ ...he, ease }, thursday, missed), thursday, 22).mine.power, 5)
 })
 
 test('nobody is sent for a walk on a leg that hurts', () => {
@@ -178,36 +306,66 @@ test('nobody is sent for a walk on a leg that hurts', () => {
   const ease = { since: shift(friday, -9), until: friday, places: ['ankle'] }
   const pet = alone(person({ ...he, ease }, friday, lazy[friday], lazy), friday, 18)
   assert.notEqual(pet.wish.kind, 'walk')
-  assert.equal(pet.needs.energy, 1)
+  assert.equal(pet.mine.energy, 5)
 })
 
 test('care pleases for a day and heals nothing', () => {
-  const heavy = dayOf(he, thursday, { fat: 1.4 })
+  const heavy = dayOf(he, thursday, { fat: 1.7 })
   const look = (care, day = heavy) => alone(person(he, thursday, day), thursday, 22, { care })
   const plain = look({})
-  const loved = look({ stroke: 50, play: 50, feed: 4 })
-  assert.deepEqual([plain.mood, loved.mood], ['calm', 'glad'])
-  assert.deepEqual(loved.needs, plain.needs)
-  assert.deepEqual(loved.today.care, { stroke: 50, play: 50 })
-  const bad = dayOf(he, thursday, { fat: 2, kcal: 1.5 })
-  assert.equal(look({ stroke: 50, play: 50 }, bad).mood, look({}, bad).mood)
+  const pleased = look({ stroke: 50, play: 50, feed: 4 })
+  assert.deepEqual([plain.mood, pleased.mood], ['calm', 'glad'])
+  assert.deepEqual([pleased.needs, pleased.mine], [plain.needs, plain.mine])
+  assert.deepEqual(pleased.today.care, { stroke: 50, play: 50 })
+  assert.equal(look({ stroke: 2 }).mood, 'calm')
+  const bad = dayOf(he, thursday, { steps: 0.05, sleep: 3 })
+  const two = person(he, thursday, bad, { [wednesday]: bad })
+  for (const care of [{}, { stroke: 50 }]) assert.equal(alone(two, thursday, 22, { care }).mood, 'sleepy')
 })
 
-test('it grows with the good days and never gives anything back', () => {
-  const at = (good) => alone(person(he, thursday), thursday, 12, { good })
+test('it grows with the days together and never gives anything back', () => {
+  assert.deepEqual(STAGES, [0, 3, 21, 60])
+  const at = (days, more) => alone(person(he, thursday), thursday, 12, { days, ...more })
   const row = ({ stage, next, things, wears }) => [stage, next, things.length, wears]
-  assert.deepEqual(row(at(0)), [0, 7, 0, null])
-  assert.deepEqual(row(at(3)), [0, 7, 1, 'scarf'])
-  assert.deepEqual(row(at(7)), [1, 21, 2, 'takiya'])
-  assert.deepEqual(row(at(21)), [2, 60, 3, 'blanket'])
-  assert.deepEqual(row(at(60)), [3, null, 4, 'bell'])
+  assert.deepEqual(row(at(0)), [0, 3, 0, null])
+  assert.deepEqual(row(at(2)), [0, 3, 1, null], 'the toy of the second day is not worn')
+  assert.deepEqual(at(2).things, ['wool'])
+  assert.deepEqual(row(at(3)), [1, 21, 2, 'scarf'])
+  assert.deepEqual(row(at(7)), [1, 21, 3, 'takiya'])
+  assert.deepEqual(row(at(21)), [2, 60, 4, 'blanket'])
+  assert.deepEqual(row(at(60)), [3, null, 5, 'bell'])
   assert.deepEqual(
     at(500).things,
     THINGS.map(({ id }) => id),
   )
-  assert.equal(alone(person(he, thursday), thursday, 12, { good: 9, wears: 'scarf' }).wears, 'scarf')
-  assert.equal(alone(person(he, thursday), thursday, 12, { good: 9, wears: 'none' }).wears, null)
-  assert.equal(alone(person(he, thursday), thursday, 12, { good: 3, wears: 'bell' }).wears, 'scarf')
+  assert.equal(at(9, { wears: 'scarf' }).wears, 'scarf')
+  assert.equal(at(9, { wears: 'none' }).wears, null)
+  assert.equal(at(3, { wears: 'bell' }).wears, 'scarf')
+  assert.equal(at(3, { wears: 'wool' }).wears, 'scarf')
+})
+
+test('any word makes a day together, whatever the needs are', () => {
+  const date = shift(born, 4)
+  const with_ = (one, two) =>
+    daysTogether({
+      parents: [
+        { id: 'he', goals: he, days: { [shift(date, -1)]: { water: 200 }, [date]: one } },
+        { id: 'she', goals: she, days: { [shift(date, -1)]: { water: 200 }, [date]: two } },
+      ],
+      ...{ date, hour: 1, born },
+    }).includes(date)
+  const words = [
+    { meals: 1, kcal: 9000, fat: 900 },
+    { trained: true },
+    { steps: 12, typed: true },
+    { water: 200 },
+    { weighed: true },
+    { sleep: 2 },
+  ]
+  for (const one of words) for (const two of words) assert.ok(with_(one, two))
+  // Steps that a phone sends alone are not a word of anybody.
+  assert.ok(!with_({ water: 200 }, { steps: 9000, typed: 0 }))
+  assert.ok(!with_({ water: 200 }, undefined))
 })
 
 test('the weight of a body changes nothing', () => {
@@ -222,128 +380,269 @@ test('the weight of a body changes nothing', () => {
   const of = (items) => alone({ ...person(he), days: daysOf(items) }, thursday, 22)
   const heavy = [...diary, entry('weight', { kg: 180, waist: 140 })]
   assert.deepEqual(of(heavy), of(diary))
-  assert.equal(of([entry('weight', { kg: 80 })]).parents[0].written, false)
+  // Only that it was written down is a word like any other.
+  assert.equal(of([entry('weight', { kg: 80 })]).parents[0].written, true)
+  assert.deepEqual(of([entry('weight', { kg: 80 })]), of([entry('weight', { kg: 40 })]))
   // Steps that a phone sent alone are no diary, a planned set that was not done is no training.
   assert.equal(of([entry('steps', { count: 9000, source: 'device' })]).parents[0].written, false)
   const planned = entry('workouts', { setsData: [{ kg: 60, reps: 8, done: false }] })
-  assert.deepEqual(of([planned]).today.trained, [])
+  assert.equal(of([planned]).today.trained, false)
 })
 
 // TWO PARENTS
 
-test('each of two gives half, and both see the same pet', () => {
+test('each of two gives half, and both see the same needs', () => {
   for (const key of ['little', 'fat', 'still', 'silent']) {
     const { parents } = pairs[key]
     for (const n of [0, 5, 20, 30]) {
       const date = shift(born, n)
       const his = see(parents, date, { me: 'he' })
       const hers = see(parents, date, { me: 'she' })
-      for (const part of ['needs', 'body', 'mood', 'stage', 'good', 'things'])
-        assert.deepEqual(his[part], hers[part], `${key} ${n} ${part}`)
+      for (const key of ['needs', 'strong', 'stage', 'days', 'things', 'visit', 'rest'])
+        assert.deepEqual(his[key], hers[key], `${key} ${n} ${key}`)
     }
   }
-  assert.equal(see(pairs.little.parents, shift(born, 10)).needs.food, 0.5)
+  // One half is fine, one is not. The other way round it is the same.
+  assert.equal(see(pairs.little.parents, shift(born, 10)).needs.food, 2)
+  assert.equal(see([...pairs.little.parents].reverse(), shift(born, 10)).needs.food, 2)
 })
 
-test('the one whose half is low hears the wish, the other one learns only the need', () => {
+test('the one whose half is low sees it, the other phone shows a need and no name', () => {
   const { parents } = pairs.little
   const date = shift(born, 10)
-  assert.deepEqual(see(parents, date, { me: 'she' }).wish, { need: 'food', kind: 'eat', mine: true })
-  assert.deepEqual(see(parents, date, { me: 'he' }).wish, { need: 'food', kind: 'none', mine: false })
+  const hers = see(parents, date, { me: 'she' })
+  assert.deepEqual([hers.wish, hers.mood], [{ need: 'food', kind: 'eat', mine: true }, 'hungry'])
+  const his = see(parents, date, { me: 'he' })
+  assert.deepEqual([his.wish, his.mood], [{ need: null, kind: 'none', mine: true }, 'calm'])
+  // A walk is good for both, so it may be proposed to both.
+  const lazy = [parent('he', he), parent('she', she, () => ({ steps: 0.05, sleep: 4 }))]
+  assert.deepEqual(see(lazy, date, { me: 'he', hour: 12 }).wish, {
+    need: 'energy',
+    kind: 'walk',
+    mine: false,
+  })
 })
 
-test('the answer for one parent changes only with the five steps of the other one', () => {
-  const date = shift(born, 8)
-  const answer = (more, sees) => {
-    const parents = [
-      parent('he', he),
-      {
-        ...parent('she', she, () => more),
-        sees,
-        bowls: [{ id: 'm', name: 'Плов', parts: [{ id: 1, grams: 333 }] }],
-      },
-    ]
-    return JSON.stringify(see(parents, date, { me: 'he' }))
+test('one look at a need leaves at least three steps of the other half possible, many days two', () => {
+  // Whatever the own half is, and also when somebody tries all of them on the same day.
+  const steps = [0, 1, 2, 3, 4, 5]
+  const left = new Map()
+  for (const other of steps) {
+    const seen = steps.map((own) => jointFrom([own, other], 2)).join()
+    left.set(seen, [...(left.get(seen) ?? []), other])
   }
-  // 100 and 108 % of the calories, 9000 and 14000 steps, seven and nine hours: the same steps.
-  const plain = answer({})
-  assert.equal(answer({ kcal: 1.08, protein: 1.3, fat: 0.8, steps: 1.75, sleep: 9 }), plain)
-  assert.equal(answer({ kcal: 0.87, protein: 0.95, fat: 1.05, steps: 1.1, sleep: 7 }), plain)
-  assert.doesNotMatch(plain, /Плов|333|grams/)
-  assert.match(answer({}, ['meals']), /Плов.*333/)
-  // Half of the need is a tenth of it, never finer.
-  for (let share = 0.5; share < 2; share += 0.037) {
-    const { needs, body, today } = JSON.parse(answer({ kcal: share, fat: share, steps: share }))
-    for (const n of [...Object.values(needs), body.round, today.road]) near(n * 10, Math.round(n * 10))
+  assert.deepEqual(
+    [...left.values()],
+    [
+      [0, 1, 2],
+      [3, 4, 5],
+    ],
+  )
+  // Somebody who writes nothing about a need sees 1 or 3, which are the same two groups.
+  assert.deepEqual(
+    steps.map((other) => jointFrom([null, other], 2)),
+    [1, 1, 1, 3, 3, 3],
+  )
+  // The means of three days overlap, so days in a row tell a little more. All courses of six days
+  // whose values are tenths, `null` is a day without an entry.
+  const values = [null, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]
+  let courses = new Map()
+  for (const a of values) for (const b of values) courses.set(`${a} ${b}`, [a, b, new Set([''])])
+  for (let day = 0; day < 6; day++) {
+    const found = new Map()
+    const next = new Map()
+    for (const [two, one, histories] of courses.values())
+      for (const today of values) {
+        const half = halfFrom(today, one, two)
+        const key = `${one} ${today}`
+        if (!next.has(key)) next.set(key, [one, today, new Set()])
+        for (const history of histories) {
+          const seen = history + (jointFrom([5, half], 2) ?? '-')
+          next.get(key)[2].add(seen)
+          if (!found.has(seen)) found.set(seen, new Set())
+          found.get(seen).add(half ?? 'nothing')
+        }
+      }
+    for (const [seen, halves] of found) assert.ok(halves.size >= (day ? 2 : 3), `${seen} ${[...halves]}`)
+    courses = next
   }
 })
 
-test('who trained today is shown only with the access to trainings', () => {
-  const date = shift(born, 8)
-  const of = (sees) => {
-    const hers = { ...parent('she', she, () => ({})), sees }
-    hers.days[date] = { ...hers.days[date], trained: true }
-    return see([parent('he', he), hers], date, { me: 'he' }).today.trained
+test('nothing but the three steps and the word of today crosses over', () => {
+  // Diaries of her that look the same from outside, with his own diary as he likes. He tries a full
+  // day, an empty one, a heavy one and no diary, at three hours, and gets the same answers.
+  const date = shift(born, 9)
+  const own = [{}, { kcal: 0.3, fat: 0.2 }, { fat: 2.5, kcal: 2 }, { steps: 0.1, sleep: 3 }, null]
+  const tries = (hers) =>
+    own.flatMap((change) =>
+      [8, 19, 22].map((hour) => {
+        const his = parent('he', he, (n) => (n < 9 ? {} : change))
+        return see([his, hers], date, { me: 'he', hour })
+      }),
+    )
+  const secret = {
+    ...{ bowls: [{ id: 'm', name: 'Плов', kcal: 1234, fat: 77, parts: [{ id: 1, grams: 333 }] }] },
+    ...{ foodless: false },
   }
-  assert.ok(!of(undefined).includes('she'))
-  assert.ok(!of(['meals']).includes('she'))
-  assert.ok(of(['workouts']).includes('she'))
+  const base = tries({ ...parent('she', she), bowls: secret.bowls })
+  for (const change of [
+    { kcal: 1.08, protein: 1.3, fat: 0.8, steps: 1.75, sleep: 9 },
+    { kcal: 0.87, protein: 0.95, fat: 1.05, steps: 1.1, sleep: 7 },
+    { kcal: 0.8, protein: 0.75, fat: 1.2, steps: 0.8, sleep: 6.4, water: 900 },
+  ])
+    assert.deepEqual(tries({ ...parent('she', she, () => change), ...secret, bowls: [] }), base)
+  assert.doesNotMatch(JSON.stringify(base), /Плов|333|1234|grams|kcal/)
+  // Not a trace of the way her half is made: no training, no number of meals, no steps, no face.
+  for (const pet of base) {
+    assert.deepEqual(Object.keys(pet.parents[1]), ['id', 'name', 'me', 'written'])
+    assert.ok(pet.today.bowls.every((bowl) => bowl.mine))
+    assert.equal(pet.today.both, false)
+  }
+  // The low ones look the same as well, whether it is too little, too much or a bad night.
+  const low = (change) => {
+    // In the evening: until then a day that is full already counts, and one that is not does not.
+    const pets = tries(parent('she', she, () => change)).filter((_, i) => i % 3 === 2)
+    return pets.map(({ needs, ...rest }) => [needs.food, needs.power, rest.mood, rest.wish, rest.today])
+  }
+  assert.deepEqual(low({ kcal: 0.62 }), low({ kcal: 1.48 }))
+  // With the access to a part of the diary this part is there, and only it.
+  const both = Array.from({ length: 7 }, (_, n) => shift(born, n)).find((day) =>
+    [he, she].every((goals) => dayOf(goals, day).trained),
+  )
+  const open = (sees) =>
+    see([parent('he', he), { ...parent('she', she), ...secret, sees }], both, { me: 'he' }).today
+  assert.match(JSON.stringify(open(['meals'])), /Плов.*333/)
+  assert.doesNotMatch(JSON.stringify(open(['meals'])), /1234|kcal/)
+  assert.doesNotMatch(JSON.stringify(open(['workouts', 'steps', 'sleep'])), /Плов/)
+  assert.deepEqual([open(['workouts']).both, open(['meals']).both], [true, false])
+  const walk = (sees) => {
+    const hers = { ...parent('she', she, () => ({ steps: 0.5 })), sees }
+    return see([parent('he', he), hers], date, { me: 'he' }).today.road
+  }
+  assert.deepEqual([walk(['steps']), walk(['meals'])], [0.75, 1])
 })
 
-test('a day counts when it is over for both, also in different time zones', () => {
+test('who stops is not waited for after three days, and nobody is told', () => {
+  const day = (n) => course('stops')[n - 1]
+  assert.deepEqual(
+    [14, 15, 16, 17, 18, 19].map((n) => day(n).pets[0].days),
+    [14, 14, 14, 14, 15, 16],
+  )
+  // The whole need is his now, silently: the answer names nobody.
+  assert.deepEqual(day(20).pets[0].needs, full(3))
+  assert.deepEqual([day(20).pets[0].mood, day(20).pets[0].wish.kind], ['glad', 'none'])
+  // With the first word it is half and half again at once.
+  const { parents } = pairs.stops
+  const date = shift(born, 20)
+  const back = {
+    ...parents[1],
+    days: { ...parents[1].days, [date]: { meals: 1, kcal: 3000, fat: 150 } },
+  }
+  assert.equal(see(parents, date).needs.food, 3)
+  assert.equal(see([parents[0], back], date).needs.food, 2)
+  const count = (list, d) => daysTogether({ parents: list, date: d, hour: 22, born }).includes(d)
+  const next = shift(date, 1)
+  assert.ok(count(parents, next) && !count([parents[0], back], next), 'and waited for again')
+})
+
+test('a rest lets everything stand still', () => {
+  const from = shift(born, 14)
+  const { parents, rests } = pairs.rest
+  const before = { ...see(parents, shift(from, -1)), strong: see(parents, from, { rests }).strong }
+  for (const n of [0, 5, 9])
+    for (const me of ['he', 'she']) {
+      const pet = see(parents, shift(from, n), { me, rests, days: 14 })
+      for (const key of ['needs', 'mine', 'strong']) assert.deepEqual(pet[key], before[key], key)
+      assert.deepEqual([pet.mood, pet.wish.kind, pet.visit], ['calm', 'none', null])
+      // Nobody is told who asked for it.
+      assert.deepEqual(pet.rest, { until: shift(from, 9) })
+    }
+  // What somebody writes meanwhile is no judgement, and still a day together.
+  const wild = parents.map((p) => ({
+    ...p,
+    days: { ...p.days, [shift(from, 3)]: { meals: 1, kcal: 9000, fat: 500, protein: 1 } },
+  }))
+  const after = (list, n) => see(list, shift(from, n), { rests })
+  assert.deepEqual(after(wild, 3).needs, before.needs)
+  assert.equal(after(wild, 3).days, 15)
+  // The first day after it starts from there, without a word about what was missed.
+  const first = after(parents, 10)
+  assert.deepEqual([first.needs, first.mood, first.rest, first.visit], [full(3), 'glad', null, null])
+  assert.equal(first.strong, before.strong)
+})
+
+test('tea and a blanket for two days at most, never because of food', () => {
+  const tired = { protein: 0.2, train: false, steps: 0.05, sleep: 3 }
+  const daily = { ...he, week: Array(7).fill(he.week.find(Boolean)) }
+  const course = (change) => {
+    const one = parent('he', daily, (n) => (n >= 10 && n < 24 ? change : {}))
+    return Array.from({ length: 24 }, (_, i) => see([one], shift(born, 8 + i), { hour: 12 }))
+  }
+  const pets = course(tired)
+  const ill = pets.map(({ mood }) => mood === 'ill')
+  assert.equal(ill.filter(Boolean).length, 2)
+  assert.equal(ill.lastIndexOf(true) - ill.indexOf(true), 1)
+  assert.equal(pets[ill.lastIndexOf(true) + 1].mood, 'calm', 'then it is only quiet')
+  for (const pet of pets) if (pet.mood === 'ill') assert.notEqual(pet.wish.kind, 'none')
+  for (const food of [
+    { kcal: 0.1, protein: 0.1, fat: 0.1 },
+    { kcal: 2.5, protein: 0.1, fat: 3 },
+  ])
+    assert.ok(course(food).every(({ mood }) => mood !== 'ill'))
+})
+
+test('a find comes from the own way and the date, never by chance', () => {
+  const find = (steps, date = thursday) =>
+    alone(person(he, date, dayOf(he, date, { steps })), date, 22).today.find
+  assert.equal(find(0.99), null)
+  assert.ok(find(1))
+  assert.equal(find(1), find(3))
+  const week = Array.from({ length: 5 }, (_, n) => find(1, shift(thursday, n)))
+  assert.equal(new Set(week).size, 5)
+})
+
+test('two parents in different time zones have their own days', () => {
   const his = parent('he', he),
     hers = parent('she', she)
   const date = shift(born, 5)
-  const count = (one, two) =>
-    goodDays({
-      parents: [
-        { ...his, ...one },
-        { ...hers, ...two },
-      ],
-      date,
-      hour: 12,
-      born,
-    }).length
-  assert.equal(count({}, {}), 5)
   // It is already Saturday in Almaty and still Friday in New York.
-  assert.equal(count({}, { date: shift(date, -1), hour: 20 }), 4)
-  // His half looks at his own Saturday, hers at her own Friday.
   const parents = [
     { ...his, me: true, hour: 6 },
     { ...hers, date: shift(date, -1), hour: 20 },
   ]
-  const { parents: shown } = petOf({ parents, date, hour: 6, born })
+  const state = { parents, date, hour: 6, born }
+  assert.equal(daysTogether(state).length, 5, 'Saturday waits until it begins for her')
+  const pet = petOf(state)
   assert.deepEqual(
-    shown.map((p) => p.written),
+    pet.parents.map((p) => p.written),
     [true, true],
   )
+  assert.deepEqual(pet.needs, full(3))
 })
 
 test('eight weeks of made-up people make sense', () => {
   const day = (key, n) => course(key)[n - 1]
-  const good = day('good', 56).pet
-  assert.deepEqual([good.stage, good.good, good.mood, good.body.round], [2, 55, 'glad', 0])
-  // One does not write: the pet is well and waits, it does not grow.
+  const [good] = day('good', 56).pets
+  assert.deepEqual([good.stage, good.days, good.mood, good.strong], [2, 56, 'glad', 1])
+  // One never writes: the pet lives and grows with the other one.
   const silent = day('silent', 56)
-  assert.deepEqual([silent.pet.mood, silent.pet.good, silent.wishes[1].kind], ['glad', 0, 'write'])
+  assert.deepEqual([silent.pets[0].mood, silent.pets[0].days], ['glad', 53])
+  assert.equal(silent.at19[1].wish.kind, 'write')
   const little = day('little', 56)
-  assert.deepEqual([little.pet.mood, little.pet.good, little.wishes[1].kind], ['hungry', 0, 'eat'])
-  assert.equal(day('fat', 28).pet.mood, 'heavy')
-  assert.ok(day('fat', 28).pet.body.round >= 0.4)
-  assert.equal(day('fat', 30).pet.mood, 'glad', 'two good days')
-  assert.ok(day('fat', 30).pet.body.round > 0.2, 'the belly needs longer')
-  assert.equal(day('fat', 56).pet.body.round, 0)
+  assert.deepEqual([little.pets[0].mood, little.pets[1].mood], ['calm', 'hungry'])
+  assert.equal(little.at19[1].wish.kind, 'eat')
+  assert.equal(day('fat', 28).at19[0].wish.kind, 'lighter')
+  assert.equal(day('fat', 28).pets[0].needs.light, 2)
+  assert.equal(day('fat', 30).pets[0].mood, 'glad', 'two good days')
   const still = day('still', 56)
-  assert.deepEqual([still.pet.mood, still.pet.good, still.wishes[0].kind], ['bored', 0, 'walk'])
-  // Coming and leaving take nothing away.
+  assert.deepEqual([still.pets[0].mood, still.at19[0].wish.kind], ['bored', 'walk'])
+  // Coming and leaving, a rest and a visit take nothing away.
   for (const key of Object.keys(pairs)) {
     let before = 0
-    for (const { date, pet } of course(key)) {
-      assert.ok(pet.good >= before, `${key} ${date}`)
-      before = pet.good
-      if (pet.mood === 'ill') assert.notEqual(pet.wish.kind, 'none', `${key} ${date}`)
+    for (const { date, pets } of course(key)) {
+      assert.ok(pets[0].days >= before, `${key} ${date}`)
+      before = pets[0].days
     }
   }
-  assert.equal(day('tired', 28).pet.mood, 'ill')
-  assert.equal(day('tired', 30).pet.mood, 'calm')
+  assert.deepEqual([day('away', 20).pets[0].visit, day('away', 22).pets[0].visit], ['away', 'back'])
 })

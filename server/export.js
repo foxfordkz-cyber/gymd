@@ -16,8 +16,8 @@ export async function exportData(db, user) {
     // The pet as it is, without a word about the other parent.
     db
       .prepare(
-        `SELECT p.kind,p.name,p.born,p.wears,m.since,m.zone,
-           (SELECT count(*) FROM pet_days WHERE pet=p.id) goodDays
+        `SELECT p.kind,p.name,p.born,p.wears,m.since,m.zone,m.foodless,
+           (SELECT count(*) FROM pet_days WHERE pet=p.id) days
          FROM pet_parents m JOIN pets p ON p.id=m.pet WHERE m.owner=?`,
       )
       .bind(user.id),
@@ -40,7 +40,9 @@ export async function exportData(db, user) {
     })),
     water: water.results,
     steps: steps.results.map((row) => ({ ...row, updated: time(row.updated) })),
-    pet: pets.results.length ? { ...pets.results[0], care: care.results } : null,
+    ...(pets.results.length && {
+      pet: { ...pets.results[0], foodless: !!pets.results[0].foodless, care: care.results },
+    }),
     feelings: feelings.results.map(({ date, data }) => ({ date, ...JSON.parse(data) })),
   })
 }
