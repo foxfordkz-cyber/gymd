@@ -712,3 +712,71 @@ test('offline diary forms keep input on failure and only send the last saved ver
   expect(goals.goal).toBeFalsy()
   expect(Object.keys(goals.foodDays ?? {})).toHaveLength(0)
 })
+
+// The rules and the privacy have their own tests with Node. This one runs every query of the pet in
+// the database of Cloudflare, which those cannot.
+test('two people keep a pet in the real database, one leaves and each has a copy', async ({
+  playwright,
+  baseURL,
+}) => {
+  const person = async () => {
+    const context = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { Origin: new URL(baseURL).origin },
+      ignoreHTTPSErrors: true,
+    })
+    return async (method, route, data, status = 200) => {
+      const response = await context.fetch('/api/' + route, { method, data })
+      expect(response.status(), route + ' ' + (await response.text())).toBe(status)
+      return response.json()
+    }
+  }
+  const [admin, one, two] = [await person(), await person(), await person()]
+  await admin('POST', 'login', { username: 'anya', password })
+  const join = async (call, username) => {
+    const { invite } = await admin('POST', 'invites', {})
+    const body = { username, name: username, password, invite }
+    return (await call('POST', 'register', body)).user.id
+  }
+  const [first, second] = [await join(one, 'pet_one'), await join(two, 'pet_two')]
+  await admin('POST', 'shares', { owner: first, viewer: second, types: ['meals'] })
+
+  const { timeZone: zone } = new Intl.DateTimeFormat().resolvedOptions()
+  const now = { date: new Date().toLocaleDateString('sv'), zone }
+  const look = 'pet?' + new URLSearchParams(now)
+  expect(await one('GET', look)).toEqual({ pet: null, invites: [], gone: null })
+  const { pet } = await one('POST', 'pet', { name: 'Мося', kind: 'cat', invite: second, ...now })
+  expect(pet.waiting).toEqual({ name: 'pet_two' })
+  expect((await two('GET', look)).invites).toHaveLength(1)
+  await two('POST', 'pet/answer', { id: pet.id, yes: true, ...now })
+
+  const soup = { type: 'meals', date: now.date, name: 'Суп', kcal: 400, protein: 20, fat: 10, carbs: 50 }
+  const { entry } = await one('POST', 'entries', soup)
+  await one('PUT', 'steps', { date: now.date, count: 1234 })
+  await two('PUT', 'steps', { date: now.date, count: 9000 })
+  await two('POST', 'pet/care', { kind: 'feed', meal: entry.id, ...now })
+  await two('POST', 'pet/care', { kind: 'stroke', ...now })
+  const shared = (await two('GET', look)).pet
+  expect(shared.days).toBe(1)
+  expect(shared.parents.map(({ name, me, written }) => [name, me, written])).toEqual([
+    ['pet_one', false, true],
+    ['pet_two', true, true],
+  ])
+  expect(shared.today.bowls.map(({ name, fed, mine }) => [name, fed, mine])).toEqual([
+    ['Суп', true, false],
+  ])
+  expect(JSON.stringify(shared)).not.toMatch(/kcal|protein|carbs|1234|"steps"|"kg"/)
+
+  await one('PUT', 'pet', { kind: 'capy', rest: 3, foodless: true, ...now })
+  const resting = (await one('GET', look)).pet
+  expect([resting.kind, !!resting.rest, resting.foodless]).toEqual(['capy', true, true])
+  expect((await two('GET', look)).pet.foodless).toBe(false)
+
+  await two('DELETE', 'pet', { id: pet.id, ...now })
+  const [left, copy] = [(await one('GET', look)).pet, (await two('GET', look)).pet]
+  expect([left.id === pet.id, copy.id === pet.id]).toEqual([true, false])
+  expect([left.parents.length, copy.parents.length, left.days, copy.days]).toEqual([1, 1, 1, 1])
+  expect((await one('DELETE', 'pet', { id: pet.id, ...now })).gone.name).toBe('Мося')
+  expect((await one('POST', 'pet', { back: pet.id, ...now })).pet.days).toBe(1)
+  expect((await one('GET', 'export')).pet.name).toBe('Мося')
+})

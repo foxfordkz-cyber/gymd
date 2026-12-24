@@ -10,6 +10,8 @@ import { fmt, num, shift } from './day'
 import { assessment, canUndo, foodDay, onPlan } from './weight'
 import { doctor, lossNote, normFacts, readyAnswer, strengthNote } from './normFacts'
 import Forecast, { grams } from './Forecast'
+import OnTheWay from './OnTheWay'
+import { goalName } from './GoalDay'
 import WeightCharts from './WeightCharts'
 import './weight.css'
 
@@ -98,6 +100,9 @@ function Explain({ goals, a, api, today, claude }) {
           ))}
         </dl>
       </div>
+      {goals.until > today && goals.weight && (
+        <p>Норма под цель: {goalName(goals.about.aim, goals.weight, goals.until, today)}.</p>
+      )}
       {(answer || readyAnswer(normFacts(goals, a))).split('\n').map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -289,6 +294,7 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
     )
   const kg = last?.kg
   if (!knowsAim(goals)) return <AimChoice choose={edit} />
+  const dated = goals.until && goals.weight && !n.reason
   return (
     <>
       <section className="card eaten weight-goal">
@@ -299,7 +305,11 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
             {goals.weight ? 'Изменить цель' : 'Задать цель'}
           </button>
         </div>
-        <Journey {...{ items, goals, kg, today }} steady={!a.limited && !a.checkFood && !n.thin} />
+        {dated ? (
+          <OnTheWay {...{ items, goals, today, a, save, edit }} />
+        ) : (
+          <Journey {...{ items, goals, kg, today }} steady={!a.limited && !a.checkFood && !n.thin} />
+        )}
         {last && last.date !== today && <small>Последний вес · {fmt(last.date)}</small>}
         {a.rapid ? (
           <p className="tip">{doctor}</p>
@@ -308,14 +318,16 @@ export default function WeightGoal({ items, goals, today, save, edit, api, claud
         ) : (
           <>
             {n.thin && <p>При таком весе дефицит не предлагаю.</p>}
-            <Forecast
-              kg={kg}
-              weight={goals.weight}
-              pace={goals.pace}
-              aim={n.aim}
-              today={today}
-              review={a}
-            />
+            {!dated && (
+              <Forecast
+                kg={kg}
+                weight={goals.weight}
+                pace={goals.pace}
+                aim={n.aim}
+                today={today}
+                review={a}
+              />
+            )}
             <Review a={a} goals={goals} save={save} today={today} />
           </>
         )}

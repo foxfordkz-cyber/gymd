@@ -65,7 +65,7 @@ export async function checkedGoals(db, owner, old, patch) {
   let items = []
   if (patch.decision) {
     items = (await weightDiary(db, owner, today)).items
-  } else if (patch.about || 'weight' in patch || 'kcal' in patch || 'pace' in patch) {
+  } else if (patch.about || ['weight', 'kcal', 'pace', 'until'].some((key) => key in patch)) {
     const row = await latest(db, owner, today)
     if (row) items.push({ ...row, type: 'weight' })
   }

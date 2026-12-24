@@ -87,11 +87,10 @@ export async function current(db, session) {
     )
     .bind(session.hash)
     .first()
-  const { show = [], said: lines = [] } = row ? JSON.parse(row.state) : {}
+  const { show = [], line } = row ? JSON.parse(row.state) : {}
   const words = (kind) => {
     if (kind !== 'pet') return message(kind, row.lang)
-    const [, topic, line] = lines.at(-1)
-    return row.pet == null ? null : said(row.lang, row.pet, topic, line)
+    return row.pet == null ? null : said(row.lang, row.pet, ...line)
   }
   return json({ lang: row?.lang ?? null, reminders: show.map(words).filter(Boolean) })
 }
@@ -251,11 +250,11 @@ export async function remind(env, now = Date.now()) {
     if (!show.length) continue
     const recent = (state.sent ?? []).filter(([moment]) => moment > now - 24 * HOUR)
     const next = { ...state, show, sent: [...recent, [now, show.length]] }
-    if (line)
-      next.said = [
-        ...(state.said ?? []).filter(([day]) => day > shift(date, -FRESH) && day !== date),
-        [date, ...line, now],
-      ]
+    if (line) {
+      const past = (state.said ?? []).filter(([day]) => day > shift(date, -FRESH) && day !== date)
+      // `line` stays also when sending fails: the phone may ask for it all the same.
+      Object.assign(next, { line, said: [...past, [date, ...line, now]] })
+    }
     for (const kind of show)
       next[kind] = {
         day: date,
