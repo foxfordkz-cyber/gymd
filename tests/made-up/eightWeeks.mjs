@@ -195,27 +195,28 @@ export const told = (person, on = today) => coach(diaryOf(person), person.goals,
 const cell = (side, of) =>
   of === 'lift'
     ? side
-      ? `${side.name} ${side.value}${side.kg ? `, ${side.kg} кг` : ''}`
+      ? `${side.name} ${side.value}${side.kg ? `, ${String(side.kg).replace('.', ',')} кг` : ''}`
       : 'нет в плане'
     : of === 'days'
       ? side.map((d) => 'Пн Вт Ср Чт Пт Сб Вс'.split(' ')[d]).join(' ')
       : of === 'sleep'
-        ? side.toFixed(1) + ' ч'
+        ? side.toFixed(1).replace('.', ',') + ' ч'
         : String(side)
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  console.log(
-    '| Человек | Что говорит тренер | Предложение | Было | Стало |\n| --- | --- | --- | --- | --- |',
-  )
-  for (const person of Object.values(people)) {
-    const { verdict, note, step } = told(person)
-    const { turn } = step
-    const row = [
-      person.who,
-      [verdict, note].filter(Boolean).join(' '),
-      turn ? step.text : `нет. ${step.text}`,
-      turn ? cell(turn.from, turn.of) : '',
-      turn ? cell(turn.to, turn.of) : '',
-    ]
-    console.log(`| ${row.join(' | ')} |`.replaceAll('\u00a0', ' '))
-  }
-}
+export const table = () =>
+  [
+    '| Человек | Что говорит тренер | Предложение | Было | Стало |',
+    '| --- | --- | --- | --- | --- |',
+    ...Object.values(people).map((person) => {
+      const { verdict, note, step } = told(person)
+      const { turn } = step
+      const row = [
+        person.who,
+        [verdict, note].filter(Boolean).join(' '),
+        turn ? step.text : `План не меняет. ${step.text}`,
+        turn ? cell(turn.from, turn.of) : '—',
+        turn ? cell(turn.to, turn.of) : '—',
+      ]
+      return `| ${row.join(' | ')} |`.replaceAll('\u00a0', ' ')
+    }),
+  ].join('\n')
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) console.log(table())

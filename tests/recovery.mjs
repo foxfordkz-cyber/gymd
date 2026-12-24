@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { coach, readWeek } from '../src/coach.js'
 import { shift } from '../src/day.js'
 import { eased, loads } from '../src/easier.js'
@@ -14,7 +15,7 @@ import words from '../src/kk.js'
 import { translator } from '../src/translate.js'
 import { changeGoals } from '../src/goalChanges.js'
 import { goals as checkedGoals } from '../server/shared.js'
-import { WEEKS, diaryOf, eightWeeks, gains, loses, people, told } from './made-up/eightWeeks.mjs'
+import { WEEKS, diaryOf, eightWeeks, gains, loses, people, table, told } from './made-up/eightWeeks.mjs'
 import { diary, entry, he, lift, start, steady, today } from './made-up/summer.mjs'
 
 const plain = (text) => text?.replaceAll('\u00a0', ' ')
@@ -554,4 +555,9 @@ test('every sentence of the seven people and of rest is whole in Kazakh', () => 
   assert.deepEqual([...globalThis.untranslated], [])
   globalThis.untranslated = russian
   for (const text of lines) assert.doesNotMatch(text, /^[а-яёәғқңөұүһі]|болит|недел|подход/, text)
+})
+
+test('docs/coach.md holds the table that the code prints', () => {
+  const doc = readFileSync(new URL('../docs/coach.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  assert.ok(doc.includes(table()), 'node tests/made-up/eightWeeks.mjs')
 })
