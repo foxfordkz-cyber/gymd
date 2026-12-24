@@ -1,5 +1,6 @@
 import { findExercise, groupOf, groups, inSeconds, isTimed, muscleNames, tires } from './catalog.js'
 import { days, lasting, monday, shift } from './day.js'
+import { passed } from './feel.js'
 import {
   completedSets,
   lastWorkout,
@@ -44,7 +45,7 @@ export function warmup(kg, bar = 20) {
 // What is still open on a day: `left` of the plan, the exercise in the middle of its sets and the next one.
 export function openWork(entries, queue) {
   const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
-  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
+  const open = entries.find((e) => e.setsData?.some((s) => !passed(s)))
   const started = entries.some((e) => !e.setsData || completedSets(e).length > 0)
   return { left, open, next: open?.name ?? left[0], started }
 }

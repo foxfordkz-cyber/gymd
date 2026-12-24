@@ -982,6 +982,85 @@ test('strength sets preserve order, count only completed sets and support legacy
   assert.deepEqual(entry.setsData, setsData)
 })
 
+test('a set keeps how hard it was, an older page cannot delete it and nobody else sees it', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  const plain = { kg: 60, reps: 12, done: true }
+  const setsData = [
+    { ...plain, feel: 'easy' },
+    { ...plain, feel: null },
+    { kg: 60, reps: 8, done: true, feel: 'failed', aim: 12 },
+    { kg: 60, reps: null, done: false, feel: 'failed', aim: 12 },
+  ]
+  const kept = [setsData[0], plain, setsData[2], setsData[3]]
+  const first = await a.record('workouts', { name: 'Press', setsData })
+  assert.deepEqual(first.setsData, kept)
+  // Nothing done is no completed set.
+  assert.equal(first.sets, 3)
+  const own = async () => (await a.call('day?date=' + day)).entries[0]
+  assert.deepEqual(await own(), first)
+
+  // A record without marks is stored with exactly the text from before, otherwise old copies would clash.
+  const bare = await a.record('workouts', { name: 'Row', setsData: [{ ...plain, feel: null }] })
+  const { data } = db.prepare('SELECT data FROM entries WHERE id=?').get(bare.id)
+  assert.deepEqual(JSON.parse(data).setsData, [plain])
+  assert.match(data, /"setsData":\[\{"kg":60,"reps":12,"done":true\}\]/)
+  await a.call('entries/' + bare.id, 'DELETE')
+
+  // The page from before the marks sends the sets without a word about them.
+  const put = (previous, sets) =>
+    a.call('entries/' + first.id, 'PUT', { ...previous, previous, setsData: sets })
+  const old = kept.map(({ feel, aim, ...set }) => set)
+  const more = [...old, { ...plain, reps: 11 }]
+  const second = (await put(first, more)).entry
+  assert.deepEqual(second.setsData, [...kept, more[4]])
+  // The new page says "none", and a set that is another one now loses the mark that cannot be true.
+  const third = (await put(second, [{ ...plain, feel: null }, plain, { ...plain, reps: 12 }, plain]))
+    .entry
+  assert.deepEqual(third.setsData, [plain, plain, plain, plain])
+
+  // An export can be sent back as it is.
+  const again = (await put(third, setsData)).entry
+  const [row] = (await a.call('export')).entries
+  assert.deepEqual(row.setsData, kept)
+  const { id, created, ...copy } = row
+  assert.deepEqual((await b.call('entries', 'POST', copy)).entry.setsData, kept)
+  assert.deepEqual(again.setsData, kept)
+
+  // Somebody who may read trainings sees the sets and not how they felt.
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types: ['workouts'] })
+  const seen = (await b.call('day?date=' + day + '&owner=' + a.id)).entries[0]
+  assert.deepEqual(seen.setsData, old)
+  assert.doesNotMatch(JSON.stringify(seen), /feel|aim|failed/)
+})
+
+test('a mark that cannot be true is refused', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const set = { kg: 60, reps: 8, done: true }
+  for (const wrong of [
+    { ...set, feel: 'fine' },
+    { ...set, feel: 'toString' },
+    { ...set, feel: 7 },
+    { ...set, feel: 'easy', aim: 12 },
+    { ...set, aim: 12 },
+    { ...set, done: false, feel: 'easy' },
+    { ...set, feel: 'failed' },
+    { ...set, feel: 'failed', aim: 8 },
+    { ...set, feel: 'failed', aim: 8.5 },
+    { ...set, feel: 'failed', aim: '12' },
+    { ...set, feel: 'failed', aim: 10001 },
+    { ...set, done: false, feel: 'failed', aim: 12 },
+  ]) {
+    const body = { type: 'workouts', date: day, name: 'Press', setsData: [wrong] }
+    const { error } = await a.call('entries', 'POST', body, 400)
+    assert.equal(error, 'Проверьте отметку подхода.', JSON.stringify(wrong))
+  }
+})
+
 test('old repetitions of an exercise that is timed now are marked, never rewritten', async (t) => {
   const { client, db } = fixture(t)
   const a = client()

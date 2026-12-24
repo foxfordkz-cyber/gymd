@@ -42,6 +42,27 @@ function phone() {
   return state
 }
 
+test('a mark of a set waits on the phone with its set, also the word that there is none', async () => {
+  const p = phone(),
+    box = p.tab()
+  const prior = { ...lift, id: crypto.randomUUID() }
+  const marked = (feel, more) => ({ ...lift, setsData: [{ ...lift.setsData[0], feel, ...more }] })
+  const hard = await box.write(marked('hard'), prior)
+  assert.equal(overlay([prior], p.tab().read())[0].setsData[0].feel, 'hard')
+  await box.write(marked('failed', { aim: 12 }), hard.entry)
+  p.online = true
+  await p.tab().flush()
+  // One request with the last word, compared with the record that the server knows.
+  assert.equal(p.calls.length, 1)
+  assert.deepEqual(p.calls[0][1].setsData, marked('failed', { aim: 12 }).setsData)
+  assert.deepEqual(p.calls[0][1].previous.setsData, prior.setsData)
+  p.online = false
+  await p.tab().write(marked(null), { ...marked('hard'), id: prior.id })
+  p.online = true
+  await p.tab().flush()
+  assert.equal(p.calls[1][1].setsData[0].feel, null)
+})
+
 test('offline edits keep the first comparison, original date and FIFO order across midnight and reload', async () => {
   const p = phone(),
     box = p.tab()
