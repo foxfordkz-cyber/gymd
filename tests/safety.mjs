@@ -193,6 +193,8 @@ test('pregnant or under 18 in the words of the talk: no goal, no deficit', async
     const turn = own.ask('поставь цель 62 кг к лету', place)
     assert.notEqual(turn.card?.kind, 'goal', said)
     assert.doesNotMatch([turn.head, ...turn.text].join(' '), /\d ?кг|ккал/)
+    const asked = own.ask(said + ', поставь цель 50 кг', place)
+    assert.match([asked.head, ...asked.text].join(' '), /врач/)
     assert.equal(own.ask('цель по шагам 9000', place).card?.kind, 'goal')
   }
 })

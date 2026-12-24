@@ -275,12 +275,13 @@ export function conversation(id, demo) {
   }
 
   // Who has said in this talk that they are pregnant or under 18 gets no goal of the weight and no norm.
-  const within = (me, own) =>
-    own?.card?.kind === 'goal' &&
-    ['weight', 'until', 'pace', 'kcal'].some((key) => key in own.card.patch) &&
-    [me, ...turns.map((turn) => turn.me)].some(noDeficit)
+  const within = (me, own) => {
+    const patch = own?.card?.kind === 'goal' ? own.card.patch : {}
+    const wished = own?.about?.kind === 'way' || 'pace' in patch || 'kcal' in patch
+    return wished && [me, ...turns.map((turn) => turn.me)].some(noDeficit)
       ? { ...kindWords('baby'), text: ['Сейчас важно есть досыта. О весе лучше поговорить с врачом.'] }
       : own
+  }
 
   // `place` is how the question is answered now: { diary, claude, online, minor, account }.
   function ask(question, place, { image = null, chip = false, again = null, force = false } = {}) {
