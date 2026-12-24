@@ -512,6 +512,10 @@
     capy-breath 5.4s ease-in-out infinite,
     capy-lean-body 2.8s ease-in-out infinite;
 }
+/* The tub does not lean along. */
+.pet[data-kind='capy'][data-pose='Tub'].pet-live.pet-do-purr .pet-body {
+  animation: none;
+}
 .pet[data-kind='capy'].pet-live.pet-do-purr .pet-crown {
   animation: capy-lean-crown 2.8s ease-in-out infinite;
 }
