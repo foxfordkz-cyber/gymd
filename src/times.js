@@ -2,10 +2,10 @@
 // is an hour of the day, and "5:30 мин/км" is a pace.
 const WORD = '\\s*(?:мин|min)[а-яa-z]*'
 const PACE = '(?![а-яa-z]|\\s*\\/)'
-const PLAIN = new RegExp(`(\\d+)${WORD}\\.?\\s*(\\d+)\\s*(?:сек|sec)[а-яa-z]*`, 'gi')
-const EACH = new RegExp(`(^|[xх×*]\\s*|по\\s+|of\\s+)(\\d+):([0-5]\\d)(?!\\d)(?:${WORD}${PACE})?`, 'gi')
+const PLAIN = new RegExp(`(\\d{1,6})${WORD}\\.?\\s*(\\d{1,6})\\s*(?:сек|sec)[а-яa-z]*`, 'gi')
+const EACH = new RegExp(`(^|[xх×*]\\s*|по\\s+|of\\s+)(\\d{1,6}):([0-5]\\d)(?!\\d)(?:${WORD}${PACE})?`, 'gi')
 // Safari before 16.4 has no look-behind, so the sign before the time is matched and put back.
-const CLOCK = new RegExp(`(^|[^\\d:])(\\d+):([0-5]\\d)(?:${WORD}${PACE}|(?=\\s*[xх×*]\\s*\\d))`, 'gi')
+const CLOCK = new RegExp(`(^|[^\\d:])(\\d{1,6}):([0-5]\\d)(?:${WORD}${PACE}|(?=\\s*[xх×*]\\s*\\d))`, 'gi')
 
 // `write` gets the seconds and returns the words that replace them.
 export const evenClock = (line, write) =>
@@ -22,8 +22,8 @@ const inSec = (n) => n + ' сек'
 export const evenTimes = (line) =>
   evenClock(
     line
-      .replace(/(\d+[.,]\d+)\s*[-–—]\s*\d+(?:[.,]\d+)?(?=\s*(?:мин|min))/gi, '$1')
-      .replace(/(\d+)\s*[-–—]\s*\d+[.,]\d+(?=\s*(?:мин|min))/gi, '$1')
-      .replace(/(\d+)[.,](\d)\s*(?:мин|min)[а-яa-z]*/gi, (_, a, b) => inSec(a * 60 + b * 6)),
+      .replace(/(\d{1,6}[.,]\d{1,6})\s*[-–—]\s*\d{1,6}(?:[.,]\d{1,6})?(?=\s*(?:мин|min))/gi, '$1')
+      .replace(/(\d{1,6})\s*[-–—]\s*\d{1,6}[.,]\d{1,6}(?=\s*(?:мин|min))/gi, '$1')
+      .replace(/(\d{1,6})[.,](\d)\s*(?:мин|min)[а-яa-z]*/gi, (_, a, b) => inSec(a * 60 + b * 6)),
     inSec,
   )
