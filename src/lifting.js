@@ -1,5 +1,6 @@
 import { inSeconds, isTimed, plannedInSeconds, weighed } from './catalog.js'
 import { shift, stretch } from './day.js'
+import { byMarks, passed, whyMarks } from './feel.js'
 import { exercise } from './names.js'
 
 export { exercise }
@@ -71,8 +72,11 @@ export const nextInSeconds = remembered((items, date, name, lift = null) => {
   return last ? inSeconds(last) : isTimed(name)
 })
 
-// Seconds are never compared with repetitions: `inReps` says which records are asked for.
-export const targets = remembered((items, date, name, count = 3, inReps = !isTimed(name)) => {
+// Seconds are never compared with repetitions: `inReps` says which records are asked for. Marks of the last
+// training (feel.js) go before the usual rule, then `by` names the one that decided. `careful` is true
+// while the body asks for rest.
+export const targets = remembered((items, date, name, count = 3, inReps, careful = false) => {
+  inReps ??= !isTimed(name)
   const key = exercise(name)
   const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
   const history = items
@@ -83,7 +87,7 @@ export const targets = remembered((items, date, name, count = 3, inReps = !isTim
     .sort((a, b) => b.date.localeCompare(a.date))
   const canProgress = sameCompleteSessions(history[0], history[1])
 
-  return Array.from({ length: count }, (_, i) => {
+  const rows = Array.from({ length: count }, (_, i) => {
     const last = history.find((row) => completed(row.at(i)))
     if (!last) return { prior: null, suggestion: null, reason: 'Нет выполненного подхода' }
     const { kg, reps } = last.at(i)
@@ -94,17 +98,30 @@ export const targets = remembered((items, date, name, count = 3, inReps = !isTim
       reason: addRep ? 'Если было легко' : 'Повторить прошлый подход',
     }
   })
+  // A plan that was saved without a single set is no training.
+  const [last, before] = history
+    .map(({ date, count, at }) => ({
+      date,
+      sets: Array.from({ length: Math.min(count, 100) }, (_, i) => at(i) ?? {}),
+    }))
+    .filter(({ sets }) => sets.some(passed))
+  const marks = last && byMarks(rows, { name, last, before, timed: !inReps, careful })
+  if (!marks) return rows
+  const reason = whyMarks(marks, !inReps)
+  return rows.map((row, i) => ({ ...row, suggestion: marks.suggest(row, i), reason, by: marks.by }))
 })
 
 // A weight in the plan goes before the last time until it was lifted once.
-export const fromPlan = (guide, items, date, name, lift) => {
+export const fromPlan = (guide, items, date, name, lift, careful = false) => {
   const lifted = (row) =>
     row.type === 'workouts' &&
     row.date < date &&
     row.date > shift(date, -28) &&
     sameExercise(row.name, name) &&
-    completedSets(row).some((set) => set.kg >= lift.kg)
-  return !lift?.kg || items.some(lifted)
+    // Tried is enough: what did not go is not asked for again.
+    (completedSets(row).some((set) => set.kg >= lift.kg) ||
+      !!row.setsData?.some((set) => set.feel === 'failed' && set.kg >= lift.kg))
+  return careful || !lift?.kg || items.some(lifted)
     ? guide
     : guide.map((row) => (row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row))
 }

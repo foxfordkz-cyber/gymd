@@ -1,6 +1,7 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
+import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, packKey, validPack } from '../src/barcode.js'
@@ -271,6 +272,8 @@ function strengthSets(rows) {
   )
   const setsData = rows.map((row) => {
     requireValue(typeof row?.done === 'boolean', 'Проверьте статус подхода.')
+    const { feel, aim } = row
+    requireValue((feel == null && aim == null) || setMark(row), 'Проверьте отметку подхода.')
     return {
       kg: !row.done && row.kg === null ? null : number(row.kg, 5000),
       reps:
@@ -278,6 +281,8 @@ function strengthSets(rows) {
           ? null
           : number(row.reps, 10000, { positive: true, integer: true }),
       done: row.done,
+      // How hard it was, if the person said it. Records without a mark keep their exact text.
+      ...(feel && { feel, ...(aim != null && { aim }) }),
     }
   })
   const completed = setsData.filter((row) => row.done)
@@ -309,7 +314,8 @@ export function waterData(v) {
 }
 
 const FEELINGS = {
-  after: Object.keys(AFTER),
+  // The marks of the sets may have answered already, SKIP takes that answer back.
+  after: [...Object.keys(AFTER), SKIP],
   // A skipped question is an answer too: another phone must not ask again.
   morning: [...Object.keys(MORNING), SKIP],
   pain: Object.keys(PLACES),
