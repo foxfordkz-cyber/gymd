@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFood } from '../src/foodText.js'
 import { titleOf } from '../src/plateFoods.js'
+import ordinary from './said/ordinary.mjs'
 
 // What a sentence puts on the plate, with the names that the person sees.
 const plate = (sentence, mine) =>
@@ -119,5 +120,29 @@ test('every cup has its milk and its sugar', () => {
     ['сүт қосылған шай үш кесе', { Чай: 711, Молоко: 91.5 }],
     ['чай три кружки с сахаром по 2 ложки', { Чай: 711, Сахар: 25.2 }],
     ['чай 2 кружки с 3 ложками сахара', { Чай: 474, Сахар: 12.6 }],
+  ])
+})
+
+test('an everyday word is no food with a typing mistake', () => {
+  assert.ok(ordinary.length > 500)
+  assert.deepEqual(
+    ordinary.filter((word) => readFood(word).rows.length),
+    [],
+  )
+  same([
+    ['после зала принял протеин', { 'Сывороточный протеин': 30 }],
+    ['первое борщ, второе котлета с пюре', { Борщ: 350, Котлеты: 75, 'Картофельное пюре': 150 }],
+    ['мама приготовила плов', { Плов: 300 }],
+    ['пустая гречка 200', { Гречка: 200 }],
+  ])
+  // «Казеин» and «мисо» are named, they are no pepper and no meat.
+  assert.deepEqual(plate('перед сном горсть ягод'), { Ягоды: 100 })
+  assert.ok(!('Мясо' in plate('мисо суп')))
+})
+
+test('a typing mistake in a food of three letters is understood', () => {
+  same([
+    ['куринная грутка 170 г с рисм 200', { 'Куриное филе куринная': 170, Рис: 200 }],
+    ['твоог 150 гр, бонан, мёт 1 ч л', { Творог: 150, Банан: 118, Мёд: 7 }],
   ])
 })

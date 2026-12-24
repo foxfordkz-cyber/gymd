@@ -4,6 +4,7 @@
 import { energy } from './nutrition.js'
 import { dishShares, onPlate } from './micro.js'
 import { believable } from './foodLimits.js'
+import { NO_MISTAKE, isOrdinary } from './plainWords.js'
 import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
 import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
@@ -108,7 +109,20 @@ function similar(word) {
   }
   return guesses.get(word)
 }
+// Foods of three letters: «мёт» sounds like «мёд» and «рисм» is «рисом» without a letter.
+const short = guessed.filter(({ words: [{ stem }] }) => stem.length === 3)
+const shortOne = (word) =>
+  short.find(({ words: [{ stem }] }) =>
+    word.length === 3
+      ? sound(word) === sound(stem) && word[0] === stem[0]
+      : word.replace(/м$/, '') === stem,
+  )
 function nearest(word) {
+  if (NO_MISTAKE.test(inPlainLetters(word))) return null
+  if (word.length < 5) {
+    const found = shortOne(word)
+    if (found) return found
+  }
   if (word.length < 4) return null
   let best = null,
     least = 9
@@ -213,7 +227,7 @@ function tokensOf(text) {
           ...(both && { range: Number.isInteger(first) && Number.isInteger(last) }),
           dash: /[-–—−]\s*$/.test(line.slice(0, from)),
         })
-    } else if (times) add({ word: 'х' })
+    } else if (times) add({ word: 'x' })
     else if (tbsp || tsp || scoop) add({ measure: tbsp ? 'tbsp' : tsp ? 'tsp' : 'scoop', exact: true })
     else if (short) add({ measure: measureOf(short.slice(0, -1)) })
     else if (sign) add({ sign })
@@ -440,7 +454,11 @@ function things(tokens, kazakh) {
         add({ kind: 'size', size: SIZE.findIndex((size) => size.test(plain)) })
       else if (
         !OTHER.test(plain) &&
-        (SKIP.test(plain) || isAside(plain) || PLAIN.test(plain) || plain.length < 2)
+        (SKIP.test(plain) ||
+          isAside(plain) ||
+          PLAIN.test(plain) ||
+          isOrdinary(plain) ||
+          plain.length < 2)
       )
         add({ kind: 'skip' })
       else {
