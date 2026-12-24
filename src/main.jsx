@@ -89,7 +89,7 @@ import { useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
-import { feelingOn } from './wellbeing'
+import { feelingOn, mustRest } from './wellbeing'
 import { OutboxLine, Pending } from './OutboxView'
 import {
   days,
@@ -106,6 +106,7 @@ import {
   shift,
   total,
 } from './day'
+import { passed } from './feel.js'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
@@ -292,7 +293,7 @@ function Dashboard({ session, exit }) {
   const [later, postpone] = useState(() => !me.demo && recall('later-' + user.id, false))
   const finished = (name) => {
     const row = list('workouts').find((e) => sameExercise(e.name, name))
-    return row && (!row.setsData || strengthSummary(row.setsData).completed > 0)
+    return row && (!row.setsData || row.setsData.some(passed))
   }
   // The next planned exercise after `name`, or the first one that is still untouched.
   const following = (name) => {
@@ -1400,7 +1401,7 @@ function Dashboard({ session, exit }) {
           <RestBar
             rest={rest}
             open={() => {
-              const row = workouts.find((e) => e.setsData?.some((s) => !s.done)) ?? workouts.at(-1)
+              const row = workouts.find((e) => e.setsData?.some((s) => !passed(s))) ?? workouts.at(-1)
               if (row) {
                 rest.resize(true)
                 editWorkout(row)
@@ -1522,6 +1523,7 @@ function Dashboard({ session, exit }) {
               close={close}
               rest={rest}
               following={following(modal.name)}
+              careful={mustRest(history, goals.ease, date)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)

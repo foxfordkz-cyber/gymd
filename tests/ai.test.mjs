@@ -192,6 +192,29 @@ test('Coach keeps distinct loads, session dates and exercise variants without co
   assert.match(log[0].system, /план пользователя/)
 })
 
+test('Coach reads how hard the sets were in words, also the one that gave nothing', async (t) => {
+  const { run, add, log } = setup(t)
+  add('workouts', {
+    name: 'Жим лёжа',
+    setsData: [
+      { kg: 60, reps: 12, done: true, feel: 'hard' },
+      { kg: 60, reps: 8, done: true, feel: 'failed', aim: 12 },
+      { kg: 60, reps: null, done: false, feel: 'failed', aim: 12 },
+      { kg: 60, reps: 12, done: false },
+    ],
+  })
+  assert.equal((await run({ mode: 'coach' })).status, 200)
+  const [row] = JSON.parse(log[0].messages[0].content[0].text).diary.workouts
+  assert.deepEqual(row.setsData, [
+    { kg: 60, reps: 12, feel: 'тяжело' },
+    { kg: 60, reps: 8, feel: 'не вышло', aim: 12 },
+    { kg: 60, reps: 0, feel: 'не вышло', aim: 12 },
+    null,
+  ])
+  assert.equal(row.sets, 2)
+  assert.match(log[0].system, /После «тяжело» и «не вышло» нагрузку не повышай/)
+})
+
 test('Local summary distinguishes a plan from a training day', async (t) => {
   const { run, add, log } = setup(t, false)
   const missed = { kg: 88, reps: 8, done: false }

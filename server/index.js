@@ -21,6 +21,7 @@ import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { wasInReps } from '../src/catalog.js'
+import { withMarks } from '../src/feel.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
 
@@ -385,7 +386,15 @@ async function history(db, user, path, query) {
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
   // What a meal cost stays private, like the goals and the budget.
-  if (owner !== user.id) for (const item of entries) delete item.price
+  if (owner !== user.id)
+    for (const item of entries) {
+      delete item.price
+      // So does how hard a set was, like the other answers about well-being.
+      for (const set of item.setsData ?? []) {
+        delete set.feel
+        delete set.aim
+      }
+    }
   return json({
     types,
     entries: [...entries, ...drinks.results.map(waterEntry), ...steps.results.map(stepEntry)],
@@ -495,6 +504,14 @@ async function saveEntry(db, user, request, id) {
   const body = await readBody(request)
   const { type } = body
   const date = dateKey(body.date)
+  // An open page from before the marks must not delete them with its next set.
+  if (
+    id &&
+    type === 'workouts' &&
+    Array.isArray(body.setsData) &&
+    Array.isArray(body.previous?.setsData)
+  )
+    body.setsData = withMarks(body.setsData, body.previous.setsData)
   const data = JSON.stringify(entryData(body))
   const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
   let row

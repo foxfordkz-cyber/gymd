@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { Activity, ArrowRight, Check, ChevronRight, CircleHelp, Flag, Plus, X } from 'lucide-react'
 import Body from './Body'
 import Figure from './Figure'
-import { display, label } from './Lift'
+import { came, display, label } from './Lift'
+import { FeelMark } from './SetFeel'
 import Thumb from './Thumb'
 import { Pending } from './OutboxView'
 import {
@@ -17,6 +18,7 @@ import {
   tires,
 } from './catalog'
 import { fmt, lasting, num } from './day'
+import { passed } from './feel.js'
 import { groupNames, openWork, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
 import {
@@ -120,7 +122,7 @@ export function Session({
               e.kg != null && display(e.kg) + ' кг',
             ]
         const part = partOf(e)
-        const all = part || (e.setsData && summary.completed === e.setsData.length)
+        const all = part || (summary.completed > 0 && e.setsData.every(passed))
         const Wrapper = own ? 'button' : 'div'
         return (
           <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
@@ -138,8 +140,9 @@ export function Session({
               {e.setsData && (
                 <span className="set-tags">
                   {e.setsData.map((s, i) => (
-                    <span className={s.done ? 'finished' : ''} key={i}>
-                      {s.done ? label(s, inSeconds(e)) : 'подход ' + (i + 1)}
+                    <span className={passed(s) ? 'finished' : ''} key={i}>
+                      {passed(s) ? came(s, inSeconds(e)) : 'подход ' + (i + 1)}
+                      <FeelMark set={s} />
                     </span>
                   ))}
                 </span>

@@ -3,12 +3,13 @@
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
 import { days, monday, num, shift } from './day.js'
+import { effort } from './feel.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
 import { enoughProtein, paces, weekly } from './norms.js'
-import { easedIn, improving, portionStep, readLong, restAnswer, whyStill } from './offers.js'
+import { easedIn, improving, portionStep, readLong, restAnswer, tooMuch, whyStill } from './offers.js'
 import { exercises } from './parts.js'
 import {
   FREE,
@@ -431,6 +432,9 @@ function raiseStep({ goals, items, start, end, load }) {
       const last = [...byDate].sort(([a], [b]) => b.localeCompare(a)).slice(0, 2)
       if (last.length < 2 || last[0][0] < start || last[1][0] < shift(start, -14)) return []
       if (last.some(([, list]) => list.length < lift.sets)) return []
+      // The marks of the sets say that it is enough.
+      const { hard = 0, failed = 0 } = effort(items, lift.name, end, 2) ?? {}
+      if (failed || hard >= 0.5) return []
       const done = last.flatMap(([, list]) =>
         [...list].sort((a, b) => b.reps - a.reps).slice(0, lift.sets),
       )
@@ -1107,10 +1111,12 @@ export function coach(items, goals, start, today) {
   const { end, aim, young } = facts
   const early = tooEarly(facts)
   const wrong = problems(facts)
-  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it.
+  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it, then
+  // an exercise that did not work out twice.
   const { group, ...answer } =
     wrong.find(({ topic }) => topic === 'fast') ??
     restAnswer(facts) ??
+    tooMuch(facts) ??
     early ??
     wrong[0] ??
     onTrack(facts)

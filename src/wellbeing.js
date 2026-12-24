@@ -1,6 +1,8 @@
 // How a training felt, how the next morning is and what hurts. The answers are private like the goals:
 // no share ever opens them. One day is one entry of the type `feeling`: { date, after, morning, pain }.
 import { shift } from './day.js'
+import { guessAfter } from './feel.js'
+import { remembered } from './lifting.js'
 
 export const AFTER = { easy: 'Легко', right: 'В самый раз', hard: 'Тяжело' }
 export const MORNING = { strong: 'Есть силы', soso: 'Так себе', empty: 'Сил нет' }
@@ -33,10 +35,20 @@ export const DOCTOR = 14
 
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
 
-const felt = (items, today) =>
-  items
-    .filter((e) => e.type === 'feeling' && e.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date))
+// The marks of the sets answer for a training when the person did not. What is said goes before them.
+const byMarks = remembered((items) => {
+  const days = new Map()
+  for (const e of items)
+    if (e.type === 'workouts' && e.setsData?.some((set) => set.feel))
+      days.set(e.date, [...(days.get(e.date) ?? []), e])
+  return [...days].map(([date, rows]) => ({ date, after: guessAfter(rows) })).filter((e) => e.after)
+})
+const felt = (items, today) => {
+  const said = new Map(items.filter((e) => e.type === 'feeling').map((e) => [e.date, e]))
+  for (const { date, after } of byMarks(items))
+    if (!said.get(date)?.after) said.set(date, { ...said.get(date), date, after })
+  return [...said.values()].filter((e) => e.date <= today).sort((a, b) => a.date.localeCompare(b.date))
+}
 
 export const feelingOn = (items, date) =>
   items.find((e) => e.type === 'feeling' && e.date === date) ?? null
@@ -90,7 +102,7 @@ export const mustRest = (items, ease, today) =>
 export const allEasy = (items, today) => {
   const after = felt(items, today)
     .map((e) => e.after)
-    .filter(Boolean)
+    .filter((answer) => answer && answer !== SKIP)
     .slice(-IN_A_ROW)
   return after.length === IN_A_ROW && after.every((answer) => answer === 'easy')
 }

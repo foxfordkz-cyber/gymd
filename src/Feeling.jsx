@@ -78,15 +78,13 @@ const POSES = {
 const SUN = { strong: [50, 14, 9], soso: [51, 38, 9], empty: [55, 58, 8] }
 const COAT = '#d9303c'
 
-const Figure = ({ pose }) => {
+// Stands with the feet at the height 58. The drawings of a set put the same person on a hill.
+export const Somebody = ({ pose }) => {
   const { head, neck, hip, legs, arms } = POSES[pose]
   const [x, y] = head
   const limb = ([a, b, c, d], [i, j]) => `M${i} ${j}L${a} ${b}L${c} ${d}`
-  const sun = SUN[pose]
   return (
-    <svg className="felt-figure" viewBox="0 0 64 64" aria-hidden="true">
-      {sun && <circle cx={sun[0]} cy={sun[1]} r={sun[2]} fill="#f7b04a" />}
-      <path d="M0 58h64v6H0z" fill="#dc9a5e" />
+    <>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {legs.map((leg, i) => (
           <path key={i} d={limb(leg, hip)} stroke={i ? '#17181b' : '#2c2f35'} strokeWidth="5" />
@@ -98,6 +96,16 @@ const Figure = ({ pose }) => {
       </g>
       <circle cx={x} cy={y} r="6" fill="#f0c39c" />
       <path d={`M${x - 6} ${y}c0-5 2-7 6-7s6 2 6 6z`} fill="#17181b" />
+    </>
+  )
+}
+const Figure = ({ pose }) => {
+  const sun = SUN[pose]
+  return (
+    <svg className="felt-figure" viewBox="0 0 64 64" aria-hidden="true">
+      {sun && <circle cx={sun[0]} cy={sun[1]} r={sun[2]} fill="#f7b04a" />}
+      <path d="M0 58h64v6H0z" fill="#dc9a5e" />
+      <Somebody pose={pose} />
     </svg>
   )
 }
@@ -193,22 +201,25 @@ function useAnswer(answer) {
   return { busy, error, choose }
 }
 
-// Under the sum of a training. Nobody has to answer: «Готово» closes the page as before.
-export function AfterTraining({ felt, answer, children }) {
+// Under the sum of a training. Nobody has to answer: «Готово» closes the page as before. Marks of the sets
+// have answered already (`marked`): their answer is chosen, a tap changes it or takes it away.
+export function AfterTraining({ felt, marked, answer, children }) {
   const { busy, error, choose } = useAnswer(answer)
   const [open, show] = useState(false)
   const pain = PLACES[felt?.pain] && felt.pain
   const asked = open || !!pain
+  const byMarks = !felt?.after && marked
   return (
     <section className="feeling" aria-labelledby="after-title">
       <h4 id="after-title">Как прошла тренировка?</h4>
       <Choice
         of={AFTER}
         label="Как прошла тренировка?"
-        chosen={felt?.after}
+        chosen={felt?.after ?? marked}
         busy={busy}
-        choose={(after) => choose({ after })}
+        choose={(after) => choose({ after: after ?? (marked ? SKIP : null) })}
       />
+      {byMarks && <small>Выбрано по отметкам подходов</small>}
       {!asked && (
         <button className="secondary full" onClick={() => show(true)}>
           Что-то болит
