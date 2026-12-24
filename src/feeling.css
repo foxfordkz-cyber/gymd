@@ -234,13 +234,8 @@
 .ease-line small {
   display: block;
 }
-/* The question of the morning and what the body asks for, over the day. */
-.body-says {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  margin: 8px 0 12px;
-}
-.body-says:empty {
-  display: none;
+/* On the page of the day they stand between the weekdays and the columns. */
+.week ~ :is(.feeling, .felt-line, .rest-offer, .ease-line) {
+  width: auto;
+  margin: 12px 0;
 }

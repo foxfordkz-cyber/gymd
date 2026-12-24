@@ -955,6 +955,11 @@ function Dashboard({ session, exit }) {
     enqueue({ date, names: list })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+  // On the day of a training its main button comes first, the card of the week stands below it.
+  const story = stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />
+  const morning = asks && page === 'day' && trainingDays(history).has(shift(now, -1)) && (
+    <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
+  )
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
@@ -1056,15 +1061,9 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
-        {stories && page === 'day' && date === now && <StoryCard {...stories} coach={coach} />}
-        {asks && page === 'day' && (
-          <div className="body-says">
-            {trainingDays(history).has(shift(now, -1)) && (
-              <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
-            )}
-            {relief}
-          </div>
-        )}
+        {page === 'day' && relief}
+        {!queue.length && morning}
+        {!queue.length && story}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -1106,6 +1105,8 @@ function Dashboard({ session, exit }) {
                     </section>
                   )}
                   {!blank && <Session {...sessionProps} offer={proposal()} />}
+                  {queue.length > 0 && morning}
+                  {queue.length > 0 && story}
                   {early && firstCard}
                   {invite}
                 </>

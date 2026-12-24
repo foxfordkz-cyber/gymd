@@ -73,6 +73,20 @@
   height: 156px;
   gap: 8px;
 }
+/* The longest word beside a small sign is "Тренировки". It stays inside the card. */
+@media (max-width: 359px) {
+  .coach-signs {
+    column-gap: 12px;
+  }
+  .coach-sign:not(:first-child) {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .coach-sign:not(:first-child) > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+    width: 44px;
+    height: 44px;
+  }
+}
 .coach-ring {
   position: relative;
 }

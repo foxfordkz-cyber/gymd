@@ -427,12 +427,15 @@ test('an export holds every record of its owner and nothing of anybody else', as
   const { goals } = await b.call('goals', 'PUT', { kcal: 2100, goal: 'Сила' })
   await b.call('water', 'PUT', { date: day, ml: 750 })
   await a.call('water', 'PUT', { date: day, ml: 999 })
+  await b.call('feeling', 'PUT', { date: day, after: 'right' })
+  await a.call('feeling', 'PUT', { date: day, after: 'hard', pain: 'neck' })
 
   const { exportedAt, profile, entries, ...rest } = await b.call('export')
   const time = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
   assert.match(exportedAt, time)
   assert.match(profile.created, time)
-  assert.deepEqual(rest, { app: 'gymd', goals, water: [{ date: day, ml: 750 }], steps: [] })
+  const feelings = [{ date: day, after: 'right' }]
+  assert.deepEqual(rest, { app: 'gymd', goals, water: [{ date: day, ml: 750 }], steps: [], feelings })
   assert.deepEqual({ ...profile, created: 0 }, { username: 'bob', name: 'Bob', created: 0 })
   for (const { created } of entries) assert.match(created, time)
   const byId = (x, y) => x.id.localeCompare(y.id)
@@ -771,6 +774,87 @@ test('water is one number per day and follows the access to meals', async (t) =>
   assert.deepEqual(drunk(await a.call(range + '&owner=' + b.id)), [500])
   assert.deepEqual(drunk(await a.call(range)), [])
   for (const ml of [-1, 20001, '250', null, 1.5]) await b.call('water', 'PUT', { date: day, ml }, 400)
+})
+
+test('answers about well-being are one row a day and nobody else ever reads them', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('bob', await a.invite())
+  const range = 'history?from=' + day + '&to=' + day
+  assert.deepEqual((await b.call(range)).feelings, [])
+  const say = async (answers) => (await b.call('feeling', 'PUT', { date: day, ...answers })).entry
+  const row = { id: 'feeling-' + day, type: 'feeling', date: day }
+  assert.deepEqual(await say({ morning: 'soso' }), { ...row, morning: 'soso' })
+  // The evening adds to the morning, `null` takes one answer back, also before anything was said.
+  assert.deepEqual(await say({ after: 'hard' }), { ...row, morning: 'soso', after: 'hard' })
+  const felt = { ...row, morning: 'soso', pain: 'shoulder' }
+  assert.deepEqual(await say({ after: null, pain: 'shoulder' }), felt)
+  assert.deepEqual((await b.call(range)).feelings, [felt])
+  const other = { date: '2025-01-01', pain: null }
+  assert.deepEqual((await b.call('feeling', 'PUT', other)).entry, {
+    ...{ id: 'feeling-2025-01-01', type: 'feeling', date: '2025-01-01' },
+  })
+  // They are no entry, so a page from before does not meet a type that it does not know.
+  assert.deepEqual((await b.call(range)).entries, [])
+
+  // Every category is open to the administrator, the answers and the lighter week are not among them.
+  const types = ['meals', 'sleep', 'weight', 'workouts', 'steps']
+  await b.call('goals', 'PUT', { ease: { since: day, until: day, places: ['shoulder'] } })
+  await b.record('workouts', { name: 'Жим', minutes: 5 })
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feelings'] }, 400)
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feeling'] }, 400)
+  const seen = await a.call(range + '&owner=' + b.id)
+  assert.equal(seen.entries.length, 1)
+  assert.equal(Object.hasOwn(seen, 'feelings'), false)
+  const all = [seen, await a.call('day?date=' + day + '&owner=' + b.id), await a.call('people')]
+  assert.doesNotMatch(JSON.stringify(all), /shoulder|soso|ease/)
+  assert.deepEqual((await a.call(range)).feelings, [])
+  // Nobody writes for somebody else.
+  await a.call('feeling', 'PUT', { date: day, after: 'easy', owner: b.id })
+  assert.deepEqual((await b.call(range)).feelings, [felt])
+
+  for (const wrong of [
+    ...[{}, { after: 'great' }, { morning: 1 }, { pain: 'heart' }, { pain: ['neck'] }, { after: 'toString' }],
+    { date: '2025-02-30', after: 'easy' },
+  ])
+    await b.call('feeling', 'PUT', { date: day, ...wrong }, 400)
+  await client().call('feeling', 'PUT', { date: day, after: 'easy' }, 401)
+
+  db.prepare('DELETE FROM users WHERE id=?').run(b.id)
+  assert.deepEqual(
+    db.prepare('SELECT DISTINCT owner FROM feelings').all().map((r) => r.owner),
+    [a.id],
+  )
+})
+
+test('a lighter week, a pause and the weight of the plan are checked and outlive an older page', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const put = (goals, status) => a.call('goals', 'PUT', goals, status)
+  const ease = { since: '2026-12-01', until: '2026-12-07' }
+  const saved = await put({ ease: { ...ease, light: true, places: ['knee', 'knee'], more: 1 } })
+  assert.deepEqual(saved.goals.ease, { ...ease, light: true, places: ['knee'] })
+  for (const wrong of [
+    { ...ease, places: ['heart'] },
+    { ...ease, places: 'knee' },
+    { since: ease.since },
+    { ...ease, until: 'soon' },
+  ])
+    await put({ ease: wrong }, 400)
+  const day1 = (lift) => ({ week: [{ name: 'Верх', lifts: [lift] }, null, null, null, null, null, null] })
+  const press = { name: 'Жим лёжа', sets: 5, reps: 6 }
+  const { goals } = await put(day1({ ...press, kg: 62.5 }))
+  assert.equal(goals.week[0].lifts[0].kg, 62.5)
+  for (const kg of [0, -5, 1001, '60']) await put(day1({ ...press, kg }), 400)
+  // A page from before sends only what it knows, the rest stays.
+  const { goals: later } = await put({ goal: 'Сила' })
+  assert.deepEqual([later.ease, later.week], [goals.ease, goals.week])
+  assert.equal((await put(day1(press))).goals.week[0].lifts[0].kg, undefined)
+  assert.equal((await put({ ease: null })).goals.ease, undefined)
 })
 
 test('weight and measurements of one day are added to each other', async (t) => {
