@@ -108,6 +108,8 @@ Both inputs accept whole numbers from 0 through 200000 and calendar dates throug
 
 The last received phone total replaces the previous phone total for that date. Manual entries always win, even a zero. All accepted uploads return only `{"ok":true}`, including when a manual entry prevented a change. The separate `steps` grant exposes daily totals only. The owner's history also shows `source` (`manual` or `device`). The export lists `{date,count,source,updated}` with UTC timestamps, without device keys. Deleting the user cascades to steps and keys.
 
+The [Android app](../android) uses the same route. With a valid `STEPS_APP_FINGERPRINT` in the settings the Worker answers `GET /.well-known/assetlinks.json` with the package name and that certificate, and `me` contains `stepsApp: true`. Otherwise the file is a 404 and the site offers the manual way only.
+
 ## Logging strength sets
 
 POST `entries` can save an exercise while a session is in progress. For example,
