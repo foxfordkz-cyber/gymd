@@ -94,3 +94,43 @@ test('records and sets keep their words whole at 320 px', async ({ page }) => {
     expect((await box(set)).height).toBeLessThan(30)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 })
+
+test('sleep and weight begin on one line, also when only one of them has a goal', async ({ page }) => {
+  await signIn(page, { own: { ...goals, sleep: 8 } })
+  await expect(page.locator('.measure.sleep')).toContainText('Цель')
+  await expect(page.locator('.measure.weight')).not.toContainText('Цель')
+  const [sleep, weight] = [
+    await box(page.locator('.sleep > span')),
+    await box(page.locator('.weight > span')),
+  ]
+  expect(Math.abs(sleep.top - weight.top)).toBeLessThan(1)
+})
+
+for (const lang of ['ru', 'kk'])
+  test(`a number stays with its word at 320 px (${lang})`, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.clock.setFixedTime(new Date('2026-12-23T10:00:00'))
+    await page.goto('/')
+    await page.getByRole('button', { name: /демо/i }).click()
+    const sections = page.getByRole('navigation').getByRole('button')
+    for (const [section, rows, least] of [
+      [1, '.plan-text .whole', 4],
+      [2, '.usual .whole', 9],
+    ]) {
+      await sections.nth(section).click()
+      await expect(page.locator(rows).nth(least - 1)).toBeVisible()
+      const lines = await page
+        .locator(rows)
+        .evaluateAll((all) =>
+          all.map((e) => [
+            e.textContent,
+            new Set([...e.getClientRects()].map((r) => Math.round(r.top))).size,
+          ]),
+        )
+      expect(lines.filter(([, count]) => count !== 1)).toEqual([])
+      // Nothing begins with the dot that ends the piece before it.
+      expect(lines.filter(([text]) => /^\s*·/.test(text))).toEqual([])
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  })

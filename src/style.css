@@ -89,6 +89,10 @@ svg {
 .metal {
   position: absolute;
 }
+/* "3 упражнения" and "Б 13" are never torn apart. */
+.whole {
+  white-space: nowrap;
+}
 .sr {
   position: absolute;
   width: 1px;

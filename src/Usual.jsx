@@ -42,7 +42,14 @@ export default function Usual({ items, date, today, add, change }) {
                 'Б\u00a0' + num(row.protein),
               ]
                 .filter(Boolean)
-                .join('\u00a0· ')}
+                .map((text, i, { length }) => (
+                  <React.Fragment key={i}>
+                    <span className="whole">
+                      {text}
+                      {i < length - 1 && ' ·'}
+                    </span>{' '}
+                  </React.Fragment>
+                ))}
             </small>
           </div>
           <button

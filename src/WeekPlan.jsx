@@ -42,7 +42,7 @@ import {
 // The picture of a week with three trainings, for somebody without a plan.
 const example = [null, 'Приседания', null, 'Жим лёжа', null, 'Подтягивания', null]
 
-const countLifts = (n) => n + '\u00a0' + plural(n, 'упражнение', 'упражнения', 'упражнений')
+const countLifts = (n) => n + ' ' + plural(n, 'упражнение', 'упражнения', 'упражнений')
 
 // Seven weekday switches in one row.
 export function DayKeys({ chosen, change, label }) {
@@ -176,6 +176,7 @@ function DayRow({ index, day, done, date, today, trained, since, open }) {
   const lifts = exercises(all)
   // Football is its own name and not "1 упражнение".
   const alone = done && lifts.length === 1 && lifts[0].name === name
+  const muscles = day && groupNames(lifts)
   const count = !alone ? countLifts(lifts.length) : lifts[0].minutes && num(lifts[0].minutes) + ' мин'
   return (
     <button
@@ -189,7 +190,10 @@ function DayRow({ index, day, done, date, today, trained, since, open }) {
       <span className="plan-text">
         {name ? <b>{name}</b> : <span>Отдых</span>}
         {lifts.length > 0 && (
-          <small>{[day && groupNames(lifts), count].filter(Boolean).join('\u00a0· ')}</small>
+          <small>
+            {muscles && muscles + ' · '}
+            <span className="whole">{count}</span>
+          </small>
         )}
         {day && !day.lifts.length && <small>Без упражнений</small>}
         {partsLine(all) && <small>{partsLine(all)}</small>}
