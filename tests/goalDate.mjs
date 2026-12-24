@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coach, wayToSummer } from '../src/coach.js'
+import { coach, coachWeek, wayToSummer } from '../src/coach.js'
 import { days, shift } from '../src/day.js'
 import * as deadline from '../src/deadline.js'
 import { changeGoals } from '../src/goalChanges.js'
@@ -331,6 +331,20 @@ test('who loses faster than the limit is never asked to hurry', () => {
     if (offer?.until < may)
       assert.notEqual(reaches(wayToSummer(water, start, day)), 'fast', `${day}: ${offer.until}`)
   }
+})
+
+test('an earlier day waits until the coach has stopped asking to slow down', () => {
+  // The coach keeps its answer for a week, while the last days are calm already.
+  const slowly = set(start, { until: '2027-08-01' }, [weigh(today, 70)])
+  const items = (on) => path((i) => 70 - 2.5 * Math.min(1, i / 28) - (0.2 * Math.max(0, i - 28)) / 7, on)
+  for (let n = 28; n < 50; n++) {
+    const on = shift(today, n)
+    if (coach(items(on), slowly, coachWeek(on, 20), on).topic === 'fast')
+      assert.equal(standing(items(on), slowly, on).offer, null, on)
+  }
+  const later = standing(items('2027-02-25'), slowly, '2027-02-25')
+  assert.equal(later.state, 'ahead')
+  assert.ok(later.offer.until < slowly.until)
 })
 
 test('a new date is never faster than the plan, and the form takes it', () => {
