@@ -61,7 +61,12 @@ const RULES = {
 const TRAIN = [
   ...['food-keep-muscle', 'recovery-missed-two', 'recovery-when-and-where', 'recovery-exam-weeks'],
   ...['recovery-first-week', 'recovery-after-illness', 'recovery-after-bad-night'],
-  ...['recovery-cycle-first-days', 'food-ramadan-training', 'recovery-pain-return', 'recovery-train-together'],
+  ...[
+    'recovery-cycle-first-days',
+    'food-ramadan-training',
+    'recovery-pain-return',
+    'recovery-train-together',
+  ],
 ]
 const CARDIO = [
   ...['recovery-run-start', 'recovery-incline-walk', 'recovery-intervals-or-steady'],
@@ -94,7 +99,18 @@ export const weeksOf = (card) => Math.max(1, Math.min(MOST_WEEKS, card.task.week
 // The exercises that answer a card: the one of the task and the one it was chosen for.
 export const namesOf = (card, name) => [card.task.exercise, name].filter(Boolean)
 
-const MEALS = ['protein', 'kcal', 'weekend', 'meals', 'logged', 'fibre', 'greens', 'calcium', 'iron', 'salt']
+const MEALS = [
+  'protein',
+  'kcal',
+  'weekend',
+  'meals',
+  'logged',
+  'fibre',
+  'greens',
+  'calcium',
+  'iron',
+  'salt',
+]
 const weekend = (date) => [0, 6].includes(new Date(date + 'T12:00:00').getDay())
 
 // { state, value } of one day: done, miss, none (nothing is written) or ahead.
@@ -111,7 +127,9 @@ function dayOf(card, rule, run, date, facts) {
   if (by === 'tap') return run.ticks?.includes(date) ? is(true) : none
   if (by === 'training') return trainingDays(items).has(date) ? is(true) : none
   if (by === 'cardio')
-    return of('workouts').some((e) => kindOf(e.name) === 'cardio' || /бег|ходьб|дорожк|вело/i.test(e.name))
+    return of('workouts').some(
+      (e) => kindOf(e.name) === 'cardio' || /бег|ходьб|дорожк|вело/i.test(e.name),
+    )
       ? is(true)
       : none
   if (by === 'lift') {
@@ -172,7 +190,11 @@ function dayOf(card, rule, run, date, facts) {
     year,
   )?.aim
   const value = Math.round(
-    by === 'greens' ? greens(eaten) : by === 'iron' ? (100 * sum.fe) / iron : sum[{ fibre: 'fiber', calcium: 'ca', salt: 'na' }[by]],
+    by === 'greens'
+      ? greens(eaten)
+      : by === 'iron'
+        ? (100 * sum.fe) / iron
+        : sum[{ fibre: 'fiber', calcium: 'ca', salt: 'na' }[by]],
   )
   if (!Number.isFinite(value)) return none
   if (by === 'salt') return wait(is(value < a, value))
@@ -183,7 +205,9 @@ const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 8
 
 // A day under a pause or a lighter week belongs to the body. The task waits and ends that much later.
 const pausedDays = (run, ease, today) =>
-  ease ? days(run.since, between(run.since, today) + 1).filter((d) => d >= ease.since && d <= ease.until) : []
+  ease
+    ? days(run.since, between(run.since, today) + 1).filter((d) => d >= ease.since && d <= ease.until)
+    : []
 
 // What the task looks like today:
 // { rule, week, weeks, over, cells, made, need, before, after, better, timed }.
@@ -196,7 +220,8 @@ export function follow(card, run, items, saved, today) {
   const weeks = weeksOf(card)
   // The days of the task, without those of a pause.
   const all = []
-  for (let date = run.since; all.length < weeks * 7; date = shift(date, 1)) if (!paused.has(date)) all.push(date)
+  for (let date = run.since; all.length < weeks * 7; date = shift(date, 1))
+    if (!paused.has(date)) all.push(date)
   const over = today > all.at(-1)
   const passed = Math.max(0, all.filter((d) => d <= today).length - 1)
   const week = over ? weeks : Math.min(weeks, Math.floor(passed / 7) + 1)

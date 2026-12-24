@@ -32,7 +32,10 @@ export const forDoctor = ({ goal, flags = [] }) => goal === 'lose' && flags.some
 // Cards of other areas whose task speaks of the norm of food or of the weight too.
 const NAME_THE_NORM = ['recovery-empty-mornings', 'recovery-first-week', 'recovery-missed-periods']
 export const aboutWeight = ({ id, area, task }) =>
-  ABOUT_WEIGHT.includes(area) || task.kind === 'food' || id.startsWith('food-') || NAME_THE_NORM.includes(id)
+  ABOUT_WEIGHT.includes(area) ||
+  task.kind === 'food' ||
+  id.startsWith('food-') ||
+  NAME_THE_NORM.includes(id)
 
 export function holds({ signal, op, value }, signals) {
   const own = signals[signal]
@@ -94,9 +97,12 @@ function fitting(cards, { person, signals: diary, asks }, { rank = 0, order = 0 
           {
             card,
             score: scoreOf(card),
-            aside: !asks && ASIDE.includes(card.area) && !card.when.some(({ signal }) => signal === 'today'),
+            aside:
+              !asks && ASIDE.includes(card.area) && !card.when.some(({ signal }) => signal === 'today'),
             // A break or a short night is about the whole day, whatever exercise it is asked of.
-            rank: card.when.some(({ signal }) => !OF_LIFT.includes(signal) && WEIGHT[signal] >= 3) ? 0 : rank,
+            rank: card.when.some(({ signal }) => !OF_LIFT.includes(signal) && WEIGHT[signal] >= 3)
+              ? 0
+              : rank,
             order,
             i,
           },

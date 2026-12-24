@@ -16,23 +16,24 @@ import { owed, plannedDays } from './schedule.js'
 import { foodDay, latestWeight } from './weight.js'
 import { SKIP, painNow, tiredNow } from './wellbeing.js'
 
-// Signals of the cards that no diary of today can give, and why. tests/cards.mjs checks that this file
-// never returns one of them. The words of a question may still bring some of them, see cardAnswer.js.
-export const UNKNOWN = {
-  restSeconds: 'паузы между подходами не сохраняются',
-  painLevel: 'сила боли от 0 до 10 не спрашивается',
-  cycleDay: 'день цикла не записывается',
-  said: 'это человек говорит словами',
-  minutesToday: 'сколько времени есть сегодня, не спрашивается',
-  today: 'проверка на максимум в плане не отмечается',
-  eveningKcalShare: 'у еды нет времени',
-  breakfastProtein: 'у еды нет времени',
-  caffeineHour: 'у еды нет времени',
-  trainingHour: 'у тренировки нет времени',
-  bedtimeSpread: 'у сна есть только часы',
-  eatingOutPerWeek: 'место еды не записывается',
-  peopleTogether: 'карточки не знают, кто ест и тренируется вместе',
-}
+// Signals of the cards that no diary of today can give. tests/cards.mjs checks that this file never
+// returns one of them. The words of a question may still bring some of them, see cardAnswer.js.
+export const UNKNOWN = [
+  // Sets, meals and trainings have no time, a night has only its hours.
+  ...[
+    'restSeconds',
+    'eveningKcalShare',
+    'breakfastProtein',
+    'caffeineHour',
+    'trainingHour',
+    'bedtimeSpread',
+  ],
+  // Nobody is asked: how strong the pain is, how much time there is, what day of the cycle it is, whether a
+  // test is planned today, where the food comes from.
+  ...['painLevel', 'minutesToday', 'cycleDay', 'today', 'eatingOutPerWeek'],
+  // Words of the person, and who cooks and trains together.
+  ...['said', 'peopleTogether'],
+]
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
@@ -120,8 +121,8 @@ const families = new Map(
 const BY_NAME = [
   ['planche', /планш(?!ет)|planche/i],
   ['lever', /передн\S* вис|горизонт\S* вис|front lever/i],
-  ['run', /(?<![а-яё])(бег|пробежк)|беговая|treadmill|жүгіру|(?<![a-z])run/i],
-  ['walk', /ходьб|прогулк(?!а фермера)|жүру|(?<![a-z])walk/i],
+  ['run', /(^|[^а-яё])(бег|пробежк)|беговая|treadmill|жүгіру|(^|[^a-z])run/i],
+  ['walk', /ходьб|прогулк(?!а фермера)|жүру|(^|[^a-z])walk/i],
 ]
 export const familyOf = (name) =>
   BY_NAME.find(([, words]) => words.test(name))?.[0] ?? families.get(findExercise(name)?.id) ?? null
@@ -190,7 +191,9 @@ function liftsOf(items, goals, today) {
       const item = look(name)
       const group = groupOf(item?.main[0])
       const ago = group && groups[group][1].map((m) => rested[m]?.ago ?? null).filter((n) => n !== null)
-      const order = [...new Set(day.filter((e) => !kindOf(e.name) && completedSets(e).length).map((e) => e.name))]
+      const order = [
+        ...new Set(day.filter((e) => !kindOf(e.name) && completedSets(e).length).map((e) => e.name)),
+      ]
       const more = heaviest.get(findExercise(name)?.load) > last.best.kg
       return [
         {
@@ -236,7 +239,9 @@ function trainingOf(items, goals, today) {
     trainingWeeks: trainedWeeks(items, today),
     trainingsPerWeek: Math.round(near.length / weeks),
     missedTrainings:
-      last && plannedDays(goals).length ? owed(goals, trained, days(shift(last, 1), since)).left.length : null,
+      last && plannedDays(goals).length
+        ? owed(goals, trained, days(shift(last, 1), since)).left.length
+        : null,
     cardioPerWeek: Math.round(cardio.size / weeks),
   }
 }
@@ -277,19 +282,27 @@ function foodOf(items, saved, goals, today, kg) {
     const kcal = foodDay(rows, saved.foodDays?.[date], n.rest ?? Infinity)
     return kcal === null
       ? null
-      : { kcal, protein: total(rows, 'protein'), meals: new Set(rows.map((r) => r.meal).filter(Boolean)).size }
+      : {
+          kcal,
+          protein: total(rows, 'protein'),
+          meals: new Set(rows.map((r) => r.meal).filter(Boolean)).size,
+        }
   }
   // Today is not over yet.
   const week = days(shift(today, -7), 7)
   const full = week.map(at).filter(Boolean)
-  const against = (kcal) => (goals.kcal && kcal !== null ? Math.round((100 * kcal) / goals.kcal - 100) : null)
+  const against = (kcal) =>
+    goals.kcal && kcal !== null ? Math.round((100 * kcal) / goals.kcal - 100) : null
   const enough = full.length >= FEW_DAYS
   const weekends = days(shift(today, -21), 21)
     .filter((d) => between0(d) > 4)
     .map(at)
     .filter(Boolean)
   // Only days where every dish is known: a salad that the table does not know would look like none.
-  const seen = week.filter(at).map((date) => count(meals.get(date))).filter((day) => !day.unknown.length)
+  const seen = week
+    .filter(at)
+    .map((date) => count(meals.get(date)))
+    .filter((day) => !day.unknown.length)
   // A food without this number in the table makes the sum too small: it can prove much, never little.
   const sum = (key, whole = true) =>
     seen.length < FEW_DAYS || (whole && seen.some(({ gaps }) => gaps[key]))
@@ -303,7 +316,8 @@ function foodOf(items, saved, goals, today, kg) {
     kcalLoggedDays: full.length,
     kcalAgainstNorm: enough ? against(mean(full.map((d) => d.kcal))) : null,
     dayKcalAgainstNorm: against(at(shift(today, -1))?.kcal ?? null),
-    weekendKcalAgainstNorm: weekends.length >= FEW_DAYS ? against(mean(weekends.map((d) => d.kcal))) : null,
+    weekendKcalAgainstNorm:
+      weekends.length >= FEW_DAYS ? against(mean(weekends.map((d) => d.kcal))) : null,
     proteinPerKg: enough && kg ? round(mean(full.map((d) => d.protein)) / kg, 2) : null,
     mealsPerDay: enough && full.every((d) => d.meals) ? round(mean(full.map((d) => d.meals)), 1) : null,
     fibre: round0(sum('fiber')),
@@ -319,14 +333,17 @@ const round0 = (n) => (n === null ? null : Math.round(n))
 
 function bodyOf(items, saved, goals, today, kg) {
   const facts = readWeek(items, saved, shift(today, -between0(today) - 7), today)
-  const weighed = new Set(items.filter((e) => e.type === 'weight' && e.kg && e.date <= today).map((e) => e.date))
+  const weighed = new Set(
+    items.filter((e) => e.type === 'weight' && e.kg && e.date <= today).map((e) => e.date),
+  )
   const inBlock = (n) => days(shift(today, -7 * n - 6), 7).filter((d) => weighed.has(d)).length
   let weeks = 0
   while (weeks < 52 && inBlock(weeks) >= 2) weeks++
   const loses = goals.about?.aim === 'lose'
   const since = goals.weightSince
   return {
-    weightTrendPercentPerWeek: kg && facts.weight.rate != null ? round((100 * facts.weight.rate) / kg, 2) : null,
+    weightTrendPercentPerWeek:
+      kg && facts.weight.rate != null ? round((100 * facts.weight.rate) / kg, 2) : null,
     weightWeeks: weeks,
     weighIns: inBlock(0),
     kgToGoalPercent: loses && kg && goals.weight ? round((100 * (kg - goals.weight)) / kg, 1) : null,
@@ -336,7 +353,9 @@ function bodyOf(items, saved, goals, today, kg) {
 
 function restOf(items, ease, today) {
   const at = (type, from, to, key) =>
-    items.filter((e) => e.type === type && e.date > from && e.date <= to && e[key] > 0).map((e) => e[key])
+    items
+      .filter((e) => e.type === type && e.date > from && e.date <= to && e[key] > 0)
+      .map((e) => e[key])
   const nights = at('sleep', shift(today, -7), today, 'hours')
   const walked = (from, to) => at('steps', shift(today, from - 1), shift(today, to), 'count')
   const steps = walked(-7, -1)
@@ -344,7 +363,9 @@ function restOf(items, ease, today) {
     before = walked(-42, -15)
   const water = at('water', shift(today, -8), shift(today, -1), 'ml')
   const mornings = new Map(
-    items.filter((e) => e.type === 'feeling' && e.morning && e.morning !== SKIP).map((e) => [e.date, e.morning]),
+    items
+      .filter((e) => e.type === 'feeling' && e.morning && e.morning !== SKIP)
+      .map((e) => [e.date, e.morning]),
   )
   const morning = mornings.get(today)
   let morningDays = 0

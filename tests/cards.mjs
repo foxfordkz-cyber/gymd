@@ -24,7 +24,8 @@ test('every card has all its words in both languages', () => {
   assert.equal(cardById.size, allCards.length)
   for (const card of allCards) {
     for (const lang of ['ru', 'kk'])
-      for (const key of ['title', 'say', 'why']) assert.ok(card[lang][key]?.trim(), `${card.id} ${lang}.${key}`)
+      for (const key of ['title', 'say', 'why'])
+        assert.ok(card[lang][key]?.trim(), `${card.id} ${lang}.${key}`)
     for (const key of FIELDS) {
       assert.ok(card.task[key]?.trim(), `${card.id} ${key}`)
       assert.ok(card.kkTask?.[key]?.trim(), `${card.id} kk ${key}`)
@@ -42,8 +43,12 @@ test('the Kazakh tasks are Kazakh, hold the same numbers and no gender', () => {
   const kazakh = new Set([...same, ...lines.flatMap(([, own]) => words(own))])
   const russian = new Set(lines.flatMap(([key]) => words(key)))
   for (const { kk, ru, task } of allCards) {
-    Object.values(kk).flatMap(words).forEach((w) => kazakh.add(w))
-    ;[...Object.values(ru), ...FIELDS.map((key) => task[key])].flatMap(words).forEach((w) => russian.add(w))
+    Object.values(kk)
+      .flatMap(words)
+      .forEach((w) => kazakh.add(w))
+    ;[...Object.values(ru), ...FIELDS.map((key) => task[key])]
+      .flatMap(words)
+      .forEach((w) => russian.add(w))
   }
   // «пять подходов» and «5 тәсіл» are the same number, so are «г/кг» and «1 кг салмаққа».
   const spelled = [
@@ -54,7 +59,8 @@ test('the Kazakh tasks are Kazakh, hold the same numbers and no gender', () => {
     'food-protein-no-meat.measure',
     'food-protein-four-meals.what',
   ]
-  const numbers = (text) => (text.replace(/\[[^\]]*\]/g, '').match(/\d+(?:[.,:]\d+)?/g) ?? []).sort().join(' ')
+  const numbers = (text) =>
+    (text.replace(/\[[^\]]*\]/g, '').match(/\d+(?:[.,:]\d+)?/g) ?? []).sort().join(' ')
   const links = (text) => (text.match(/\[[^\]]*\]/g) ?? []).join()
   for (const { id, task, kkTask } of allCards)
     for (const key of FIELDS) {
@@ -71,9 +77,11 @@ test('a link inside a card leads to a card, and names of exercises are known', (
   const names = new Set(catalog.map(({ name }) => name))
   for (const card of allCards) {
     for (const key of FIELDS)
-      for (const [, id] of card.task[key].matchAll(/\[([^\]]+)\]/g)) assert.ok(cardById.has(id), `${card.id}: ${id}`)
+      for (const [, id] of card.task[key].matchAll(/\[([^\]]+)\]/g))
+        assert.ok(cardById.has(id), `${card.id}: ${id}`)
     for (const { signal, value } of card.when) {
-      if (signal === 'name') for (const name of [value].flat()) assert.ok(names.has(name), `${card.id}: ${name}`)
+      if (signal === 'name')
+        for (const name of [value].flat()) assert.ok(names.has(name), `${card.id}: ${name}`)
       if (signal === 'doneCard') assert.ok(cardById.has(value), `${card.id}: ${value}`)
     }
     if (card.task.exercise) assert.ok(names.has(card.task.exercise), card.id)
@@ -135,7 +143,8 @@ test('two files, two tasks: a training task never pushes out sleep or food', () 
 // THE RULE ABOVE ALL CARDS
 
 // What a card about food or weight cannot do without.
-const SPEAKS = /ккал|норм[аыуе](?![а-я])|похуд|взвес|дефицит|белк|(?<![а-я])ед[аыуе](?![а-я])|съе(?:шь|да)/i
+const SPEAKS =
+  /ккал|норм[аыуе](?![а-я])|похуд|взвес|дефицит|белк|(?<![а-я])ед[аыуе](?![а-я])|съе(?:шь|да)/i
 test('the goal to lose together with a pregnancy, a young age or a low weight: nothing about food', () => {
   const everything = { month: 12, kcalLoggedDays: 6, kcalAgainstNorm: -30, dayKcalAgainstNorm: 40 }
   const signals = {
@@ -144,7 +153,13 @@ test('the goal to lose together with a pregnancy, a young age or a low weight: n
     ...{ weightTrendPercentPerWeek: 0, weightWeeks: 5, weighIns: 1, kgToGoalPercent: 8, dietWeeks: 2 },
     ...{ stepsPerDay: 3000, stepsChangePercent: 0, sleepHours: 5, lastNightHours: 4, morning: 'empty' },
     ...{ morningDays: 4, trainingsPerWeek: 3, trainingWeeks: 10, missedTrainings: 2, said: 'hungry' },
-    ...{ eveningKcalShare: 50, breakfastProtein: 5, eatingOutPerWeek: 5, dish: 'plov', daysSinceMuscle: 2 },
+    ...{
+      eveningKcalShare: 50,
+      breakfastProtein: 5,
+      eatingOutPerWeek: 5,
+      dish: 'plov',
+      daysSinceMuscle: 2,
+    },
   }
   const situations = [signals, { ...signals, trainingWeeks: 0, trainingsPerWeek: 0, kcalLoggedDays: 0 }]
   // An appointment and a blood test, no word about eating less.
@@ -188,12 +203,16 @@ test('an empty diary gives no numbers, only what is known', () => {
 test('signals no diary can give are never in the answer', () => {
   for (const p of Object.values(people)) {
     const { common, situations } = signalsOf(diaryOf(p), p.goals, today, { cards: allCards })
-    for (const key of Object.keys(UNKNOWN)) {
+    for (const key of UNKNOWN) {
       assert.ok(!(key in common), key)
-      assert.ok(situations.every(({ signals }) => !(key in signals)), key)
+      assert.ok(
+        situations.every(({ signals }) => !(key in signals)),
+        key,
+      )
     }
     for (const { signals } of situations)
-      for (const [key, value] of Object.entries(signals)) assert.ok(value != null && value === value, key)
+      for (const [key, value] of Object.entries(signals))
+        assert.ok(value != null && value === value, key)
   }
 })
 
@@ -231,7 +250,9 @@ test('a long break and a lighter week are no standstill', () => {
 
 test('food counts only on complete days, and a dish nobody knows proves nothing', () => {
   const day = (date, name) =>
-    ['Завтрак', 'Обед', 'Ужин'].map((meal) => entry('meals', date, { meal, name, grams: 300, kcal: 900, protein: 30, fat: 20, carbs: 100 }))
+    ['Завтрак', 'Обед', 'Ужин'].map((meal) =>
+      entry('meals', date, { meal, name, grams: 300, kcal: 900, protein: 30, fat: 20, carbs: 100 }),
+    )
   const week = days(shift(today, -7), 7)
   const goals = { about, kcal: 2700, protein: 130 }
   const kg = entry('weight', shift(today, -1), { kg: 75 })
@@ -243,7 +264,11 @@ test('food counts only on complete days, and a dish nobody knows proves nothing'
   const strange = signalsOf([kg, ...week.flatMap((d) => day(d, 'Ыыы'))], goals, today).common
   assert.equal(strange.kcalLoggedDays, 7)
   for (const key of ['vegetables', 'fibre', 'calcium', 'ironShare']) assert.ok(!(key in strange), key)
-  const few = signalsOf([kg, ...week.slice(0, 3).flatMap((d) => day(d, 'Гречка с курицей'))], goals, today).common
+  const few = signalsOf(
+    [kg, ...week.slice(0, 3).flatMap((d) => day(d, 'Гречка с курицей'))],
+    goals,
+    today,
+  ).common
   assert.equal(few.kcalLoggedDays, 3)
   assert.ok(!('kcalAgainstNorm' in few) && !('proteinPerKg' in few))
 })
@@ -259,7 +284,10 @@ test('the person: age, weight, place and level come from the diary', () => {
   const bar = lift('2026-12-18', 'Подтягивания', set(6))
   assert.deepEqual(personOf([...kg(75), bar], { about }, today).place, ['home', 'bar'])
   assert.equal(personOf([...kg(75), bar], { about }, today).level, 'middle')
-  assert.deepEqual(personOf([lift('2026-12-18', 'Жим лёжа', set(8, null, 60))], { about }, today).place, ['gym'])
+  assert.deepEqual(
+    personOf([lift('2026-12-18', 'Жим лёжа', set(8, null, 60))], { about }, today).place,
+    ['gym'],
+  )
 })
 
 test('the server keeps the tasks and refuses anything else', () => {

@@ -18,11 +18,21 @@ const PAST = 40
 // Training cards that ask for no more than before. They may stay while the body rests, for teenagers and
 // for a low weight.
 export const CALM = [
-  ...['training-too-many-sets', 'training-failed-once', 'training-leave-one-two', 'training-stall-six-weeks'],
+  ...[
+    'training-too-many-sets',
+    'training-failed-once',
+    'training-leave-one-two',
+    'training-stall-six-weeks',
+  ],
   ...['training-lighter-week', 'training-rest-ninety', 'training-order-first', 'training-minimum'],
   ...['training-back-after-week', 'training-back-after-two-weeks', 'training-back-after-month'],
   ...['training-test-young', 'training-film-set', 'training-warm-up-general', 'training-warm-up-ramp'],
-  ...['training-warm-up-five', 'training-warm-up-wrists', 'training-form-push-up', 'training-form-pull-up'],
+  ...[
+    'training-warm-up-five',
+    'training-warm-up-wrists',
+    'training-form-push-up',
+    'training-form-pull-up',
+  ],
   ...['training-form-squat', 'training-form-romanian', 'training-form-deadlift', 'training-form-bench'],
   ...['training-form-overhead', 'training-form-row', 'training-form-split-squat'],
   ...['training-form-hip-thrust', 'training-form-dip'],
@@ -30,12 +40,23 @@ export const CALM = [
 // Cards of the other file that ask for more work or for less food.
 export const MORE_WORK = [
   ...['recovery-run-start', 'recovery-incline-walk', 'recovery-intervals-or-steady', 'food-keep-muscle'],
-  ...['recovery-steps-plus-3000', 'recovery-steps-brisk', 'food-stall-steps-fell', 'recovery-train-together'],
+  ...[
+    'recovery-steps-plus-3000',
+    'recovery-steps-brisk',
+    'food-stall-steps-fell',
+    'recovery-train-together',
+  ],
 ]
 export const LESS_FOOD = [
   ...['food-stall-2-weeks', 'food-stall-4-weeks', 'food-stall-exact-week', 'food-weekend-above'],
   ...['food-goal-10-percent', 'food-gain-too-fast', 'food-sweets-daily', 'food-plov-lagman'],
-  ...['food-samsa-lunch', 'food-eating-out', 'food-one-dinner', 'food-evening-snack', 'food-evening-hunger'],
+  ...[
+    'food-samsa-lunch',
+    'food-eating-out',
+    'food-one-dinner',
+    'food-evening-snack',
+    'food-evening-hunger',
+  ],
   ...['food-hungry-at-norm', 'food-winter-holidays', 'recovery-cycle-weight', 'food-day-above-norm'],
   'food-goal-reached',
 ]
@@ -89,7 +110,12 @@ export function coachSpeaks(told, card, lift) {
   if (of === 'sleep') topics.add('sleep')
   if (step?.kind === 'habit' && of !== 'sleep') topics.add('steps')
   if (topicsOf(card).some((x) => topics.has(x))) return true
-  // Only a changed plan is about an exercise, «Следующая завтра» names one by the way.
+  return coachOnLift(told, card, lift)
+}
+// Only a changed plan is about an exercise, «Следующая завтра» names one by the way.
+export function coachOnLift(told, card, lift) {
+  if (!told) return false
+  const { step } = told
   const name = step?.kind === 'week' || step?.raises ? step.name : null
   const own = [lift, card.task.exercise].filter(Boolean)
   if (name && own.some((x) => sameExercise(x, name))) return true
@@ -120,7 +146,9 @@ export function amountOf(card, signals = {}, last = null) {
   // Another exercise has other numbers.
   if (card.task.exercise && !sameExercise(card.task.exercise, last?.name)) return null
   // One repetition more is asked for in as many sets as before.
-  const sets = SAME_SETS.includes(card.id) ? signals.sets : countOf(card.task.sets, signals.sets, signals.sets)
+  const sets = SAME_SETS.includes(card.id)
+    ? signals.sets
+    : countOf(card.task.sets, signals.sets, signals.sets)
   const reps = countOf(card.task.reps, best, best, timed)
   if (!sets || !reps) return null
   const more = card.id === 'training-add-weight' ? stepKg(last?.name) : 0
@@ -128,7 +156,9 @@ export function amountOf(card, signals = {}, last = null) {
   return { sets, reps, timed, ...(kg && { kg }) }
 }
 const plannedLift = (goals, name) =>
-  (goals.week ?? []).flatMap((day) => exercises(day?.lifts ?? [])).find((l) => name && sameExercise(l.name, name))
+  (goals.week ?? [])
+    .flatMap((day) => exercises(day?.lifts ?? []))
+    .find((l) => name && sameExercise(l.name, name))
 
 // The changed week when the exercise stands in the plan and the numbers are new ones. A lighter week and
 // one easy test do not change a plan.
@@ -137,7 +167,9 @@ const isFirst = (day, name) => sameExercise(exercises(day.lifts)[0]?.name, name)
 const first = (day, name) => {
   const at = day.lifts.findIndex((l) => !l.part && sameExercise(l.name, name))
   const to = day.lifts.findIndex((l) => l.part !== 'warm')
-  return at < 0 ? day : { ...day, lifts: day.lifts.toSpliced(at, 1).toSpliced(to, 0, day.lifts[at]) }
+  if (at < 0 || at === to) return day
+  const rest = day.lifts.filter((_, i) => i !== at)
+  return { ...day, lifts: [...rest.slice(0, to), day.lifts[at], ...rest.slice(to)] }
 }
 export function planWith(card, name, amount, goals) {
   const lift = plannedLift(goals, name)
@@ -147,7 +179,8 @@ export function planWith(card, name, amount, goals) {
       : null
   if (!lift || !amount || card.task.kind !== 'training' || KEEPS_PLAN.includes(card.id)) return null
   const { sets, reps } = amount
-  if ((lift.sets === sets && lift.reps === reps && !lift.volume) || !!lift.sec !== !!amount.timed) return null
+  if ((lift.sets === sets && lift.reps === reps && !lift.volume) || !!lift.sec !== !!amount.timed)
+    return null
   return {
     from: { sets: lift.sets, reps: lift.reps },
     to: { sets, reps },
@@ -178,8 +211,11 @@ export function offers({ items, saved, today, files, told, kept }) {
     !(now.shown[id] && now.shown[id] < now.week && now.shown[id] > shift(today, -REST_OF_CARD))
   const quiet = (card, lift) => (calm && raises(card)) || coachSpeaks(told, card, lift)
   const find = (slot, but = () => false) => {
-    if (now.off.includes(slot) || on.some(({ id }) => files[slot].some((card) => card.id === id))) return null
-    const list = pickAll(files[slot], signals, fresh).filter((x) => !quiet(x.card, x.lift) && !but(x.card))
+    if (now.off.includes(slot) || on.some(({ id }) => files[slot].some((card) => card.id === id)))
+      return null
+    const list = pickAll(files[slot], signals, fresh).filter(
+      (x) => !quiet(x.card, x.lift) && !but(x.card),
+    )
     if (!list.length) return null
     // The card stays the same all week, also when a training changed what the diary says.
     const card = files[slot].find(({ id }) => id === now[slot]?.id)
@@ -189,7 +225,8 @@ export function offers({ items, saved, today, files, told, kept }) {
       ? {
           card,
           lift,
-          signals: (signals.situations.find((s) => s.lift === lift) ?? signals.situations.at(-1)).signals,
+          signals: (signals.situations.find((s) => s.lift === lift) ?? signals.situations.at(-1))
+            .signals,
         }
       : list[0]
     const amount = amountOf(found.card, found.signals, lastOf(items, found.lift))
@@ -204,7 +241,10 @@ export function offers({ items, saved, today, files, told, kept }) {
   // When the body needs rest or a doctor, no training stands beside it. Two tasks about trainings would
   // speak over each other.
   const training = food && needsRest(food.card) ? null : find('training')
-  const second = training && food?.card.task.kind === 'training' ? find('food', (c) => c.task.kind === 'training') : food
+  const second =
+    training && food?.card.task.kind === 'training'
+      ? find('food', (c) => c.task.kind === 'training')
+      : food
   return { training, food: second, doctor, signals }
 }
 const lastOf = (items, name) => {
@@ -234,10 +274,20 @@ export const finish = (saved, id, how, today) => {
 }
 export const again = (saved, id, today) => {
   const { on, past } = parts(saved)
-  return { cards: { on: on.map(({ ticks, ...run }) => (run.id === id ? { ...run, since: today } : { ...run, ...(ticks && { ticks }) })), past } }
+  return {
+    cards: {
+      on: on.map(({ ticks, ...run }) =>
+        run.id === id ? { ...run, since: today } : { ...run, ...(ticks && { ticks }) },
+      ),
+      past,
+    },
+  }
 }
 export const tick = (saved, id, date) => {
   const { on, past } = parts(saved)
-  const turn = (ticks = []) => (ticks.includes(date) ? ticks.filter((d) => d !== date) : [...ticks, date].sort())
-  return { cards: { on: on.map((run) => (run.id === id ? { ...run, ticks: turn(run.ticks) } : run)), past } }
+  const turn = (ticks = []) =>
+    ticks.includes(date) ? ticks.filter((d) => d !== date) : [...ticks, date].sort()
+  return {
+    cards: { on: on.map((run) => (run.id === id ? { ...run, ticks: turn(run.ticks) } : run)), past },
+  }
 }

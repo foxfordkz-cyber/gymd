@@ -13,7 +13,8 @@ const known = read('kk')
 for (const file of process.argv.slice(2))
   for (const block of readFileSync(file, 'utf8').split(/^@/m).slice(1)) {
     const [id, ...lines] = block.trim().split(/\r?\n/)
-    if (lines.length !== FIELDS.length) throw Error(`${id}: ${lines.length} lines instead of ${FIELDS.length}`)
+    if (lines.length !== FIELDS.length)
+      throw Error(`${id}: ${lines.length} lines instead of ${FIELDS.length}`)
     known[id] = Object.fromEntries(FIELDS.map((field, i) => [field, lines[i].trim()]))
   }
 const list = ids.filter((id) => known[id]).map((id) => [id, known[id]])

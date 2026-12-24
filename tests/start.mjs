@@ -96,6 +96,7 @@ function request(path, fetch, mode = 'navigate') {
   runInNewContext(source, {
     VERSION: 'test',
     FILES: ['/', '/start.js'],
+    LATER: [],
     URL,
     fetch,
     self: { location: { origin: 'https://gymd.test' }, addEventListener: (k, fn) => (handlers[k] = fn) },

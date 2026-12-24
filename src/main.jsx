@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Bell,
@@ -73,6 +73,8 @@ import { keep, leave, tapped } from './push'
 import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
+// Without a network the page stands as before, only without the task.
+const WeekTask = lazy(() => import('./WeekTask.jsx').catch(() => ({ default: () => null })))
 import { RestBar, useRest } from './Rest'
 import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
@@ -846,6 +848,20 @@ function Dashboard({ session, exit }) {
       aim: () => setAim(),
     },
   })
+  // The cards of the task are a large file, so it comes after the page.
+  const weekTask = own && stories?.whole && date === now && (
+    <Suspense fallback={null}>
+      <WeekTask
+        items={history}
+        saved={savedGoals}
+        goals={goals}
+        today={now}
+        id={me.demo ? null : user.id}
+        day={page === 'day'}
+        hands={{ saveGoals, saveWeek }}
+      />
+    </Suspense>
+  )
   const calendar = {
     api,
     owner,
@@ -1069,6 +1085,7 @@ function Dashboard({ session, exit }) {
         />
         {stories && ['body', 'progress'].includes(page) && <StoryRow {...stories} />}
         {coach && page === 'body' && <CoachCard coach={coach} />}
+        {page === 'body' && weekTask}
         {['day', 'food', 'money', 'body'].includes(page) && (
           <Week date={date} items={items} goals={own ? goals : {}} pick={pick} />
         )}
@@ -1191,6 +1208,7 @@ function Dashboard({ session, exit }) {
                 )}
                 <Measures list={list} visible={visible} own={own} goals={goals} edit={edit} />
               </div>
+              {page === 'day' && weekTask}
               {own && date === now && (
                 <Together
                   me={user}
