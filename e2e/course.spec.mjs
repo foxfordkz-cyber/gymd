@@ -121,6 +121,8 @@ for (const lang of ['ru', 'kk'])
       .getByRole('button', { name: say('Разобрать план') })
       .click()
     await expect(dialog(page).getByRole('heading', { name: say('План на 4 недели') })).toBeVisible()
+    // The way of the weeks is what the eye meets first, however long the text was.
+    await expect(dialog(page).locator('.course-way')).toBeInViewport({ ratio: 1 })
     await expect(dialog(page).locator('.course-min')).toHaveText(
       [14, 18, 21, 24].map((n) => say(n + ' мин')),
     )

@@ -160,8 +160,9 @@ dialog:has(.inner .guide-screen) {
   font: 800 min(15dvh, 128px, calc((100cqw - 56px) / var(--signs) / 0.44)) / 0.84 var(--plate);
   white-space: nowrap;
 }
+/* A comma hangs below the digits. */
 .pace dt {
-  margin-top: 6px;
+  margin-top: min(16px, 2dvh);
   font-size: 18px;
   line-height: 22px;
 }
@@ -264,6 +265,13 @@ dialog:has(.inner .guide-screen) {
   }
   .guide-screen > :is(.guide-next, .rest-keys, .part-done) {
     grid-row: 5;
+  }
+  .guide-screen > .part-done {
+    justify-self: center;
+    width: 420px;
+  }
+  .pace dt {
+    margin-top: 28px;
   }
   .guide-screen .slope {
     height: 64px;

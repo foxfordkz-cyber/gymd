@@ -162,6 +162,7 @@
 }
 .course-head p {
   margin: 0;
+  text-wrap: balance;
 }
 .course-next {
   padding: 12px;

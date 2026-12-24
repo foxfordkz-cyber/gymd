@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarCheck, Check, ChevronLeft, Minus, Plus } from 'lucide-react'
 import CourseWay from './CourseWay'
 import { PartFacts, PartThumb } from './Part'
@@ -31,7 +31,7 @@ const NAMED = [
   ['06-01', 'До лета'],
   ['09-01', 'До осени'],
 ]
-// Two days to choose from. The day of the goal comes first, so that both can end together.
+// Two days to choose from. The day of the goal is one of them, so that both can end together.
 const namedEnds = (today, goal) => {
   const year = Number(today.slice(0, 4))
   const all = [year, year + 1]
@@ -39,7 +39,9 @@ const namedEnds = (today, goal) => {
     .filter(({ date }) => Date.parse(date) - Date.parse(today) >= 28 * 864e5)
   if (!goal) return all.slice(0, 2)
   const same = all.find(({ date }) => date === goal) ?? { date: goal, till: 'До дня цели' }
-  return [same, ...all.filter(({ date }) => date !== goal).slice(0, 1)]
+  return [same, ...all.filter(({ date }) => date !== goal).slice(0, 1)].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  )
 }
 
 // The calendar of the phone opens with the same tap.
@@ -130,6 +132,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 // A plan by weeks after the paste: the way, its days and its end. Everything has an answer already, so one
 // tap is enough.
 export default function CourseSetup({ goals, found, today, save, back, children }) {
+  const root = useRef(null)
+  // The long text was scrolled to its end, the way of the weeks stands at the beginning.
+  useLayoutEffect(() => {
+    const box = root.current.closest('.inner')
+    if (box) box.scrollTop = 0
+  }, [])
   const goal = goalDay(goals, today)
   // A text that names no end takes the day of the goal.
   const [days, setDays] = useState(() => suggestDays(found, goals)),
@@ -174,7 +182,7 @@ export default function CourseSetup({ goals, found, today, save, back, children 
     }
   }
   return (
-    <div className="stack week-import">
+    <div className="stack week-import" ref={root}>
       <button type="button" className="back" onClick={back}>
         <ChevronLeft />
         Другой текст
