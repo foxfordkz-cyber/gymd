@@ -68,6 +68,21 @@ export function outfit(goals, items, date) {
   }
 }
 
+// Does the plan, or the last four weeks without one, hold a barbell? Dumbbells and machines alone get
+// another drawing. A new diary has neither, there the barbell stays.
+export function withBarbell(goals, items, date) {
+  const names = (goals?.week ?? []).flatMap((day) => exercises(day?.lifts ?? []).map(({ name }) => name))
+  if (!names.length)
+    names.push(
+      ...items
+        .filter((e) => e.type === 'workouts' && e.date <= date && e.date > shift(date, -28))
+        .map((e) => e.name),
+    )
+  const known = names.map(findExercise).filter(Boolean)
+  // A bridge is drawn with a bar and is done as often without one.
+  return !known.length || known.some(({ id, load }) => load === 'barbell' && id !== 'thrust')
+}
+
 // The exercise to show: the first one of today that has a drawing.
 export const shown = (names, look = findExercise) =>
   names.map((name) => look(name)).find(Boolean) ?? null

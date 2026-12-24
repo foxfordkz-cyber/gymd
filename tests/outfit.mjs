@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { emptyHanded, findExercise, inSeconds, wasInReps } from '../src/catalog.js'
+import { byId, emptyHanded, findExercise, inSeconds, programs, wasInReps } from '../src/catalog.js'
 import { outfit, withWeights } from '../src/gear.js'
 import { records, trainedGroups } from '../src/gym.js'
 import { nextInSeconds, strengthProgress, targets } from '../src/lifting.js'
@@ -99,6 +99,12 @@ test('a Kazakh name means the same exercise as the Russian one', () => {
   assert.equal(emptyHanded('Отырып-тұру').id, 'airsquat')
   assert.equal(emptyHanded('Болгарлық отырып-тұру').figure, 'airbulgarian')
   assert.equal(iron(emptyHanded('Гантельмен отырып-тұру')), true)
+})
+
+test('the ready sets without weights are drawn without iron', () => {
+  const free = programs.filter((p) => p.free).flatMap((p) => p.list)
+  assert.ok(free.includes('airsquat') && free.includes('floorbridge'))
+  for (const id of free) assert.equal(iron(byId(id)), false, id)
 })
 
 test('nobody who lifts loses the barbell', () => {

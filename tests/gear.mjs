@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { shown, withWeights } from '../src/gear.js'
+import { catalog, findExercise, groupOf, programs, shelfPlace } from '../src/catalog.js'
+import { shown, withBarbell, withWeights } from '../src/gear.js'
 
 const date = '2026-12-23'
 const week = (...names) => ({
@@ -55,4 +56,43 @@ test('the figure shows the first exercise of the day that has a drawing', () => 
   assert.equal(shown(['Упражнение для кисти', 'Подтягивания', 'Отжимания']).name, 'Подтягивания')
   assert.equal(shown(['Футбол']), null)
   assert.equal(shown([]), null)
+})
+
+test('dumbbells and machines alone are no barbell', () => {
+  assert.equal(withBarbell(week('Жим гантелей сидя', 'Жим ногами', 'Отжимания'), [], date), false)
+  assert.equal(withBarbell(week('Жим гантелей сидя', 'Приседания'), [], date), true)
+  assert.equal(withBarbell(week('Приседания с гантелью', 'Ягодичный мост'), [], date), false)
+  // The plan counts more than the diary. Without a plan the last four weeks do.
+  assert.equal(withBarbell(week('Жим гантелей сидя'), [lift('Жим лёжа', 60)], date), false)
+  assert.equal(withBarbell(null, [lift('Жим лёжа', 60)], date), true)
+  assert.equal(withBarbell(null, [lift('Жим гантелей сидя', 10)], date), false)
+  assert.equal(withBarbell(null, [lift('Жим лёжа', 60, '2026-11-20')], date), true)
+  assert.equal(withBarbell({}, [], date), true)
+})
+
+test('the ready sets without weights need no iron, every name has a drawing', () => {
+  const free = programs.filter((p) => p.free)
+  assert.deepEqual(
+    free.map((p) => p.name),
+    programs.filter((p) => !p.free).map((p) => p.name),
+  )
+  for (const name of programs.flatMap((p) => p.names)) assert.ok(findExercise(name), name)
+  for (const name of free.flatMap((p) => p.names)) assert.equal(findExercise(name).load, 'body', name)
+})
+
+test('the shelf begins with what the person trains with', () => {
+  const shelf = (group, free) =>
+    catalog
+      .filter((item) => !item.light && !item.cardio && groupOf(item.main[0]) === group)
+      .sort((a, b) => shelfPlace(a, free) - shelfPlace(b, free))
+  assert.equal(shelf('chest', false)[0].name, 'Жим лёжа')
+  for (const group of ['chest', 'back', 'shoulders', 'triceps', 'legs', 'abs']) {
+    const loads = shelf(group, true).map(({ load }) => load === 'body')
+    assert.equal(loads[0], true, group)
+    assert.deepEqual(
+      loads,
+      [...loads].sort((a, b) => b - a),
+      group,
+    )
+  }
 })

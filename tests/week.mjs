@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { days } from '../src/day.js'
+import { days, goesOn } from '../src/day.js'
 import { norm } from '../src/norms.js'
 import {
   agenda,
@@ -1275,4 +1275,16 @@ test('every day, working days and a span of days', () => {
   assert.equal(days.length, 1)
   assert.deepEqual(things, [{ name: 'Прогулка 30 минут', days: [0, 1, 2, 3, 4, 5, 6] }])
   assert.deepEqual(skipped, ['пей больше воды'])
+})
+
+test('a training of an evening goes on until four in the morning', () => {
+  const at = (time) => new Date('2026-12-24T' + time)
+  assert.equal(goesOn('2026-12-24', at('00:10:00')), true)
+  assert.equal(goesOn('2026-12-23', at('00:10:00')), true)
+  assert.equal(goesOn('2026-12-23', at('03:59:00')), true)
+  assert.equal(goesOn('2026-12-23', at('04:00:00')), false)
+  assert.equal(goesOn('2026-12-22', at('00:10:00')), false)
+  assert.equal(goesOn('2026-12-25', at('23:50:00')), false)
+  // Over the end of a year.
+  assert.equal(goesOn('2026-12-31', new Date('2027-01-01T01:00:00')), true)
 })

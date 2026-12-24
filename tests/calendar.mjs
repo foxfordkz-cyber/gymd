@@ -176,20 +176,21 @@ test('days without records stay empty', () => {
 test('the line of the month counts only what is recorded', () => {
   const food = [
     ...Array.from({ length: 9 }, (_, i) => meal(i + 1, 120)),
-    ...[10, 11, 12, 13, 14].map((n) => meal(n, 119.9)),
+    ...[10, 11, 12].map((n) => meal(n, 108)),
+    ...[13, 14].map((n) => meal(n, 107.9)),
   ]
   const items = [lift(1), lift(1, 'Жим лёжа'), lift(3), ...food]
   assert.equal(
     monthLine(month(items), goals, all),
-    '2 тренировки, белок набран в 9 днях из 14 записанных',
+    '2 тренировки, белка хватило в 12 днях из 14 записанных',
   )
   assert.equal(
     monthLine(month([lift(1), meal(1, 130)]), goals, all),
-    '1 тренировка, белок набран в 1 дне из 1 записанного',
+    '1 тренировка, белка хватило в 1 дне из 1 записанного',
   )
   assert.equal(
     monthLine(month([meal(1, 90)]), goals, all),
-    'Белок набран в 0 днях из 1 записанного, тренировок нет',
+    'Белка хватило в 0 днях из 1 записанного, тренировок нет',
   )
   // No goals: the days with food are still worth counting.
   assert.equal(monthLine(month(items, {}), {}, all), '2 тренировки, еда записана в 14 днях')

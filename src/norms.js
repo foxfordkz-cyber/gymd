@@ -6,6 +6,8 @@ const near = (value, step) => Math.round(value / step) * step
 export const ageOf = (about, year) => (about?.born ? year - about.born : null)
 export const young = (about, year = new Date().getFullYear()) =>
   about?.born != null && ageOf(about, year) < 18
+// 132 g of 135 is enough. The coach, the calendar and the story of the week count by the same line.
+export const enoughProtein = (grams, goal) => goal > 0 && grams >= goal * 0.9
 export const minimumWeight = (height) => 18.5 * (height / 100) ** 2
 export const paces = { lose: [0.25, 0.5, 0.7], gain: [0.1, 0.25, 0.4], keep: [0] }
 export const weekly = (kg, aim, pace = paces[aim][1] ?? 0) =>

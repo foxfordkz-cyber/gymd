@@ -281,9 +281,13 @@
 .programs h2 {
   margin: 24px 0 12px;
 }
-.programs > div {
+.program-list {
   display: grid;
   gap: 12px;
+}
+.programs .tabs {
+  margin-bottom: 12px;
+  background: #d9dce1;
 }
 .program b {
   display: block;
@@ -1242,7 +1246,7 @@
   .page-gym .exercise-list > :nth-child(2) {
     border-top: 0;
   }
-  .programs > div {
+  .program-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
   }

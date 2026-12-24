@@ -612,7 +612,8 @@ const gym = [
   {
     id: 'goblet',
     name: 'Гоблет-приседания',
-    match: /гоблет|goblet|кубков|присед\S* с (одной )?(гантелью|гирей) (у груди|на груди|к груди|перед)/,
+    match:
+      /гоблет|goblet|кубков|^(?!.*(болгар|сплит|казач|ноге)).*присед\S* с (одной )?(гантелью|гирей)/,
     main: ['quadriceps', 'gluteal'],
     help: ['adductors', 'abs'],
     load: 'dumbbell',
@@ -830,7 +831,9 @@ export function findExercise(name) {
     const item =
       catalog.find((item) => exercise(item.name) === key) ??
       (kazakh ? byId(kazakh) : byWidth.find((item) => item.match.test(key)))
-    found.set(key, item ?? null)
+    // A press with dumbbells has no bar to load with plates.
+    const light = item?.load === 'barbell' && /гантел|гир[яеьи]|dumbbell|kettlebell/.test(key)
+    found.set(key, light ? { ...item, load: 'dumbbell' } : (item ?? null))
   }
   return found.get(key)
 }
@@ -913,4 +916,30 @@ export const programs = [
     note: 'Ноги, ягодицы, пресс',
     list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'],
   },
+  // The same without iron and for a beginner: a mat, a chair, a step and a pull-up bar.
+  {
+    name: 'Всё тело',
+    note: 'Если ходишь 2–3 раза в неделю',
+    list: ['airsquat', 'pushup', 'pullup', 'floorbridge', 'plank'],
+    free: true,
+  },
+  {
+    name: 'Верх',
+    note: 'Грудь, спина, плечи, руки',
+    list: ['pullup', 'pushup', 'pike', 'benchdip', 'hang'],
+    free: true,
+  },
+  {
+    name: 'Низ',
+    note: 'Ноги, ягодицы, пресс',
+    list: ['airsquat', 'airlunge', 'floorbridge', 'stepcalf', 'crunch', 'sideplank'],
+    free: true,
+  },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))
+
+// The order of a shelf: what the ready sets for this person use goes first. Without weights everything
+// that needs none goes before the machines.
+const inSets = (free) => new Set(programs.filter((p) => !!p.free === free).flatMap((p) => p.list))
+const common = { true: inSets(true), false: inSets(false) }
+export const shelfPlace = (item, free = false) =>
+  common[free].has(item?.id) ? 0 : free && item?.load !== 'body' ? 2 : 1
