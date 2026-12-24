@@ -225,9 +225,9 @@ export function makeCopy(folder, { remote = false, config, run = wrangler, now =
 
   const old = copies(folder)
   renameSync(part, file)
-  // An emptied diary must not push out the copies from before the accident.
+  // An emptied diary must not push out the copies from before the accident, however many days pass.
   const size = (f) => statSync(join(folder, f)).size
-  const shrunk = old.length > 0 && statSync(file).size < 0.8 * size(old.at(-1))
+  const shrunk = statSync(file).size < 0.8 * Math.max(0, ...old.map(size))
   const gone = shrunk ? [] : copies(folder).slice(0, -KEEP)
   for (const f of gone) rmSync(join(folder, f))
   return { file, rows, gone: gone.length, shrunk }
@@ -315,7 +315,10 @@ function main() {
   const copy = makeCopy(folder, { remote, config })
   console.log(`Копия готова и проверена: ${copy.file}\n${list(copy.rows)}`)
   if (copy.gone) console.log(`Удалено старых копий: ${copy.gone}. Остаются последние ${KEEP}.`)
-  if (copy.shrunk) console.log('Она заметно меньше прошлой. Проверь дневник. Старые копии я не удаляю.')
+  if (copy.shrunk)
+    console.log(
+      'Она заметно меньше прежних. Проверь дневник. Старые копии остаются, пока ты не удалишь их вручную.',
+    )
   console.log('В файле вес, еда, сон и самочувствие людей. Не отправляй его и не клади в облако.')
   if (!back) return
 

@@ -197,6 +197,8 @@ test('the last 14 copies stay, and an emptied diary pushes none of them out', (t
   // The names of the copies carry the second, so the empty one needs a later name than the full one.
   const empty = makeCopy(dir, { ...d1(schema), now: new Date(Date.now() + 5000) })
   assert.deepEqual([empty.gone, empty.shrunk], [0, true])
+  const next = makeCopy(dir, { ...d1(schema), now: new Date(Date.now() + 86400000) })
+  assert.deepEqual([next.gone, next.shrunk], [0, true])
   assert.ok(existsSync(full.file))
 })
 
