@@ -177,6 +177,15 @@ function Eye({ art, n, x, id, side, mood, look }) {
           </g>
         </g>
       </g>
+      <path
+        className="pet-lash"
+        opacity="0"
+        d="M-10 1q10 10 20 0"
+        fill="none"
+        stroke={art.colours.line}
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
     </g>
   )
 }
@@ -305,7 +314,7 @@ const around = {
   meal: {
     last: (n, dish) => (
       <Put x={6} y={5}>
-        <things.Bowl full={1} w={78} food={dish} />
+        <things.Bowl full={1} w={Math.min(80, n.wide * 1.45)} food={dish} />
       </Put>
     ),
   },
@@ -409,7 +418,7 @@ export default function PetArt({
     ...(seen ? ['pet-live'] : []),
     ...(seen && !calm ? ['pet-breathes'] : []),
     ...(moment ? ['pet-now-' + moment] : []),
-    ...(act ? ['pet-do-' + act] : []),
+    ...(act ? ['pet-do-' + act.replace(/\d/, '')] : []),
     className,
   ]
   return (
@@ -417,9 +426,10 @@ export default function PetArt({
       ref={ref}
       className={state.join(' ')}
       viewBox={fit ? BOX[stage] : BOX[3]}
-      style={{ '--dip': (shape.dip ?? 0) + 'px' }}
+      style={{ '--dip': (shape.dip ?? 0) + 'px', '--lean': lean }}
       data-kind={kind}
       data-mood={mood}
+      data-pose={m.pose}
       aria-hidden="true"
     >
       <g transform={d`translate(${160 + (shape.shift ?? 0)} 280)`}>
@@ -442,16 +452,20 @@ export default function PetArt({
             {shape.under}
           </g>
           {wears === 'blanket' && !thing?.cover && shape.back && (
-            <Put x={shape.back[0]} y={shape.back[1]}>
-              <things.Cloth w={shape.back[2]} h={n.deep * 0.72} />
-            </Put>
+            <g className="pet-worn">
+              <Put x={shape.back[0]} y={shape.back[1]}>
+                <things.Cloth w={shape.back[2]} h={n.deep * 0.72} />
+              </Put>
+            </g>
           )}
-          {thing?.cover?.(n)}
-          {!m.arms && limbs}
+          {thing?.cover && <g className="pet-worn">{thing.cover(n)}</g>}
+          {m.arms ? limbs?.[0] : limbs}
           {wears === 'blanket' && !thing?.cover && neck && shape.cape && (
-            <Put x={neck[0]} y={neck[1]}>
-              <things.Cape w={neck[2]} W={shape.cape[0]} h={shape.cape[1]} />
-            </Put>
+            <g className="pet-worn">
+              <Put x={neck[0]} y={neck[1]}>
+                <things.Cape w={neck[2]} W={shape.cape[0]} h={shape.cape[1]} />
+              </Put>
+            </g>
           )}
           {neck && (wears === 'scarf' || wears === 'bell') && (
             <Put x={neck[0]} y={neck[1]}>
@@ -463,7 +477,7 @@ export default function PetArt({
             </Put>
           )}
           {thing?.front?.(n)}
-          {m.arms && limbs}
+          {m.arms && limbs?.slice(1)}
           <g
             className="pet-neck"
             style={{ transform: `translate(${hx}px, ${hy - (m.up ?? 0) + (m.down ?? 0) * n.head}px)` }}
@@ -501,7 +515,9 @@ export default function PetArt({
               </g>
             </g>
           </g>
-          {shape.over}
+          <g key={m.pose + 'over'} className="pet-over">
+            {shape.over}
+          </g>
           {m.raise && (
             <g className="pet-raise">
               <art.Raised n={n}>

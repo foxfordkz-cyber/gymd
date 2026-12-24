@@ -52,10 +52,35 @@ export const moods = {
 }
 
 export const acts = {
+  hop: { shut: null, lids: 0.36, tail: null },
+  dip: {
+    pose: 'Tub',
+    shut: null,
+    lids: 0.36,
+    mouth: 'smile',
+    ears: [0, 0],
+    tail: null,
+    thing: null,
+    turn: 0,
+    down: 0,
+    up: 0,
+  },
+  lie: { pose: 'Curl', lids: 0.62, mouth: 'flat', ears: [-10, 10], tail: null, thing: null, turn: 0 },
+  shake: {
+    pose: 'Wet',
+    shut: 'sleep',
+    mouth: 'flat',
+    ears: [0, 0],
+    tail: null,
+    thing: null,
+    arms: null,
+    turn: 0,
+    down: 0,
+  },
   purr: { tail: null },
   play: { pose: 'Sit', lids: 0.2, mouth: 'smile', thing: null, tail: null, legs: null, look: [0, -0.9] },
   walk: { tail: null, lids: 0.36 },
-  eat: { tail: null, down: 22 },
+  eat: { tail: null, down: 6 },
   squat: { tail: null, lids: 0.36 },
   lift: { tail: null, lids: 0.3 },
   five: { tail: null, lids: 0.3 },
@@ -144,11 +169,12 @@ export function Sit({ n, arms = [0, 0] }) {
   return {
     head: [4, -h - 20 * n.head],
     neck: [4, -h + 32 * n.head, t + 12],
+    dip: h * 0.24,
     cape: [n.belly, h * 0.5],
     under: (
       <>
         <path
-          d={d`M${-t} ${-h}C${-W} ${-h * 0.8} ${-W - 6} ${-h * 0.4} ${-W - 4} ${-h * 0.2}C${-W} 0 ${-W * 0.6} 0 0 0S${W} 0 ${W + 4} ${-h * 0.2}C${W + 6} ${-h * 0.4} ${W} ${-h * 0.8} ${t} ${-h}z`}
+          d={d`M${-t} ${-h}C${-W} ${-h * 0.8} ${-W - 6} ${-h * 0.4} ${-W - 4} ${-h * 0.2}C${-W} 0 ${-W * 0.6} 0 0 0S${W} 0 ${W + 4} ${-h * 0.2}C${W + 6} ${-h * 0.4} ${W} ${-h * 0.8} ${t} ${-h}Q0 ${-h - 24} ${-t} ${-h}z`}
           fill={FUR}
         />
         <path
@@ -300,22 +326,40 @@ export function Tub({ n }) {
     cape: null,
     limbs: [],
     tail: null,
+    dip: h * 0.62,
     under: (
       <>
-        <ellipse cy={-h} rx={W} ry="13" fill="#7a4a24" />
-        <ellipse cy={-h + 2} rx={W - 7} ry="9.5" fill="#86b6ee" />
-        <path
-          d={d`M${-n.wide * 0.8} ${-h + 5}C${-n.wide} ${-h - 34} ${n.wide} ${-h - 34} ${n.wide * 0.86} ${-h + 5}z`}
-          fill={FUR}
-        />
+        <g className="pet-tub">
+          <ellipse cy={-h} rx={W} ry="13" fill="#7a4a24" />
+          <g className="pet-water">
+            <ellipse cy={-h + 2} rx={W - 7} ry="9.5" fill="#86b6ee" />
+          </g>
+        </g>
+        <g className="pet-soak">
+          <path
+            d={d`M${-n.wide * 0.62} ${-h - 34}C${-n.wide * 0.96} ${-h - 26} ${-n.wide * 1.02} ${-h - 4} ${-n.wide * 1.02} ${-h + 12}L${-n.wide * 0.9} -9H${n.wide * 0.9}L${n.wide * 1.02} ${-h + 12}C${n.wide * 1.02} ${-h - 4} ${n.wide * 0.96} ${-h - 26} ${n.wide * 0.62} ${-h - 34}z`}
+            fill={FUR}
+          />
+          <path
+            d={d`M${n.wide * 0.62} ${-h - 34}C${n.wide * 0.96} ${-h - 26} ${n.wide * 1.02} ${-h - 4} ${n.wide * 1.02} ${-h + 12}L${n.wide * 0.9} -9H${n.wide * 0.4}C${n.wide * 0.7} ${-h * 0.5} ${n.wide * 0.66} ${-h - 10} ${n.wide * 0.3} ${-h - 34}z`}
+            fill={DIM}
+          />
+          <path
+            d={d`M${-n.wide * 0.34} ${-h - 30}C${-n.wide * 0.6} ${-h} ${-n.wide * 0.56} ${-h * 0.6} ${-n.wide * 0.4} -10H${n.wide * 0.4}C${n.wide * 0.56} ${-h * 0.6} ${n.wide * 0.6} ${-h} ${n.wide * 0.34} ${-h - 30}z`}
+            fill={BELLY}
+          />
+        </g>
       </>
     ),
     over: (
       <>
-        <path
-          d={d`M${-W + 7} ${-h + 2}C${-W * 0.5} ${-h + 7} ${-W * 0.2} ${-h - 1} 0 ${-h + 3}S${W * 0.6} ${-h - 1} ${W - 7} ${-h + 2}C${W - 14} ${-h + 14} ${-W + 14} ${-h + 14} ${-W + 7} ${-h + 2}z`}
-          fill="#a9cbf1"
-        />
+        <g className="pet-water">
+          <path
+            className="pet-wave"
+            d={d`M${-W + 7} ${-h + 2}C${-W * 0.5} ${-h + 7} ${-W * 0.2} ${-h - 1} 0 ${-h + 3}S${W * 0.6} ${-h - 1} ${W - 7} ${-h + 2}C${W - 14} ${-h + 24} ${-W + 14} ${-h + 24} ${-W + 7} ${-h + 2}z`}
+            fill="#a9cbf1"
+          />
+        </g>
         <path
           d={d`M${-W} ${-h}C${-W * 0.6} ${-h + 17} ${W * 0.6} ${-h + 17} ${W} ${-h}L${W - 9} -4C${W * 0.5} 5 ${-W * 0.5} 5 ${-W + 9} -4z`}
           fill="#c98645"
@@ -335,6 +379,11 @@ export function Tub({ n }) {
           stroke="#5c6068"
           strokeWidth="6"
         />
+        {[-1, 1].map((side) => (
+          <g key={side} className={side < 0 ? 'pet-paw' : 'pet-paw pet-paw2'}>
+            <Toes x={side * n.wide * 0.66} y={-h + 20} w={n.arm + 9} />
+          </g>
+        ))}
         <g
           className="pet-steam"
           fill="none"
@@ -348,6 +397,37 @@ export function Tub({ n }) {
         </g>
       </>
     ),
+  }
+}
+
+// Out of the water: it sits, and the drops fly when it shakes itself.
+export function Wet({ n }) {
+  const shape = Sit({ n })
+  const [x, y] = shape.head
+  const k = n.head
+  return {
+    ...shape,
+    over: [
+      [-66, -30, -34, -22],
+      [-70, 4, -40, 4],
+      [-52, -52, -20, -36],
+      [70, -34, 34, -24],
+      [74, 2, 40, 2],
+      [54, -54, 22, -34],
+      [-58, 34, -30, 22],
+      [62, 36, 32, 20],
+    ].map(([a, b, far, up], i) => (
+      <g key={i} transform={d`translate(${x + a * k} ${y + b * k})`}>
+        <g
+          className="pet-spray"
+          opacity="0"
+          style={{ '--x': far + 'px', '--y': up + 'px', '--late': 0.3 + (i % 3) * 0.13 + 's' }}
+        >
+          <circle r="4.4" fill="#5a9be0" />
+          <circle cx="-1.4" cy="-1.4" r="1.4" fill="#fff" />
+        </g>
+      </g>
+    )),
   }
 }
 
