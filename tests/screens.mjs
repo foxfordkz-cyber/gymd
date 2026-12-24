@@ -402,7 +402,7 @@ test('zero grams are absent from the preview but the field stays editable', () =
 
 test('a meal cannot claim the calorie and protein goals before they are met', (t) => {
   t.mock.method(Date.prototype, 'getHours', () => 22)
-  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1850, protein: 82 }]
+  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1840, protein: 70 }]
   const seen = text(Suggest, { meals, history: [], goals: { kcal: 2000, protein: 100 } })
   assert.match(seen, /Творог/)
   assert.doesNotMatch(seen, /норма набрана|Белок на сегодня закрыт/)

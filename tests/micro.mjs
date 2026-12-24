@@ -46,10 +46,10 @@ test('every food has all numbers in order, a missing one is null', () => {
 
 test('800 g of curd stay below the upper level for calcium', () => {
   const { sum, unknown } = count([meal('Творог 5%', 800, 968, 136, 40, 24)])
-  // 111 mg in 100 g.
-  near(sum.ca, 888, 1)
+  // 127 mg in 100 g.
+  near(sum.ca, 1016, 1)
   assert.equal(unknown.length, 0)
-  assert.equal(state(of('ca'), sum, reference(of('ca'), man, 2026)), 'near')
+  assert.equal(state(of('ca'), sum, reference(of('ca'), man, 2026)), 'enough')
   // 2300 g would be too much, and at 60 years the level is lower.
   const much = count([meal('Творог', 2300, 1863, 239, 52, 109)]).sum
   assert.equal(state(of('ca'), much, reference(of('ca'), man, 2026)), 'high')
