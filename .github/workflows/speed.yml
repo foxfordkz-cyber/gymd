@@ -1,0 +1,51 @@
+# Temporary: measures this branch against main. Removed before the pull request is ready.
+name: Speed
+on:
+  push:
+    branches: [perf/first-open]
+permissions:
+  contents: read
+concurrency:
+  group: speed
+  cancel-in-progress: true
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 558a452
+          path: base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: ln -s "$PWD/node_modules" base/node_modules
+      - run: (cd base && npx vite build --outDir ../../base-dist --emptyOutDir)
+      - run: npx vite build --outDir ../new-dist --emptyOutDir
+      - run: (cd base && npx vite build --minify false --outDir ../../base-plain --emptyOutDir)
+      - run: npx vite build --minify false --outDir ../new-plain --emptyOutDir
+      - name: Modules
+        run: |
+          node .speed-ci/sizes.mjs "$PWD/base" "$RUNNER_TEMP/sizes-base"
+          node .speed-ci/sizes.mjs "$PWD" "$RUNNER_TEMP/sizes-new"
+      - name: Profile
+        run: |
+          cp e2e/diary.mjs base/e2e/diary.mjs
+          node .speed-ci/profile.mjs ../base-plain base > "$RUNNER_TEMP/profile-base.txt"
+          node .speed-ci/profile.mjs ../new-plain new > "$RUNNER_TEMP/profile-new.txt"
+      - name: Speed
+        run: SPEED_JSON="$RUNNER_TEMP/speed.json" node tools/speed.mjs before=../base-dist after=../new-dist | tee "$RUNNER_TEMP/speed.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: |
+            ${{ runner.temp }}/*.json
+            ${{ runner.temp }}/*.txt
+            ${{ runner.temp }}/*.md
+          retention-days: 5
