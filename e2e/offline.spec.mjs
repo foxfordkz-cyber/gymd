@@ -80,6 +80,23 @@ test.describe('with a slow answer', () => {
     await expect(page.locator('.lift').getByRole('alert')).toContainText('Проверь запись.')
     await expect(tick).toHaveAttribute('aria-pressed', 'false')
   })
+
+  test('the card about rest is drawn together with the day', async ({ page }) => {
+    const slow = Promise.withResolvers()
+    const asked = Promise.withResolvers()
+    await page.route(/\/assets\/results-.*\.js$/, async (route) => {
+      asked.resolve()
+      await slow.promise
+      await route.continue()
+    })
+    const felt = { id: 'felt', type: 'feeling', date: '2026-12-23', pain: 'shoulder' }
+    await signIn(page, { feelings: [felt] })
+    await asked.promise
+    await expect(page.locator('.page-day .columns')).toHaveCount(0)
+    slow.resolve()
+    await expect(page.locator('.rest-offer')).toBeVisible()
+    await expect(page.locator('.page-day .columns')).toBeVisible()
+  })
 })
 
 test('files of a build are kept for a year, a missing one is not kept', async ({ request }) => {

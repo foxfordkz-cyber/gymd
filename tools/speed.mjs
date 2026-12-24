@@ -59,7 +59,7 @@ function answer(path, query, body) {
   if (path === 'people') return { people: [{ ...user, types }], shares: [] }
   if (path === 'history') {
     const [from, to] = [query.get('from'), query.get('to')]
-    return { types, entries: entries.filter((e) => e.date >= from && e.date <= to) }
+    return { types, entries: entries.filter((e) => e.date >= from && e.date <= to), feelings: [] }
   }
   const { clientId, previous, ...entry } = body ?? {}
   return { entry: { ...entry, id: previous?.id ?? 'saved-' + clientId } }
