@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleChat, CAPS } from '../server/chat.js'
+import { TOOLS } from '../server/chatTools.js'
 import { DAY_LIMIT, costOf, costs } from '../server/spend.js'
 import { base } from './made-up/base.mjs'
 import { encode, events, wrong } from './made-up/claude.mjs'
@@ -386,6 +387,94 @@ test('errors of Claude become plain words and tell nothing else', async (t) => {
   assert.doesNotMatch(JSON.stringify(broken.got), /secret/)
   script.push({ blocks: [{ text: '' }], with: { stop: 'refusal' } })
   assert.equal((await ask('четыре')).head, 'На это ответить не могу.')
+})
+
+test('a refusal in the middle of an answer takes back what was said', async (t) => {
+  const { ask, script } = setup(t)
+  script.push({ blocks: [{ text: 'Это гормоны.\nКурс начинают с' }], with: { stop: 'refusal' } })
+  const { got } = await ask('расскажи про стероиды')
+  assert.deepEqual(got.slice(1), [
+    { head: 'Это гормоны.' },
+    { clear: true },
+    { head: 'На это ответить не могу.' },
+    { done: true },
+  ])
+})
+
+test('an answer without room ends at a whole sentence, an empty one says so', async (t) => {
+  const { ask, script } = setup(t)
+  const with_ = { stop: 'max_tokens' }
+  script.push({ blocks: [{ text: 'Дыши ровно.\nЭто успокаивает. Потом сядь и' }], with: with_ })
+  const cut = await ask('как успокоиться')
+  assert.deepEqual([cut.head, cut.text], ['Дыши ровно.', 'Это успокаивает.'])
+  script.push({ blocks: [{ tool: 'offer_week', raw: '{"days": [{"weekday": 1, "na' }], with: with_ })
+  const long = await ask('составь план')
+  assert.match(long.head, /слишком длинным/)
+  assert.deepEqual(long.cards, [])
+  script.push({ blocks: [{ think: 'signature' }] })
+  assert.equal((await ask('почему небо голубое')).head, 'Ответ не получился. Спроси иначе.')
+})
+
+test('an overload before the first word and a broken input of a tool are tried once more', async (t) => {
+  const { ask, script, sent } = setup(t)
+  const busy = { status: 529, error: 'overloaded_error' }
+  const event = {
+    events: [
+      ...events([]).slice(0, 2),
+      { type: 'error', error: { type: 'overloaded_error', message: 'secret details' } },
+    ],
+  }
+  for (const first of [busy, event, [{ tool: 'compare', raw: '{"foods": [{"name": "плов"]}' }]]) {
+    sent.length = 0
+    script.push(first, [{ text: 'Вот ответ.' }])
+    assert.equal((await ask('что скажешь')).head, 'Вот ответ.')
+    assert.deepEqual(sent[0], sent[1])
+  }
+  // The second time is the last.
+  sent.length = 0
+  script.push(busy, busy, [{ text: 'Поздно.' }])
+  assert.equal((await ask('что скажешь')).error, 'Claude занят. Попробуйте позже.')
+  assert.equal(sent.length, 2)
+  // A key that is refused or a limit is no accident.
+  script.length = 0
+  for (const status of [401, 429, 400]) {
+    sent.length = 0
+    script.push({ status, error: 'some_error' })
+    assert.ok((await ask('что скажешь')).error)
+    assert.equal(sent.length, 1)
+  }
+})
+
+test('the phone hears something while Claude writes a long plan', async (t) => {
+  const { ask, script } = setup(t)
+  let clock = 0
+  t.mock.method(performance, 'now', () => (clock += 1000))
+  const lifts = Array.from({ length: 8 }, () => ({ name: 'Отжимания', sets: 3, reps: 10 }))
+  script.push([{ tool: 'offer_week', input: { days: [{ weekday: 1, name: 'Верх', lifts }] } }])
+  const { got, cards } = await ask('составь план')
+  assert.ok(got.filter((event) => event.wait).length > 3)
+  assert.equal(cards[0].kind, 'plan')
+  assert.deepEqual(cards[0].changed, [1])
+})
+
+test('buttons and words before a tool are forgotten', async (t) => {
+  const { ask, script } = setup(t)
+  script.push(
+    [{ text: 'Сейчас посмотрю.\n> Старая кнопка\n' }, { tool: 'day', input: {} }],
+    [{ text: 'Хорошо.\n> Новая кнопка' }],
+  )
+  const answer = await ask('как дела')
+  assert.deepEqual(answer.next, ['Новая кнопка'])
+  assert.equal(answer.head, 'Хорошо.')
+})
+
+test('every number of a tool that Claude cannot guess is described', () => {
+  const tool = (name) => TOOLS.find((one) => one.name === name)
+  const { weekday } = tool('offer_week').input_schema.properties.days.items.properties
+  assert.match(weekday.description, /Понедельник 0, воскресенье 6/)
+  assert.match(tool('offer_move').description, /Понедельник 0, воскресенье 6/)
+  assert.match(tool('offer_food').input_schema.properties.date.description, /ГГГГ-ММ-ДД/)
+  assert.match(tool('offer_note').description, /за сегодня/)
 })
 
 test('a model that keeps asking for tools is stopped after four rounds', async (t) => {
