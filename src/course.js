@@ -61,9 +61,10 @@ function hurt({ course, ease }, items, last) {
 
 // Which week of the course every calendar week was: [{ from: Monday, week, why }]. The plan waits for the
 // person: a week that was not done comes again, and `why` says so. `over` stands on a week after the last.
-export function weekLog(goals, items, today) {
+// It goes on from `known`, the last row of an older log, when the records before it are not here.
+export function weekLog(goals, items, today, known) {
   const { course } = goals
-  const log = [{ from: monday(course.since), week: course.week ?? 1 }]
+  const log = [known ?? { from: monday(course.since), week: course.week ?? 1 }]
   for (;;) {
     const last = log.at(-1)
     const from = shift(last.from, 7)

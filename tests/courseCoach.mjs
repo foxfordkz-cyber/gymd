@@ -152,6 +152,21 @@ test('a pause of a week holds the plan once, on whatever day it begins', () => {
   assert.ok(REASONS.light && REASONS.pain && REASONS.missed)
 })
 
+test('a log that goes on without the older records is the same as the whole one', () => {
+  const plain = withCourse(base)
+  const items = everyTime(6)
+  for (let day = 1; day <= 14; day++) {
+    const since = shift(today, day)
+    const goals = { ...plain, ease: { since, until: shift(since, 6), light: true } }
+    const whole = weekLog(goals, items, shift(today, 34))
+    for (const [n, row] of whole.entries()) {
+      const recent = items.filter((e) => e.date >= row.from)
+      const next = weekLog(goals, recent, shift(today, 34), row)
+      assert.deepEqual([...whole.slice(0, n), ...next], whole, `${since} ${row.from}`)
+    }
+  }
+})
+
 test('a pause is no missed week, and one taken back at once changes nothing', () => {
   const plain = withCourse(base)
   const none = trained('2026-12-21')
