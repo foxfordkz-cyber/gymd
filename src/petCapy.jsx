@@ -51,6 +51,14 @@ export const moods = {
   heavy: { lids: 0.55 },
 }
 
+export const acts = {
+  purr: { tail: null },
+  play: { pose: 'Sit', lids: 0.2, mouth: 'smile', thing: null, tail: null, legs: null, look: [0, -0.9] },
+  walk: { tail: null, lids: 0.36 },
+  eat: { tail: null, down: 22 },
+  squat: { tail: null, lids: 0.36 },
+}
+
 export function Ears({ n, near, far }) {
   const Ear = ({ x, turn, back }) => (
     <g transform={`translate(${x} -37)`}>
@@ -351,5 +359,49 @@ export const Crown = () => (
     <path d="M-9-20c1-4 4-6 8-7" stroke="#ffc36b" strokeWidth="3.6" strokeLinecap="round" fill="none" />
     <path d="M0-30c1-9 9-12 17-9-2 7-9 11-17 9z" fill="#4c7f46" />
     <path d="M0-29v-4" stroke="#6b3f27" strokeWidth="3" strokeLinecap="round" />
+  </>
+)
+
+export function Up({ n }) {
+  const leg = 24 + n.leg * 0.5,
+    h = n.neck * 0.9,
+    W = n.belly * 0.92
+  return {
+    dip: leg * 0.46,
+    head: [4, -leg - h - 14 * n.head],
+    neck: [4, -leg - h + 34 * n.head, 42],
+    stands: [-1, 1].map((side) => (
+      <g key={side} transform={d`translate(${side * W * 0.5} 0)`}>
+        <path d={d`M-13 ${-leg - 8}h26l-2 ${leg + 4}h-22z`} fill={side < 0 ? FUR : DIM} />
+        <Toes x={2} w={34} />
+      </g>
+    )),
+    under: (
+      <>
+        <path
+          d={d`M-34 ${-leg - h}C${-W} ${-leg - h * 0.8} ${-W - 4} ${-leg - h * 0.3} ${-W * 0.9} ${-leg}C${-W * 0.5} ${-leg + 15} ${W * 0.5} ${-leg + 15} ${W * 0.9} ${-leg}C${W + 4} ${-leg - h * 0.3} ${W} ${-leg - h * 0.8} 34 ${-leg - h}z`}
+          fill={FUR}
+        />
+        <path
+          d={d`M34 ${-leg - h}C${W} ${-leg - h * 0.8} ${W + 4} ${-leg - h * 0.3} ${W * 0.9} ${-leg}C${W * 0.6} ${-leg + 9} ${W * 0.3} ${-leg + 11} 0 ${-leg + 11}C${W * 0.7} ${-leg - 6} ${W * 0.7} ${-leg - h * 0.6} 14 ${-leg - h}z`}
+          fill={DIM}
+        />
+        <path
+          d={d`M-28 ${-leg - h}C${-W * 0.7} ${-leg - h * 0.5} ${-W * 0.5} ${-leg + 3} 0 ${-leg + 4}S${W * 0.7} ${-leg - h * 0.5} 28 ${-leg - h}z`}
+          fill={BELLY}
+        />
+      </>
+    ),
+    limbs: [
+      [-36, -leg - h * 0.62, 66, <Leg key="l" n={n} long={h * 0.5 + 8} />],
+      [40, -leg - h * 0.62, -66, <Leg key="r" n={n} long={h * 0.5 + 8} />],
+    ],
+  }
+}
+export const Band = () => (
+  <>
+    <path d="M-57-26C-36-42 40-42 61-26l2 10C42-31-38-31-60-16z" fill="#d9303c" />
+    <path d="M61-26l2 10C56-21 48-24 38-27l3-9c8 2 14 6 20 10z" fill="#a9202c" />
+    <path d="M-12-38l1 10M16-38l-1 10" stroke="#fbf1e0" strokeWidth="3" />
   </>
 )
