@@ -267,7 +267,7 @@ test('the next training follows the marks and says why, the history shows them',
     ])
   const reps = (n) => dialog(page).getByLabel('Повторы · подход ' + n)
   for (const [items, text, grey] of [
-    [[last(12, 'easy')], 'все подходы были легко', ['13', '13', '13']],
+    [[last(12, 'easy')], 'все подходы дались легко', ['13', '13', '13']],
     [[last(12, 'hard')], 'было тяжело, повтори столько же', ['12', '12', '12']],
     [[last(8, 'failed', 12)], 'повторов меньше', ['12', '12', '8']],
   ]) {
@@ -325,5 +325,10 @@ for (const width of [320, 390])
       await screen.locator('.rest-fold').click()
       await four.getByRole('button', { name: say('Не вышло'), exact: true }).click()
       await check()
+      // The number that came out is not hidden behind the buttons at the bottom.
+      const [count, bottom] = await Promise.all(
+        [four.locator('.feel-count'), page.locator('.lift-save')].map((x) => x.boundingBox()),
+      )
+      expect(count.y + count.height).toBeLessThanOrEqual(bottom.y)
       expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
     })

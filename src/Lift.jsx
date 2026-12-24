@@ -456,9 +456,10 @@ export function Lift({
   const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
   // Under the last set of an exercise the choice may lie behind the button at the bottom.
   const resting = rest.active && rest.big
+  const stopped = rows[marking]?.feel === 'failed'
   useEffect(() => {
     if (marking !== null && !resting) choice.current?.scrollIntoView({ block: 'nearest' })
-  }, [marking, resting])
+  }, [marking, resting, stopped])
   // The button is gone after the tap, the keyboard goes on with the weight.
   useEffect(() => {
     if (weighted === 'now') dial.current?.focus({ preventScroll: true })

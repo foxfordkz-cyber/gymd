@@ -137,7 +137,7 @@ const pick = (prior) => prior && { kg: prior.kg, reps: prior.reps }
 
 export function whyMarks({ by, tired, loaded }, timed) {
   if (by === 'more')
-    return `В прошлый раз все подходы были легко, поэтому ${timed ? 'чуть дольше' : 'на повтор больше'}.`
+    return `В прошлый раз все подходы дались легко, поэтому ${timed ? 'чуть дольше' : 'на повтор больше'}.`
   if (by === 'same') return 'В прошлый раз было тяжело, повтори столько же.'
   if (by === 'rest') return 'Пока телу нужен отдых, больше прошлого раза не нужно.'
   if (by === 'less')

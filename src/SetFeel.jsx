@@ -49,7 +49,7 @@ export function FeelMark({ set }) {
   const dot = Math.min(19.5, Math.max(4, x))
   return (
     <svg className={'feel-mark ' + mark} viewBox="0 0 24 24" role="img" aria-label={FEEL[mark]}>
-      {part < 1 && <path className="ahead" d={`M1 22 23 ${top}v18z`} />}
+      {part < 1 && <path className="ahead" d={`M1 22 23 ${top}V22z`} />}
       <path d={`M1 22 ${x} ${y}V22z`} />
       <circle cx={dot} cy={22 - ((22 - top) * (dot - 1)) / 22 - 4} r="3" />
     </svg>
