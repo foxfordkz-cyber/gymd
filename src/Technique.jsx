@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ExternalLink, Play } from 'lucide-react'
-import Body from './Body'
+import { Body } from './later'
 import Figure from './Figure'
 import { muscleNames } from './catalog'
 

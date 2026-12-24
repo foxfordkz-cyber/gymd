@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
-import Conversation, { AskBar, useTalk } from './Conversation'
+import AskBar from './AskBar'
+import Conversation, { useTalk } from './Conversation'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
+import { preparePhoto } from './Editor'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
 import Moves, { moveOf } from './Moves'
@@ -740,7 +742,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
       send={(text, image) => ask(text, { image })}
       busy={turns.at(-1)?.busy}
       stop={talk.stop}
-      photo={claude && online && !place.minor}
+      photo={claude && online && !place.minor && preparePhoto}
     />
   )
   const notYet = (
