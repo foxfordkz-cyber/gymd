@@ -230,7 +230,10 @@ const even = (line) =>
     // "1:30 ч"
     .replace(/(\d{1,6}):([0-5]\d)\s*(?:ч|h)(?:ас|our)?\p{L}*/giu, (_, h, m) => `${h * 60 + +m} мин`)
     // "5 мин x 3"
-    .replace(/(\d{1,6}(?:[.,]\d{1,6})?)\s*(?:мин|min)\p{L}*\.?\s*[xх×*]\s*(\d{1,2})(?!\d)/giu, '$2x$1 мин')
+    .replace(
+      /(\d{1,6}(?:[.,]\d{1,6})?)\s*(?:мин|min)\p{L}*\.?\s*[xх×*]\s*(\d{1,2})(?!\d)/giu,
+      '$2x$1 мин',
+    )
     .trim()
 
 const MAX_NOTE = 500
@@ -372,7 +375,8 @@ function readNamed(source, lift) {
   return { part, sure, timed: !!time && !time.open, heading }
 }
 
-const AMOUNT = /^[~≈]?\s*\d{1,6}(?:[.,]\d{1,6})?(?:\s*[-–—]\s*\d{1,6})?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
+const AMOUNT =
+  /^[~≈]?\s*\d{1,6}(?:[.,]\d{1,6})?(?:\s*[-–—]\s*\d{1,6})?\s*(?:мин|min|км|km|час|hour)\p{L}*\.?$/iu
 
 // "Ноги + кардио 20 минут" is a training called "Ноги" that has cardio.
 export function partsIn(title) {

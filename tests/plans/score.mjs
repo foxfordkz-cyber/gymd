@@ -36,32 +36,48 @@ export function score(plans, { readWeek, inDiaryWords, findExercise, exercise })
     }
     const same = (a, b) =>
       exercise(a) === exercise(b) || (!!findExercise(a) && findExercise(a).id === findExercise(b)?.id)
-    const words = ({ name, volume, note, said }) => [name, volume, note, said].filter(Boolean).join(' | ')
+    const words = ({ name, volume, note, said }) =>
+      [name, volume, note, said].filter(Boolean).join(' | ')
     const left = [...got.days]
     plan.days.forEach((day, i) => {
       const at = left.findIndex((d) => d.days.join() === day.on.join())
-      mark('days', at >= 0, `${day.on.join() || 'day ' + (i + 1)}, got ${got.days.map((d) => d.days.join()).join(' / ')}`)
+      mark(
+        'days',
+        at >= 0,
+        `${day.on.join() || 'day ' + (i + 1)}, got ${got.days.map((d) => d.days.join()).join(' / ')}`,
+      )
       const real = at >= 0 ? left.splice(at, 1)[0] : { lifts: [] }
       const lifts = real.lifts.filter((l) => !l.part)
       for (const { name, sets, amount, kg, side, rest } of day.lifts) {
         const n = lifts.findIndex((l) => same(l.name, name))
         const lift = n >= 0 ? lifts.splice(n, 1)[0] : null
-        const said = lift ? `${name}: ${lift.sets}×${lift.reps}${lift.sec ? 's' : ''} ${words(lift)}` : name
+        const said = lift
+          ? `${name}: ${lift.sets}×${lift.reps}${lift.sec ? 's' : ''} ${words(lift)}`
+          : name
         mark('exercises', !!lift, said)
         mark('sets', lift?.sets === sets, `${sets}, ${said}`)
         mark('amount', !!lift && right(lift, amount), `${amount}, ${said}`)
         const visible = even(lift && words(lift))
-        if (kg) mark('weight', new RegExp(`(?:^|[^\\d])${kg} ?(?:кг|kg)`).test(visible), `${kg}, ${said}`)
+        if (kg)
+          mark('weight', new RegExp(`(?:^|[^\\d])${kg} ?(?:кг|kg)`).test(visible), `${kg}, ${said}`)
         if (side) mark('side', !!lift && SIDE.test(`${lift.volume} ${lift.note}`), said)
         if (rest)
-          mark('rest', new RegExp(`(?:^|\\D)${even(rest)}(?!\\d)`).test(even(lift?.note)), `${rest}, ${said}`)
+          mark(
+            'rest',
+            new RegExp(`(?:^|\\D)${even(rest)}(?!\\d)`).test(even(lift?.note)),
+            `${rest}, ${said}`,
+          )
       }
       // What the plan does not have is wrong too.
       for (const lift of lifts) mark('exercises', false, 'not in the plan: ' + words(lift))
       const parts = real.lifts.filter((l) => l.part)
       for (const { kind, minutes } of day.parts) {
         const n = parts.findIndex((p) => p.part === kind && (p.minutes ?? null) === minutes)
-        mark('parts', n >= 0, `${kind} ${minutes}, got ${parts.map((p) => p.part + ' ' + p.minutes).join(', ')}`)
+        mark(
+          'parts',
+          n >= 0,
+          `${kind} ${minutes}, got ${parts.map((p) => p.part + ' ' + p.minutes).join(', ')}`,
+        )
         if (n >= 0) parts.splice(n, 1)
       }
       for (const part of parts) mark('parts', false, 'not in the plan: ' + words(part))
@@ -103,11 +119,13 @@ export async function load(src) {
   return { ...week, ...kazakh, ...catalog, ...lifting }
 }
 
-export const share = ({ right, all }) => `${right}/${all}` + (all ? ` ${Math.round((100 * right) / all)}%` : '')
+export const share = ({ right, all }) =>
+  `${right}/${all}` + (all ? ` ${Math.round((100 * right) / all)}%` : '')
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2)
-  const src = args.find((a) => a.startsWith('--src='))?.slice(6) ?? path.join(import.meta.dirname, '../../src')
+  const src =
+    args.find((a) => a.startsWith('--src='))?.slice(6) ?? path.join(import.meta.dirname, '../../src')
   const modules = await load(src)
   for (const [name, plans] of Object.entries({ shown, aside })) {
     if (args.some((a) => a in { shown, aside }) && !args.includes(name)) continue

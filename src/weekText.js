@@ -33,6 +33,7 @@ import { evenTimes } from './times.js'
 // The field for a pasted plan holds as much. No plan for a week is longer, and no line of one is.
 export const MAX_TEXT = 20000
 const MAX_LINE = 1000
+const MAX_LINES = 1000
 // A number of a plan has six digits at the most. Patterns that count \d{1,6} stay quick on a line of
 // twenty thousand digits, with \d+ each of them walked through it again from every digit.
 const NOT_A_NUMBER = /\d{7}/
@@ -98,7 +99,10 @@ const TIMES = '\\s*[xх×*]\\s*'
 const RANGE = '(\\d{1,6})(?:\\s*[-–—]\\s*\\d{1,6})?'
 const TILL_FAILURE =
   'шег[іи]не дей[іи]н|шарша[ғг]анша|болдыр[ғг]анша|барынша|[қк]анша (?:шы[қк]са|келсе)|шама\\S* (?:кел|жет)генше'
-const LOADED = new RegExp(`(\\d{1,6}(?:[.,]\\d{1,6})?)\\s*(?:кг|kg)?${TIMES}(\\d{1,6})${TIMES}(\\d{1,6})`, 'i')
+const LOADED = new RegExp(
+  `(\\d{1,6}(?:[.,]\\d{1,6})?)\\s*(?:кг|kg)?${TIMES}(\\d{1,6})${TIMES}(\\d{1,6})`,
+  'i',
+)
 const SETS = new RegExp(
   `(\\d{1,6})(?:\\s*[-–—]\\s*\\d{1,6})?${TIMES}(?:по\\s*)?(?:${RANGE}|(макс|max|до отказа|${TILL_FAILURE}|amrap))`,
   'i',
@@ -136,14 +140,16 @@ const SIDE_FIRST = new RegExp(
 // "Суперсет 1: A 3x12 + B 3x12" and "Суперсет (3 подхода):" above its exercises.
 const SUPERSET =
   /^(?:(?:супер|три|би)[\s-]?сет\p{L}*|(?:super|tri|giant)[\s-]?sets?)(?!\p{L})\s*(?:№\s*)?(?:(?:\d{1,2}|[a-zа-я])(?=\s*[:.(–—-]))?\s*(?=[:.(–—-])/iu
-const SHARED = /^[\s:.(–—-]*(\d{1,2})\s*(?:подход|сет|sets?|круг|раунд|rounds?|жиын|айналым)\p{L}*[\s:.)]*$/iu
+const SHARED =
+  /^[\s:.(–—-]*(\d{1,2})\s*(?:подход|сет|sets?|круг|раунд|rounds?|жиын|айналым)\p{L}*[\s:.)]*$/iu
 const BREAK = /отдых|пауз|перерыв|демалыс|[үу]з[іи]л[іи]с|тыны[ғг]|rest|break/i
 // Words that sets and repetitions alone would lose: "8–12 на ногу", "до отказа", "60 кг", "12, 10, 8".
 const SPECIAL =
   /\d\s*[-–—/]\s*\d|\d{1,6},\d{1,6},\d{1,6}|\d\s*[мm](?![а-яёa-z])|сторон|ног[уи]|рук[уи]|кажд|отказ|макс|кг|[әа]р ?(?:б[іи]р ?)?(?:ая|[қк]ол|жа[қк]|тарап|б[үу]й)|ек[іи] (?:ая|[қк]ол|жа[қк])|шег[іи]не|шарша|болдыр|барынша|[қк]анша|шама\S* (?:кел|жет)|each|side|leg|arm|max|amrap|kg/i
 // "Кеңес: 7-8 сағат ұйықта" is no thing to tick off.
 const ADVICE = /^(?:ке[ңн]ес|ескерту|ма[ңн]ызды)(?!\p{L})|(?:^|\s)[ұу]й[ықк]/iu
-const LENGTH = /\d{1,6}\s*(?:[-–—]\s*\d{1,6}\s*)?(?:мин|min|са[ғг]ат|км|km|шаг|[қк]адам|step)|жарты са[ғг]ат/i
+const LENGTH =
+  /\d{1,6}\s*(?:[-–—]\s*\d{1,6}\s*)?(?:мин|min|са[ғг]ат|км|km|шаг|[қк]адам|step)|жарты са[ғг]ат/i
 // "Отжимания 15 раз" is one round of a circuit, "3 круга" stands above or below the exercises.
 const ONCE = new RegExp(
   `${RANGE}\\s*(?:раза?|повтор[а-я]*|рет(?:тен)?|[қк]айталау[а-я]*|reps?|(сек[а-я]*|sec[a-z]*)|(мин[а-я]*|min[a-z]*))(?![а-яёa-z]|\\s+(?:в|per|a)\\s)`,
@@ -267,6 +273,9 @@ function readPair(line) {
   return found
 }
 
+// "Жим лёжа 4x8, последние 2 подхода до отказа": the amount that stands first is the one of the exercise.
+const firstOf = (a, b) => (a && b && b.index < a.index ? b : (a ?? b))
+
 // "Приседания 3x8-10", "4 подхода по 8 жим лёжа", "Bench press 60x8x4", "40 сек x 3 планка".
 function readLift(source) {
   const line = evenTimes(source).replace(SIDE_FIRST, '$1$3 $2')
@@ -275,8 +284,7 @@ function readLift(source) {
   const found =
     loaded ??
     first ??
-    WORDS.exec(line) ??
-    SETS.exec(line) ??
+    firstOf(WORDS.exec(line), SETS.exec(line)) ??
     BY.exec(line) ??
     readLadder(line) ??
     readPair(line)
@@ -444,7 +452,8 @@ function readHead(raw) {
 // The cells that say what to do, in the order that readRow knows, and the words of all the others.
 function underHead(head, raw) {
   const cells = cellsOf(raw)
-  const cell = (kind) => (head[kind] === undefined || emptyCell(cells[head[kind]] ?? '') ? '' : cells[head[kind]])
+  const cell = (kind) =>
+    head[kind] === undefined || emptyCell(cells[head[kind]] ?? '') ? '' : cells[head[kind]]
   const name = cell('name')
   if (!/\p{L}{3}/u.test(name) || !/^\d/.test(cell('sets'))) return null
   const kg = /^\d{1,3}(?:[.,]\d{1,2})?(?:\s*[-–—]\s*\d{1,3})?\s*(?:кг|kg)/i.exec(cell('weight'))?.[0]
@@ -462,7 +471,10 @@ function underHead(head, raw) {
 // "Подходы: 4", "Повторения: 8-10", "Отдых: 90 сек" on lines of their own.
 const FIELDS = [
   ['rest', /^(?:отдых|пауза|перерыв|rest|демалыс|[үу]з[іи]л[іи]с)[^:\d]{0,30}[:–—-]\s*(.+)$/iu],
-  ['sets', /^(?:(?:количество|число|кол-во)\s)?(?:подход|сет|sets?|жиын|т[әа]с[іи]л)\p{L}*\s*[:–—-]\s*(\d.*)$/iu],
+  [
+    'sets',
+    /^(?:(?:количество|число|кол-во)\s)?(?:подход|сет|sets?|жиын|т[әа]с[іи]л)\p{L}*\s*[:–—-]\s*(\d.*)$/iu,
+  ],
   [
     'reps',
     /^(?:(?:количество|число|кол-во)\s)?(?:повтор|reps?|repetition|[қк]айталау|рет|время|time|duration|hold|уа[қк]ыт)\p{L}*\s*[:–—-]\s*(.+)$/iu,
@@ -542,12 +554,15 @@ function inSuperset(line) {
 // The lines that can be read, and those that are too long or hold a number that no plan has.
 function prepare(text) {
   const lost = []
-  const whole = text.length <= MAX_TEXT
-  const head = whole ? text : text.slice(0, MAX_TEXT).replace(/\n[^\n]*$/, '')
-  const lines = letters(head)
+  const fits = text.length <= MAX_TEXT
+  const head = fits ? text : text.slice(0, MAX_TEXT).replace(/\n[^\n]*$/, '')
+  const all = letters(head)
     .replace(THEN, '$1')
     .split(/\r?\n/)
     .map((line) => line.replace(/(\S)[ \u00a0]{2,}/g, '$1 ').trimEnd())
+    .filter((line, i, list) => line || list[i - 1])
+  const lines = all
+    .slice(0, MAX_LINES)
     .map((line) =>
       // The number of a video says nothing about the exercise.
       line.replace(/https?:\/\/\S{1,500}/g, (link) => {
@@ -557,10 +572,11 @@ function prepare(text) {
       }),
     )
     .filter((line) => {
-      const fits = line.length <= MAX_LINE && !NOT_A_NUMBER.test(line)
-      if (!fits) lost.push(line.length > 200 ? line.slice(0, 200) + '…' : line.trim())
-      return fits
+      const readable = line.length <= MAX_LINE && !NOT_A_NUMBER.test(line)
+      if (!readable) lost.push(line.length > 200 ? line.slice(0, 200) + '…' : line.trim())
+      return readable
     })
+  const whole = fits && all.length <= MAX_LINES
   return { lines: foldFields(lines.map(counts)), lost, whole, head }
 }
 
@@ -596,7 +612,7 @@ export const nameOfDay = (lifts) =>
 
 // Returns { days: [{ days, name, lifts }], things: [{ name, days }], norm, skipped, unread, whole }. A lift
 // with `said` was counted differently in the plan. `skipped` are lines that may belong to a training,
-// `unread` the words around the plan. `whole` is false when the text was longer than MAX_TEXT.
+// `unread` the words around the plan. `whole` is false when the text was too long and only its beginning was read.
 export function readWeek(text) {
   const { lines, lost, whole, head } = prepare(text)
   const days = [],

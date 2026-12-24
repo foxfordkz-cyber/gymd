@@ -15,7 +15,10 @@ import { inDiaryWords } from './kazakhPlan'
 import { PartThumb } from './Part'
 import { exercises, joinThings } from './parts'
 import { amount, dayList, plannedDays, trainingsOn } from './schedule'
-import { askWeek, readWeek, spread, weekFrom } from './weekText'
+import { MAX_TEXT, askWeek, readWeek, spread, weekFrom } from './weekText'
+
+const TOO_LONG =
+  'Текст длиннее 20 000 знаков или 1000 строк. Прочитано только начало, остальное вставь отдельно.'
 
 const Tick = ({ on, change, children }) => (
   <button type="button" className="option" role="checkbox" aria-checked={on} onClick={() => change(!on)}>
@@ -23,6 +26,19 @@ const Tick = ({ on, change, children }) => (
     <div>{children}</div>
   </button>
 )
+
+// Nothing of the pasted text goes away without a word.
+const Lines = ({ title, list }) =>
+  list.length > 0 && (
+    <details className="card fold">
+      <summary>{title}</summary>
+      <ul className="skipped">
+        {list.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+    </details>
+  )
 
 // What was understood. Every training can go to any weekday before it is saved.
 function Preview({ goals, found, today, kg, save, back, again }) {
@@ -34,7 +50,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
     [keep, setKeep] = useState(found.days.length === 1 && found.days[0].days.length < 2),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
-  const { skipped = [], note } = found
+  const { skipped = [], unread = [], whole = true, note } = found
   // The new plan says whether it is done with iron, not the one that it replaces.
   const look = outfit({ week: rows }, [], today)
   const norm =
@@ -74,6 +90,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
         Другой текст
       </button>
       {note && <div className="tip">{note}</div>}
+      {!whole && <div className="tip">{TOO_LONG}</div>}
       <p>Поставь тренировки на любые дни. Подходы и порядок потом меняются в плане.</p>
       {rows.map((row, i) => (
         <section className="card import-day" key={i}>
@@ -169,16 +186,8 @@ function Preview({ goals, found, today, kg, save, back, again }) {
           )}
         </section>
       )}
-      {skipped.length > 0 && (
-        <details className="card fold">
-          <summary>Не вошло в план строк: {skipped.length}</summary>
-          <ul className="skipped">
-            {skipped.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <Lines title={`Не вошло в план строк: ${skipped.length}`} list={skipped} />
+      <Lines title={`Слова вокруг плана, строк: ${unread.length}`} list={unread} />
       {again}
       <ErrorMsg value={error} />
       <div className="lift-save">
@@ -224,6 +233,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
     err('')
     const plan = read(value)
     if (plan) show(plan)
+    else if (!readWeek(value).whole) err(TOO_LONG)
     else err('Не нашёл здесь тренировок. Нужны строки вроде «Вторник: Ноги» и «Приседания 3x8».')
   }
   async function copy() {
@@ -373,7 +383,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
           <textarea
             ref={field}
             rows={5}
-            maxLength={20000}
+            maxLength={MAX_TEXT}
             value={text}
             placeholder={'Вторник: Ноги\nПриседания 3x8\nЖим ногами 3x12'}
             onChange={(e) => input(e.target.value)}
