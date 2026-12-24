@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { shift } from '../src/day.js'
 import words from '../src/kk.js'
 import {
   KINDS,
@@ -14,10 +15,13 @@ import {
   TRIAL,
   dueNow,
   localTime,
+  petLine,
+  petTopic,
   remindersOf,
   wanted,
 } from '../src/reminders.js'
 import { Clock } from '../server/clock.js'
+import { LINES, said } from '../server/petLines.js'
 import { pushAddress, pushKeys, sender, vapid } from '../server/push.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
@@ -105,6 +109,39 @@ test('the words exist in both languages and hold nothing of the diary', () => {
   assert.equal(TIMES.at(-1), '21:30')
 })
 
+test('the pet has ten lines for each topic, correct for every name and harmless on a locked screen', () => {
+  assert.deepEqual(Object.keys(LINES), ['training', 'walk', 'food'])
+  const all = []
+  for (const { ru, kk } of Object.values(LINES)) {
+    assert.deepEqual([ru.length, kk.length], [10, 10])
+    for (const [title, text] of [...ru, ...kk]) {
+      // The name comes first and once, so it stays as it was given.
+      assert.match(title, /^\{\} [^{}]+$/)
+      assert.doesNotMatch(title.slice(2) + text, /[\d!{}]/)
+      assert.match(text, /[.?]$/)
+      all.push(title + text)
+    }
+    for (const [title, text] of ru) {
+      // The verb of now has no sex, a past form or an adjective would give the pet one.
+      assert.match(title, /^\{\} [а-яё]+т(ся)?( |$)/)
+      // No hunger, no illness, no weight, no second person, no guilt.
+      assert.doesNotMatch(
+        title + ' ' + text,
+        /голод|пуст|боле|плох|груст|скуч|вес|кило|худе|толст|жир|калор|забы|опять|снова|втор|друг|вместе с|мам|пап|реб[её]н|должен|нужно| надо /i,
+      )
+    }
+    for (const [title, text] of kk)
+      assert.doesNotMatch(
+        title + ' ' + text,
+        /(^| )(аш|ауыр|нашар|салмақ|кило|семіз|ұмыт|екінші|ана|әке|бала)(?!л)/i,
+      )
+  }
+  assert.equal(new Set(all).size, 60)
+  assert.deepEqual(said('ru', '$& Ай', 'walk', 0), {
+    ...{ kind: 'pet', title: '$& Ай сидит у двери', text: 'Пройдёмся немного?' },
+  })
+})
+
 const on = (kind, time) => ({
   ...remindersOf(null),
   [kind]: { on: true, at: time ?? REMINDERS[kind].at },
@@ -147,6 +184,116 @@ test('a kind comes once a day, a failed one three times at most', () => {
   // A phone that said yes at ten past six starts with the next day.
   assert.equal(kindsAt(at('18:15'), { since: at('18:10') }), '')
   assert.equal(kindsAt(at('18:15', '2026-12-25'), { since: at('18:10') }), 'training')
+})
+
+test('two messages a day at most, three hours apart, the next one waits a little for its turn', () => {
+  const all = Object.fromEntries(KINDS.map((kind) => [kind, { on: true, at: REMINDERS[kind].at }]))
+  const { pet, ...plain } = all
+  const due = (now, heard, more) => {
+    const { kinds, left } = dueNow({ reminders: plain, zone: almaty, heard, ...more }, now)
+    return left > 0 ? kinds.join() : ''
+  }
+  const once = [[at('18:00'), 1]]
+  // After a training at six the food of eight comes at nine.
+  for (const time of ['19:00', '20:00', '20:45']) assert.equal(due(at(time), once), '', time)
+  assert.equal(due(at('21:00'), once), 'food')
+  assert.equal(due(at('21:44'), once), 'food')
+  assert.equal(due(at('21:45'), once), '')
+  // What would have to wait longer than an hour and a half falls out.
+  const early = { reminders: { ...plain, food: { on: true, at: '19:00' } } }
+  assert.equal(due(at('21:00'), once, early), '')
+  // Two are enough, also when both came in one moment. Yesterday does not count.
+  assert.equal(due(at('21:00'), [[at('08:00'), 1], ...once]), '')
+  assert.equal(due(at('18:00'), [[at('08:00'), 2]]), '')
+  assert.equal(due(at('18:00'), [[at('08:00', '2026-12-23'), 2]]), 'training')
+  // Two phones and a second attempt are one message.
+  const two = [...once, [at('18:00'), 1], [at('18:15'), 1]]
+  assert.equal(dueNow({ reminders: plain, zone: almaty, heard: two }, at('21:00')).left, 1)
+  const failed = { state: { training: { day: '2026-12-24', ok: false, tries: 1 } } }
+  assert.equal(due(at('18:15'), once, failed), 'training')
+  // The pet has two times: the training or the walk, and the meals two hours later.
+  const only = (now, at_ = '18:00', more) => {
+    const { kinds, later } = dueNow(
+      { reminders: { pet: { on: true, at: at_ } }, zone: almaty, ...more },
+      now,
+    )
+    return kinds.length ? (later ? 'later' : 'now') : ''
+  }
+  assert.deepEqual(
+    ['17:45', '18:00', '18:30', '18:45', '20:00', '20:30', '20:45'].map((time) => only(at(time))),
+    ['', 'now', 'now', '', 'later', 'later', ''],
+  )
+  assert.deepEqual([only(at('20:30'), '20:30'), only(at('21:00'), '20:30')], ['now', 'later'])
+  assert.equal(only(at('21:30'), '21:30'), 'later')
+  assert.equal(only(at('18:15'), '18:00', { since: at('18:10') }), '')
+  assert.equal(only(at('20:00'), '18:00', { since: at('18:10') }), 'later')
+})
+
+test('the pet speaks of the training, else of a walk, else of the meals', () => {
+  const date = '2026-12-24'
+  const nothing = { workouts: [], steps: null, sends: 0, kcal: 0, meals: 0 }
+  const topic = (goals, day, later = false) => petTopic(goals, { ...nothing, ...day }, date, later)
+  const trained = { workouts: [{ name: 'Бег', minutes: 20 }] }
+  assert.equal(topic({ week }, { steps: 100 }), 'training')
+  assert.equal(topic({ week }, { ...trained, steps: 100 }), 'walk')
+  assert.equal(topic({ week }, trained), null)
+  assert.equal(topic({ week }, { steps: 100 }, true), 'food')
+  assert.equal(topic({ week, kcal: 2000 }, { kcal: 1900 }, true), null)
+  assert.equal(topic({}, { foodless: true }, true), null)
+  // What another reminder says anyway is not said twice.
+  assert.equal(topic({ week, reminders: on('training') }, { steps: 100 }), 'walk')
+  assert.equal(topic({ reminders: on('food') }, {}, true), null)
+  // A walk only when steps are known, and never on a leg that hurts.
+  assert.equal(topic({}, {}), null, 'nobody ever wrote about steps')
+  assert.equal(topic({}, { sends: 3 }), null)
+  assert.equal(topic({}, { sends: 4 }), 'walk', 'the phone usually sends them')
+  assert.equal(topic({}, { steps: 3999 }), 'walk')
+  assert.equal(topic({}, { steps: 4000 }), null)
+  assert.equal(topic({ steps: 6000 }, { steps: 3500 }), null)
+  assert.equal(topic({ steps: 12000 }, { steps: 5900, sends: 7 }), 'walk')
+  const ease = (places, until = date) => ({ ease: { since: '2026-12-20', until, places } })
+  assert.equal(topic(ease(['knee']), { steps: 100 }), null)
+  assert.equal(topic(ease(['knee'], '2026-12-23'), { steps: 100 }), 'walk')
+  assert.equal(topic(ease(['shoulder']), { steps: 100 }), 'walk')
+})
+
+// Half a year of evenings. `looks` tells whether this person opens Gymd after a message.
+function evenings({ daily = false, looks = () => true, topic = () => 'walk', days = 180 }) {
+  const past = []
+  let seen = 0
+  for (let n = 0; n < days; n++) {
+    const date = shift('2026-07-01', n)
+    const about = topic(n)
+    const kept = past.filter(([day]) => day > shift(date, -15))
+    const line = petLine({ past: kept, topic: about, count: 10, daily, seen }, date)
+    if (line == null) continue
+    past.push([date, about, line, at('18:00', date)])
+    if (looks(n)) seen = at('18:20', date)
+  }
+  return past
+}
+test('one message a day, four a week, and no line twice within fifteen days', () => {
+  for (const daily of [false, true])
+    for (const topic of [undefined, (n) => ['training', 'walk', 'food'][n % 3]]) {
+      const past = evenings({ daily, topic })
+      assert.equal(new Set(past.map(([day]) => day)).size, past.length)
+      for (const [i, [day, about, line]] of past.entries()) {
+        const week = past.filter(([d]) => d > shift(day, -7) && d <= day)
+        assert.ok(week.length <= (daily ? 7 : 4), day)
+        const same = past.slice(0, i).findLast(([, a, l]) => a === about && l === line)
+        assert.ok(!same || same[0] <= shift(day, -15), `${day} says it again after ${same?.[0]}`)
+      }
+      assert.ok(past.length > 95, 'it does not fall silent for good')
+    }
+  assert.equal(evenings({ daily: true, topic: (n) => ['training', 'walk'][n % 2] }).length, 180)
+})
+
+test('three messages without a look are followed by a week of silence', () => {
+  const days = evenings({ looks: () => false, days: 40, daily: true }).map(([day]) => day.slice(5))
+  assert.deepEqual(days.slice(0, 7), ['07-01', '07-02', '07-03', '07-11', '07-12', '07-13', '07-21'])
+  // One look in between, and it goes on.
+  const looks = evenings({ looks: (n) => n % 3 === 1, days: 9, daily: true })
+  assert.equal(looks.length, 9)
 })
 
 test('nothing comes when there is nothing to remind of', () => {
@@ -458,6 +605,240 @@ test('a site without a key offers nothing and stays the same', async (t) => {
   await me.phone('one', {}, 503)
   await me.call('goals', 'PUT', { reminders: on('food') })
   assert.equal(await run('20:00'), 0)
+})
+
+const pet = (me, more) => me.call('pet', 'POST', { name: 'Мося', kind: 'cat', ...more })
+const petOn = { ...remindersOf(null), pet: { on: true, at: '18:00', daily: true } }
+test('the pet speaks with its name and says nothing about the other person', async (t) => {
+  const { person, run } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  const friend = person()
+  const { user } = await friend.join('friend', await invited(me))
+  const { pet: mine } = await pet(me, { invite: user.id })
+  await friend.call('pet/answer', 'POST', { id: mine.id, yes: true })
+  for (const [one, name, lang] of [
+    [me, 'one', 'ru'],
+    [friend, 'two', 'kk'],
+  ]) {
+    await one.call('goals', 'PUT', { steps: 8000, reminders: petOn })
+    await one.phone(name, { lang })
+  }
+  // Only the one who has walked little hears about it, the other one is not told.
+  await me.call('steps', 'PUT', { date: '2026-12-24', count: 1200 })
+  await friend.call('steps', 'PUT', { date: '2026-12-24', count: 6400 })
+  assert.equal(await run('18:00'), 1)
+  const shown = await me.call('reminder')
+  assert.deepEqual(shown.reminders, [said('ru', 'Мося', 'walk', 0)])
+  assert.doesNotMatch(JSON.stringify(shown), /\d|friend/)
+  assert.deepEqual((await friend.call('reminder')).reminders, [])
+  // Once a day, whatever else is missing.
+  assert.equal(await run('18:15'), 0)
+  assert.equal(await run('20:00'), 1, 'her meals')
+  assert.deepEqual((await friend.call('reminder')).reminders, [said('kk', 'Мося', 'food', 0)])
+  // The next day it says something else.
+  await me.call('steps', 'PUT', { date: '2026-12-24', count: 100 })
+  t.mock.timers.setTime(at('12:00', '2026-12-25'))
+  await me.call('steps', 'PUT', { date: '2026-12-25', count: 100 })
+  assert.equal(await run('18:00', '2026-12-25'), 1)
+  assert.deepEqual((await me.call('reminder')).reminders, [said('ru', 'Мося', 'walk', 1)])
+  // Without the pet there is nothing to say.
+  await me.call('pet', 'DELETE', {})
+  await me.call('pet', 'DELETE', {})
+  assert.deepEqual((await me.call('reminder')).reminders, [])
+  t.mock.timers.setTime(at('12:00', '2026-12-26'))
+  await me.call('steps', 'PUT', { date: '2026-12-26', count: 100 })
+  assert.equal(await run('18:00', '2026-12-26'), 0)
+})
+
+test('the pet is quiet in a rest, on a visit, about food for who eats too little, and when nobody looks', async (t) => {
+  const { person, run, db } = fixture(t, { start: at('12:00', '2026-12-01') })
+  const me = person()
+  const { user } = await me.join('owner')
+  await pet(me)
+  await me.call('goals', 'PUT', { steps: 8000, kcal: 2000, reminders: petOn })
+  await me.phone('one')
+  const day = async (n, { steps, kcal, look = true } = {}) => {
+    const date = shift('2026-12-01', n)
+    t.mock.timers.setTime(at('12:00', date))
+    if (steps != null) await me.call('steps', 'PUT', { date, count: steps })
+    if (kcal != null)
+      await me.call('entries', 'POST', {
+        type: 'meals',
+        date,
+        name: 'Суп',
+        kcal,
+        protein: 1,
+        fat: 1,
+        carbs: 1,
+      })
+    const sent = []
+    for (const time of ['18:00', '20:00'])
+      if (await run(time, date)) sent.push((await me.call('reminder')).reminders[0].title)
+    if (look) await me.call('pet?date=' + date)
+    return sent.join()
+  }
+  const title = (topic, n) => said('ru', 'Мося', topic, n).title
+  assert.equal(await day(0, { steps: 100 }), title('walk', 0))
+  await me.call('pet', 'PUT', { rest: 2 })
+  assert.equal(
+    await day(1, { steps: 100 }),
+    '',
+    'the rest goes from the first of the month to the second',
+  )
+  assert.equal(await day(2, { steps: 100 }), title('walk', 1))
+  // Walked enough: then it is about the meals. Three days of too little food, and it stops asking.
+  assert.equal(await day(3, { steps: 9000, kcal: 300 }), title('food', 0))
+  assert.equal(await day(4, { steps: 9000, kcal: 300 }), title('food', 1))
+  assert.equal(await day(5, { steps: 9000, kcal: 300 }), title('food', 2))
+  for (const n of [6, 7, 8, 9, 10, 11, 12])
+    assert.equal(await day(n, { steps: 9000, kcal: 1900 }), '', String(n))
+  assert.equal(await day(13, { steps: 9000 }), title('food', 3))
+  await me.call('pet', 'PUT', { foodless: true })
+  assert.equal(await day(14, { steps: 9000 }), '')
+  await me.call('pet', 'PUT', { foodless: false })
+  // Three messages that nobody looks at, then a week without one.
+  assert.equal(await day(15, { steps: 1, look: false }), title('walk', 2))
+  assert.equal(await day(16, { steps: 1, look: false }), title('walk', 3))
+  assert.equal(await day(17, { steps: 1, look: false }), title('walk', 4))
+  for (const n of [18, 19, 20, 21, 22, 23, 24])
+    assert.equal(await day(n, { steps: 1, look: false }), '', String(n))
+  assert.equal(await day(25, { steps: 1 }), title('walk', 5))
+  // Nobody has written for three days: the pet is on a visit, although the phone still sends steps.
+  const add = db.prepare("INSERT INTO steps VALUES (?,?,900,'device',0)")
+  for (const n of [26, 27, 28, 29, 30]) add.run(user.id, shift('2026-12-01', n))
+  assert.notEqual(await day(26), '')
+  assert.notEqual(await day(28), '')
+  assert.equal(await day(29), '')
+  assert.equal(await day(30), '')
+})
+
+test('the usual reminders stay as they are, the pet never speaks at the same time', async (t) => {
+  const { person, run } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  await pet(me)
+  const reminders = { ...petOn, training: { on: true, at: '18:00' }, weight: { on: true, at: '08:00' } }
+  await me.call('goals', 'PUT', { week, steps: 8000, reminders })
+  await me.call('steps', 'PUT', { date: '2026-12-24', count: 100 })
+  await me.phone('one')
+  assert.equal(await run('18:00'), 1)
+  const kinds = async () => (await me.call('reminder')).reminders.map(({ kind }) => kind).join()
+  assert.equal(await kinds(), 'training')
+  // Three hours later it may ask about the meals, that is the second one of the day and the last.
+  assert.equal(await run('20:00'), 0)
+  assert.equal(await run('21:00'), 1)
+  assert.equal(await kinds(), 'pet')
+  // The reminder to weigh oneself has nothing to do with the pet.
+  t.mock.timers.setTime(at('07:30', '2026-12-25'))
+  assert.equal(await run('08:00', '2026-12-25'), 1)
+  const { reminders: shown } = await me.call('reminder')
+  assert.deepEqual([shown.length, shown[0].kind, shown[0].title], [1, 'weight', REMINDERS.weight.ru[0]])
+})
+
+test('the job asks the database as often for ten people as for one', async (t) => {
+  const { person, run, env } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  const people = [me]
+  for (let i = 0; i < 9; i++) {
+    const other = person()
+    await other.join('person' + i, await invited(me))
+    people.push(other)
+  }
+  let asked = 0
+  const prepare = env.DB.prepare
+  env.DB.prepare = (sql) => (asked++, prepare(sql))
+  const ready = async (one, date) => {
+    await one.call('steps', 'PUT', { date, count: 100 })
+    await one.call('goals', 'PUT', { reminders: petOn })
+  }
+  for (const [i, one] of people.entries()) {
+    await pet(one)
+    await one.phone('phone-' + i)
+  }
+  await ready(me, '2026-12-24')
+  asked = 0
+  assert.equal(await run('18:00'), 1)
+  assert.equal(asked, 3, 'the phones, their day, the mark')
+  t.mock.timers.setTime(at('12:00', '2026-12-25'))
+  for (const one of people) await ready(one, '2026-12-25')
+  asked = 0
+  assert.equal(await run('18:00', '2026-12-25'), 10)
+  assert.equal(asked, 3)
+})
+
+test('a phone that wants only the messages of the pet keeps the clock running', async (t) => {
+  const { person, env, sent } = fixture(t, { start: at('17:40') })
+  const clock = clockOf(env)
+  const me = person()
+  await me.join('owner')
+  await pet(me)
+  await me.call('goals', 'PUT', { steps: 8000, reminders: petOn })
+  await me.call('steps', 'PUT', { date: '2026-12-24', count: 100 })
+  assert.equal(clock.alarm, null)
+  await me.phone('one')
+  assert.equal(clock.alarm, at('17:45'))
+  for (let i = 0; i < 2; i++) await clock.ring(t)
+  assert.equal(sent.length, 1)
+  assert.equal(clock.alarm, at('18:15'))
+  assert.equal((await me.call('reminder')).reminders[0].kind, 'pet')
+  for (let i = 0; i < 6; i++) await clock.ring(t)
+  assert.equal(clock.alarm, at('19:45'), 'it goes on as long as the phone wants to hear from the pet')
+})
+
+test('one person with two phones hears twice a day, not twice on each', async (t) => {
+  const { person, run, service } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  await pet(me)
+  const reminders = Object.fromEntries(KINDS.map((kind) => [kind, { on: true, at: REMINDERS[kind].at }]))
+  await me.call('goals', 'PUT', {
+    week,
+    steps: 8000,
+    reminders: { ...reminders, training: { on: false, at: '18:00' } },
+  })
+  await me.phone('one')
+  const second = person()
+  await second.call('login', 'POST', { username: 'owner', password: 'just-for-local-tests' })
+  await second.phone('two')
+  const date = '2026-12-31'
+  assert.equal(await run('08:00', date), 2, 'the weight, on both phones')
+  await me.call('steps', 'PUT', { date, count: 100 })
+  assert.equal(await run('18:00', date), 2, 'the pet, on both phones')
+  const lines = async () => [me, second].map((one) => one.call('reminder'))
+  const [one, two] = await Promise.all(await lines())
+  assert.deepEqual(one, two, 'the same line')
+  for (const time of ['19:00', '20:00', '21:00', '21:30']) assert.equal(await run(time, date), 0, time)
+  // A message that never arrived takes nobody's turn, and the pet tries the same line again.
+  const next = '2027-01-01'
+  service.status = 503
+  assert.equal(await run('08:00', next), 2)
+  assert.equal(await run('08:15', next), 2)
+  assert.equal(await run('08:30', next), 2)
+  await me.call('steps', 'PUT', { date: next, count: 100 })
+  assert.equal(await run('18:00', next), 2)
+  const [failed] = await Promise.all(await lines())
+  service.status = 201
+  assert.equal(await run('18:15', next), 2)
+  const [sent] = await Promise.all(await lines())
+  assert.equal(failed.reminders.length, 1)
+  assert.notDeepEqual(sent, one)
+  assert.equal(await run('20:00', next), 0)
+})
+
+test('a page from before the pet neither fails nor switches its messages off', async (t) => {
+  const { person } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  const { pet: unknown, ...old } = on('food')
+  assert.deepEqual(unknown, { on: false, at: '18:00', daily: false })
+  const first = await me.call('goals', 'PUT', { reminders: old })
+  assert.deepEqual(first.goals.reminders.pet, unknown)
+  await me.call('goals', 'PUT', { reminders: { ...old, pet: { on: true, at: '17:30', daily: true } } })
+  const kept = await me.call('goals', 'PUT', { reminders: old })
+  assert.deepEqual(kept.goals.reminders.pet, { on: true, at: '17:30', daily: true })
+  assert.equal(kept.goals.reminders.food.on, true)
 })
 
 test('one token serves all phones of a push service', async (t) => {
