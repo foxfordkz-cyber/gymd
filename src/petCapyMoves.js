@@ -1,6 +1,6 @@
 // How long the capybara needs for what it does (petCapyMoves.css), in milliseconds. A tap, the way into the
-// tub, the shake and lying down happen once. The others go round and round: this is one round, stop after
-// a whole one and nothing jerks.
+// tub, the shake, lying down, a high five and standing up happen once. The others go round and round: this is
+// one round, stop after a whole one and nothing jerks.
 export const LASTS = {
   hop: 2800,
   dip: 4600,
@@ -11,6 +11,9 @@ export const LASTS = {
   squat: 2600,
   walk: 1500,
   play: 5200,
+  five: 4000,
+  lift: 2800,
+  flip: 5000,
   purr: 2800,
 }
 

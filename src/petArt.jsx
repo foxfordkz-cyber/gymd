@@ -118,9 +118,12 @@ const ACTS = {
   },
 }
 
+// The face of a young one can differ from the grown one's.
+const faceOf = (art, n) => art.faceOf?.(n) ?? art.face
+
 // The iris is dark and fills the eye, so the lids and the small white lights carry the look.
 function Eye({ art, n, x, id, side, mood, look }) {
-  const { y } = art.face
+  const { y } = faceOf(art, n)
   const r = art.face.r * (n.big ?? 1)
   const { lids = 0, slope = 0, wide = 1, shut, peek } = mood
   if (shut && !(peek && side < 0))
@@ -191,8 +194,8 @@ function Eye({ art, n, x, id, side, mood, look }) {
 }
 
 const TONGUE = '#e98a7c'
-function Mouth({ art, how }) {
-  const [x, y] = art.face.mouth
+function Mouth({ art, n, how }) {
+  const [x, y] = faceOf(art, n).mouth
   const dark = art.colours.mouth
   const line = {
     ...{ fill: 'none', stroke: dark, strokeWidth: 2.8 },
@@ -233,8 +236,10 @@ function Mouth({ art, how }) {
 }
 
 function Head({ art, n, mood, look, id }) {
-  const [left, right] = art.face.eyes
-  const [a, b, cheek] = art.face.cheeks
+  const {
+    eyes: [left, right],
+    cheeks: [a, b, cheek],
+  } = faceOf(art, n)
   const [near, far] = mood.ears ?? [0, 0]
   return (
     <>
@@ -249,8 +254,8 @@ function Head({ art, n, mood, look, id }) {
           <ellipse cx={b - 6} cy={cheek + 3} rx="7" ry="4" />
         </g>
       )}
-      <art.Nose />
-      <Mouth art={art} how={mood.mouth} />
+      <art.Nose n={n} />
+      <Mouth art={art} n={n} how={mood.mouth} />
       <art.Whiskers />
       {mood.band && <art.Band />}
     </>
@@ -490,7 +495,7 @@ export default function PetArt({
             >
               <g className="pet-nod">
                 <Head {...{ art, n, id }} mood={m} look={gaze} />
-                <Put x={art.face.crown[0]} y={art.face.crown[1]}>
+                <Put x={art.face.crown[0]} y={faceOf(art, n).crown[1]}>
                   {m.crown === 'cloth' ? <things.Compress /> : wears === 'takiya' && <things.Takiya />}
                   {art.Crown && m.crown !== 'gone' && (
                     <Put x={0} y={m.crown === 'cloth' ? 5 : wears === 'takiya' ? -24 : m.band ? 2 : 0}>

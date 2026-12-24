@@ -15,16 +15,62 @@ const FUR = '#b0703f',
 export const colours = { fur: FUR, line: '#3a2014', cheek: '#dd7f5b', mouth: '#2a150c' }
 
 const SIZE = [
-  { head: 0.8, neck: 44, wide: 42, leg: 16, long: 88, deep: 46, arm: 15, ear: 1.1, eye: 1.42 },
-  { head: 0.92, neck: 60, wide: 50, leg: 20, long: 110, deep: 56, arm: 17, ear: 1, eye: 1.24 },
-  { head: 1.02, neck: 76, wide: 58, leg: 25, long: 130, deep: 66, arm: 19, ear: 0.95, eye: 1.1 },
-  { head: 1.1, neck: 90, wide: 66, leg: 29, long: 150, deep: 76, arm: 21, ear: 0.9, eye: 1 },
+  {
+    head: 0.84,
+    neck: 42,
+    wide: 39,
+    leg: 21,
+    long: 78,
+    deep: 40,
+    arm: 12.5,
+    ear: 1.2,
+    eye: 1.42,
+    young: 1,
+  },
+  {
+    head: 0.94,
+    neck: 60,
+    wide: 48,
+    leg: 25,
+    long: 106,
+    deep: 52,
+    arm: 15.5,
+    ear: 1.06,
+    eye: 1.24,
+    young: 0.6,
+  },
+  {
+    head: 1.02,
+    neck: 76,
+    wide: 57,
+    leg: 27,
+    long: 132,
+    deep: 65,
+    arm: 19,
+    ear: 0.95,
+    eye: 1.1,
+    young: 0.25,
+  },
+  {
+    head: 1.1,
+    neck: 90,
+    wide: 66,
+    leg: 29,
+    long: 154,
+    deep: 77,
+    arm: 22,
+    ear: 0.86,
+    eye: 0.96,
+    young: 0,
+  },
 ]
 export function sizes(stage, strong) {
   const s = SIZE[stage]
   return {
     ...s,
     belly: s.wide,
+    // Its bowl stands beside it, or the big snout is hidden behind the meal.
+    meal: s.wide * 0.55 + 28,
     arm: s.arm * (1 + 0.3 * strong),
     chest: 1 + 0.12 * strong,
     big: s.eye,
@@ -42,6 +88,17 @@ export const face = {
   crown: [0, -45],
   drop: [70, -34],
 }
+// A pup has a high round skull, a short small snout and its eyes in the middle of the face.
+export const faceOf = ({ young = 0 }) => ({
+  ...face,
+  eyes: [-41 + 3 * young, 45 - 3 * young],
+  y: -17 + 6 * young,
+  mouth: [4, 33 + 5 * young],
+  cheeks: [-49 + 3 * young, 57 - 3 * young, 8 + 8 * young],
+  crown: [0, -45 - 8 * young],
+})
+const snout = ({ young = 0 }) =>
+  `translate(4 57) scale(${1 - 0.12 * young} ${1 - 0.2 * young}) translate(-4 -57)`
 export const moods = {
   glad: { pose: 'Tub', shut: 'happy', mouth: 'smile', up: 0, turn: 0, ears: [0, 0], tail: null },
   calm: { lids: 0.36, tail: null },
@@ -80,7 +137,7 @@ export const acts = {
   purr: { tail: null },
   play: { pose: 'Sit', lids: 0.2, mouth: 'smile', thing: null, tail: null, legs: null, look: [0, -0.9] },
   walk: { tail: null, lids: 0.36 },
-  eat: { tail: null, down: 6 },
+  eat: { tail: null, down: 4, turn: 0 },
   squat: { tail: null, lids: 0.36 },
   lift: { tail: null, lids: 0.3 },
   five: { tail: null, lids: 0.3 },
@@ -89,7 +146,7 @@ export const acts = {
 
 export function Ears({ n, near, far }) {
   const Ear = ({ x, turn, back }) => (
-    <g transform={`translate(${x} -37)`}>
+    <g transform={`translate(${x} ${-37 - 6 * (n.young ?? 0)})`}>
       <g
         className={'pet-ear' + (back ? ' pet-ear2' : '')}
         style={{ transform: `rotate(${turn * 0.7}deg) scale(${n.ear})` }}
@@ -106,31 +163,48 @@ export function Ears({ n, near, far }) {
     </>
   )
 }
-export const Skull = () => (
+export const Skull = ({ n, y = n.young ?? 0 }) => (
   <>
     <path
-      d="M-61 14C-63-8-56-46-18-46H22C58-46 67-8 65 14c-1 26-10 40-28 41H-32C-50 54-60 40-61 14z"
+      d={d`M${-61 + 2 * y} 14C${-63 + 2 * y} ${-8 - 6 * y} ${-56 + 6 * y} ${-46 - 8 * y} -18 ${-46 - 8 * y}H22C${58 - 5 * y} ${-46 - 8 * y} ${67 - 2 * y} ${-8 - 6 * y} ${65 - 2 * y} 14c-1 26-10 40-28 41H-32C-50 54 ${-60 + 2 * y} 40 ${-61 + 2 * y} 14z`}
       fill={FUR}
     />
-    <path d="M65 14c-1 26-10 40-28 41H-32c-9-1-16-5-21-12C4 46 48 18 58-22c6 11 8 25 7 36z" fill={DIM} />
-    <path d="M-45-28c7-8 18-11 30-11" stroke={LIT} strokeWidth="6" strokeLinecap="round" fill="none" />
     <path
-      d="M-29-6c2-14 14-18 33-18s32 4 34 18c1 12 6 22 6 34 0 21-14 29-40 29s-40-8-40-29c0-12 6-22 7-34z"
-      fill={SNOUT}
+      d={d`M${65 - 2 * y} 14c-1 26-10 40-28 41H-32c-9-1-16-5-21-12C4 46 48 18 ${58 - 2 * y} -22c6 11 8 25 7 36z`}
+      fill={DIM}
     />
     <path
-      d="M38-6c1 12 6 22 6 34 0 21-14 29-40 29-10 0-19-1-25-4 32 0 52-18 54-62 3 1 5 2 5 3z"
-      fill={SNOUT3}
+      d={d`M${-45 + 3 * y} ${-28 - 7 * y}c7-8 18-11 30-11`}
+      stroke={LIT}
+      strokeWidth="6"
+      strokeLinecap="round"
+      fill="none"
     />
-    <path d="M-20-10c3-6 11-8 21-8" stroke={SNOUT2} strokeWidth="6" strokeLinecap="round" fill="none" />
+    <g transform={snout(n)}>
+      <path
+        d="M-29-6c2-14 14-18 33-18s32 4 34 18c1 12 6 22 6 34 0 21-14 29-40 29s-40-8-40-29c0-12 6-22 7-34z"
+        fill={SNOUT}
+      />
+      <path
+        d="M38-6c1 12 6 22 6 34 0 21-14 29-40 29-10 0-19-1-25-4 32 0 52-18 54-62 3 1 5 2 5 3z"
+        fill={SNOUT3}
+      />
+      <path
+        d="M-20-10c3-6 11-8 21-8"
+        stroke={SNOUT2}
+        strokeWidth="6"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </g>
   </>
 )
-export const Nose = () => (
-  <>
+export const Nose = ({ n }) => (
+  <g transform={snout(n)}>
     <ellipse cx="-9" cy="2" rx="5.4" ry="3.4" transform="rotate(38 -9 2)" fill="#2a150c" />
     <ellipse cx="17" cy="2" rx="5.4" ry="3.4" transform="rotate(-38 17 2)" fill="#2a150c" />
     <path d="M4 17v11" stroke="#2a150c" strokeWidth="3.4" strokeLinecap="round" />
-  </>
+  </g>
 )
 export const Whiskers = () => null
 export const teeth = <path d="M-5-6h4.4v7H-4zM.6-6H5L4 1H.6z" fill="#ffe9bd" />
@@ -321,7 +395,7 @@ export function Tub({ n }) {
     h = 46 + n.neck * 0.3
   return {
     ...Sit({ n }),
-    head: [4, -h - 38 * n.head],
+    head: [4, -h - (38 + 7 * (n.young ?? 0)) * n.head],
     neck: null,
     cape: null,
     limbs: [],
