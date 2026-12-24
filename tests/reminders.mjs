@@ -257,6 +257,23 @@ test('the pet speaks of the training, else of a walk, else of the meals', () => 
   assert.equal(topic(ease(['shoulder']), { steps: 100 }), 'walk')
 })
 
+test('a first message of the pet that the service lost breaks nothing', async (t) => {
+  const { person, run, service } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  await pet(me)
+  await me.call('goals', 'PUT', { steps: 8000, reminders: petOn })
+  await me.call('steps', 'PUT', { date: '2026-12-24', count: 100 })
+  await me.phone('one')
+  service.status = 503
+  assert.equal(await run('18:00'), 1)
+  const { reminders } = await me.call('reminder')
+  assert.deepEqual(reminders, [said('ru', 'Мося', 'walk', 0)])
+  service.status = 201
+  assert.equal(await run('18:15'), 1)
+  assert.deepEqual((await me.call('reminder')).reminders, reminders)
+})
+
 // Half a year of evenings. `looks` tells whether this person opens Gymd after a message.
 function evenings({ daily = false, looks = () => true, topic = () => 'walk', days = 180 }) {
   const past = []
@@ -818,12 +835,12 @@ test('one person with two phones hears twice a day, not twice on each', async (t
   assert.equal(await run('08:30', next), 2)
   await me.call('steps', 'PUT', { date: next, count: 100 })
   assert.equal(await run('18:00', next), 2)
+  // The service may have passed it on all the same, then the phone shows the right words.
   const [failed] = await Promise.all(await lines())
+  assert.notDeepEqual(failed, one)
   service.status = 201
   assert.equal(await run('18:15', next), 2)
-  const [sent] = await Promise.all(await lines())
-  assert.equal(failed.reminders.length, 1)
-  assert.notDeepEqual(sent, one)
+  assert.deepEqual(await Promise.all(await lines()), [failed, failed])
   assert.equal(await run('20:00', next), 0)
 })
 
