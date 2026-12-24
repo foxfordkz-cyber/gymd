@@ -21,7 +21,10 @@ const ORDINAL = [
   /^(?:седьм|жетин|seventh)/,
   /^(?:восьм|сегиз|eighth)/,
 ]
-const RANGE = '(\\d{1,2})(?:\\s*(?:[-–—,&]|и|to|and|мен|жане)\\s*(\\d{1,2}))?'
+// "Неделя 1 — 20 минут" is the first week, "Недели 1 — 2" are two: a dash with spaces joins two weeks only
+// when nothing is counted behind it.
+const RANGE =
+  '(\\d{1,2})(?:(?:[-–—]|\\s*(?:&|(?:и|to|and|мен|жане)(?=\\s))\\s*|\\s+[-–—]\\s+(?=\\d{1,2}\\s*(?:$|[:.)(|]|недел|апта|week)))(\\d{1,2})(?!\\d|[.,]\\d|[\\s\\u00a0]\\d{3}|\\s*(?:мин|min|сек|sec|раз|рет|км|km|подход|тыс)))?'
 const WEEK = [
   new RegExp(`^(?:недел[иья]|нед\\.?|weeks?|wk|апта(?:лар)?)\\s*(?:№|#)?\\s*${RANGE}(?!\\d|[.,]\\d)`),
   new RegExp(

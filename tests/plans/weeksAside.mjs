@@ -1,5 +1,6 @@
 // Ten plans that change from week to week, written before their reader and not looked at while it was
-// made. They tell how it does with a new text. tests/plans/weeksScore.mjs explains `want`.
+// made. At the first look 6 of the 10 were read without a fault, 221 of 265 fields. The reader was then
+// repaired, so by now they are ordinary examples. tests/plans/weeksScore.mjs explains `want`.
 export const weeksAside = [
   {
     id: 'ru-run-rows',
@@ -268,7 +269,7 @@ weeks 6 | -
 1-2 ~cardio | 18 | 3@4.5/0 12@5/4 3@4/0
 3-4 ~cardio | 24 | 3@4.5/0 18@5/6 3@4/0
 5-6 ~cardio | 30 | 3@4.5/0 24@5.5/8 3@4/0
-! handrails`,
+! Не держись за поручни`,
   },
   {
     id: 'ru-two-phases',

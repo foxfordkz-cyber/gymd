@@ -287,7 +287,9 @@ export function readCourse(source, today) {
     emit(staged(part, placeless(stages), { minutes, ...(part === 'cardio' && { name: cardioName(text, stages) }) }), at)
   }
   // Lines that weekText.js reads: exercises with their notes, tables of exercises.
-  const keep = (raw, at = place()) => {
+  const keep = (line, at = place()) => {
+    // "5×5 70%": without its words the reader would take the percent for nothing.
+    const raw = line.replace(/([xх×]\s*\d{1,3})\s*(?:[@(,]|по|на)?\s*(\d{2,3})\s*%(?:\s*(?:от\s+)?1\s*(?:пм|rm))?\)?/giu, '$1, $2 % от максимума')
     const same = buffers.at(-1)
     if (same && same.at.kind === at.kind && String(same.at.weeks) === String(at.weeks)) same.lines.push(raw)
     else buffers.push({ at, lines: [raw] })
@@ -367,6 +369,11 @@ export function readCourse(source, today) {
         emit(named ?? makePart(part, own, { minutes: time.sec / 60, note: steady ? 'Без остановки' : '' }), at)
         return true
       }
+    }
+    const far = /(\d{1,2}(?:[.,]\d{1,2})?)(?:\s*[-–—]\s*\d{1,2}(?:[.,]\d{1,2})?)?\s*(?:км|km)(?![\p{L}/]|\s*\/)/u.exec(words)
+    if (!lift && !time && way && far) {
+      emit(makePart('cardio', cardioName(text), { volume: far[1].replace('.', ',') + ' км' }), at)
+      return true
     }
     const part = readPart(counts(text), lift)
     if (part?.timed && part.part.minutes) {
@@ -451,7 +458,8 @@ export function readCourse(source, today) {
         }
         const sec = minutesOf(col(row, 'minutes'))
         const right = Object.values(pace).every(Boolean) && Object.keys(pace).length
-        if (right) emit(staged(partHere(), [{ sec, ...pace }], own), spot)
+        const one = [{ sec, ...pace }]
+        if (right) emit(staged(partHere(), one, partHere() === 'cardio' ? { name: cardioName(section?.text ?? '', one) } : {}), spot)
         else emit(makePart(partHere(), partHere() === 'cardio' ? cardioName(section?.text ?? '') : PARTS[partHere()], { minutes: sec / 60 }), spot)
         use('minutes', 'speed', 'up', 'total')
       }
@@ -642,7 +650,7 @@ export function readCourse(source, today) {
       !turnsIn(text) &&
       !(timesAWeek(text) && !next) &&
       next &&
-      (level < 8 || /:$/.test(text) || isRow(next.raw) || next.level > level || (level === 8 && (labelOf(next.text) || stageIn(next.text))))
+      (level < 8 || /:$/.test(text) || isRow(next.raw) || next.level > level || (level === 8 && ((!weeks && labelOf(next.text)) || stageIn(next.text) || dayLabel(next.text))))
     const day = opens ? null : dayOf(text)
     const alone = opens && level === 8 && !/:$/.test(text) && !isRow(next.raw) && !stageIn(next.text)?.sec
     if (alone && BEFORE.test(folded) && general(text)) continue
@@ -754,7 +762,9 @@ export function readCourse(source, today) {
   }
 
   const max = labels.reduce((n, l) => Math.max(n, l.to), 0)
-  const total = max || length || null
+  // "Сохрани эту разминку" names no weeks. Four are offered, and the person chooses.
+  const guess = !max && !length
+  const total = max || length || 4
   // Without weeks only a treadmill with its speeds or stretches for days А and Б need this reader.
   const lifts = facts.flatMap((f) => f.lift ?? [])
   const letterDays = [...kinds.values()].filter((k) => /^[А-Г]$/.test(k.name)).length > 1
@@ -766,7 +776,7 @@ export function readCourse(source, today) {
   const starts = [...new Set(labels.map((l) => l.from))].sort((a, b) => a - b)
   const ends = new Set(labels.map((l) => l.to))
   const span = (range) => {
-    if (!range) return [1, total ?? 1]
+    if (!range) return [1, total]
     const next = starts.find((n) => n > range[1])
     const covered = ends.has(range[1]) && labels.some((l) => l.from <= range[1] + 1 && l.to >= range[1] + 1)
     return [range[0], covered || range[1] === max ? range[1] : next ? next - 1 : range[1]]
@@ -794,8 +804,10 @@ export function readCourse(source, today) {
     lines.sort((a, b) => rank(a) - rank(b))
     return { name, ...(title && { title }), days: [...days], lines }
   })
+  rows.sort((a, b) => (a.days[0] ?? -1) - (b.days[0] ?? -1))
   return {
     weeks: total,
+    ...(guess && { guess }),
     perWeek,
     until,
     kinds: rows,
