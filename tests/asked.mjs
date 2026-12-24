@@ -11,8 +11,10 @@ import { shift } from '../src/day.js'
 import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
 import { alone as answerOf } from '../src/alone.js'
+import fourth from './asked/fourth.mjs'
 import more from './asked/more.mjs'
 import questions, { NEVER } from './asked/questions.mjs'
+import third from './asked/third.mjs'
 import { hour, people, today } from './asked/people.mjs'
 
 const diaryOf = ({ goals, items }) => ({
@@ -46,6 +48,20 @@ test('the second list of questions: never a wrong kind, most of them answered', 
   for (const [{ text, site }, kind] of seen) if (kind) assert.equal(kind, site, text)
   const right = seen.filter(([{ site }, kind]) => (site === 'care' ? null : site) === kind)
   assert.ok(right.length >= 53, right.length + ' of ' + more.length)
+})
+
+// Eighty questions as people type them, written before the site could read them. Silence goes to Claude,
+// a card about something else is a mistake.
+test('questions in any order of words: silence at the worst, and most of them answered', () => {
+  const seen = [...third, ...fourth].map(([who, , text, right]) => {
+    const kind = needsCare(text)
+      ? null
+      : (answerOf(text, { ...people[who], today, hour })?.card?.kind ?? null)
+    // A meal that is told without a verb gets its verdict and the same button.
+    if (kind && !(right === 'write' && kind === 'eat')) assert.equal(kind, right, text)
+    return kind === right
+  })
+  assert.ok(seen.filter(Boolean).length >= 71, seen.filter(Boolean).length + ' of ' + seen.length)
 })
 
 test('every question has its answer in the tools', async () => {

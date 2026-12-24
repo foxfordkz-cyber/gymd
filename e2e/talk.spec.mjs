@@ -114,6 +114,19 @@ test('a goal waits for the tap, the old one comes back, a harmful one is not off
   expect(sent).toHaveLength(2)
 })
 
+// Some scenes lie in the background of a card of the day. Here they would cover the other answers.
+const outside = (page) =>
+  turn(page)
+    .getByRole('group')
+    .evaluate((card) => {
+      const box = card.getBoundingClientRect()
+      return [...card.querySelectorAll('svg')].filter((svg) => {
+        const is = svg.getBoundingClientRect()
+        const [wide, high] = [is.left < box.left - 1 || is.right > box.right + 1, is.top < box.top - 1]
+        return is.width && (wide || high || is.bottom > box.bottom + 1)
+      }).length
+    })
+
 const ASKED = {
   ru: ['Можно плов и самсу?', 'сколько мне ещё можно', 'творог или курица', 'а вчера сколько вышло?'],
   kk: [
@@ -124,11 +137,11 @@ const ASKED = {
   ],
 }
 const MORE = {
-  ru: ['что сегодня тренить', 'как я сплю', 'колено болит после выпадов', 'расскажи анекдот'],
-  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
+  ru: ['что сегодня тренить', 'как я сплю', 'вешу 69.4 запиши', 'колено болит после выпадов', 'расскажи анекдот'],
+  kk: ['бүгін қандай жаттығу', 'ұйқым қалай', 'салмағым 69,4', 'Мақсатқа қашан жетемін?', 'неге ақуыз керек'],
 }
 for (const lang of ['ru', 'kk'])
-  test(`eight questions on a small phone, ${lang}`, async ({ page }) => {
+  test(`nine questions on a small phone, ${lang}`, async ({ page }) => {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript((lang) => {
@@ -146,6 +159,7 @@ for (const lang of ['ru', 'kk'])
       await expect(turn(page).getByRole('paragraph').first(), text).toBeInViewport()
       await expect(heading, text).toBeInViewport()
       expect(await extra(page), text).toEqual([0, 0])
+      expect(await outside(page), text).toBe(0)
     }
     expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
     expect(errors).toEqual([])

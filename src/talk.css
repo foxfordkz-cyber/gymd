@@ -2,11 +2,11 @@
 .talk-bar {
   display: grid;
   gap: 8px;
-  margin: 0 0 8px;
+  margin: 4px 0 8px;
 }
 /* The field stands between the week and the training. The button that starts it stays over the menu. */
 .talk-bar + .columns .hero {
-  padding-top: 4px;
+  padding-top: 0;
 }
 .talk-bar > div {
   display: flex;
@@ -175,6 +175,23 @@
 .talk-it button {
   overflow-wrap: normal;
 }
+/* On a card of the day these lie in the background. */
+.talk-it .scales,
+.talk-night .city {
+  position: static;
+}
+.talk-it > .scales {
+  width: 96px;
+  height: 96px;
+}
+@media (max-height: 700px) {
+  .talk-plate {
+    max-width: 176px;
+  }
+}
+.talk-sent {
+  color: var(--mute);
+}
 /* The plate fills up: the black arc on its rim is what was asked about. */
 .talk-plate {
   position: relative;
@@ -203,10 +220,7 @@
     animation: talk-in 300ms var(--ease) backwards;
     animation-delay: calc(var(--order) * 40ms);
   }
-  .talk-sent {
-  color: var(--mute);
-}
-.talk-waits i {
+  .talk-waits i {
     animation: talk-dot 1.2s ease-in-out infinite;
   }
   .talk-waits i + i {

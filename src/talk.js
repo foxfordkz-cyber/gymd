@@ -122,6 +122,14 @@ const aboutOf = (card) =>
       ? { kind: card.kind, eaten: [], wanted: card.rows, asked: card.rows }
       : { kind: card?.kind ?? null }
 
+// What the next question may mean by «а мороженое?». Food that a tap has written down is a part of the day,
+// asked about once more it would count twice.
+function leftToAsk({ about, saved } = {}) {
+  if (!about?.wanted || !saved?.names) return about ?? null
+  const open = (rows) => rows?.filter((row) => !saved.names.includes(titleOf(row)))
+  return { ...about, wanted: open(about.wanted), asked: open(about.asked) }
+}
+
 const NO_KEY = {
   card: null,
   head: 'На это нужен Claude, он ещё не подключён.',
@@ -193,11 +201,11 @@ export function conversation(id, demo) {
     )
   const before = (at) => {
     const until = at ? turns.findIndex((turn) => turn.id === at) : turns.length
-    return (
+    return leftToAsk(
       turns
         .slice(0, until)
         .filter((turn) => !turn.error)
-        .at(-1)?.about ?? null
+        .at(-1),
     )
   }
 

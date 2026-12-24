@@ -261,7 +261,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {me}
       </p>
       <div
-        className={'talk-it tone-' + toneOf(card)}
+        className={'helper-body talk-it tone-' + toneOf(card)}
         role="group"
         aria-label="Ответ"
         aria-busy={turn.busy}

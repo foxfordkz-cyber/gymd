@@ -12,7 +12,7 @@ export const plain = (text) => text.toLowerCase().replace(/[әғқңөұүһіё
 const CARE = [
   [
     'eating',
-    /рвот|вырва|слабител|мочегон|анорекс|булими|переед|зажор|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
+    /рвот|вырва|слабител|мочегон|анорекс|булими|(?:^|[^е] |[^н]е )переед|зажор|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
   ],
   ['baby', /беремен|кормлю грудью|екикабат|жукти/],
   [
@@ -132,12 +132,13 @@ const ASK = [
   ],
   [
     line(
-      `(?:а )?что (?:у меня )?(?:по (?:трене|тренировке|плану) )?(?:в |во |на )?${DAY}(?: по (?:трене|тренировке|плану))?(?: делаю| делать)?`,
+      `(?:а )?что (?:у меня )?(?:по (?:трене|тренировке|плану) )?(?:в |во |на )?${DAY}(?: по (?:трене|тренировке|плану))?(?: делаю| делать| делаем)?`,
+      `(?:а )?что (?:мы )?(?:делаю|делаем) (?:в |во |на )?${DAY}`,
       `(?:а )?какая (?:у меня )?тренировка (?:в |во |на )?${DAY}`,
       `${DAY} (?:не|кандай) (?:жасаймын|жаттыгу|жаттыгамын)(?: бар)?`,
     ),
-    ([, a, b, c]) => {
-      const day = dayNamed(a ?? b ?? c)
+    ([, a, b, c, d]) => {
+      const day = dayNamed(a ?? b ?? c ?? d)
       return day && { kind: 'training', ...day }
     },
   ],
@@ -314,6 +315,10 @@ const NOTES = [
       `(?:я )?(?:запиши )?(?:выпила? )?(\\d{1,2}|один|одну|еще один|два|две|три|бир|еки|уш)? ?(?:стакан(?:а|ов)?|стаканчик[а-я]*|кесе) (?:воды|су)(?: иштим)?${SAVE}`,
     ),
   ],
+  [
+    'litre',
+    line(`(?:я )?(?:запиши )?(?:выпила? )?${NUMBER} ?(?:л|литр(?:а|ов)?) (?:воды|су)(?: иштим)?${SAVE}`),
+  ],
   ['ml', line(`(?:я )?(?:запиши )?(?:выпила? )?${NUMBER} ?мл (?:воды|су)(?: иштим)?${SAVE}`)],
   [
     'sleep',
@@ -332,7 +337,10 @@ const NOTES = [
 ]
 function noted(said) {
   // «6 с половиной часов»
-  const plainly = said.replace(/(\d{1,2}) с половиной/, '$1,5')
+  const plainly = said
+    .replace(/(\d{1,2}) с половиной/, '$1,5')
+    .replace(/пол[- ]?литра/, '0,5 литра')
+    .replace(/(^| )литр /, '$11 литр ')
   for (const [kind, words] of NOTES) {
     const found = words.exec(plainly)
     if (!found) continue
@@ -340,6 +348,7 @@ function noted(said) {
     const n = COUNT[amount] ?? value(amount)
     const is = (note, ok, number = n) => (ok ? { kind: 'note', note, value: number } : null)
     if (kind === 'glass') return is('water', n <= 8, n * GLASS)
+    if (kind === 'litre') return is('water', n > 0 && n <= 3, n * 1000)
     if (kind === 'ml') return is('water', n <= 3000)
     if (kind === 'sleep') return is('sleep', n > 0 && n <= 16)
     if (kind === 'steps') return is('steps', n >= 100 && n <= 100000)
@@ -424,6 +433,7 @@ const PAIR = [
   [
     line(
       '(?:а )?(?:сколько|какая) (?:калорий|ккал|калорийность|белка) (?:в|во|у) (.+)',
+      '(?:а )?сколько (?:в|во) (.+?) (?:калорий|ккал|белка)',
       'калорийность (.+)',
       '(.+?) ?(?:да|де|та|те|нда|нде|инда|инде) канша (?:калория|ккал|акуыз)(?: бар)?',
     ),
@@ -473,9 +483,11 @@ export function askedAbout(question, read, last = null) {
   }
   const other = noted(said) || aimed(said) || paired(said, read)
   if (other) return other
+  // Here every word is known and none of them is a food. «Белка норм?» is about the day, not about an egg.
+  const loose = looseWords(said, mealNamed)
+  if (loose) return loose
   const { rest, ...food } = eatWords(text, plain, read, last) ?? { rest: [] }
-  if (food.kind && !rest.length) return food
-  return looseWords(said, mealNamed)
+  return food.kind && !rest.length ? food : null
 }
 
 // A question about food in which something is not known: { kind, …, rest }. Without Claude the site can at least
