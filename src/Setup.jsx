@@ -198,7 +198,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
     </label>
   )
   return (
-    <form className="stack setup" onSubmit={submit}>
+    <form className={'stack setup' + (name === 'aim' ? ' way-form' : '')} onSubmit={submit}>
       {!known && (
         <div className="setup-steps" role="img" aria-label={`Шаг ${step + 1} из ${steps.length}`}>
           {steps.map((s, i) => (

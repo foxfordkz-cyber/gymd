@@ -32,6 +32,16 @@
 .way-aim label input:focus-visible {
   font-size: 40px;
 }
+.way-aim label input::placeholder {
+  color: var(--ink);
+}
+/* The scales stand beside the number, the line above belongs to the pencil. */
+.way-aim.drag .scales {
+  top: 50px;
+  right: 16px;
+  width: 104px;
+  height: 104px;
+}
 .way-aim .drag-slide {
   margin-top: 12px;
 }
@@ -55,10 +65,13 @@
   padding: 0 14px;
   border-radius: 12px;
   font-weight: 500;
+  background: var(--soft);
+}
+dialog.full :is(.way-when button, .way-when label, .way-card) {
   background: var(--card);
 }
-.way-when button[aria-pressed='true'],
-.way-when label.on {
+.way-when.way-when button[aria-pressed='true'],
+.way-when.way-when label.on {
   color: #fff;
   background: var(--ink);
 }
@@ -83,6 +96,9 @@
 .way-card {
   overflow: hidden;
   border-radius: 16px;
+  background: var(--soft);
+}
+.way-card .way-early .secondary {
   background: var(--card);
 }
 .way-road {
@@ -136,6 +152,19 @@
 .weight-goal .way-card {
   margin-inline: calc(-1 * var(--side));
   border-radius: 0;
+  background: none;
+}
+/* The last tap is always in sight. */
+.way-form .session-keys {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 0;
+  padding: 8px 0;
+  background: var(--card);
+}
+dialog.full .way-form .session-keys {
+  background: var(--floor);
 }
 .weight-goal .way-says {
   padding: 14px var(--side) 0;

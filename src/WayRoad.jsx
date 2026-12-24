@@ -44,7 +44,7 @@ export default function WayRoad({ from, to, far = to, change, place = 0, due = n
   const months = firsts.filter((_, i) => i % step === 0 && x(firsts[i]) > LEFT + 14)
   return (
     <div className="way-picture" aria-hidden="true">
-      <svg className="way-road" viewBox="0 0 350 172">
+      <svg className="way-road" viewBox="0 12 350 150">
         <circle cx="196" cy="34" r="16" fill="#f7b04a" />
         <path d="M-10 128l58-46 32 20 44-50 54 58 42-34 48 42 40-24 56 44v50H-10z" fill="#b3c6e2" />
         <path d="M124 52l54 58 42-34 48 42 40-24 56 44v50H128c14-38 12-76-4-136z" fill="#9db4d6" />
