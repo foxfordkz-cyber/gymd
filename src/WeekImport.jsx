@@ -11,6 +11,7 @@ import { visibleGoals } from './norms'
 import { Outfit } from './outfit'
 import { latestWeight } from './weight'
 import { plural } from './gym'
+import { inDiaryWords } from './kazakhPlan'
 import { PartThumb } from './Part'
 import { exercises, joinThings } from './parts'
 import { amount, dayList, plannedDays, trainingsOn } from './schedule'
@@ -203,7 +204,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
 export default function WeekImport({ goals, items, today, api, configured, initial, save }) {
   const read = (text) => {
     const found = readWeek(text)
-    return found.days.length ? found : null
+    return found.days.length ? inDiaryWords(found) : null
   }
   const [text, input] = useState(initial ?? ''),
     [found, show] = useState(() => (initial ? read(initial) : null)),
@@ -259,7 +260,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
       })
       if (!answer.days.length)
         throw Error(answer.note || 'План не получился. Опиши подробнее, чего хочешь.')
-      show(joinThings({ ...answer, norm: readWeek(source).norm, claude: true }))
+      show(inDiaryWords(joinThings({ ...answer, norm: readWeek(source).norm, claude: true })))
     } catch (e) {
       err(e.message)
     } finally {
