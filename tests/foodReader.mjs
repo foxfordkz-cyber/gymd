@@ -73,3 +73,10 @@ test('two words that are another food are never counted as one of them', () => {
     assert.equal(rows.length + rest.length, 1, sentence)
   }
 })
+
+test('an amount before «сүтпен» belongs to the food before it', () => {
+  assert.equal(plate('протеин 1 скуп сүтпен 300 мл')['Сывороточный протеин'], 32)
+  assert.equal(plate('протеин бір қасық сүтпен, банан')['Сывороточный протеин'], 30)
+  // With no food before it the spoons are sugar.
+  same([['екі қасық қантпен шай', { Чай: 200, Сахар: 8.4 }]])
+})

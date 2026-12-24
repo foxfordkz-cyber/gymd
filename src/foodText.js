@@ -696,6 +696,8 @@ function readChunk(things, mentions, rest, before) {
       const toNext =
         !after &&
         next &&
+        // «Протеин 1 скуп сүтпен»: the milk is only added, the scoop is of the protein.
+        !next.beside &&
         (next.kind === 'food' ||
           next.kind === 'name' ||
           next.kind === 'state' ||
