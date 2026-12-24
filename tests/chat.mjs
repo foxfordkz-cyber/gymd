@@ -115,6 +115,22 @@ test('Claude looks into the diary through a tool and gets its numbers from the s
   assert.match(result.content[0].content, /Бургер, 220 г, 534 ккал/)
 })
 
+test('a plan by weeks is told as the week that the person is in', async (t) => {
+  // It began two weeks ago and nothing was done since, so the first week goes on.
+  const lift = { name: 'Беговая дорожка', sets: 1, reps: 1, part: 'cardio', minutes: 15 }
+  const row = (n) => ({ from: n, to: n, lift: { ...lift, minutes: 10 + n } })
+  const course = {
+    ...{ since: '2026-12-07', week: 1, weeks: 4 },
+    kinds: [{ name: 'А', days: [0], lines: [1, 2, 3, 4].map(row) }],
+  }
+  const { ask, script, sent } = setup(t, { she: { goals: { course }, items: [] } })
+  script.push([{ tool: 'plan', input: {} }], [{ text: 'Дорожка сегодня.' }])
+  await ask('что там с дорожкой')
+  const [{ content }] = sent[1].messages.at(-1).content
+  assert.match(content, /план по неделям: неделя 1 из 4/)
+  assert.match(content, /понедельник: Беговая дорожка 11 мин/)
+})
+
 test('several tools of one round are answered in one message, a wrong input comes back as words', async (t) => {
   const { ask, script, sent } = setup(t)
   script.push(

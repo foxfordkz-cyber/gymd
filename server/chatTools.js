@@ -18,7 +18,9 @@ import { PARTS, makePart, partNamed } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
 import { lacks, muscles } from '../src/questions.js'
 import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
+import { longest, paceLine } from '../src/guideSteps.js'
 import { weightWay } from '../src/weightWay.js'
+import { broughtOn, courseLine, isBrought } from './courseWeek.js'
 import { DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
@@ -473,8 +475,12 @@ async function moneyTool(_, diary) {
   }
 }
 
+const liftLine = (lift) =>
+  [`${lift.name} ${amount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
+    .filter(Boolean)
+    .join(', ')
 const dayLine = (day) =>
-  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map((l) => `${l.name} ${amount(l)}`.trim()).join(', ') : ''}`
+  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map(liftLine).join(', ') : ''}`
 
 async function planTool({ exercise }, diary) {
   const { goals, today } = diary
@@ -517,9 +523,14 @@ async function planTool({ exercise }, diary) {
       ],
     }
   const ahead = now.next
+  const brought = goals.week.flatMap((day, i) => {
+    const lifts = day ? broughtOn(goals, i) : []
+    return lifts.length ? [`${small(dayNames[i])}: ${lifts.map(liftLine).join(', ')}`] : []
+  })
   return {
     card: { kind: 'training' },
     lines: [
+      courseLine(goals, today),
       now.day
         ? `сегодня: ${dayLine(now.day)}${trained.has(today) ? ', уже сделана' : ''}`
         : 'сегодня: отдых',
@@ -529,6 +540,8 @@ async function planTool({ exercise }, diary) {
         `на этой неделе не сделана: ${small(dayNames[weekday(now.missed.date)])}, ${quote(now.missed.day.name)}`,
       'план на неделю:',
       ...goals.week.flatMap((day, i) => (day ? [`${small(dayNames[i])}: ${dayLine(day)}`] : [])),
+      brought.length > 0 && 'из плана по неделям на этой неделе, эти числа меняются сами:',
+      ...brought,
       `на этой неделе сделано: ${week.filter((date) => trained.has(date)).length}`,
       last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
     ],
@@ -745,7 +758,10 @@ async function offerWeek({ days: list, whole: all }, diary) {
     week[at] =
       rest === true
         ? null
-        : { name: (name?.trim() || 'Тренировка').slice(0, 40), lifts: lifts.map(liftOf) }
+        : {
+            name: (name?.trim() || 'Тренировка').slice(0, 40),
+            lifts: lifts.map(liftOf).filter((lift) => !isBrought(diary.goals, at, lift)),
+          }
   }
   return weekCard(diary, week, [...new Set(list.map((day) => day.weekday))].sort())
 }

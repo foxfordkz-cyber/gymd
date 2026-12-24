@@ -9,6 +9,7 @@ import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
 import { SYSTEM } from './chatRules.js'
 import { Answer } from './chatStream.js'
 import { TOOLS, isOffer, reader, run } from './chatTools.js'
+import { inWeek } from './courseWeek.js'
 import { Known } from './numbers.js'
 import { spend, withinDay } from './spend.js'
 import { UserError, dateKey, readBody, requireValue, text } from './shared.js'
@@ -85,6 +86,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   })
   await reserve(db, user.id, CAPS, 'chat:')
 
+  const diary = await inWeek({ ...reader(db, user.id, { goals, today }), hour })
   const stop = new AbortController()
   const pipe = new TransformStream()
   const writer = pipe.writable.getWriter()
@@ -98,7 +100,6 @@ export async function handleChat(request, env, session, apiKey, ctx) {
         stop.abort()
       })
   }
-  const diary = { ...reader(db, user.id, { goals, today }), hour }
   const usages = []
   const work = converse({
     key,
