@@ -76,6 +76,7 @@ import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
+import ClaudeCost from './ClaudeCost'
 import { AskBar } from './Conversation'
 import Helper, { titleOf } from './Helper'
 import { forgetTalk } from './talk'
@@ -1565,6 +1566,7 @@ function Dashboard({ session, exit }) {
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
               <Language />
+              {user.admin && claude && <ClaudeCost api={api} />}
               <button className="secondary" onClick={() => open('goals')}>
                 <Target />
                 Мои цели
