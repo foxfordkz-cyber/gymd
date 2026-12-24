@@ -121,6 +121,8 @@ test('the norm asks for the age that is missing and does not go on without it', 
   await expect(age).not.toHaveAttribute('placeholder', /./)
   await dialog(page).getByRole('button', { name: 'Дальше' }).click()
   await expect(dialog(page).getByRole('alert')).toHaveText('Впиши возраст')
+  // Paragraphs of a sheet are grey, on the black box nobody could read them.
+  await expect(dialog(page).getByText('Впиши возраст')).toHaveCSS('color', 'rgb(255, 255, 255)')
   await expect(age).toBeFocused()
   await age.fill('20')
   await expect(dialog(page).getByRole('alert')).toHaveCount(0)

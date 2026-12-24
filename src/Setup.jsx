@@ -214,7 +214,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
           {asked && missing.length > 0 && (
             <div role="alert" className="error">
               {missing.map((key) => (
-                <p key={key}>{NEEDED[key]}</p>
+                <div key={key}>{NEEDED[key]}</div>
               ))}
             </div>
           )}
