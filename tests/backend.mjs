@@ -1663,6 +1663,45 @@ test('weight targets, age changes and food coverage are checked and kept private
   await b.call('goals', 'PUT', { about, kcal: 1800 }, 400)
 })
 
+test('the date of a goal is private, optional and survives a page that does not know it', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { db, client } = fixture(t)
+  const a = client()
+  const b = client()
+  await a.join('owner', seed)
+  await b.join('guest', await a.invite())
+  const about = { sex: 'f', born: 2005, height: 160, aim: 'lose' }
+  const until = new Date(Date.parse(day) + 128 * 86400000).toISOString().slice(0, 10)
+  const set = (body, status) => a.call('goals', 'PUT', body, status)
+  await a.record('weight', { kg: 70 })
+  const plain = (await set({ about, weight: 63, pace: 0.5, kcal: 1600, perWeek: 3 })).goals
+  assert.equal('until' in plain, false)
+  for (const bad of ['1 мая', 20270501, '2027-02-30', day, '2010-05-01']) await set({ until: bad }, 400)
+  const soon = new Date(Date.parse(day) + 30 * 86400000).toISOString().slice(0, 10)
+  await set({ until: soon }, 400)
+  const { goals } = await set({ about, weight: 63, until, pace: 0.5745, kcal: 1530 })
+  assert.deepEqual([goals.until, goals.pace, goals.weight], [until, 0.5745, 63])
+  // The form of an old page and small changes of any page leave it in place.
+  await set({ about, weight: 63, pace: 0.5, kcal: 1580 })
+  await set({ water: 1800 })
+  const kept = (await a.call('me')).goals
+  assert.deepEqual([kept.until, kept.pace, kept.kcal], [until, 0.5745, 1580])
+  // Others see the shared weight, never the goal. The export of the owner holds the date.
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types: ['weight'] })
+  const seen = JSON.stringify([
+    await b.call('people'),
+    await b.call('me'),
+    await b.call(`history?from=${day}&to=${day}&owner=${a.id}`),
+  ])
+  assert.ok(seen.includes('"kg":70'))
+  assert.ok(!seen.includes(until))
+  assert.equal((await a.call('export')).goals.until, until)
+  const free = (await set({ until: null, pace: 0.5 })).goals
+  assert.deepEqual(['until' in free, free.pace, free.weight], [false, 0.5, 63])
+  const stored = JSON.parse(db.prepare('SELECT goals FROM users WHERE id=?').get(a.id).goals)
+  assert.equal('until' in stored, false)
+})
+
 test('server recomputes a weekly proposal, rejects a forged step and stale decisions', async (t) => {
   t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
   const { db, client } = fixture(t)

@@ -17,6 +17,7 @@ import { AddFoods, Foods, LOOK, TooMuch } from './Vitamins'
 import { findExercise, groupOf } from './catalog'
 import { SETS, SMALL, sets, wayToSummer } from './coach.js'
 import { days, fmt, monday, num, recall, remember, total } from './day'
+import { dayName } from './deadline'
 import { groupNames, joinNames, plural, trainingDays } from './gym'
 import { facts } from './microText'
 import { mealNow } from './nutrition'
@@ -48,7 +49,11 @@ const QUESTIONS = {
   talk: 'Помощник',
 }
 export const titleOf = (id, goals, today) =>
-  id === 'training' && restsToday(goals, today) ? 'Когда следующая тренировка?' : QUESTIONS[id]
+  id === 'training' && restsToday(goals, today)
+    ? 'Когда следующая тренировка?'
+    : id === 'summer' && goals.weight && goals.until > today
+      ? `Успею ли я к ${dayName(goals.until, today)}?`
+      : QUESTIONS[id]
 
 // THE TILES
 
@@ -236,9 +241,22 @@ const REACH = {
   part: 'К лету выйдет часть пути, цель будет позже.',
   there: 'Вес уже у цели.',
   flat: 'Пока не видно: вес стоит на месте.',
+  least: 'Норма сейчас наименьшая, день цели пока неясен.',
   fast: 'Сначала темп: вес меняется слишком быстро.',
   old: 'Для ответа нужен свежий вес.',
   goal: 'Для ответа нужна цель по весу.',
+  out: 'Вес три недели держится в стороне от цели.',
+}
+// The same answers for a goal with its own date.
+const reachOn = (is, { goal, summer, today }) => {
+  const day = dayName(summer, today)
+  return (
+    {
+      yes: `Да, ${num(goal)} кг будет к ${day}.`,
+      maybe: `По плану ${num(goal)} кг выйдет к ${day}.`,
+      part: `К ${day} выйдет часть пути, ${num(goal)} кг будет позже.`,
+    }[is] ?? REACH[is]
+  )
 }
 function ToSummer({ items, goals, today, hands }) {
   const way = useMemo(() => wayToSummer(items, goals, today), [items, goals, today])
@@ -263,7 +281,7 @@ function ToSummer({ items, goals, today, hands }) {
   const is = reaches(way)
   return (
     <>
-      <Verdict>{REACH[is]}</Verdict>
+      <Verdict>{way.dated ? reachOn(is, way) : REACH[is]}</Verdict>
       <Summer {...{ items, goals, today }} aim={hands.aim} />
       {is === 'old' && (
         <button className="primary full" onClick={() => hands.record('weight')}>

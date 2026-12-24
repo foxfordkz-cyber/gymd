@@ -52,7 +52,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 
 ### Weight and weekly review
 
-`PUT goals` accepts optional `pace` in percent per week alongside `weight` in kilograms. The server derives the direction from the latest weight. Loss allows 0.25, 0.5 or 0.7 and gain allows 0.1, 0.25 or 0.4. An unchanged weight uses zero. Send `{foodDay:{date,complete}}` with true, false or null to mark one day or restore automatic detection. The private goal fields `foodDays`, `weightSince` and `review` are managed by the server.
+`PUT goals` accepts optional `pace` in percent per week alongside `weight` in kilograms. The server derives the direction from the latest weight. Loss allows 0.25, 0.5 or 0.7 and gain allows 0.1, 0.25 or 0.4. An unchanged weight uses zero. The optional `until` (`YYYY-MM-DD`, up to 1098 days ahead) is the day of the goal and needs a `weight`. With it `pace` may be any value up to the fastest one of the direction, but it has to lead from about today's weight to the goal on that day; without `pace` the server counts it. `null` removes the date. A patch without `until` keeps it, and moves it to the first possible day when a new weight cannot be reached in time. Send `{foodDay:{date,complete}}` with true, false or null to mark one day or restore automatic detection. The private goal fields `foodDays`, `weightSince` and `review` are managed by the server.
 
 Send `{decision:{end,kcal,accept}}` as a separate goals patch. The server recalculates the proposal for the signed-in account and checks the exclusive end date and energy before recording the decision. A stale or invalid decision returns 409. Weekly boundaries on the server use UTC+5. `POST ai` with `{mode:"norm",date}` returns `{mode,answer}` for the current review. The server calculates the facts. See [calculation and limitations](weight.md).
 
@@ -92,7 +92,7 @@ Send numbers as JSON numbers. Date and field validation lives in `server/shared.
 
 A push message is empty. The push service learns the address of the phone, the address of this site and the time, nothing about the diary. The Worker signs the request with VAPID (RFC 8292), the public key is worked out from the secret. An address never appears in an answer or in the export.
 
-A cron trigger runs every 15 minutes. It reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
+A clock (the Durable Object `Clock`) wakes every 15 minutes while at least one phone wants reminders. It is wound up by `PUT device` and `GET device`. A cron trigger that calls `scheduled` works as well, both together send nothing twice. A run reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
 
 ## Phone steps
 
