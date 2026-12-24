@@ -140,8 +140,8 @@ function pair({ rows, by }) {
         ? `В порции ${g(first.protein)} против ${g(second.protein)}.`
         : `Разница в порции ${kcal(Math.abs(first.kcal - second.kcal))}.`,
     ],
-    // «Творог 5%» was «творог» in the question.
-    next: names.map((name) => `Можно «${name.replace(/ \d.*$/, '')}»?`),
+    // «Творог 5%» was «творог» in the question, «Куриное филе, сырое» was «курица».
+    next: names.map((name) => `Можно «${name.replace(/(?: \d|,).*$/, '')}»?`),
   }
 }
 

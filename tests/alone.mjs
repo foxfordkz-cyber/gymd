@@ -96,7 +96,7 @@ test('a talk goes on: more of it, half of it, both, instead of it', () => {
   // After «выше нормы» it stands instead.
   const much = alone('можно 900 г плова?', diary)
   assert.equal(much.card.is.state, 'over')
-  assert.deepEqual(names(alone('а самсу?', diary, much.about)), [['samsa', 150]])
+  assert.deepEqual(names(alone('а самсу?', diary, much.about)), [['samsa', 96]])
   assert.deepEqual(names(alone('а половину?', diary, much.about)), [['plov', 450]])
   const write = alone('запиши оба', diary, first.about)
   assert.deepEqual([write.card.kind, write.card.rows.length, write.card.date], ['write', 2, today])

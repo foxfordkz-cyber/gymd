@@ -13,7 +13,7 @@ import {
   text,
   dateKey,
   waterData,
-  checkedPack,
+  checkedPacks,
   entryData,
   readBody,
 } from './shared.js'
@@ -470,7 +470,7 @@ async function saveEntry(db, user, request, id) {
   const { type } = body
   const date = dateKey(body.date)
   const data = JSON.stringify(entryData(body))
-  const pack = type === 'meals' && body.pack != null ? checkedPack(body.pack) : null
+  const pack = type === 'meals' && body.pack != null ? checkedPacks(body.pack) : null
   let row
   if (id) {
     const compare = repeated.includes(type) && body.previous !== undefined

@@ -1,137 +1,46 @@
-// The foods behind the words of a person. The reader of whole sentences («2 яйца и кофе с молоком») is made in
-// feat/food-by-text. Until it is merged `foodSaid` knows short lists with a count or grams, the others are `rest`.
-// Its answer has the shape of readFood of that branch, so only this file changes then.
-import { inRussian } from './kazakhFoods.js'
+// The foods behind the words of a person, for the conversation with the helper. The sentence is read by
+// foodText.js, here stands only what the conversation needs besides it: a wrong food is worse than a question.
+import { readFood } from './foodText.js'
 import { onPlate } from './micro.js'
 import { usualMeals } from './nutrition.js'
-import { findFoods, firstGrams, pieceOf, rowOf } from './plateFoods.js'
+import { rowOf } from './plateFoods.js'
 
 const MACROS = ['kcal', 'protein', 'fat', 'carbs']
-const tidy = (text) => text.trim().toLowerCase().replaceAll('ё', 'е')
-const wordsOf = (text) =>
-  tidy(text)
-    .match(/[\p{L}\d]{2,}/gu)
-    ?.filter((word) => word !== 'со') ?? []
-// "Самсу" is «Самса», "картошку" is «Картофель». A cookie is no liver.
-const OTHER = /^печенье|^печеньк|^печеньи|^рисов|^молочн/
-function alike(a, b) {
-  let same = 0
-  while (same < a.length && a[same] === b[same]) same++
-  const short = Math.min(a.length, b.length)
-  const apart = Math.abs(a.length - b.length)
-  return same >= 5 ? apart <= 3 : same >= 3 && same >= short - 2 && apart <= (short === 3 ? 1 : 3)
-}
-const matches = (word) => (other) => word === other || alike(word, other)
-// Kazakh words that are often typed on a Russian keyboard.
-const TYPED = {
-  бауырсак: 'бауырсақ',
-  балмуздак: 'балмұздақ',
-  жумыртка: 'жұмыртқа',
-  тауык: 'тауық',
-  сузбе: 'сүзбе',
-}
-// Every word that was said is in the name, and the name begins with one of them: «суп» alone is not yet a
-// chicken soup. These are called by their second word.
-const SECOND = new Set(['фри', 'протеин', 'айран'])
-const sameName = (said, name) => {
-  const words = wordsOf(name)
-  return (
-    said.length > 0 &&
-    said.every((word) => words.some(matches(word))) &&
-    (said.some(matches(words[0])) || SECOND.has(said[0]))
-  )
-}
-// A meal of the diary has to be called by its whole name, «овсянка» is not «Овсянка с яйцами».
-const wholeName = (said, name) =>
-  sameName(said, name) && wordsOf(name).every((word) => /\d/.test(word) || said.some(matches(word)))
-
-// A medium serving, USDA FoodData Central 170698. The plate starts with 250 g for a dish.
-const SERVING = { 170698: 117 }
-export const usualGrams = (id) => SERVING[id] ?? firstGrams(id)
 
 // What the person has: products with a price, scanned packs and meals eaten more than once.
 export function ownFood(goals = {}, items = [], today) {
   const meals = usualMeals(items, today, '', 60).map(({ meal }) => meal)
-  const per100 = ({ grams, ...meal }) =>
-    Object.fromEntries(MACROS.map((key) => [key, (meal[key] * 100) / grams]))
-  return [
-    ...meals
-      .filter(({ grams }) => grams > 0)
-      .map((meal) => ({ name: meal.name, grams: meal.grams, ...per100(meal), parts: meal.parts })),
-    ...(goals.packs ?? []).map(({ name, grams, ...pack }) => ({ name, grams, ...pack })),
-    ...(goals.foods ?? []).map(({ name, piece, protein, fat, carbs }) => ({
-      ...{ name, grams: piece || 100, protein, fat, carbs },
-      kcal: 4 * protein + 9 * fat + 4 * carbs,
-    })),
-  ].map(({ name, grams, parts, ...food }) => ({
-    name,
-    grams,
-    parts,
-    ...Object.fromEntries(MACROS.map((key) => [key, food[key]])),
-  }))
+  return { packs: goals.packs ?? [], foods: goals.foods ?? [], meals }
 }
 
-const ownRow = ({ grams, parts, ...food }) => ({
-  id: null,
-  grams,
-  food,
-  own: true,
-  ...(parts?.length && { parts: parts.map((part) => ({ ...part, grams: part.grams / grams })) }),
-})
-
-// One food by its name, or null. Own products go first, then the table and its dishes. A food that was only
-// found by its picture or by a similar word is not an answer: a wrong food is worse than a question.
-export function foodCalled(called, mine = []) {
-  const name = tidy(called).replace(/[а-я]+/g, (word) => TYPED[word] ?? word)
-  const said = wordsOf(name)
-  if (!said.length || said.some((word) => OTHER.test(word))) return null
-  const own =
-    mine.find((food) => tidy(food.name) === tidy(name)) ?? mine.find((f) => wholeName(said, f.name))
-  if (own) return ownRow(own)
-  const russian = wordsOf(inRussian(tidy(name)))
-  const id = findFoods(name, 6).find((id) =>
-    [said, russian].some((words) => sameName(words, onPlate(id).name)),
-  )
-  return id == null ? null : { id, grams: usualGrams(id) }
+// Two ways to say it that the reader of whole sentences takes apart.
+const SAID = [
+  [/(^|\s)фри картоп?б?[а-яәіңғүұқөһ]*/giu, '$1картошка фри'],
+  [/(^|\s)бұрғер/giu, '$1бургер'],
+]
+// { rows, rest }: rows { id, grams, food, own, parts, usual, guess } and the words that nobody knows. «Каша Добрый
+// день» without its pack is not simply a porridge here: the talk asks instead of guessing.
+export function foodSaid(text, mine = {}) {
+  const line = SAID.reduce((all, [words, plain]) => all.replace(words, plain), String(text ?? ''))
+  const { rows, rest } = readFood(line, mine)
+  const known = []
+  const unknown = rest.map(({ text }) => ({ text }))
+  for (const { id, grams, note, said, vague, food, own } of rows)
+    if (vague) unknown.push({ text: [said.head, said.words].filter(Boolean).join(' ') })
+    else
+      known.push({
+        ...{ id: own ? null : id, grams },
+        ...(note?.usual && { usual: true }),
+        ...(note?.unknown && { guess: true }),
+        ...(own && { food, own }),
+        ...(own && id != null && { parts: [{ id, grams: 1 }] }),
+      })
+  return { rows: known, rest: unknown }
 }
-
-// «2 самсы», «бір бауырсақ», «200 г плова»: how much of one food was said.
-const HOW_MANY = {
-  ...{ один: 1, одна: 1, одну: 1, одно: 1, бір: 1, бир: 1, два: 2, две: 2, екі: 2, еки: 2 },
-  ...{ три: 3, үш: 3, уш: 3, пол: 0.5, половину: 0.5, жарты: 0.5 },
-}
-// Their portion is one piece.
-const WHOLE = new Set(['samsa', 'cheburek', 'belyash', 'pirozhok', 'burger', 'hotdog', 'doner'])
-const GRAMS = /^(\d{1,4}) ?(?:г|гр|грамм[а-я]*) (.+)$/
-const PIECES = /^(\d{1,2}|[а-яәғқңөұүһі]+) (?:шт[а-я]*\.? |дана )?(.+)$/
-function oneSaid(text, mine) {
-  const words = tidy(text)
-  const [, grams, heavy] = GRAMS.exec(words) ?? []
-  const [, many, counted] = PIECES.exec(words) ?? []
-  const count = HOW_MANY[many] ?? (Number(many) || null)
-  const name = heavy ?? (count ? counted : words)
-  if (/\d/.test(name) || wordsOf(name).length > 3) return null
-  const row = foodCalled(name, mine)
-  if (!row || !(count || grams)) return row
-  if (grams) return { ...row, grams: Number(grams) }
-  if (count === 0.5) return { ...row, grams: Math.round(row.grams / 2) }
-  const piece = pieceOf(row.id)?.[0] ?? (WHOLE.has(row.id) ? row.grams : null)
-  // Nobody has weighed one бауырсақ here. The usual portion stands, marked as a guess.
-  return piece ? { ...row, grams: piece * count } : { ...row, guess: true }
-}
-const AND = /\s*[,+]\s*|\s+(?:и|мен|пен|бен|және|жане)\s+/i
-export function foodSaid(text, mine = []) {
-  const all = oneSaid(text, mine)
-  if (all) return { rows: [all], rest: [] }
-  const rows = []
-  const rest = []
-  for (const piece of text.split(AND)) {
-    if (!piece.trim()) continue
-    const row = oneSaid(piece, mine)
-    if (row) rows.push(row)
-    else rest.push({ text: piece.trim() })
-  }
-  return { rows, rest }
+// One food by its name, or null.
+export function foodCalled(name, mine) {
+  const { rows, rest } = foodSaid(name, mine)
+  return rows.length === 1 && !rest.length ? rows[0] : null
 }
 
 // --- a row with the numbers of its own ---

@@ -221,6 +221,8 @@ const served = [
 }))
 const servedById = new Map(served.map((dish) => [dish.id, dish]))
 export const dishNames = served.map(({ id, name, grams }) => ({ id, name, grams }))
+// The recipe of a dish: "омлет из двух яиц" is as big as its eggs say.
+export const dishShares = (id) => servedById.get(id)?.parts ?? []
 
 // A food of the table or a dish, with the calories and the macros of 100 g.
 export function onPlate(id) {

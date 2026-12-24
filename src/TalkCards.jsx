@@ -2,7 +2,7 @@ import React from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 import { days, fmt, money, monday, num, shift, total } from './day'
 import { Food } from './foodArt'
-import { titleOf, usualGrams } from './foodSaid.js'
+import { titleOf } from './foodSaid.js'
 import { compared, weekOf } from './mayEat.js'
 import { DayPlate, FoodPic, MacroRings, SmallPlate } from './Plate'
 import { stepOf } from './plateFoods'
@@ -104,9 +104,8 @@ const Portion = ({ row, note, change, drop }) => {
 export function EatCard({ card, change }) {
   const { eaten = [], wanted = card.rows, is } = card
   const put = (list, i, grams) =>
-    list.map((row, at) => (at === i ? { ...row, grams, usual: false } : row))
-  const noted = (row) =>
-    row.guess ? 'примерно' : row.usual && row.grams === usualGrams(row.id) ? 'обычная порция' : null
+    list.map((row, at) => (at === i ? { ...row, grams, usual: false, guess: false } : row))
+  const noted = (row) => (row.guess ? 'примерно' : row.usual ? 'обычная порция' : null)
   return (
     <>
       <MorePlate is={is} eaten={eaten} wanted={wanted} />
@@ -125,7 +124,14 @@ export function EatCard({ card, change }) {
             row={row}
             note={noted(row)}
             change={change && ((grams) => change(eaten, put(wanted, i, grams)))}
-            drop={wanted.length > 1 && (() => change(eaten, wanted.filter((_, at) => at !== i)))}
+            drop={
+              wanted.length > 1 &&
+              (() =>
+                change(
+                  eaten,
+                  wanted.filter((_, at) => at !== i),
+                ))
+            }
           />
         ))}
       </ul>
