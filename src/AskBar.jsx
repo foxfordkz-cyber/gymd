@@ -4,8 +4,10 @@ import { ErrorMsg } from './Tools'
 import './talk.css'
 
 // The one place for questions: on the page of the day and at the lower edge of the helper. `photo` makes
-// a chosen picture small, without it there is no camera. `wake` is called when somebody begins to write.
-export default function AskBar({ send, busy, stop, photo, dock, wake }) {
+// a chosen picture small, without it there is no camera. `wake` is called when somebody begins to write, and
+// `note` says before the first question where the words go.
+export default function AskBar({ send, busy, stop, photo, dock, wake, note }) {
+  const [near, come] = useState(false)
   const [text, type] = useState('')
   const [image, take] = useState(null)
   const [error, err] = useState('')
@@ -80,7 +82,10 @@ export default function AskBar({ send, busy, stop, photo, dock, wake }) {
           enterKeyHint="send"
           autoComplete="off"
           value={text}
-          onFocus={wake}
+          onFocus={() => {
+            come(true)
+            wake?.()
+          }}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ask(e)}
         />
@@ -94,6 +99,7 @@ export default function AskBar({ send, busy, stop, photo, dock, wake }) {
           </button>
         )}
       </div>
+      {note && near && <small className="talk-sent">{note}</small>}
       {photo && <input ref={file} type="file" accept="image/*" hidden onChange={choose} />}
     </form>
   )

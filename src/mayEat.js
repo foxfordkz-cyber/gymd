@@ -1,7 +1,7 @@
 // «I ate a burger, may I have fries too»: the day after this food. The page, the instant answer and the tool of
 // Claude count with these functions, so all of them say the same number. The answer is never «no»: what does not
 // fit is offered as a smaller portion, and a day above the norm stands next to its week.
-import { shift, total } from './day.js'
+import { days, monday, shift, total } from './day.js'
 import { sumOf, titleOf } from './foodSaid.js'
 import { minimumWeight, young } from './norms.js'
 import { pieceOf } from './plateFoods.js'
@@ -18,16 +18,27 @@ export const written = (meals, row) =>
       meal.name.toLowerCase().includes(titleOf(row).toLowerCase()),
   )
 
+// What each day until Sunday can have. A week above the norm is never paid back with small days, and days
+// without a record count as ordinary ones: they are no food that is left.
+export function restOfWeek({ kcal }, items, today) {
+  const since = days(monday(today), 7).filter((date) => date <= today)
+  const meals = items.filter((e) => e.type === 'meals' && since.includes(e.date))
+  const gaps = since.filter((date) => !meals.some((e) => e.date === date)).length
+  const left = kcal * (7 - gaps) - total(meals, 'kcal')
+  const perDay = Math.min(kcal, Math.max(kcal * 0.9, left / (8 - since.length)))
+  return Math.ceil(perDay / 10) * 10
+}
+
 // Seven days that end today. A day without a record is a gap and no fast.
 export function weekOf(items, today, goal) {
   const meals = items.filter((e) => e.type === 'meals')
-  const days = Array.from({ length: 7 }, (_, i) => shift(today, i - 6)).map((date) => {
-    const list = meals.filter((e) => e.date === date)
-    return { date, meals: list, kcal: list.length ? whole(total(list, 'kcal')) : null }
+  const list = days(shift(today, -6), 7).map((date) => {
+    const own = meals.filter((e) => e.date === date)
+    return { date, meals: own, kcal: own.length ? whole(total(own, 'kcal')) : null }
   })
-  const before = days.slice(0, 6).filter(({ kcal }) => kcal != null)
+  const before = list.slice(0, 6).filter(({ kcal }) => kcal != null)
   return {
-    days,
+    days: list,
     goal: goal || null,
     known: before.length,
     mean: before.length ? whole(total(before, 'kcal') / before.length) : null,

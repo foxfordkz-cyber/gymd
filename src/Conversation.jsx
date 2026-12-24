@@ -2,8 +2,10 @@ import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { Camera, Check, Undo2 } from 'lucide-react'
 import { dayWith, freshRows, writeCard } from './alone.js'
 import { num } from './day'
+import { dayName } from './deadline'
 import { mealFrom, titleOf } from './foodSaid.js'
 import { mealNow } from './nutrition'
+import { dayNames, weekday } from './schedule'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
 import { SENT_WITH_QUESTION } from './sentToClaude'
@@ -37,8 +39,10 @@ async function save(card, rows, { goals, items, today, hour }, hands) {
     const keys = [
       ...Object.keys(card.patch),
       ...('weight' in card.patch && goals.weight ? ['pace'] : []),
+      // Another weight can move the date too.
+      ...('weight' in card.patch && goals.until ? ['until'] : []),
     ]
-    const before = Object.fromEntries(keys.map((key) => [key, goals[key] ?? null]))
+    const before = Object.fromEntries([...new Set(keys)].map((key) => [key, goals[key] ?? null]))
     await hands.saveGoals(card.patch)
     return { goals: before }
   }
@@ -76,14 +80,26 @@ async function takeBack(saved, { items }, hands) {
   const { id, previous, pending, ...rest } = saved.prior
   return hands.write(rest, entry, crypto.randomUUID())
 }
-const canUndo = (saved, items) =>
-  saved.entry ? !!recordNow(saved, items) : saved.steps !== null || 'ml' in saved
+// A date that has passed cannot be set once more.
+const canUndo = (saved, items, today) =>
+  saved.goals?.until
+    ? saved.goals.until > today
+    : saved.entry
+      ? !!recordNow(saved, items)
+      : saved.steps !== null || 'ml' in saved
 
 // --- one question and its answer ---
 
 const TONE = {
   ...{ training: 'training', rest: 'training', plan: 'training', exercise: 'training' },
-  ...{ muscles: 'muscles', vitamins: 'vitamins', coach: 'week', sleep: 'week', water: 'week' },
+  ...{
+    sets: 'training',
+    muscles: 'muscles',
+    vitamins: 'vitamins',
+    coach: 'week',
+    sleep: 'week',
+    water: 'week',
+  },
   ...{
     steps: 'week',
     weight: 'summer',
@@ -96,9 +112,12 @@ const TONE = {
 const FOOD = ['eat', 'write', 'day', 'week', 'pair', 'idea']
 const toneOf = (card) => (FOOD.includes(card?.kind) ? 'eat' : (TONE[card?.kind] ?? 'muscles'))
 
-function headOf({ head, card }) {
+function headOf({ head, card }, today) {
   if (card?.kind === 'eat') return card.is.verdict
   if (head) return head
+  // A meal of another day says which one before the tap.
+  if (card?.kind === 'write' && card.date !== today)
+    return `За ${dayName(card.date, today)} (${small(dayNames[weekday(card.date)])}), ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'write')
     return `На ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'note') return noteText(card)
@@ -155,7 +174,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
     card?.kind === 'eat' ? [...fresh, ...card.wanted] : card?.kind === 'write' ? card.rows : null
   const less = card?.kind === 'eat' && card.is.state === 'over' && card.is.less
   const waits = !turn.busy && (rows || ['note', 'plan', 'goal'].includes(card?.kind))
-  const head = headOf(turn)
+  const head = headOf(turn, place.diary.today)
   return (
     <article className="talk-turn" id={'turn-' + id}>
       <p className="talk-me" translate={turn.chip ? undefined : 'no'}>
@@ -176,7 +195,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         )}
         {card?.is?.reason && <p>{card.is.reason}</p>}
         {rows ? (
-          (card.is || card.kind === 'eat') && <EatCard card={card} change={!saved && !busy && change} />
+          <EatCard card={card} change={!saved && !busy && change} />
         ) : card ? (
           <Card {...{ card, answers, hands, saved }} place={{ ...place.diary, ...place }} />
         ) : null}
@@ -197,7 +216,9 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {waits && !saved && (
           <div className="talk-keys">
             <button className="primary" disabled={busy} onClick={() => store(rows)}>
-              {PRESS[card.kind] ??
+              {(card.kind === 'goal' && !('weight' in card.patch) && 'until' in card.patch
+                ? 'Перенести дату'
+                : PRESS[card.kind]) ??
                 (rows?.length === 2 ? 'Записать оба' : rows?.length > 2 ? 'Записать всё' : 'Записать')}
             </button>
             {less && (
@@ -219,7 +240,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
               {DONE[card.kind] ?? 'Записано'}
               {saved.names && saved.names.length < (rows?.length ?? 0) && `: ${saved.names.join(', ')}`}
             </span>
-            {canUndo(saved, place.diary.items) && (
+            {canUndo(saved, place.diary.items, place.diary.today) && (
               <button className="text-btn" disabled={busy} onClick={undo}>
                 <Undo2 />
                 Отменить

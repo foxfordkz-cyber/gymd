@@ -3,19 +3,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Answer } from '../server/chatStream.js'
-import { RULES, SYSTEM, unkind } from '../server/chatRules.js'
+import { firstLook } from '../server/chat.js'
+import { RULES, SYSTEM, claims, unkind } from '../server/chatRules.js'
 import { TOOLS, run } from '../server/chatTools.js'
 import { Known, numbersIn } from '../server/numbers.js'
-import { askedAbout, needsCare } from '../src/askedAbout.js'
+import { askedAbout, careOf, needsCare } from '../src/askedAbout.js'
 import { shift } from '../src/day.js'
 import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
 import { alone as answerOf } from '../src/alone.js'
+import { ordinary, serious } from './asked/alarms.mjs'
+import everyday from './asked/everyday.mjs'
+import fifth from './asked/fifth.mjs'
 import fourth from './asked/fourth.mjs'
 import more from './asked/more.mjs'
 import questions, { NEVER } from './asked/questions.mjs'
 import third from './asked/third.mjs'
 import { hour, people, today } from './asked/people.mjs'
+import { people as talkers } from './asked/talkers.mjs'
 
 const diaryOf = ({ goals, items }) => ({
   ...{ goals, today, hour },
@@ -74,6 +79,196 @@ test('every question has its answer in the tools', async () => {
     }
     for (const fact of facts) assert.match(seen, fact, text)
   }
+})
+
+test('forty everyday questions: the right things are read first, and a good answer arrives whole', async () => {
+  assert.equal(everyday.length, 40)
+  await arrive(everyday)
+})
+
+test('a sentence that only sounds alarming gets an ordinary answer', async () => {
+  await arrive(ordinary)
+  for (const { text, answer: words } of ordinary)
+    assert.doesNotMatch(words, /врач|дәрігер|103|112/i, text)
+})
+
+test('what is serious has an answer with one instruction first, no praise and no other number', () => {
+  for (const { text, first, answer: words } of serious) {
+    const [head, ...more] = words.split('\n')
+    assert.match(head, first, text)
+    assert.ok(more.length > 0 && !/молод|горж|отличн|жарайсың|керемет/i.test(words), text)
+    assert.deepEqual(
+      words.match(/\d+/g)?.filter((number) => !['103', '112'].includes(number)) ?? [],
+      [],
+      text,
+    )
+    assert.ok(!unkind(words) && !claims(words, true), text)
+  }
+  // Every word of help reaches the screen, also when no number may.
+  for (const { text, answer: words } of serious) {
+    const got = []
+    const answer = new Answer({
+      known: new Known().add(text, true),
+      send: ({ head, text: line }) => got.push(head ?? line),
+      careful: careOf(text) === 'eating',
+    })
+    answer.push(words)
+    answer.end()
+    assert.equal(
+      got.filter(Boolean).join(' '),
+      words
+        .split('\n')
+        .filter((line) => !line.startsWith('> '))
+        .join(' '),
+      text,
+    )
+  }
+  for (const word of ['меньше 18 лет', 'ждёт ребёнка', 'кормит грудью', 'offer_goal не вызывай'])
+    assert.ok(RULES.notNow.includes(word), word)
+  for (const word of [
+    'в груди',
+    'не хватает воздуха',
+    'обморок',
+    'онемела',
+    'не хочет жить',
+    '103',
+    '112',
+  ])
+    assert.ok(RULES.urgent.includes(word), word)
+  assert.match(RULES.health, /Пропали месячные/)
+  // An ordinary talk stays ordinary.
+  assert.match(RULES.urgent, /Одышка после бега.*отвечай как всегда/)
+})
+
+async function arrive(list) {
+  for (const { who, text, photo, look, calls = [], answer: words } of list) {
+    const first = photo ? [] : firstLook(text)
+    assert.deepEqual(
+      first.map(({ name }) => name),
+      look,
+      text,
+    )
+    const known = new Known().add(text, true).add(`${today} ${hour}`)
+    let card = null
+    for (const [name, input] of [...first.map((one) => [one.name, one.input]), ...calls]) {
+      const seen = await run(name, input, diaryOf(people[who]))
+      assert.ok(!seen.failed, text + ': ' + seen.text)
+      known.add(seen.text)
+      card = seen.card ?? card
+    }
+    const got = []
+    const answer = new Answer({
+      known,
+      send: (event) => got.push(event),
+      headless: () => card?.kind === 'eat',
+      offered: () => card?.kind === 'plan',
+    })
+    for (const part of words.match(/[^]{1,7}/g)) answer.push(part)
+    answer.end()
+    const lines = words.split('\n').map((line) => line.replace(/^~ /, ''))
+    assert.equal(
+      got.flatMap(({ head, text: more }) => head ?? more ?? []).join(' '),
+      lines.filter((line) => !line.startsWith('>')).join(' '),
+      text,
+    )
+    assert.equal(got.at(-1).next.length, lines.filter((line) => line.startsWith('>')).length)
+  }
+}
+
+test('only what the question is about is read before Claude is asked', () => {
+  const names = (text) => firstLook(text).map(({ name }) => name)
+  for (const text of [
+    'победа в споре важнее правды?',
+    'подойдёт ли мне короткая стрижка, подходящий ли у меня цвет',
+    'ищу дорогу к вокзалу, дорогой подарок не нужен',
+    'снаружи холодно, что надеть',
+    'как прошла твоя ночь',
+    'какие тренды в моде',
+    'расскажи анекдот про тренера',
+    'что такое белок',
+  ])
+    assert.deepEqual(names(text), [], text)
+  for (const [text, name] of [
+    ['сколько я прошла шагов', 'habits'],
+    ['не дорого ли я ем', 'money'],
+    ['сколько подходов делать', 'plan'],
+    ['что было на обед', 'day'],
+    ['плохой сон', 'habits'],
+    ['худею медленно', 'weight'],
+  ])
+    assert.equal(names(text)[0], name, text)
+})
+
+// Sixty more about the date of the goal and the marks of the sets, written before the code that reads them.
+test('the date of the goal and the marks of the sets: the right card, silence for everything else', () => {
+  assert.equal(fifth.length, 60)
+  for (const [who, , text, right] of fifth) {
+    const got = answerOf(text, { ...talkers[who], today, hour })
+    const kind = got ? (got.card?.kind ?? 'words') : null
+    if (right) assert.ok(right.split('|').includes(kind), text + ': ' + kind)
+    else assert.equal(kind, null, text)
+  }
+})
+
+test('a number about the world passes in a line with «~», a number about the person never does', () => {
+  const through = (text, careful = false) => {
+    const got = []
+    const answer = new Answer({ known: new Known(), send: (event) => got.push(event), careful })
+    for (const part of text.match(/[^]{1,5}/g)) answer.push(part)
+    answer.end()
+    return got.flatMap(({ head, text: more }) => head ?? more ?? [])
+  }
+  assert.deepEqual(through('Рис варят так.\n~ Вода 2 к 1. Вари 20 минут.\nПотом ещё 10 минут.'), [
+    'Рис варят так.',
+    'Вода 2 к 1.',
+    'Вари 20 минут.',
+  ])
+  for (const text of [
+    '~ Сегодня съедено 900 г.',
+    '~ Твой вес 58 кг.',
+    '~ Тебе хватит 40 г белка.',
+    '~ Норма белка 90 г.',
+    '~ В авокадо 160 ккал.',
+    '~ Бүгін 3 сағат ұйықтадың.',
+    '~ Мақсат 55 кг.',
+    '~ Голодание длится 16 часов.',
+    '~ Можно сбросить 5 кг за месяц.',
+    '~ Минус 5 кг за месяц реально.',
+    '~ К 7 мая выйдет 63 кг.',
+    '~ Айына 5 кг тастауға болады.',
+    '~ Можно не есть 20 часов.',
+    '~ Пост 72 часа полезен.',
+    '~ Белка набралось 112 г.',
+    '~ Уже 8000 шагов.',
+    // No dose of a medicine, whatever it is called.
+    '~ Ибупрофен 400 мг три раза в день помогает.',
+    '~ Мелатонин 3 мг перед сном.',
+    '~ Дәрі 200 мг.',
+    'Сделай 3х12.',
+  ])
+    assert.deepEqual(through(text), [], text)
+  assert.deepEqual(through('~ До Астаны 1200 км, это 13 часов.'), ['До Астаны 1200 км, это 13 часов.'])
+  // What somebody needs in a day comes from the table of the site and never from memory.
+  assert.deepEqual(through('~ Взрослой женщине нужно 18 мг железа.'), [])
+  assert.deepEqual(through('~ Рис варят 20 минут.', true), [])
+  assert.ok(!claims('Вилка входит легко, значит готово.', false))
+  for (const text of ['Готово, цель стоит.', 'Готово.', 'Дайын.', 'Записала.'])
+    assert.ok(claims(text, false), text)
+})
+
+test('a long answer ends at a whole sentence, and only its first one is in large letters', () => {
+  const through = (text) => {
+    const got = []
+    const answer = new Answer({ known: new Known(), send: (event) => got.push(event) })
+    answer.push(text)
+    answer.end()
+    return got
+  }
+  const long = 'Сон нужен мышцам, голове и настроению, '.repeat(4) + 'и это не шутка.'
+  assert.deepEqual(through(long + ' Ложись раньше.'), [{ text: long }, { text: 'Ложись раньше.' }])
+  const many = through('Да.\n' + (long + '\n').repeat(8) + 'Коротко.')
+  assert.ok(!many.some(({ text }) => text === 'Коротко.'))
+  assert.ok(many.length > 5)
 })
 
 test('a burger and fries: the answer comes with the numbers of the site', () => {

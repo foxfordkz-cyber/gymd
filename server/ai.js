@@ -517,7 +517,9 @@ export function refusalOf(e) {
       'На счёте Anthropic нет денег или исчерпан лимит. Его пополняет администратор.',
       503,
     )
-  if (e instanceof Anthropic.RateLimitError) return new UserError('Claude занят. Попробуйте позже.', 429)
+  // An overload in the middle of a stream has a type and no status.
+  if (e instanceof Anthropic.RateLimitError || e.status === 529 || e.type === 'overloaded_error')
+    return new UserError('Claude занят. Попробуйте позже.', 429)
   if (e instanceof Anthropic.AuthenticationError)
     return new UserError('Администратору нужно проверить ключ Claude.', 503)
   if (e instanceof Anthropic.APIConnectionError)
@@ -529,7 +531,8 @@ export function refusalOf(e) {
 
 async function respond(mode, content, apiKey, facts, kazakh, spent) {
   const client = connect(apiKey)
-  const { max_tokens = 1600, timeout } = LIMITS[mode] ?? {}
+  // Thinking counts as well, and Claude always thinks. What is not used costs nothing.
+  const { max_tokens = 3000, timeout = 60000 } = LIMITS[mode] ?? {}
   let response
   try {
     response = await client.messages.create(
@@ -546,7 +549,7 @@ async function respond(mode, content, apiKey, facts, kazakh, spent) {
         messages: [{ role: 'user', content }],
         output_config: { effort: 'low', format: { type: 'json_schema', schema: schema[mode] } },
       },
-      timeout && { timeout },
+      { timeout },
     )
   } catch (e) {
     throw refusalOf(e)
