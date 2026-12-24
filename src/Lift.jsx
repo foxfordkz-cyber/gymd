@@ -196,6 +196,7 @@ export function Lift({
     wanted = useRef(null),
     sending = useRef(null),
     typing = useRef(0),
+    here = useRef(true),
     choice = useRef(null),
     ticked = useRef(0),
     tapped = useRef(false),
@@ -254,6 +255,10 @@ export function Lift({
   const kg = planned[active].kg === '' ? NaN : read(planned[active].kg)
   const loaded = plates(Number.isFinite(kg) ? kg : bar, bar)
 
+  // A mark may arrive after the exercise was closed. Then the guard belongs to another one.
+  function protect(state) {
+    if (here.current) guard.current = state
+  }
   function remember(entry) {
     stored.current = entry
     setRecord(entry)
@@ -328,7 +333,7 @@ export function Lift({
         wanted.current = null
         if (await save(all, false, true)) continue
         modify(true)
-        guard.current = 'dirty'
+        protect('dirty')
       }
       sending.current = null
     })()
@@ -414,7 +419,7 @@ export function Lift({
       if (!calm) setRows(next)
       if (!calm || typed === typing.current) {
         modify(false)
-        guard.current = null
+        protect(null)
       }
       store(saved)
       tell('Сохранено')
@@ -422,7 +427,7 @@ export function Lift({
       return true
     } catch (e) {
       err(e.message)
-      guard.current = dirty || unanswered.current ? 'dirty' : null
+      protect(dirty || unanswered.current ? 'dirty' : null)
       reload()
     } finally {
       if (!calm) lock(false)
@@ -454,6 +459,12 @@ export function Lift({
   // With the own weight alone the repetitions or the time take the big numbers. A weight that was
   // written down now or last time brings the kilograms back.
   const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   // Under the last set of an exercise the choice may lie behind the button at the bottom.
   const resting = rest.active && rest.big
   const stopped = rows[marking]?.feel === 'failed'

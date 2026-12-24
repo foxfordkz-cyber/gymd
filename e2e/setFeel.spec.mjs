@@ -48,7 +48,7 @@ const mark = (page, n, name) => row(page, n).getByRole('button', { name, exact: 
 const rest = (page) => page.getByRole('region', { name: 'Отдых' })
 const ready = (page, n) => dialog(page).getByRole('button', { name: `Подход ${n} готов` })
 const back = (page) => rest(page).getByRole('button', { name: 'К подходам' })
-const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть', exact: true }).click()
 const line = (page, name) => page.locator('.session-line', { hasText: name })
 
 // A diary that keeps its sets like the server, with the same check. `said` are the answers of the day.
@@ -57,9 +57,11 @@ async function open(page, entries = before) {
   const feelings = []
   await signIn(page, { entries: items, own: plan, feelings })
   const said = []
+  const slow = { ms: 0 }
   page.on('request', (r) => r.url().endsWith('/api/feeling') && said.push(r.postDataJSON()))
   await page.route('**/api/entries**', async (route) => {
     const request = route.request()
+    if (slow.ms) await new Promise((done) => setTimeout(done, slow.ms))
     const id = new URL(request.url()).pathname.split('/entries/')[1]
     const at = items.findIndex((item) => item.id === id)
     if (request.method() === 'DELETE') {
@@ -73,7 +75,7 @@ async function open(page, entries = before) {
     return route.fulfill({ json: { entry } })
   })
   const sets = (name) => items.find((item) => item.date === today && item.name === name)?.setsData
-  return { items, said, sets }
+  return { items, said, sets, slow }
 }
 const begin = async (page) => {
   await page.getByRole('button', { name: /^Начать/ }).click()
@@ -175,6 +177,30 @@ test('a mark is one tap after the set, can be changed, taken back and corrected 
   await mark(page, 1, 'Легко').click()
   await expect.poll(() => sets('Приседания')[0].feel).toBe('easy')
   await expect(dialog(page).getByLabel('Вес, кг · подход 2')).toHaveValue('55')
+})
+
+test('a mark that arrives late does not touch the next exercise', async ({ page }) => {
+  const { sets, slow } = await open(page)
+  await begin(page)
+  await ready(page, 1).click()
+  await back(page).click()
+  slow.ms = 2000
+  await mark(page, 1, 'Тяжело').click()
+  // The page does not wait for the mark, and what is typed next is still guarded.
+  await dialog(page).getByRole('button', { name: 'Следующее упражнение' }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Жим лёжа' })).toBeVisible()
+  await dialog(page).getByLabel('Вес, кг · подход 1').fill('70')
+  expect(sets('Приседания')[0].feel).toBeUndefined()
+  await expect.poll(() => sets('Приседания')[0].feel).toBe('hard')
+  await expect(page.locator('.outbox summary')).toHaveCount(0)
+  const asked = []
+  page.once('dialog', (question) => {
+    asked.push(question.message())
+    return question.dismiss()
+  })
+  await close(page)
+  expect(asked).toEqual(['Есть несохранённые изменения. Закрыть без сохранения?'])
+  await expect(dialog(page).getByLabel('Вес, кг · подход 1')).toHaveValue('70')
 })
 
 test('what did not work out says the truth: 8 of 12, and nothing at all is no completed set', async ({
