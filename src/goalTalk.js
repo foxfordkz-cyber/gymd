@@ -12,8 +12,6 @@ import { assessment, latestWeight } from './weight.js'
 const FOOD = ['kcal', 'protein', 'fat', 'carbs']
 const kilos = (n) => num(n) + '\u00a0кг'
 const tenth = (n) => Math.round(n * 10) / 10
-// «1 мая 2028 г.» at the end of a sentence would end it twice.
-const nameOf = (date, today) => dayName(date, today).replace(/\s*г\.$/, '')
 const paceText = (kg, aim, pace) => {
   const words = inWords(kg, aim, pace)
   return words && `Около ${num(words.grams)} г в неделю, ${words.mood}.`
@@ -128,11 +126,11 @@ function set({ weight, until }, diary, head = null) {
     const { aim, pace } = is.way ?? { aim: wayOf(is.kg, weight), pace: is.patch.pace }
     return offer(diary, is.patch, head, [
       aim === 'keep' ? 'Это твой вес сейчас, его остаётся держать.' : paceText(is.kg, aim, pace),
-      !until && is.eta && `${kilos(weight)} выйдет около ${nameOf(is.eta, today)}.`,
+      !until && is.eta && `${kilos(weight)} выйдет около ${dayName(is.eta, today)}.`,
       !until && is.limited && 'При наименьшей норме цель выйдет позже, и это нормально.',
     ])
   }
-  const day = nameOf(until, today)
+  const day = dayName(until, today)
   const { way } = is
   const next = way.weight ? [`Поставь цель ${num(way.weight)} кг к ${day}`] : []
   if (is.patch) return offer(diary, is.patch, tooFast(is, day), ['Ближайший спокойный путь:'], next)
@@ -153,7 +151,7 @@ function reach({ weight, until }, diary, forecast) {
     const is = wish(goals, items, today, { weight: goal, until })
     if (is.why) return NO[is.why]({ weight: goal }, is)
     if (is.ok) {
-      const day = nameOf(until, today)
+      const day = dayName(until, today)
       const keep = is.way.aim === 'keep'
       return set(
         { weight: goal, until },
@@ -163,7 +161,7 @@ function reach({ weight, until }, diary, forecast) {
     }
     // The goal has a day that works already, so nothing else is offered.
     if (goals.until > today && goal === goals.weight)
-      return say(tooFast(is, nameOf(until, today)), [`Цель стоит на ${nameOf(goals.until, today)}.`], {
+      return say(tooFast(is, dayName(until, today)), [`Цель стоит на ${dayName(goals.until, today)}.`], {
         card: { kind: 'weight' },
       })
     return set({ weight: goal, until }, diary)
@@ -175,18 +173,31 @@ function reach({ weight, until }, diary, forecast) {
   const { state, off, aim, need, offer: other } = at
   const card = { kind: 'weight' }
   const next = ['Как прошла неделя?', 'Что поесть?']
-  const day = nameOf(goals.until, today)
+  const day = dayName(goals.until, today)
   const slow = aim === 'lose' ? off > 0 : off < 0
   if (a.rapid) return say('Вес уходит слишком быстро.', [doctor], { card })
   const moved = (head, text) =>
     offer(diary, { until: other.until, pace: other.pace }, head, [text], next.slice(0, 1))
   if (state === 'none')
     return say('Пока рано судить.', [`Не хватает взвешиваний: ${need}.`], { card, next })
-  if (state === 'there') return say('Цель достигнута.', ['Дальше остаётся держать вес.'], { card, next })
-  if (state === 'over') {
-    const head = `${day} уже позади, а путь продолжается.`
+  if (state === 'there')
+    // The check of the norm asks on its own page when it has something to change.
+    return a.proposal
+      ? say('Цель достигнута.', ['Дальше остаётся держать вес.'], { card, next })
+      : say('Цель достигнута.', ['Чтобы держать вес, выбери новую цель: норма пересчитается.'], {
+          ...{ card, act: 'aim' },
+        })
+  if (state === 'today' && !at.kg)
+    return say('Сегодня день цели.', ['Взвесься, и увидишь, где ты.'], { card })
+  if (aim === 'keep' && ['today', 'over'].includes(state))
+    return say('Срок прошёл.', ['Вес можно держать дальше.'], { card, act: 'aim' })
+  if (state === 'over' || state === 'today') {
+    const head =
+      state === 'today'
+        ? `Сегодня день цели. Осталось ${num(Math.abs(at.kg - goal))} кг.`
+        : `${day} уже позади, а путь продолжается.`
     return other
-      ? moved(head, `По нынешнему темпу выйдет к ${nameOf(other.until, today)}.`)
+      ? moved(head, `По нынешнему темпу выйдет к ${dayName(other.until, today)}.`)
       : say(head, [], { card, act: 'aim' })
   }
   if (state === 'out') return say('Вес три недели держится в стороне от цели.', [], { card, act: 'aim' })
@@ -194,17 +205,17 @@ function reach({ weight, until }, diary, forecast) {
   if (state === 'floor') {
     const text = 'При наименьшей норме цель выйдет позже, и это нормально.'
     return other
-      ? moved(`Скорее к ${nameOf(other.until, today)}.`, text)
+      ? moved(`Скорее к ${dayName(other.until, today)}.`, text)
       : say('Чуть позже.', [text], { card, next })
   }
   if (state === 'behind' && other)
     return moved(
-      `Скорее к ${nameOf(other.until, today)}.`,
+      `Скорее к ${dayName(other.until, today)}.`,
       'Три недели вес идёт медленнее плана, это не страшно.',
     )
   if (state === 'ahead' && other)
     return moved(
-      `Да, и даже раньше: к ${nameOf(other.until, today)}.`,
+      `Да, и даже раньше: к ${dayName(other.until, today)}.`,
       'Три недели впереди плана, цель может быть раньше.',
     )
   const yes = `Да, ${num(goal)} кг будет к ${day}.`

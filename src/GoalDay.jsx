@@ -7,7 +7,7 @@ import { num, shift } from './day'
 import { LAST, dayName, goalName, inWords, namedDates, plan } from './deadline'
 import './way.css'
 
-export { dayName, goalName }
+export { goalName }
 
 export const PaceWords = ({ kg, aim, pace }) => {
   const words = inWords(kg, aim, pace)

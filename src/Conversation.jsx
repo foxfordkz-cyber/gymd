@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Camera, Check, Undo2 } from 'lucide-react'
 import { dayWith, freshRows, writeCard } from './alone.js'
 import { num } from './day'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { coach, wayToSummer } from '../src/coach.js'
+import { coach, coachWeek, wayToSummer } from '../src/coach.js'
 import { days, shift } from '../src/day.js'
 import * as deadline from '../src/deadline.js'
 import { changeGoals } from '../src/goalChanges.js'
@@ -10,7 +10,7 @@ import { standing } from '../src/standing.js'
 import { assessment } from '../src/weight.js'
 import { weekStory } from '../src/weekStory.js'
 
-const { between, fastest, namedDates, paceFor, plan, planOn, soonest } = deadline
+const { between, dayName, fastest, namedDates, paceFor, plan, planOn, soonest } = deadline
 const today = '2026-12-24'
 const may = '2027-05-01'
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b} ± ${by}`)
@@ -299,4 +299,167 @@ test('a goal that is there, a day that has passed and a weight that is kept', ()
   const away = calm.map((e, i) => (i > 15 ? { ...e, kg: e.kg + 1.8 } : e))
   assert.equal(standing(away, kept, shift(today, 39)).state, 'out')
   assert.equal(standing(away, kept, shift(today, 25)).state, 'on')
+})
+
+// The weight by a rule of its own, with a weigh-in every day and all food written down unless `kcal` is
+// null.
+const path = (kg, to, kcal = null) =>
+  diary(start, today, to, (i, date) => kg(i) - planOn(start, date), kcal)
+const refuse = (items, goals, on) => {
+  const { proposal, end } = assessment(items, goals, on)
+  return proposal
+    ? set(goals, { decision: { accept: false, end, kcal: proposal.kcal } }, items, on)
+    : goals
+}
+
+test('who loses faster than the limit is never asked to hurry', () => {
+  // 0.9 % a week with all food written down: the coach asks to slow down.
+  const on = '2027-01-28'
+  const fast = path((i) => 70 * (1 - 0.009) ** (i / 7), on, 1530)
+  const goals = refuse(fast, start, on)
+  assert.equal(coach(fast, goals, '2027-01-18', on).topic, 'fast')
+  const at = standing(fast, goals, on)
+  assert.deepEqual([at.state, at.offer], ['ahead', null])
+  // The same without food: only the scales speak.
+  const alone = path((i) => 70 * (1 - 0.009) ** (i / 7), on)
+  assert.deepEqual(standing(alone, start, on).offer, null)
+  // Water leaves in the first week, then the plan is kept.
+  for (let n = 14; n <= 35; n++) {
+    const day = shift(today, n)
+    const water = path((i) => 70 - 1.5 * Math.min(1, i / 7) - (0.45 * Math.max(0, i - 7)) / 7, day)
+    const { offer } = standing(water, start, day)
+    if (offer?.until < may)
+      assert.notEqual(reaches(wayToSummer(water, start, day)), 'fast', `${day}: ${offer.until}`)
+  }
+})
+
+test('an earlier day waits until the coach has stopped asking to slow down', () => {
+  // The coach keeps its answer for a week, while the last days are calm already.
+  const slowly = set(start, { until: '2027-08-01' }, [weigh(today, 70)])
+  const items = (on) => path((i) => 70 - 2.5 * Math.min(1, i / 28) - (0.2 * Math.max(0, i - 28)) / 7, on)
+  for (let n = 28; n < 50; n++) {
+    const on = shift(today, n)
+    if (coach(items(on), slowly, coachWeek(on, 20), on).topic === 'fast')
+      assert.equal(standing(items(on), slowly, on).offer, null, on)
+  }
+  const later = standing(items('2027-02-25'), slowly, '2027-02-25')
+  assert.equal(later.state, 'ahead')
+  assert.ok(later.offer.until < slowly.until)
+})
+
+test('a new date is never faster than the plan, and the form takes it', () => {
+  const ahead = path((i) => 70 - 1.4 * Math.min(1, i / 14) - (0.4 * i) / 7, '2027-02-20')
+  const { state, offer } = standing(ahead, start, '2027-02-20')
+  assert.equal(state, 'ahead')
+  assert.ok(offer.until < may && offer.pace <= start.pace, `${offer.pace} of ${start.pace}`)
+  // Without trainings the lowest norm allows less than the usual limit. She stands still for weeks.
+  const idle = { week: Array(7).fill(null) }
+  const body = { ...her, trainings: 0 }
+  const until = soonest(body, 63, today)
+  const goals = set(idle, { about: { ...about, aim: 'lose' }, weight: 63, until, kcal: 1434 }, [
+    weigh(today, 70),
+  ])
+  let seen = 0
+  for (let n = 14; n < 140; n += 3) {
+    const on = shift(today, n)
+    for (const stop of [0.3, 0.6]) {
+      const items = path((i) => 70 - (stop * i) / 14, on)
+      const at = standing(items, goals, on)
+      if (!at.offer) continue
+      seen++
+      const kg = items.at(-1).kg
+      assert.ok(plan(bodyOf(goals, kg, on), 63, on, at.offer.until).ok, `${on}: ${at.offer.until}`)
+      assert.ok(at.offer.pace <= goals.pace)
+      assert.equal(set(goals, at.offer, items, on).until, at.offer.until)
+    }
+  }
+  assert.ok(seen > 10)
+})
+
+test('without food in the diary the scales tell the pace of the new date', () => {
+  // 0.25 kg a week from 70 to 63 kg take 28 weeks, until 8 July.
+  let goals = start
+  const moves = []
+  for (let n = 14; n < 120; n++) {
+    const on = shift(today, n)
+    const items = path((i) => 70 - (0.25 * i) / 7, on)
+    const { offer } = standing(items, goals, on)
+    if (!offer) continue
+    moves.push(offer.until)
+    goals = set(goals, offer, items, on)
+  }
+  assert.equal(moves.length, 1, moves.join(', '))
+  near(between('2027-07-08', moves[0]), 0, 31)
+})
+
+test('the server takes only a date and a pace that the form could have sent', () => {
+  const items = [weigh(today, 70)]
+  for (const patch of [
+    { until: '2026-12-25', weight: 68.5, pace: 0.7 },
+    { until: '2026-12-25', weight: 69.5, pace: 0.7 },
+    { until: may, pace: [0.5745] },
+    { until: may, pace: '0.5745' },
+  ])
+    assert.throws(() => set(start, patch, items), /дат/, JSON.stringify(patch))
+  // By May she would need less than the lowest norm of a person without trainings.
+  const idle = { week: Array(7).fill(null), about: { ...about, aim: 'lose' }, kcal: 1434 }
+  assert.throws(() => set(idle, { weight: 63, until: may, pace: 0.5745 }, items), /дат/)
+  // The page may still have the day before.
+  const first = soonest(her, 63, today)
+  const pace = plan(her, 63, today, first).pace
+  assert.equal(set(start, { until: first, pace }, items, '2026-12-25').until, first)
+})
+
+test('who weighs too little is not offered a goal that is still too low', () => {
+  const he = { sex: 'm', age: 22, height: 180, kg: 57, trainings: 3 }
+  const she = { sex: 'f', age: 21, height: 165, kg: 47, trainings: 3 }
+  assert.equal(plan(he, 66, today, '2027-03-01').weight, null)
+  assert.equal(plan(she, 54, today, '2027-03-01').weight, null)
+  const { weight } = plan({ ...he, kg: 58 }, 65, today, may)
+  assert.ok(weight >= minimumWeight(180), String(weight))
+})
+
+test('a day more than eleven months away is named with its year', () => {
+  assert.equal(dayName(may, today), '1 мая')
+  assert.equal(dayName('2028-05-01', today), '1 мая 2028')
+  const far = set(start, { until: '2028-05-01', weight: 56 }, [weigh(today, 70)])
+  const items = diary(far, today, '2027-01-28', undefined, null)
+  const { signs } = coach(items, far, '2027-01-18', '2027-01-28')
+  assert.match(JSON.stringify(signs), /56\u00a0кг к 1 мая 2028/)
+})
+
+test('the helper says the truth about a kept weight and about the lowest norm', () => {
+  // The page says that the weight has moved away, so the helper cannot say that it is at the goal.
+  const kept = set({ about, week }, { weight: 70, until: may }, [weigh(today, 70)])
+  const on = shift(today, 39)
+  const away = days(today, 40).map((date, i) => weigh(date, i > 15 ? 71.8 : 70))
+  assert.equal(standing(away, kept, on).state, 'out')
+  assert.equal(reaches(wayToSummer(away, kept, on)), 'out')
+  const calm = days(today, 40).map((date) => weigh(date, 70))
+  assert.equal(reaches(wayToSummer(calm, kept, on)), 'there')
+  // Three trainings become none and the norm falls to the lowest. The weight goes on moving.
+  const idle = { week: Array(7).fill(null) }
+  const day = '2027-01-21'
+  const items = path((i) => 70 - (0.3 * i) / 7, day)
+  const less = set(start, { ...idle, kcal: formula({ ...start, ...idle }, 69, day).least }, items, day)
+  assert.equal(assessment(items, less, day).limited, true)
+  assert.notEqual(reaches(wayToSummer(items, less, day)), 'flat')
+  // Without a date there is nothing to compare the scales with, and nobody says that the weight stands.
+  const free = { ...less, until: null }
+  assert.equal(reaches(wayToSummer(items, free, day)), 'least')
+})
+
+test('the day itself is the day of the goal, the next one is behind', () => {
+  const at = (on, off = 1.5) => {
+    const items = diary(start, '2027-03-01', on, () => off)
+    return standing(items, start, on)
+  }
+  assert.equal(at('2027-04-30').state === 'over', false)
+  assert.equal(at(may).state, 'today')
+  assert.ok(at(may).offer.until > may)
+  assert.equal(at('2027-05-02').state, 'over')
+  assert.equal(at(may, -1).state, 'there')
+  assert.equal(standing([weigh('2027-04-01', 66)], start, may).state, 'today')
+  const kept = set({ about, week }, { weight: 70, until: may }, [weigh(today, 70)])
+  assert.equal(standing([weigh(may, 70)], kept, may).state, 'today')
 })

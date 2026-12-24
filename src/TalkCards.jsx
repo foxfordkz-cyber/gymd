@@ -287,7 +287,7 @@ function Stairs({ card, place: { items } }) {
 // The road of the goal page, with the place of the person on it.
 function DatedWay({ at: { from, until, kg, goal, place, part, state, aim }, goals, today }) {
   const start = planOn(goals, from)
-  const due = aim === 'keep' || !kg || ['there', 'over'].includes(state) ? null : part
+  const due = aim === 'keep' || !kg || ['there', 'today', 'over'].includes(state) ? null : part
   return (
     <>
       <WayRoad from={from} to={until} change={goal - start} place={place} due={due} />
