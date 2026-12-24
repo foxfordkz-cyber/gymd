@@ -1,0 +1,110 @@
+name: Android
+# The app for the steps, docs/steps.md. Nothing here is signed or published.
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      host:
+        description: The site of your own Gymd, such as gymd.example.com. Empty means android/gradle.properties.
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: android
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testDebugUnitTest lintDebug --continue
+      - if: always()
+        run: cat app/build/reports/lint-results-debug.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: android/app/build/screens
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-test-reports
+          path: android/app/build/reports
+          retention-days: 5
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HOST: ${{ inputs.host }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleDebug assembleRelease ${HOST:+"-PgymdHost=$HOST"}
+      - name: Size, permissions and site of the release
+        run: |
+          set -o pipefail
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          release=app/build/outputs/apk/release/app-release-unsigned.apk
+          for apk in "$release" app/build/outputs/apk/debug/app-debug.apk; do
+            echo "$(basename "$apk"): $(stat -c %s "$apk") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          "$tools/aapt2" dump permissions "$release" | grep -o "name='[^']*'" | sort > found.txt
+          printf "name='android.permission.%s'\n" INTERNET health.READ_HEALTH_DATA_IN_BACKGROUND health.READ_STEPS | sort > wanted.txt
+          diff wanted.txt found.txt && echo "Permissions: these three and no other" && cat found.txt
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$release" | grep -E 'android:(host|path)\('
+          "$tools/zipalign" -c -P 16 4 "$release" && echo "Aligned, ready to be signed"
+          mkdir unsigned && cp "$release" "$tools/lib/apksigner.jar" unsigned/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gymd-steps-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+      # apksigner.jar is the tool of the Android SDK that signs, so nobody needs the whole SDK for it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gymd-steps-unsigned
+          path: android/unsigned
+          retention-days: 30
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleEmulator -PgymdHost=gymd.invalid
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: android
+          script: sh tools/phone.sh app/build/outputs/apk/emulator/app-emulator.apk phone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone
+          path: android/phone
+          retention-days: 14

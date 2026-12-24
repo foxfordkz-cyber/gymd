@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Gymd қадамы</string>
+    <string name="today">Бүгін</string>
+    <string name="none">—</string>
+    <string name="flag">Жалау: %s қадам</string>
+
+    <string name="look_title">Қадамды қарап жатырмын</string>
+    <string name="sent_title">Қадам келіп жатыр</string>
+
+    <string name="link_title">Телефон қосылмаған</string>
+    <string name="link_text">Gymd ішінде «Прогресс», «Дене» бөлімін аш та, «Қадам» карточкасында «Телефонды қосу» түймесін бас.</string>
+    <string name="refused_title">Gymd бұл телефонды танымайды</string>
+    <string name="refused_text">Кілт өшірілген, қадам енді жіберілмейді. Gymd ішінде «Телефонды қосу» түймесін қайта бас.</string>
+    <string name="open_gymd">Gymd ашу</string>
+    <string name="broken_link">Сілтеме толық емес. Gymd ішінде «Телефонды қосу» түймесін қайта бас.</string>
+
+    <string name="health_title">Health Connect керек</string>
+    <string name="health_text">Бұл Google-дың тегін қолданбасы, телефон қадамды сонда сақтайды. Оны орнатып, осында орал.</string>
+    <string name="health_press">Health Connect орнату</string>
+    <string name="unsupported_title">Мұнда Health Connect жоқ</string>
+    <string name="unsupported_text">Бұл телефон қадамды қолданбаларға бермейді. Оны Gymd ішінде қолмен жаз.</string>
+
+    <string name="allow_title">Қадамды оқуға рұқсат бер</string>
+    <string name="allow_text">Health Connect бір рет сұрайды. Тек қадам керек.</string>
+    <string name="allow_press">Рұқсат беру</string>
+
+    <string name="empty_title">Қадам әлі жоқ</string>
+    <string name="counting_text">Телефон қадамды енді ғана санай бастады. Серуендеп кел де, қолданбаны қайта аш.</string>
+    <string name="source_text">Бұл телефон қадамды өзі жазбайды. %s орнатып, онда Health Connect қос.</string>
+    <string name="source_press">%s орнату</string>
+
+    <string name="unread_title">Қадам оқылмады</string>
+    <string name="unread_text">Health Connect жауап бермеді. Қайталап көр.</string>
+    <string name="offline_title">Байланыс жоқ</string>
+    <string name="offline_text">Интернетті тексер. Қадам телефонда сақтаулы.</string>
+    <string name="busy_title">Gymd күте тұруды сұрайды</string>
+    <string name="busy_text">Қатарынан тым көп жіберілді. 15 минуттан кейін қайтала.</string>
+    <string name="down_title">Gymd жауап бермейді</string>
+    <string name="down_text">Қадам телефонда сақтаулы. Кейінірек қайтала.</string>
+    <string name="rejected_title">Gymd қадамды қабылдамады</string>
+    <string name="rejected_text">Қате: %d. Телефондағы күнді тексеріп, қолданбаны жаңарт.</string>
+    <string name="again">Қайталау</string>
+
+    <string name="background_title">Ашпай-ақ жіберу</string>
+    <string name="background_text">Сағат сайын, қолданба жабық тұрса да. Телефон бұл туралы бөлек сұрайды.</string>
+    <string name="background_press">Фонда рұқсат беру</string>
+    <string name="background_on">Қадам сағат сайын өзі жіберіледі. Телефон өшіп қосылса, қолданбаны бір рет аш.</string>
+    <string name="background_none">Бұл телефон қадамды фонда оқуға бермейді. Қолданбаны күніне бір рет аш.</string>
+
+    <string name="leaves">Телефоннан тек күн мен қадам саны кетеді, тек %s сайтына. Рұқсатты Gymd ішінде өшіруге болады.</string>
+
+    <string name="other_title">Басқа күнделікке қосу керек пе?</string>
+    <string name="other_text">Бұл телефонның қадамы түйме басылған күнделікке жазылады.</string>
+    <string name="other_yes">Қосу</string>
+    <string name="other_no">Қалсын</string>
+</resources>

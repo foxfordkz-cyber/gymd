@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Russian texts are in values/. This one line tells Android that Russian exists here: otherwise a
+     phone with Russian first and Kazakh second would show Kazakh. -->
+<resources>
+    <string name="app">Шаги Gymd</string>
+</resources>
