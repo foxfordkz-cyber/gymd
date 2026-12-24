@@ -135,14 +135,26 @@ export const lastWorkout = remembered((items, date) => {
 // so repetitions above 12 add nothing.
 export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min(reps, 12) / 30))
 
+// The records of every exercise. A question about one of them then does not read the whole diary.
+const byExercise = remembered((items) => {
+  const rows = new Map()
+  for (const row of items) {
+    if (row.type !== 'workouts') continue
+    const key = exercise(row.name)
+    if (!rows.has(key)) rows.set(key, [])
+    rows.get(key).push(row)
+  }
+  return rows
+})
+export const rowsOf = (items, name) => byExercise(items).get(exercise(name)) ?? []
+
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.
 // A timed exercise is judged by its seconds, or by the weight if it is done with one. Records that are
 // counted the other way are left out, `older` says on how many days. Without `inReps` the last record
 // decides which of the two is asked for.
 export const strengthProgress = remembered((items, name, inReps = null) => {
-  const rows = items
-    .filter((row) => row.type === 'workouts' && sameExercise(row.name, name))
+  const rows = rowsOf(items, name)
     .map((row) => ({ date: row.date, seconds: inSeconds(row), sets: completedSets(row) }))
     .filter((row) => row.sets.length)
   const last = rows.reduce((a, b) => (a && a.date > b.date ? a : b), null)

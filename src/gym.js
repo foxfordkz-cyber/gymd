@@ -4,6 +4,7 @@ import {
   completedSets,
   lastWorkout,
   remembered,
+  rowsOf,
   sameExercise,
   strengthNames,
   strengthProgress,
@@ -212,8 +213,6 @@ export const records = remembered((items) => {
 // Totals of one day for the summary screen.
 export const daySummary = remembered((items, date) => {
   const rows = items.filter((row) => row.date === date && trained(row))
-  // One list for all exercises of the day: what is known about a list is counted once.
-  const before = items.filter((row) => row.type === 'workouts' && row.date <= date)
   let volume = 0,
     sets = 0
   const beaten = []
@@ -221,7 +220,11 @@ export const daySummary = remembered((items, date) => {
     const done = completedSets(row)
     sets += done.length
     if (!inSeconds(row)) volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
-    const { sessions, seconds } = strengthProgress(before, row.name, !inSeconds(row))
+    const { sessions, seconds } = strengthProgress(
+      rowsOf(items, row.name).filter((x) => x.date <= date),
+      row.name,
+      !inSeconds(row),
+    )
     const last = sessions.at(-1)
     if (last?.date === date && last.record && !beaten.some((x) => sameExercise(x.name, row.name)))
       beaten.push({ name: row.name, ...last.best, ...(seconds && { seconds }) })

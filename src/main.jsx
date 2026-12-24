@@ -102,7 +102,7 @@ import AddMenu from './AddMenu'
 import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
-import { useSession, cachePacks } from './offlineSession'
+import { activeAccount, useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
@@ -1762,7 +1762,9 @@ function Dashboard({ session, exit }) {
 }
 function App() {
   const { session, exit, enter, offline, warning, connect } = useSession()
-  useEffect(() => void fetchFood(), [])
+  useEffect(() => {
+    if (activeAccount()) fetchFood()
+  }, [])
   useEffect(() => {
     if (session === null) fetchLater()
   }, [session])

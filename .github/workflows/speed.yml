@@ -37,6 +37,11 @@ jobs:
           cmp ../base-dist/assets/*.css ../new-dist/assets/*.css >> "$RUNNER_TEMP/files.txt" && echo same css >> "$RUNNER_TEMP/files.txt" || echo OTHER CSS >> "$RUNNER_TEMP/files.txt"
           node .speed-ci/sizes.mjs "$PWD/base" "$RUNNER_TEMP/sizes-base"
           node .speed-ci/sizes.mjs "$PWD" "$RUNNER_TEMP/sizes-new"
+      - name: Update
+        run: |
+          node .speed-ci/next.mjs ../new-dist ../next-dist
+          node .speed-ci/update.mjs ../base-dist ../new-dist | tee "$RUNNER_TEMP/update.txt"
+          node .speed-ci/update.mjs ../new-dist ../next-dist | tee -a "$RUNNER_TEMP/update.txt"
       - name: Profile
         run: |
           cp e2e/diary.mjs base/e2e/diary.mjs
