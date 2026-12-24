@@ -5,7 +5,9 @@ import { foodNames } from '../src/micro.js'
 import { picturesOf } from '../src/foodPictures.js'
 
 const drawn = new Set(
-  [...readFileSync('src/foodArt.jsx', 'utf8').matchAll(/^  (\w+): [(<]/gm)].map(([, key]) => key),
+  ['src/foodArt.jsx', 'src/dishArt.jsx'].flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/^  (\w+): [(<]/gm)].map(([, key]) => key),
+  ),
 )
 
 test('a meal is drawn from the words of its name', () => {
@@ -29,6 +31,13 @@ test('a meal is drawn from the words of its name', () => {
     'Жұмыртқа, нан': ['egg', 'bread'],
     'Мясо индейки': ['chicken'],
     'Мясо с картошкой': ['steak', 'potato'],
+    'Картофельное пюре с котлетой': ['mash', 'steak'],
+    'Пюре картофельное': ['mash'],
+    'Картошка фри': ['fries'],
+    'Манты с тыквой': ['manty'],
+    'Чебурек с мясом': ['cheburek'],
+    'Наурыз көже': ['kozhe'],
+    Наурыз: ['meal'],
     'Нечто неизвестное': ['meal'],
   }
   for (const [name, pictures] of Object.entries(cases))

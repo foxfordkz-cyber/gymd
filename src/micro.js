@@ -99,9 +99,12 @@ export const foodById = (id) => byId.get(id) ?? null
 export const foodNames = foods.map(({ id, name }) => ({ id, name }))
 
 // What a dish is usually made of, as shares of its weight. A first guess: the calories and the macros of
-// the meal correct it, and the person can change it.
+// the meal correct it, and the person can change it. Plov, lagman, samsa, baursak, pancakes, doner, kurt,
+// zhent, lepyoshka, chebureki, belyashi, pirozhki and shashlik are fitted to the calories, protein, fat and
+// carbohydrates that were measured in markets of Almaty (Albuquerque et al., 2022, Int J Public Health,
+// doi 10.3389/ijph.2022.1604558, table 2).
 const dishes = [
-  ['плов', { 169757: 55, 174031: 18, 170393: 14, 170000: 6, 171025: 7 }],
+  ['плов', { 169756: 33, 174031: 14, 170393: 12, 170000: 5, 171025: 6, 0: 30 }],
   [
     'борщ',
     {
@@ -118,20 +121,50 @@ const dishes = [
   ],
   ['бешбармак|бесбармак', { 175087: 30, 172544: 12, 169761: 22, 170000: 5, 0: 31 }],
   ['куырдак|қуырдақ|куурдак', { 168626: 45, 170440: 36, 170000: 12, 171025: 7 }],
-  ['лагман', { 168928: 38, 174031: 15, 170108: 10, 170457: 10, 170000: 5, 171025: 4, 0: 18 }],
+  ['лагман', { 168928: 56, 174031: 10, 170108: 7, 170457: 8, 170000: 4, 171025: 1.5, 0: 13.5 }],
   ['пельмен|мант(?:ы|ов|ами)', { 169761: 34, 171797: 36, 170000: 10, 0: 20 }],
-  ['самс', { 169761: 40, 171797: 28, 170000: 12, 173410: 10, 0: 10 }],
+  ['самс', { 169761: 54, 171797: 12, 170000: 10, 173410: 11, 0: 13 }],
   ['яичниц|глазунь', { 171287: 93, 171025: 7 }],
   ['сырник', { 172182: 68, 169761: 12, 171287: 10, 171025: 6, 169655: 4 }],
   ['омлет', { 171287: 80, 172217: 17, 173410: 3 }],
-  ['блин|оладь|оладий', { 172217: 50, 169761: 28, 171287: 14, 171025: 5, 169655: 3 }],
+  ['блин|оладь|оладий', { 172217: 44, 169761: 36, 171287: 12, 171025: 3.5, 169655: 4.5 }],
   ['баурсак', { 169761: 57, 172217: 25, 171025: 15, 169655: 3 }],
-  ['шаурм|донер', { 174924: 25, 171477: 32, 169975: 16, 170457: 10, 168409: 8, 171009: 9 }],
+  ['шаурм|донер', { 174924: 40, 171477: 18, 169975: 14, 170457: 9, 168409: 6, 171009: 10, 0: 3 }],
   ['бургер', { 174924: 30, 174031: 42, 171241: 8, 170457: 8, 169249: 6, 171009: 6 }],
   ['пицц', { 169761: 36, 171241: 22, 170457: 24, 172968: 10, 171413: 3, 0: 5 }],
   ['оливье', { 170440: 40, 171287: 15, 170420: 15, 172968: 12, 168409: 8, 171009: 10 }],
   ['винегрет', { 169146: 32, 170440: 26, 169279: 16, 170393: 12, 170420: 8, 171025: 6 }],
   ['котлет', { 174031: 78, 169761: 10, 170000: 8, 171287: 4 }],
+  // Kurt is milk without its water, and salt.
+  ['курт(?!к)', { 170876: 37, 170877: 31, 173180: 6, 173468: 8, 0: 18 }],
+  ['жент', { 169702: 38, 173410: 28, 169655: 29, 168165: 5 }],
+  ['лепешк', { 169761: 75, 172225: 12, 171025: 3, 0: 10 }],
+  ['чебурек', { 169761: 52, 174031: 10, 170000: 8, 171025: 13, 0: 17 }],
+  ['беляш', { 169761: 50, 174031: 9, 170000: 8, 171025: 7.5, 169655: 1, 0: 24.5 }],
+  ['пирож(?!н)', { 169761: 44, 170440: 30, 171025: 10, 170000: 3, 169655: 1, 0: 12 }],
+  ['шашлы', { 172544: 78, 170000: 12, 171025: 8, 169655: 1, 173468: 1 }],
+  // Not measured, put together from common recipes. Camel milk has the fat and the protein of whole milk.
+  ['шубат', { 172217: 100 }],
+  ['наурыз[- ]?коже', { 172225: 35, 170285: 18, 175087: 5, 173468: 0.5, 0: 41.5 }],
+  ['сорп|шорп|шурп', { 172544: 10, 170000: 2, 170393: 2, 173468: 0.6, 0: 85.4 }],
+  ['шелпек', { 169761: 55, 172225: 22, 171025: 16, 169655: 1, 0: 6 }],
+  ['ролл(?!т)|суши', { 169757: 56, 175168: 14, 168409: 10, 170845: 8, 169655: 3, 171009: 3, 0: 6 }],
+  ['хот-?дог', { 174924: 45, 172968: 40, 171009: 4, 170457: 6, 168558: 5 }],
+  ['окрошк', { 172225: 45, 170440: 12, 168409: 12, 173424: 7, 172968: 8, 169276: 4, 172233: 1, 0: 11 }],
+  [
+    'кур[а-я]* суп|суп[а-я]* (?:с |из )?кур(?:иц|ин)',
+    { 171477: 8, 168928: 10, 170440: 10, 170393: 4, 170000: 2, 171025: 0.8, 173468: 0.5, 0: 64.7 },
+  ],
+  [
+    '(?:(?:картоф|картош)[а-я]* )?пюре(?: (?:из )?(?:картоф|картош))?',
+    { 170440: 78, 172217: 15, 173410: 5, 173468: 0.5, 0: 1.5 },
+  ],
+  ['вареник', { 169761: 36, 170440: 36, 170000: 4, 173410: 4, 0: 20 }],
+  ['цезар', { 169249: 35, 171477: 22, 174924: 12, 171241: 8, 171009: 14, 170457: 9 }],
+  [
+    '(?:творо[а-я]* )?запеканк(?:а(?: из)? творо)?',
+    { 172182: 66, 169761: 8, 171287: 10, 169655: 8, 173410: 2, 168165: 4, 0: 2 },
+  ],
 ].map(([words, shares]) => ({
   words: new RegExp(`(^|[^а-я])(?:${words})[а-я]*`),
   parts: Object.entries(shares).map(([id, share]) => ({ id: Number(id), share: share / 100 })),
@@ -143,6 +176,12 @@ const served = [
   ['borsch', 'Борщ', 350],
   ['besh', 'Бешбармак', 350],
   ['kuyrdak', 'Куырдак', 250],
+  ['kozhe', 'Наурыз-коже', 300],
+  ['sorpa', 'Сорпа', 300],
+  ['kurt', 'Курт', 20],
+  ['zhent', 'Жент', 50],
+  ['shubat', 'Шубат', 200],
+  ['shelpek', 'Шелпек', 80],
   ['lagman', 'Лагман', 400],
   ['manty', 'Манты', 250],
   ['pelmeni', 'Пельмени', 250],
@@ -158,11 +197,24 @@ const served = [
   ['pizza', 'Пицца', 200],
   ['olivie', 'Оливье', 150],
   ['vinegret', 'Винегрет', 150],
+  ['cheburek', 'Чебурек', 120],
+  ['belyash', 'Беляш', 120],
+  ['pirozhok', 'Пирожок', 120],
+  ['lepeshka', 'Лепёшка', 60],
+  ['zapekanka', 'Творожная запеканка', 200],
+  ['shashlyk', 'Шашлык', 150],
+  ['chicksoup', 'Куриный суп', 350],
+  ['okroshka', 'Окрошка', 350],
+  ['pyure', 'Картофельное пюре', 200],
+  ['vareniki', 'Вареники', 250],
+  ['tsezar', 'Цезарь', 200],
+  ['rolly', 'Роллы', 200],
+  ['hotdog', 'Хот-дог', 150],
 ].map(([id, name, grams]) => ({
   id,
   name,
   grams,
-  parts: dishes.find((d) => d.words.test(name.toLowerCase())).parts,
+  parts: dishes.find((d) => d.words.test(name.toLowerCase().replaceAll('ё', 'е'))).parts,
 }))
 const servedById = new Map(served.map((dish) => [dish.id, dish]))
 export const dishNames = served.map(({ id, name, grams }) => ({ id, name, grams }))
@@ -204,13 +256,13 @@ function unfold(parts) {
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
 const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
-const plain = (name) => name.toLowerCase().replaceAll('ё', 'е')
+const OTHER_PUREE = /(?:яблоч|фрукт|ягод|груш|банан|тыкв|овощ|морков)[а-я]* пюре/g
+const OTHER_BAKE = /(?:картоф|мяс|макарон|овощ|рисов|курин|рыбн)[а-я]* запеканк/g
 
-// The first food of the table in a text. In a Kazakh name the food that says more goes first: "зәйтүн майы"
-// is olive oil and not any oil. Russian names keep the order of the table, their days are counted already.
-function firstFood(text, exact) {
+// The first food of the table in a text. The food that says more goes first: "оливковое масло" is olive oil
+// and not any oil.
+function firstFood(text) {
   const found = foods.filter((f) => f.id && f.words.test(text))
-  if (!exact) return found[0]
   const spans = found.map((f) => {
     const { index, 0: words } = f.words.exec(text)
     return [index, index + words.length]
@@ -221,15 +273,18 @@ function firstFood(text, exact) {
 }
 
 // The foods in a name read by inRussian. Every place holds the forms of one food, dry and cooked.
-function named(said, exact) {
+function named(said) {
   let rest = said
   // A fillet alone is chicken, but not when the fish or the turkey is named.
   if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
+  // These are made of something else than the dish with the same name.
+  rest = rest.replace(OTHER_PUREE, (words) => words.replace('пюре', ''))
+  rest = rest.replace(OTHER_BAKE, (words) => words.replace('запеканк', ''))
   const places = []
   const dish = dishes.find((d) => d.words.test(rest))
   if (dish) rest = rest.replace(dish.words, '$1')
   while (places.length < 4) {
-    const food = firstFood(rest, exact)
+    const food = firstFood(rest)
     if (!food) break
     places.push({ forms: foods.filter((f) => f.words.source === food.words.source) })
     // "Куриное филе" is one food said in two words.
@@ -280,7 +335,7 @@ const combine = (places) =>
 export function partsOf(meal) {
   if (meal.parts?.length) return { parts: unfold(meal.parts), sure: true }
   const said = inRussian(meal.name)
-  const places = named(said, said !== plain(meal.name))
+  const places = named(said)
   if (!places.length || !(meal.kcal > 0)) return null
   const usual = places.map((p) => p.share)
   let found = null
