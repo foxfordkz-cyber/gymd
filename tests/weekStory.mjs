@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { days } from '../src/day.js'
-import { inShort, span, toldOn, toldWeeks, weekStory } from '../src/weekStory.js'
+import { inShort, shortSpan, span, toldOn, toldWeeks, weekStory } from '../src/weekStory.js'
 
 // 2026-12-14 is a Monday, the week is over on the 21st.
 const start = '2026-12-14'
@@ -167,4 +167,10 @@ test('the dates of a week name the month once', () => {
   assert.equal(span(start), '14 – 20 декабря')
   assert.equal(span('2026-11-30'), '30 ноября – 6 декабря')
   assert.equal(days(start, 7).at(-1), on(20))
+})
+
+test('the label under a circle never runs from 30 to 6', () => {
+  assert.equal(shortSpan('2026-12-14'), '14–20 дек.')
+  assert.equal(shortSpan('2026-11-30'), 'с 30 нояб.')
+  assert.equal(shortSpan('2026-12-28'), 'с 28 дек.')
 })

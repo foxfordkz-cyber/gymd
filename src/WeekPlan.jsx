@@ -19,7 +19,8 @@ import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { Library } from './Training'
 import { findExercise, isTimed, plannedInSeconds } from './catalog'
-import { LONGEST, clock, days, fmt, local, monday, shift, stretch } from './day'
+import { LONGEST, clock, days, fmt, local, monday, num, shift, stretch } from './day'
+import { trainingOn } from './dayState'
 import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import { MinuteStepper, PartKeys, PartThumb } from './Part'
@@ -40,7 +41,7 @@ import {
 // The picture of a week with three trainings, for somebody without a plan.
 const example = [null, 'Приседания', null, 'Жим лёжа', null, 'Подтягивания', null]
 
-const countLifts = (n) => n + ' ' + plural(n, 'упражнение', 'упражнения', 'упражнений')
+const countLifts = (n) => n + '\u00a0' + plural(n, 'упражнение', 'упражнения', 'упражнений')
 
 // Seven weekday switches in one row.
 export function DayKeys({ chosen, change, label }) {
@@ -165,24 +166,32 @@ export function WeekMaker({ goals, save }) {
   )
 }
 
-function DayRow({ index, day, date, today, trained, since, open }) {
+// `done` is a training on a day without a plan.
+function DayRow({ index, day, done, date, today, trained, since, open }) {
   // A day before the plan was made has nothing to answer for.
   const early = day && date < today && date < since
   const missed = day && !trained && date < today && !early
-  const lifts = exercises(day?.lifts ?? [])
+  const { name, lifts: all = [] } = day ?? done ?? {}
+  const lifts = exercises(all)
+  // Football is its own name and not "1 упражнение".
+  const alone = done && lifts.length === 1 && lifts[0].name === name
+  const count = !alone ? countLifts(lifts.length) : lifts[0].minutes && num(lifts[0].minutes) + ' мин'
   return (
-    <button className={'plan-day ' + (day ? 'busy' : 'free')} onClick={() => open(index)}>
+    <button
+      className={'plan-day ' + (day ? 'busy' : done ? 'extra' : 'free')}
+      onClick={() => open(index)}
+    >
       <span className={'plan-date' + (date === today ? ' now' : '')}>
         <small>{shortDays[index]}</small>
         <b>{local(date).getDate()}</b>
       </span>
       <span className="plan-text">
-        {day ? <b>{day.name}</b> : <span>Отдых</span>}
+        {name ? <b>{name}</b> : <span>Отдых</span>}
         {lifts.length > 0 && (
-          <small>{[groupNames(lifts), countLifts(lifts.length)].filter(Boolean).join(' · ')}</small>
+          <small>{[day && groupNames(lifts), count].filter(Boolean).join('\u00a0· ')}</small>
         )}
         {day && !day.lifts.length && <small>Без упражнений</small>}
-        {day && partsLine(day.lifts) && <small>{partsLine(day.lifts)}</small>}
+        {partsLine(all) && <small>{partsLine(all)}</small>}
         {missed && <small>Не отмечено</small>}
         {early && <small>Первый раз {fmt(shift(date, 7), { day: 'numeric', month: 'long' })}</small>}
       </span>
@@ -251,6 +260,7 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit 
                 key={date}
                 index={i}
                 day={goals.week[i]}
+                done={goals.week[i] ? null : trainingOn(items, date)}
                 since={goals.weekSince ?? ''}
                 date={date}
                 today={today}

@@ -22,7 +22,7 @@ import { completedSets } from './lifting'
 import { partOfEntry } from './parts'
 import { onDay } from './schedule'
 import { drawDay, sharePicture } from './share'
-import { CAR, inShort, span, toldOn, toldWeeks, weekStory } from './weekStory'
+import { CAR, inShort, shortSpan, span, toldOn, toldWeeks, weekStory } from './weekStory'
 import './story.css'
 
 const dayOf = (date, weekday = 'short') => fmt(date, { weekday })
@@ -563,11 +563,7 @@ export function StoryRow({ items, goals, today, whole, open }) {
               aria-label={'Итоги недели ' + span(story.start)}
             >
               <Circle story={story} />
-              <small aria-hidden="true">
-                {story.live
-                  ? 'Сейчас'
-                  : `${fmt(story.start, { day: 'numeric' })}–${fmt(shift(story.start, 6), { day: 'numeric', month: 'short' })}`}
-              </small>
+              <small aria-hidden="true">{story.live ? 'Сейчас' : shortSpan(story.start)}</small>
             </button>
           </li>
         ))}

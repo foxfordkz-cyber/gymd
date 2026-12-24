@@ -19,6 +19,16 @@ export const span = (start) => {
   return `${fmt(start, { day: 'numeric', month })} – ${fmt(end)}`
 }
 
+// "14–20 дек.", and "с 30 нояб." for a week that ends in the next month: both months do not fit under
+// a circle.
+export function shortSpan(start) {
+  const end = shift(start, 6)
+  const short = (date) => fmt(date, { day: 'numeric', month: 'short' })
+  return start.slice(0, 7) === end.slice(0, 7)
+    ? `${fmt(start, { day: 'numeric' })}–${short(end)}`
+    : 'с ' + short(start)
+}
+
 // The week that waits to be told: this one from Sunday evening, the last one on Monday and Tuesday.
 export function toldOn(today, hour) {
   const day = weekday(today)

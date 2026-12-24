@@ -42,7 +42,7 @@ export default function Usual({ items, date, today, add, change }) {
                 'Б\u00a0' + num(row.protein),
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .join('\u00a0· ')}
             </small>
           </div>
           <button

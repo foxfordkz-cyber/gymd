@@ -48,6 +48,7 @@ export function Session({
   const open = entries.find((e) => e.setsData?.some((s) => !s.done))
   const next = open?.name ?? left[0]
   const started = entries.some((e) => strengthSummary(e.setsData).completed || !e.setsData)
+  const fixed = replan && left.length > 0
   if (own && offer && !entries.length && !left.length)
     return (
       <section className="card offer">
@@ -90,6 +91,14 @@ export function Session({
               ? 'По плану недели сегодня без тренировки.'
               : 'Выбери упражнение и отмечай каждый подход.'}
         </p>
+      )}
+      {/* Above the list: under three exercises it would hide behind the menu of a phone. */}
+      {own && !fixed && next && (
+        <button className="primary full" onClick={() => (open ? edit(open) : start(next))}>
+          {started ? 'Продолжить' : 'Начать'}
+          <small>{next}</small>
+          <ArrowRight />
+        </button>
       )}
       {entries.map((e) => {
         const summary = strengthSummary(e.setsData)
@@ -161,22 +170,15 @@ export function Session({
             </div>
           ),
         )}
-      {own && replan && left.length > 0 && (
+      {own && fixed && (
         <div className="session-keys">
           <button className="secondary" onClick={replan}>
             Изменить этот день
           </button>
         </div>
       )}
-      {own && !(replan && left.length > 0) && (
+      {own && !fixed && (
         <div className="session-keys">
-          {next && (
-            <button className="primary" onClick={() => (open ? edit(open) : start(next))}>
-              {started ? 'Продолжить' : 'Начать'}
-              <small>{next}</small>
-              <ArrowRight />
-            </button>
-          )}
           {restore && !entries.length && !left.length && (
             <button className="primary" onClick={restore}>
               Вернуть план дня

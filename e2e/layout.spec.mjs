@@ -1,0 +1,96 @@
+// Small things that a person sees at once: a hidden button, cards that touch, torn words.
+import { expect, test } from '@playwright/test'
+import { goals, signIn } from './diary.mjs'
+import { tab } from './menu.mjs'
+
+test.use({ serviceWorkers: 'block' })
+
+async function demo(page, day) {
+  await page.clock.setFixedTime(new Date(day + 'T10:00:00'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
+}
+const lifts = ['Приседания', 'Жим лёжа', 'Подтягивания'].map((name) => ({ name, sets: 3, reps: 8 }))
+const longTitle = { ...goals, week: Array(7).fill({ name: 'Спина, плечи и бицепс', lifts }) }
+const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON())
+
+for (const [name, open] of [
+  ['the demo', (page) => demo(page, '2026-12-23')],
+  ['the demo with the card of the week', (page) => demo(page, '2026-12-21')],
+  ['a long title and a friend', (page) => signIn(page, { own: longTitle, shared: ['workouts'] })],
+  ['a first plan', (page) => signIn(page, { own: longTitle, entries: [] })],
+])
+  test(`the main button of the day is seen without scrolling: ${name}`, async ({ page }) => {
+    for (const [width, height] of [
+      [390, 844],
+      [360, 740],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await open(page)
+      const start = page.locator('.session').getByRole('button', { name: /^Начать/ })
+      await expect(start).toBeVisible()
+      await expect(page.locator('.session .planned')).toHaveCount(3)
+      if (name.includes('card')) await expect(page.locator('.story-card')).toBeEnabled()
+      const menu = await box(page.getByRole('navigation', { name: 'Разделы' }))
+      const { top, bottom } = await box(start)
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+      expect(top, `${width}: starts on the screen`).toBeGreaterThan(0)
+      expect(bottom, `${width}: ends above the menu`).toBeLessThanOrEqual(menu.top)
+    }
+  })
+
+test('the weekdays do not touch the card below them', async ({ page }) => {
+  await signIn(page)
+  for (const name of ['Тело', 'Еда', 'Деньги']) {
+    await tab(page, name)
+    const week = await box(page.locator('.week'))
+    const card = await box(page.locator('.week + .columns .card').first())
+    expect(card.top - week.bottom, name).toBeGreaterThanOrEqual(12)
+  }
+})
+
+test('the week shows a training that no plan asked for', async ({ page }) => {
+  await demo(page, '2026-12-23')
+  await tab(page, 'План')
+  const row = page.locator('.plan-day').first()
+  await expect(row).toContainText('Грудь, спина и трицепс')
+  await expect(row).toContainText('3 упражнения')
+  await expect(row).not.toContainText('Отдых')
+  await expect(row.getByLabel('Тренировка была')).toBeVisible()
+  await expect(page.locator('.plan-day').nth(1)).toContainText('Отдых')
+  await expect(page.locator('.plan-day.busy')).toHaveCount(3)
+})
+
+test('records and sets keep their words whole at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await demo(page, '2026-12-23')
+  await tab(page, 'Прогресс')
+  const rows = page.locator('.records li')
+  await expect(rows).toHaveCount(6)
+  const room = await rows.evaluateAll((all) =>
+    all.map((li) => {
+      const text = document.createRange()
+      text.selectNodeContents(li.querySelector('button > span:not(.won)'))
+      const inner = text.getBoundingClientRect()
+      const outer = li.getBoundingClientRect()
+      return Math.min(inner.top - outer.top, outer.bottom - inner.bottom)
+    }),
+  )
+  expect(Math.min(...room)).toBeGreaterThanOrEqual(8)
+  // A word that is torn apart has a box on two lines.
+  const torn = await page.locator('.records li button > span:not(.won)').evaluateAll((all) =>
+    all.flatMap((span) => {
+      const node = span.firstChild
+      return [...node.data.matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+        const range = document.createRange()
+        range.setStart(node, index)
+        range.setEnd(node, index + word.length)
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1 ? [word] : []
+      })
+    }),
+  )
+  expect(torn).toEqual([])
+  for (const set of await page.locator('.strength-list b span').all())
+    expect((await box(set)).height).toBeLessThan(30)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+})
