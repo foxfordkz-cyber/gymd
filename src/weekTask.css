@@ -14,7 +14,10 @@
   gap: 12px;
   overflow-wrap: anywhere;
 }
+/* A long name of an exercise goes under the heading, both stay whole. */
 .week-task .card-head {
+  flex-wrap: wrap;
+  gap: 0 12px;
   margin: 0;
 }
 .week-task h3 {
@@ -190,7 +193,7 @@
   width: 78%;
   height: 78%;
 }
-.task-things li[data-state='miss'] {
+.task-things li[data-state='miss'] > :is(svg, .dish, .night-disc) {
   opacity: 0.45;
 }
 .task-things li[data-state='done'] > :is(svg, .dish, .night-disc) {
@@ -308,6 +311,8 @@
 
 /* The same cards as an answer of the helper. */
 .task-answer {
+  /* Answers stand on coloured plates too, the grey of the white ones is too light there. */
+  --mute: #454a52;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -325,7 +330,7 @@
   width: 18px;
 }
 .task-answer > section,
-.task-answer > details[open] {
+.task-answer > details > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -335,6 +340,9 @@
 }
 .task-answer > details {
   border-top: 1px solid var(--line);
+}
+.task-answer > details > div {
+  padding-bottom: 8px;
 }
 .task-answer > details > summary {
   display: flex;
@@ -377,5 +385,6 @@
   color: var(--mute);
 }
 .task-facts dd {
+  flex: none;
   font: 800 22px/24px var(--plate);
 }

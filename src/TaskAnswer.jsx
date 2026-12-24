@@ -61,11 +61,7 @@ function Task({ row, card, kg, ...more }) {
         </span>
         <div>
           <h4 translate="no">{words.title}</h4>
-          {lift && (
-            <small className="task-lift" translate="no">
-              {lift}
-            </small>
-          )}
+          {lift && <small className="task-lift">{lift}</small>}
         </div>
       </div>
       <Open open={open} />
@@ -130,7 +126,9 @@ export default function TaskAnswer({ card: { cards }, items, goals, today, hands
               <span translate="no">{wordsOf(card).title}</span>
               <ChevronDown />
             </summary>
-            <Task {...{ row, card, kg, items, goals, today, hands }} />
+            <div>
+              <Task {...{ row, card, kg, items, goals, today, hands }} />
+            </div>
           </details>
         ) : (
           <section key={card.id}>

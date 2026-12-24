@@ -216,8 +216,12 @@ for (const lang of ['ru', 'kk'])
     const answer = await ask(page, lang === 'kk' ? 'салмақ өспей жатыр' : 'вес не растёт', lang)
     await expect(answer.locator('h4').first()).toBeVisible()
     expect(await outside(page)).toEqual([0])
+    // A number of the diary stays on one line.
+    for (const number of await answer.locator('.task-facts dd').all())
+      expect(await number.evaluate((el) => el.offsetHeight)).toBeLessThan(30)
     if (lang === 'kk') {
       expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
+      await expect(page.locator('.week-task .card-head small').last()).toHaveText('Отырып-тұру')
       // The words of the card are Kazakh too, only the articles keep their own titles.
       const texts = await page
         .locator('.week-task :is(h3, p, dd), .task-answer :is(h4, p, dd)')

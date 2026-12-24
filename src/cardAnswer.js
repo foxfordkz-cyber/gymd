@@ -452,9 +452,11 @@ function ofMuscle(muscle, lifts, common) {
     signals: { ...common, muscle, ...(common.trainingsPerWeek > 0 && { weeklySetsForMuscle: 0 }) },
   }
 }
+// Zero repetitions is what the question says («как научиться»), not a number of the diary.
 const factsOf = (card, signals, open) =>
   [...new Set(card.when.filter((w) => !open.includes(w)).map(({ signal }) => signal))]
     .filter((signal) => FACTS[signal] && typeof signals[signal] === 'number')
+    .filter((signal) => signal !== 'lastReps' || signals[signal] > 0)
     .slice(0, 4)
     .map((signal) => ({ signal, value: signals[signal] }))
 

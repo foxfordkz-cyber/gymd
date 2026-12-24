@@ -202,7 +202,7 @@ function Offer({ offer, kg, accept, other, off }) {
     <section className="card week-task" aria-labelledby={'task-' + card.id}>
       <div className="card-head">
         <h2>Задача недели</h2>
-        {lift && <small translate="no">{lift}</small>}
+        {lift && <small>{lift}</small>}
       </div>
       <div className="task-top">
         <span className="task-picture">
@@ -288,11 +288,7 @@ function Running({ run, card, items, saved, today, waits, act }) {
       <h3 id={'task-' + card.id} translate="no">
         {words.title}
       </h3>
-      {run.name && (
-        <small className="task-lift" translate="no">
-          {run.name}
-        </small>
-      )}
+      {run.name && <small className="task-lift">{run.name}</small>}
       {reason && !over ? (
         <p>{WAITS[reason]}</p>
       ) : (

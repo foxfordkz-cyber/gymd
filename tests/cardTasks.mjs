@@ -389,6 +389,8 @@ test('what only the person knows is said with the card, the numbers of the diary
   const [hang, lower] = ask('как научиться подтягиваться', people.good).cards
   assert.deepEqual(hang.open.map(openText), ['Подходит, если секунд в удержании меньше 30.'])
   assert.deepEqual(lower.open.map(openText), ['Подходит, если секунд в удержании не меньше 30.'])
+  // That somebody who asks how to learn it cannot do one yet is no number of the diary.
+  assert.deepEqual([hang.facts, lower.facts], [[], []])
   const [stands] = ask('жим не растёт', people.hungry).cards
   assert.ok(stands.facts.some(({ signal, value }) => signal === 'sameResultFor' && value >= 12))
   assert.equal(stands.open.length, 0)
