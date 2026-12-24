@@ -377,6 +377,10 @@
 .pet-small {
   height: 300px;
 }
+.pet-small > .pet {
+  bottom: 50px;
+  width: 250px;
+}
 .pet-far .pet-toy {
   animation: pet-far 3.2s ease-in-out;
 }
