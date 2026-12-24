@@ -8,8 +8,10 @@ import { stepGoal } from './Steps'
 import Thumb from './Thumb'
 import { findExercise } from './catalog'
 import { clock, days, fields, fmt, lasting, monday, num, shift, total } from './day'
+import { setMark } from './feel.js'
 import { inWords, plural, records, streak, trainingDays } from './gym'
-import { strengthNames, strengthProgress } from './lifting'
+import { sameExercise, strengthNames, strengthProgress } from './lifting'
+import { FeelMark, Legend } from './SetFeel'
 
 const FOOD = { protein: 'chicken', fat: 'cheese', carbs: 'bread' }
 const ICON = { minutes: Dumbbell, price: Wallet }
@@ -146,8 +148,19 @@ function Strength({ items, name, choose }) {
     [all, show] = useState(false)
   const names = strengthNames(items)
   const { loaded, sessions, unloaded, seconds, older } = strengthProgress(items, name)
+  // The sets of a day with their marks, drawn under its best set.
+  const marked = (date) =>
+    items
+      .filter((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, name))
+      .flatMap((e) => e.setsData ?? [])
+      .filter(setMark)
   const index = sessions[point] ? point : sessions.length - 1
   const current = sessions[index]
+  const listed = sessions
+    .map((s, i) => ({ ...s, now: i === index }))
+    .reverse()
+    .slice(0, all ? undefined : 5)
+    .map((s) => ({ ...s, marks: marked(s.date) }))
   const held = seconds && !loaded
   const words = held ? lasting : (n) => num(n) + (loaded ? ' кг' : ' повт.')
   return (
@@ -190,20 +203,25 @@ function Strength({ items, name, choose }) {
         <p>Пока одна тренировка. График появится после второй.</p>
       )}
       <ul className="strength-list">
-        {sessions
-          .map((s, i) => (
-            <li key={s.date} className={i === index ? 'current' : ''}>
-              <span>{short(s.date)}</span>
-              <b>
-                <span>{inWords(s.best, seconds)}</span>
-                {s.record && <em>рекорд</em>}
-              </b>
-              <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
-            </li>
-          ))
-          .reverse()
-          .slice(0, all ? undefined : 5)}
+        {listed.map((s) => (
+          <li key={s.date} className={s.now ? 'current' : ''}>
+            <span>{short(s.date)}</span>
+            <b>
+              <span>{inWords(s.best, seconds)}</span>
+              {s.record && <em>рекорд</em>}
+              {s.marks.length > 0 && (
+                <span className="feel-marks">
+                  {s.marks.map((set, n) => (
+                    <FeelMark key={n} set={set} />
+                  ))}
+                </span>
+              )}
+            </b>
+            <small>{s.volume ? num(s.volume) + ' кг объём' : s.sets + ' подх.'}</small>
+          </li>
+        ))}
       </ul>
+      <Legend sets={listed.flatMap((s) => s.marks)} />
       {sessions.length > 5 && !all && (
         <button className="text-btn" onClick={() => show(true)}>
           Показать все {sessions.length}
