@@ -12,6 +12,7 @@ import { findExercise, groupOf } from './catalog'
 // With the extension: Windows takes "./coach" for this very file.
 import { SETS, SMALL, coach, wayToSummer } from './coach.js'
 import { days, fmt, num, shift } from './day'
+import { dayName } from './deadline'
 import { plural } from './gym'
 import { AT_ONCE } from './useCoach'
 import { assessment } from './weight'
@@ -182,10 +183,12 @@ const why = {
   diary: () => 'Так выйдет, если темп останется между планом и нынешним. Расчёт приблизительный.',
   plan: () => 'Пока только по плану. Свой темп дневник покажет через две недели взвешиваний.',
   flat: () => 'Вес пока стоит, поэтому прогноза нет.',
+  least: () => 'Норма сейчас наименьшая, поэтому прогноза пока нет. Его покажут вес и дневник еды.',
   fast: () => 'Вес меняется слишком быстро, по такому темпу прогноз не строю.',
   old: ({ last }) => `Последний вес записан ${fmt(last.date)}. Взвесься, и прогноз вернётся.`,
   goal: () => 'Выбери цель по весу, и здесь появятся план и прогноз.',
   there: () => 'Вес у цели, дальше остаётся его держать.',
+  out: () => 'Вес ушёл от цели. Её можно выбрать заново.',
 }
 
 function SummerRoad({ way }) {
@@ -260,6 +263,7 @@ export function Summer({ items, goals, today, aim }) {
   const review = useMemo(() => assessment(items, goals, today), [items, goals, today])
   if (!way) return null
   const { from, summer, kg, low, high, records } = way
+  const day = way.dated ? dayName(summer, today) : fmt(summer)
   const left = Math.floor((Date.parse(summer) - Date.parse(today)) / 6048e5)
   const at = (date) =>
     ((LEFT +
@@ -275,9 +279,14 @@ export function Summer({ items, goals, today, aim }) {
   return (
     <section className="card summer">
       <div className="card-head">
-        <h2>Путь к лету</h2>
+        <h2>{way.dated ? 'Путь к ' + day : 'Путь к лету'}</h2>
         <small>
-          До {fmt(summer)} {left} {plural(left, 'неделя', 'недели', 'недель')}
+          {/* The heading of a dated goal names the day already. */}
+          {!way.dated
+            ? `До ${day} ${left} ${plural(left, 'неделя', 'недели', 'недель')}`
+            : left
+              ? `Осталось ${left} ${plural(left, 'неделя', 'недели', 'недель')}`
+              : 'Осталось меньше недели'}
         </small>
       </div>
       <SummerRoad way={way} />
@@ -299,7 +308,7 @@ export function Summer({ items, goals, today, aim }) {
         </div>
         {low != null && (
           <div>
-            <dt>К {fmt(summer)}</dt>
+            <dt>К {day}</dt>
             <dd>{range} кг</dd>
           </div>
         )}
@@ -307,14 +316,16 @@ export function Summer({ items, goals, today, aim }) {
       <p>{why[way.why](way)}</p>
       {low != null && (
         <>
-          <b className="summer-goal">Цель {num(goals.weight)} кг</b>
+          {!way.dated && <b className="summer-goal">Цель {num(goals.weight)} кг</b>}
           <Forecast
             kg={kg}
             weight={goals.weight}
             aim={way.aim}
             pace={goals.pace}
             today={today}
-            review={review}
+            // Without food in the diary the lowest norm says nothing yet about the pace.
+            review={way.dated && review.limited && review.feasible == null ? null : review}
+            until={way.dated ? goals.until : null}
           />
         </>
       )}
