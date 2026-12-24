@@ -40,6 +40,8 @@ for (const [file, name] of [
   ['more', 'more sentences'],
   ['second', 'sentences written after the reader was finished'],
   ['third', 'sentences written after the second list was repaired'],
+  ['fourth', 'sentences of a student, written before the missing foods were added'],
+  ['fifth', 'sentences of a student, written after they were added'],
 ])
   if (existsSync(new URL(`said/${file}.mjs`, import.meta.url)))
     test(name + ' give the right foods and grams', async () => {
@@ -140,6 +142,22 @@ test('a sentence is told apart: what was eaten and what the person asks about', 
     assert.equal(read.eaten.rows.length + read.asked.rows.length, read.rows.length, line)
     assert.equal(read.eaten.rest.length + read.asked.rest.length, read.rest.length, line)
   }
+})
+
+test('a pack for two, pancakes with something and a big bar', () => {
+  const cases = [
+    ['пицца на двоих', { pizza: 426.5 }],
+    ['пачка чипсов на троих', { 169677: 29.7 }],
+    ['плов на двоих 600 г', { plov: 300 }],
+    ['плов на двоих', { plov: 300 }],
+    ['блины со сметаной 3 штуки', { bliny: 114, 171257: 12 }],
+    ['целая шоколадка', { 170273: 101 }],
+    ['королевский финик 2 штуки', { 168191: 48 }],
+    ['донер и лаваш', { doner: 385, 174924: 29 }],
+    // An amount without a food is named, never dropped.
+    ['5 вареных и чай', { 173227: 200 }, ['5 вареных']],
+  ]
+  assert.deepEqual(wrongOf(cases), [])
 })
 
 test('ordinary words of a shop, a café and a canteen are known', () => {

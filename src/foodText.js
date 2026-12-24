@@ -49,6 +49,7 @@ import {
   TWINS,
   UNWEIGHED,
   WEIGHTS,
+  SHARED,
   WHOLE,
   WITH,
   WITHOUT,
@@ -355,6 +356,9 @@ function things(tokens, kazakh) {
       // «На завтрак», «на обед»: a time of the day, nothing is cooked on it.
       else if (ON.test(plain) && /^(?:завтрак|обед|ужин|полдник|перекус|ноч)/.test(words[i + 1] ?? ''))
         add({ kind: 'skip' }, 2)
+      else if (ON.test(plain) && SHARED[words[i + 1]])
+        add({ kind: 'shared', by: SHARED[words[i + 1]] }, 2)
+      else if (/^(?:по)?полам$/.test(plain)) add({ kind: 'shared', by: 2 })
       else if (ON.test(plain)) add({ kind: 'on' })
       else if (plain === 'по') add({ kind: 'per' })
       else if (/^[xх]$/.test(plain) && out.at(-1)?.kind === 'number') add({ kind: 'times' })
@@ -362,7 +366,7 @@ function things(tokens, kazakh) {
       else if (kazakh && isNot(word)) add({ kind: 'not' })
       else if (NEXT.test(plain) || (kazakh && /^(?:мен|пен|бен)$/.test(plain))) add({ kind: 'next' })
       else if (WHOLE.test(plain) && (tokens[i + 1]?.measure || foodAt(words, i + 1, kazakh)))
-        add({ kind: 'number', number: 1, said: true })
+        add({ kind: 'number', number: 1, said: true, entire: true })
       else if (DRY.test(plain) || RAW.test(plain) || COOKED.test(plain))
         add({ kind: 'state', dry: DRY.test(plain), raw: RAW.test(plain) })
       else if (SIZE.some((size) => size.test(plain)))
@@ -382,6 +386,7 @@ function things(tokens, kazakh) {
   return oneFood(out)
 }
 
+const ROLLED = new Set(['doner', 170778])
 // Two names of one food next to each other are one food: «мороженое пломбир», «рамен доширак», «суп лагман»,
 // «курица гриль ножка».
 function oneFood(list) {
@@ -390,6 +395,8 @@ function oneFood(list) {
     // Only words that say how it was made may stand between the two names.
     const at = out.findLastIndex(({ kind, changed }) => kind !== 'skip' && kind !== 'state' && !changed)
     const last = thing.kind === 'food' && out[at]?.kind === 'food' ? out[at] : null
+    // «Донер в лаваше»: the bread is what the doner is rolled in.
+    if (last && thing.as === 'Лаваш' && ROLLED.has(last.food) && out.at(-1).words[0] === 'в') continue
     const same = last && String(last.food) === String(thing.food)
     const part = last && !same && CHICKEN.has(last.food) && CHICKEN.has(thing.food)
     const soup = last && !same && SOUPS.has(last.food) && SOUPS.has(thing.food)
@@ -467,7 +474,7 @@ function amounts(list) {
         )
       else
         put(
-          { number: first.number, said: first.said, digits: first.digits },
+          { number: first.number, said: first.said, digits: first.digits, entire: first.entire },
           second?.kind === 'times' ? 2 : 1,
         )
     } else if (first.kind === 'measure') {
@@ -501,11 +508,14 @@ function mentionsOf(list) {
     if (
       !known &&
       things.length &&
-      things.every(({ kind }) => ['amount', 'skip', 'state', 'size'].includes(kind))
+      things.every(({ kind }) => ['amount', 'skip', 'state', 'size', 'shared'].includes(kind))
     ) {
       const last = mentions.at(-1)
       const amount = things.find(({ kind }) => kind === 'amount')
       if (last && amount && !last.amount) last.amount = amount
+      // «5 варёных»: nobody knows of what, so the words are left for the person.
+      else if (amount && things.some(({ kind }) => kind === 'state'))
+        rest.push(things.map((thing) => (thing.kind === 'state' ? { ...thing, kind: 'name' } : thing)))
       continue
     }
     scope = readChunk(things, mentions, rest, scope)
@@ -622,6 +632,8 @@ function readChunk(things, mentions, rest, before) {
       else if (waiting && !waiting.measure && thing.measure)
         waiting = { ...thing, number: waiting.number * thing.number }
       else waiting = thing
+    } else if (thing.kind === 'shared') {
+      if (last) last.shared = thing.by
     } else if (thing.kind === 'with') role = 'with'
     else if (thing.kind === 'without') role = 'without'
     else if (thing.kind === 'from') role = 'from'
@@ -676,7 +688,7 @@ function weigh(id, measure, mention) {
       return size ?? own.whole ?? null
     case 'plate':
       if (size && !own.whole) return size
-      return typeof id === 'number' && cup && !DRINKS.has(id)
+      return typeof id === 'number' && cup && !LIQUIDS.has(id)
         ? Math.max(cup, firstGrams(id))
         : firstGrams(id)
     case 'slice':
@@ -740,8 +752,11 @@ function shareAmount(mention) {
   if (amount && !main.amount && amount.from > mention.from) {
     // «Окрошка на кефире 400 г» weighs 400 g with its kefir. «Чай с сахаром 2 ложки» are spoons of sugar.
     const ofAll = isWeight(amount) || !/^(?:tbsp|tsp|piece|slice|scoop|handful)$/.test(amount.measure)
+    // «Блины со сгущёнкой 3 шт»: only the pancakes are counted in pieces.
+    const pieces = !amount.measure ? amount.number <= 15 : amount.measure === 'piece'
     if (
       isFilling(mention) ||
+      (pieces && weigh(main.id, 'piece') && !weigh(id, 'piece') && !weigh(id, 'slice')) ||
       (DRINKS.has(main.id) && ofAll) ||
       (mention.role === 'on' && (typeof main.id === 'string' || id === 0))
     ) {
@@ -779,7 +794,10 @@ function gramsOf(id, mention) {
     }
     if (added && id === 167746) return { grams: portions[id].slice, note: { usual: true } }
     // One sausage lies on a slice of bread, not a plate of them.
-    const onBread = added && BREADS.has(main?.id) && portions[id]?.piece < usual && portions[id].piece
+    const onBread =
+      added &&
+      BREADS.has(main?.id) &&
+      (WEIGHTS[id]?.bread ?? (portions[id]?.piece < usual && portions[id].piece))
     const piece =
       onBread || (mention.one && !isPlural(mention.words.at(-1)) && weigh(id, 'piece', mention))
     return { grams: round((piece || usual) * (mention.times ?? 1)), note: { usual: true } }
@@ -798,6 +816,7 @@ function gramsOf(id, mention) {
     return { grams: round(number * 1000) }
   if ((!measure || measure === 'piece') && number <= 15 && WEIGHTS[id]?.egg) measure = 'egg'
   if (!measure && number <= 5 && WEIGHTS[id]?.whole) measure = 'whole'
+  if (!measure && amount.entire && weigh(id, 'bar')) measure = 'bar'
   if (!measure) {
     // "Плов 300" is grams, "12 пельменей" are pieces.
     const small = weigh(id, 'piece') ?? weigh(id, 'slice')
@@ -844,6 +863,13 @@ const RAW_FORM = { 173424: 171287, 171477: 171077, 171797: 174030 }
 
 function idOf(mention) {
   const { food, states } = mention
+  // «Бір кесе көже» is the drink of Nauryz, a plate of «көже» is a soup.
+  if (
+    food === 'chicksoup' &&
+    /^к[өо]же/.test(mention.words[0]) &&
+    /^(?:cup|mug)$/.test(mention.amount?.measure)
+  )
+    return 'kozhe'
   if (Array.isArray(food)) return formOf(food, mention)
   if (food === 'oil') {
     const main = mention.main
@@ -1148,6 +1174,12 @@ export function readFood(text, mine = {}) {
       mention.item = mention.own ?? ownFor(mention, own)
       mention.id = mention.item || mention.food == null ? null : idOf(mention)
     }
+  for (const mention of mentions) {
+    // «Пачка чипсов на двоих» is half of it, «пицца на двоих» half of the whole one, «плов на двоих» says nothing.
+    const { shared, amount, id } = mention
+    const all = amount ?? (WEIGHTS[id]?.whole && { number: 1, said: true })
+    if (shared && all) mention.amount = { ...all, number: Math.round((all.number / shared) * 100) / 100 }
+  }
   mentions.forEach(shareAmount)
   mentions.forEach(splitAmount)
   for (const mention of mentions) {
