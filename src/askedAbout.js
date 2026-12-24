@@ -2,7 +2,9 @@
 // question, and a food question has to be understood to the last word: everything longer, unclear or about
 // health is `null` and goes to Claude. A wrong card is worse than none.
 import { eatWords } from './eatWords.js'
+import { goalWords } from './goalWords.js'
 import { looseWords } from './looseWords.js'
+import { setsWords } from './setsTalk.js'
 
 // Kazakh is often typed on a Russian keyboard. One letter stays one letter, so places in the text are the same.
 const PLAIN = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и', ё: 'е' }
@@ -218,12 +220,7 @@ const ASK = [
       `когда (?:я )?(?:дойду|приду|буду|достигну|похудею)(?: до| у| к| весить)? (?:своей |моей )?(?:цел[а-я]+|нужного веса|${NUMBER}(?: ?кг)?)`,
       'максат(?:ым|ыма|ка) кашан жетемин',
     ),
-    ([, by, a, b]) => ({
-      kind: 'weight',
-      ask: 'goal',
-      by: by ?? null,
-      kg: a || b ? value(a ?? b) : null,
-    }),
+    ([, , a, b]) => ({ kind: 'weight', ask: 'goal', kg: a || b ? value(a ?? b) : null }),
   ],
   [
     line(
@@ -398,6 +395,7 @@ function aimed(said) {
     const thousands = /^(?:тыщ|тыс|к$|мын)/.test(unit ?? '')
     if (key === 'steps') return { kind: 'goal', patch: { steps: thousands ? n * 1000 : n } }
     if (key === 'water') return { kind: 'goal', patch: { water: n <= 15 ? n * 1000 : n } }
+    if (key === 'weight') return { kind: 'way', ask: 'set', when: null, weight: n, change: null }
     return { kind: 'goal', patch: { [key]: n } }
   }
   return null
@@ -476,6 +474,8 @@ export function askedAbout(question, read, last = null) {
   if (last?.kind === 'training' && /^(?:а |ал )(?:завтра|ертен)$/.test(said))
     return { kind: 'training', ahead: 1 }
   if (last?.kind === 'day' && /^(?:а |ал )(?:вчера|кеше)$/.test(said)) return { kind: 'day', ago: 1 }
+  const own = goalWords(said, last) ?? setsWords(said)
+  if (own) return own
   for (const [words, make] of ASK) {
     const found = words.exec(said)
     const is = found && make(found)

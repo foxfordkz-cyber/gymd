@@ -8,11 +8,15 @@ import { AFTER, MORNING, PLACES } from '../src/wellbeing.js'
 import { LONGEST, days, lasting, monday, shift, total } from '../src/day.js'
 import { foodCalled, mealFrom, numbersOf, ownFood, titleOf } from '../src/foodSaid.js'
 import { changeGoals } from '../src/goalChanges.js'
+import { inWords } from '../src/deadline.js'
+import { FEEL, outOf, passed, setMark } from '../src/feel.js'
+import { standing } from '../src/standing.js'
+import { wish } from '../src/goalTalk.js'
 import { trainingDays } from '../src/gym.js'
 import { completedSets, lastWorkout, sameExercise, strengthProgress } from '../src/lifting.js'
 import { compared, mayEat, reasonOf, verdictOf, weekOf } from '../src/mayEat.js'
 import { suggest } from '../src/nextMeal.js'
-import { minimumWeight, young } from '../src/norms.js'
+import { young } from '../src/norms.js'
 import { mealNow, usualMeals } from '../src/nutrition.js'
 import { PARTS, makePart, partNamed } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
@@ -161,6 +165,11 @@ export const TOOLS = [
   ),
   tool('offer_goal', 'Предлагает новую цель. Передавай только то, что меняется.', {
     weight: { ...number, description: 'кг' },
+    until: {
+      ...str,
+      description:
+        'К какому дню вес, ГГГГ-ММ-ДД. Без года ближайший такой день. Пустая строка убирает дату',
+    },
     pace: { ...number, description: 'процент веса в неделю' },
     kcal: number,
     protein: number,
@@ -485,6 +494,12 @@ async function planTool({ exercise }, diary) {
     const rows = items.filter((e) => e.type === 'workouts' && sameExercise(e.name, name))
     const set = ({ kg, reps }) =>
       loaded ? `${n(kg)} кг × ${seconds ? lasting(reps) : reps}` : seconds ? lasting(reps) : reps
+    // «8 (тяжело)», «5 из 8 (не вышло)»
+    const marked = (one) => {
+      const mark = setMark(one)
+      const did = mark === 'failed' ? (one.kg > 0 ? `${n(one.kg)} кг × ` : '') + outOf(one) : set(one)
+      return mark ? `${did} (${small(FEEL[mark])})` : did
+    }
     const best = sessions.reduce((a, b) => (a && a.value >= b.value ? a : b), null)
     return {
       card: rows.length ? { kind: 'training', name } : null,
@@ -495,7 +510,7 @@ async function planTool({ exercise }, diary) {
               .slice(-8)
               .map(
                 (row) =>
-                  `${row.date}: ${completedSets(row).map(set).join(', ') || 'подходы не отмечены'}`,
+                  `${row.date}: ${(row.setsData?.some(setMark) ? row.setsData.filter(passed).map(marked) : completedSets(row).map(set)).join(', ') || 'подходы не отмечены'}`,
               ),
             best && `лучший подход: ${set(best.best)}, ${best.date}`,
             sessions.length > 1 && `впервые в этом окне: ${set(sessions[0].best)}, ${sessions[0].date}`,
@@ -535,6 +550,28 @@ async function planTool({ exercise }, diary) {
   }
 }
 
+// The date of the goal and where the person stands on the way to it.
+const STANDS = {
+  none: 'пока рано судить, взвешиваний мало',
+  on: 'идёт по плану',
+  near: 'рядом с планом, неделя ничего не решает',
+  behind: 'три недели медленнее плана',
+  ahead: 'три недели быстрее плана',
+  floor: 'при наименьшей норме выйдет позже даты, это нормально',
+  there: 'цель достигнута',
+  over: 'дата прошла',
+  out: 'вес отошёл от цели',
+}
+function dateLines(items, goals, today, a) {
+  const at = goals.until && standing(items, goals, today, a)
+  if (!at) return [goals.weight && 'даты у цели нет']
+  return [
+    `дата цели: ${goals.until}`,
+    `место на пути: ${STANDS[at.state]}`,
+    at.offer && `можно предложить дату ${at.offer.until}`,
+  ]
+}
+
 async function weightTool(_, diary) {
   const { goals, today } = diary
   const items = await diary.items(120, ['weight', 'meals', 'workouts'])
@@ -555,6 +592,7 @@ async function weightTool(_, diary) {
       goals.weight
         ? `цель: ${n(goals.weight)} кг, до неё ${n(Math.abs(goals.weight - last.kg))} кг`
         : 'цели веса нет',
+      ...dateLines(items, goals, today, is),
       apart > 6 &&
         `за ${apart} ${apart % 10 === 1 && apart % 100 !== 11 ? 'день' : [2, 3, 4].includes(apart % 10) && !(apart % 100 > 11 && apart % 100 < 15) ? 'дня' : 'дней'}: ${signed(last.kg - month.kg)} кг`,
       is.rate != null
@@ -751,7 +789,6 @@ async function offerWeek({ days: list, whole: all }, diary) {
 }
 
 const GOAL = {
-  weight: ['вес', 'кг', 30, 300],
   pace: ['темп', '% в неделю', 0.1, 0.7],
   kcal: ['калории', 'ккал', 500, 8000],
   protein: ['белок', 'г', 20, 400],
@@ -761,7 +798,60 @@ const GOAL = {
   perWeek: ['тренировок в неделю', '', 1, 7],
   budget: ['бюджет', 'тг в неделю', 100, 10000000],
 }
+const ISO = /^20\d\d-\d\d-\d\d$/
+const REFUSED = {
+  young: 'до 18 лет цель веса не ставится',
+  kg: 'вес ещё не записан',
+  about: 'для цели нужны рост, возраст и пол',
+  light: 'Цель ниже ИМТ 18,5.',
+  number: 'такое число не подходит',
+  near: 'до этого дня меньше недели',
+  far: 'дата дальше трёх лет',
+}
+// A weight and its date go together: the pace and the food follow from them, as on the page of the goal.
+async function offerAim({ weight, until }, diary) {
+  const { goals, today } = diary
+  requireValue(until == null || until === '' || ISO.test(until), 'Дата как 2027-05-01.')
+  const goal = weight ?? goals.weight
+  requireValue(goal > 0, 'Сначала назови вес.')
+  const items = await diary.items(62, ['weight', 'meals', 'workouts'])
+  const day = until === '' ? null : (until ?? (goals.until > today ? goals.until : null))
+  const is = wish(goals, items, today, { weight: goal, until: day })
+  if (is.why)
+    return {
+      lines: [
+        `нельзя поставить: ${REFUSED[is.why]}`,
+        is.healthy && `нижняя граница здорового веса: ${n(is.healthy)} кг`,
+      ],
+    }
+  const { patch, way } = is
+  const said = way && inWords(is.kg, way.aim, way.ok ? way.pace : patch?.pace)
+  const refused = way &&
+    !way.ok && [
+      `к ${day} нельзя: ${way.low ? `норма стала бы ниже ${whole(is.least)} ккал` : 'слишком быстро'}`,
+      way.weight && `к ${day} возможно ${n(way.weight)} кг`,
+      way.date && `${n(goal)} кг возможно к ${way.date}, эта цель на карточке`,
+    ]
+  if (!patch || !Object.keys(patch).length) return { lines: [...(refused || []), 'предложить нечего'] }
+  try {
+    changeGoals(goals, checked({ ...goals, ...patch }), patch, items, today)
+  } catch (error) {
+    return { lines: [`нельзя поставить: ${error.message}`] }
+  }
+  return {
+    card: { kind: 'goal', patch },
+    lines: [
+      ...(refused || []),
+      `цель: ${n(goal)} кг${is.until ? ` к ${is.until}` : ', без даты'}, сейчас ${n(is.kg)} кг`,
+      said && `темп: около ${said.grams} г в неделю, ${said.mood}`,
+      patch.kcal && `норма станет ${whole(patch.kcal)} ккал`,
+      WAITS,
+    ],
+  }
+}
+
 async function offerGoal(input, diary) {
+  if (input.weight != null || input.until != null) return offerAim(input, diary)
   const { goals, today } = diary
   const keys = Object.keys(GOAL).filter((key) => input[key] != null)
   requireValue(keys.length, 'Назови, что изменить.')
@@ -777,13 +867,9 @@ async function offerGoal(input, diary) {
     // The rules of the site decide, the same as at saving.
     changeGoals(goals, checked({ ...goals, ...patch }), patch, items, today)
   } catch (error) {
-    const least = goals.about?.height ? minimumWeight(goals.about.height) : null
     return {
       lines: [
         `нельзя поставить: ${error.message}`,
-        least &&
-          keys.includes('weight') &&
-          `нижняя граница здорового веса: ${n(Math.ceil(least * 10) / 10)} кг`,
         goals.kcal && keys.includes('kcal') && `сейчас норма: ${whole(goals.kcal)} ккал`,
       ],
     }

@@ -37,8 +37,10 @@ async function save(card, rows, { goals, items, today, hour }, hands) {
     const keys = [
       ...Object.keys(card.patch),
       ...('weight' in card.patch && goals.weight ? ['pace'] : []),
+      // Another weight can move the date too.
+      ...('weight' in card.patch && goals.until ? ['until'] : []),
     ]
-    const before = Object.fromEntries(keys.map((key) => [key, goals[key] ?? null]))
+    const before = Object.fromEntries([...new Set(keys)].map((key) => [key, goals[key] ?? null]))
     await hands.saveGoals(card.patch)
     return { goals: before }
   }
@@ -76,14 +78,26 @@ async function takeBack(saved, { items }, hands) {
   const { id, previous, pending, ...rest } = saved.prior
   return hands.write(rest, entry, crypto.randomUUID())
 }
-const canUndo = (saved, items) =>
-  saved.entry ? !!recordNow(saved, items) : saved.steps !== null || 'ml' in saved
+// A date that has passed cannot be set once more.
+const canUndo = (saved, items, today) =>
+  saved.goals?.until
+    ? saved.goals.until > today
+    : saved.entry
+      ? !!recordNow(saved, items)
+      : saved.steps !== null || 'ml' in saved
 
 // --- one question and its answer ---
 
 const TONE = {
   ...{ training: 'training', rest: 'training', plan: 'training', exercise: 'training' },
-  ...{ muscles: 'muscles', vitamins: 'vitamins', coach: 'week', sleep: 'week', water: 'week' },
+  ...{
+    sets: 'training',
+    muscles: 'muscles',
+    vitamins: 'vitamins',
+    coach: 'week',
+    sleep: 'week',
+    water: 'week',
+  },
   ...{
     steps: 'week',
     weight: 'summer',
@@ -197,7 +211,9 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {waits && !saved && (
           <div className="talk-keys">
             <button className="primary" disabled={busy} onClick={() => store(rows)}>
-              {PRESS[card.kind] ??
+              {(card.kind === 'goal' && !('weight' in card.patch) && 'until' in card.patch
+                ? 'Перенести дату'
+                : PRESS[card.kind]) ??
                 (rows?.length === 2 ? 'Записать оба' : rows?.length > 2 ? 'Записать всё' : 'Записать')}
             </button>
             {less && (
@@ -219,7 +235,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
               {DONE[card.kind] ?? 'Записано'}
               {saved.names && saved.names.length < (rows?.length ?? 0) && `: ${saved.names.join(', ')}`}
             </span>
-            {canUndo(saved, place.diary.items) && (
+            {canUndo(saved, place.diary.items, place.diary.today) && (
               <button className="text-btn" disabled={busy} onClick={undo}>
                 <Undo2 />
                 Отменить
