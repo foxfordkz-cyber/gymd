@@ -1,4 +1,4 @@
-import calisthenics from './calisthenics.js'
+import calisthenics, { IRON } from './calisthenics.js'
 import videos from './videos.js'
 import { kazakhLift } from './kazakhLifts.js'
 import { exercise } from './names.js'
@@ -817,7 +817,8 @@ const gym = [
 ]
 const described = (item) => ({ ...item, video: videos[item.id] ?? null })
 export const catalog = [...gym, ...calisthenics].map(described)
-const byWidth = [...calisthenics, ...gym].map(({ id }) => catalog.find((item) => item.id === id))
+export const byId = (id) => catalog.find((item) => item.id === id)
+const byWidth = [...calisthenics, ...gym].map(({ id }) => byId(id))
 
 // Finds the technique and muscles for a name the person typed. Unknown names simply have none.
 const found = new Map()
@@ -835,6 +836,21 @@ export function findExercise(name) {
     found.set(key, light ? { ...item, load: 'dumbbell' } : (item ?? null))
   }
   return found.get(key)
+}
+
+// The same exercise for somebody who trains without weights. The name with «без веса» finds it, and
+// where only the drawing holds a dumbbell another one is drawn, see src/motions.js.
+const EMPTY_HANDS = Object.fromEntries(
+  ['bulgarian', 'stepup', 'twist'].map((id) => [id, { ...byId(id), load: 'body', figure: 'air' + id }]),
+)
+export function emptyHanded(name) {
+  const item = findExercise(name)
+  if (!item || IRON.test(exercise(name))) return item
+  if (EMPTY_HANDS[item.id]) return EMPTY_HANDS[item.id]
+  // The Russian words fit a Russian name only, a diary may hold a Kazakh one.
+  const own = kazakhLift(name) ? item.name : name
+  const other = item.load === 'body' ? item : findExercise(own + ' без веса')
+  return other?.load === 'body' ? other : item
 }
 
 // Before the countdown came only planks were counted in seconds. Sets of the other timed exercises that
@@ -884,8 +900,6 @@ export const weighed = (name) => findExercise(name)?.load !== 'body'
 // Do its main muscles need rest before the next training, and do its sets count for them?
 export const tires = (item) => !item.cardio && !item.light
 
-export const byId = (id) => catalog.find((item) => item.id === id)
-
 export const programs = [
   {
     name: 'Всё тело',
@@ -902,23 +916,23 @@ export const programs = [
     note: 'Ноги, ягодицы, пресс',
     list: ['squat', 'rdl', 'legpress', 'legcurl', 'calf', 'crunch'],
   },
-  // The same without iron: a mat, a wall and a pull-up bar.
+  // The same without iron and for a beginner: a mat, a chair, a step and a pull-up bar.
   {
     name: 'Всё тело',
     note: 'Если ходишь 2–3 раза в неделю',
-    list: ['pushup', 'pullup', 'cossack', 'slrdl', 'plank'],
+    list: ['airsquat', 'pushup', 'pullup', 'floorbridge', 'plank'],
     free: true,
   },
   {
     name: 'Верх',
     note: 'Грудь, спина, плечи, руки',
-    list: ['pullup', 'pushup', 'pike', 'dips', 'hang'],
+    list: ['pullup', 'pushup', 'pike', 'benchdip', 'hang'],
     free: true,
   },
   {
     name: 'Низ',
     note: 'Ноги, ягодицы, пресс',
-    list: ['cossack', 'slrdl', 'wallsit', 'crunch', 'sideplank'],
+    list: ['airsquat', 'airlunge', 'floorbridge', 'stepcalf', 'crunch', 'sideplank'],
     free: true,
   },
 ].map((p) => ({ ...p, names: p.list.map((id) => byId(id).name) }))

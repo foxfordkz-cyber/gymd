@@ -1,9 +1,10 @@
-import { FORE, P, UPPER, along, circle, limb, line, mix, mixed, pad, role, turn } from './limbs.js'
+import { FORE, P, UPPER, along, circle, limb, line, mix, mixed, pad, rad, role, turn } from './limbs.js'
 
 // Exercises with the own weight, drawn like the rest of motions.js, which explains the fields.
 // The wrist, the grip and the neck move by a few centimetres, so they are drawn from close up.
 const BREATH = [1.8, 0.2, 1.8, 0.2]
 const DOWN_UP = [2, 0.3, 1, 0.4]
+const ON_HIPS = [0.43, 0.1]
 const mat = (from, to) => ['pad', `M${from} 0H${to}V.02H${from}Z`]
 
 export default {
@@ -146,6 +147,100 @@ export default {
     rhythm: [2, 0.5, 2, 0.5],
     still: 1,
     back: () => [mat(-0.62, 1.02)],
+  },
+  neckturn: { draw: neckTurn, loop: true, pace: 9, still: 0.25 },
+  bottlecurl: { draw: bottleCurl, still: 0.6 },
+  // Squats, lunges and bridges with empty hands: the arms balance, rest on the hips or lie on the mat.
+  airsquat: {
+    a: { hip: [-0.03, 0.935], lean: 3, foot: [-0.05, 0.09], arm: [10, 18] },
+    b: { hip: [-0.36, 0.48], lean: 34, foot: [-0.05, 0.09], arm: [82, 86] },
+    rhythm: DOWN_UP,
+    still: 1,
+    back: () => [line(-0.62, 0.012, 0.62, 0.012, 0.012)],
+  },
+  airlunge: {
+    a: { hip: [-0.05, 0.86], lean: 3, foot: [0.32, 0.09], far: [-0.44, 0.17], hold: ON_HIPS },
+    b: { hip: [-0.06, 0.53], lean: 5, foot: [0.32, 0.09], far: [-0.44, 0.17], hold: ON_HIPS },
+    elbow: -1,
+    rhythm: DOWN_UP,
+    still: 1,
+    back: () => [line(-0.68, 0.012, 0.62, 0.012, 0.012)],
+  },
+  // The shoulders stay on the floor, the body turns around them.
+  floorbridge: {
+    a: { hip: [0.1, 0.145], lean: -89, foot: [0.454, 0.09], neck: -90, arm: [82, 90] },
+    b: { hip: [0.059, 0.349], lean: -113.4, foot: [0.454, 0.09], neck: -90, arm: [82, 90] },
+    rhythm: [1, 0.6, 2, 0.4],
+    still: 1,
+    back: () => [mat(-0.82, 0.76)],
+  },
+  // On the edge of a stair: the heel sinks below it and rises above it.
+  stepcalf: {
+    a: { hip: [0, 1.045], lean: 2, foot: [-0.05, 0.2], sole: [0.15, 0.045], hand: [0.4, 1.34] },
+    b: { hip: [0.04, 1.2], lean: 2, foot: [0, 0.35], sole: [0.1, -0.105], hand: [0.4, 1.34] },
+    still: 1,
+    back: () => [
+      ['frame', 'M.02 0H.62V.4H.34V.2H.02Z'],
+      line(-0.4, 0.012, 0.62, 0.012, 0.012),
+      line(0.46, 0.4, 0.46, 1.3),
+      line(0.3, 1.3, 0.62, 1.3),
+    ],
+  },
+  superman: {
+    a: { hip: [0, 0.125], lean: 90, leg: [-90, -90], sole: [-0.13, -0.05], neck: 88, arm: [90, 90] },
+    b: { hip: [0, 0.125], lean: 78, leg: [-102, -102], sole: [-0.14, 0], neck: 74, arm: [104, 104] },
+    rhythm: [1.2, 3, 1.4, 0.6],
+    still: 1,
+    back: () => [mat(-1.15, 1.25)],
+  },
+  // Heels on the floor, the straight body hangs under a low bar and turns around the heels.
+  aussie: {
+    a: { hip: [0.166, 0.284], lean: -77, foot: [1.004, 0.09], hand: [0, 0.86], upper: 0.3 },
+    via: { hip: [0.212, 0.426], lean: -67, foot: [1.004, 0.09], hand: [0, 0.86], upper: 0.29 },
+    b: { hip: [0.275, 0.546], lean: -58, foot: [1.004, 0.09], hand: [0, 0.86], upper: 0.28 },
+    toe: [0.05, 0.15],
+    elbow: -1,
+    still: 1,
+    back: () => [
+      line(0, 0, 0, 0.86),
+      line(-0.22, 0.02, 0.22, 0.02),
+      line(-0.62, 0.012, 1.24, 0.012, 0.012),
+    ],
+    front: (p) => [['steel', circle(p.hand, 0.032)]],
+  },
+  benchdip: {
+    a: { hip: [0.02, 0.568], lean: -2, foot: [0.76, 0.09], hand: [-0.15, 0.52], upper: 0.3 },
+    b: { hip: [0.05, 0.28], lean: 3, foot: [0.76, 0.09], hand: [-0.15, 0.52], upper: 0.28 },
+    toe: [0.07, 0.15],
+    elbow: -1,
+    rhythm: DOWN_UP,
+    still: 1,
+    back: () => [
+      pad(-0.72, 0.44, -0.16, 0.44),
+      line(-0.64, 0, -0.64, 0.41),
+      line(-0.24, 0, -0.24, 0.41),
+      line(-0.76, 0.012, 1, 0.012, 0.012),
+    ],
+  },
+  vup: {
+    a: { hip: [0.1, 0.13], lean: -88, leg: [90, 89], arm: [270, 270], neck: -86 },
+    b: { hip: [0.1, 0.13], lean: -26, leg: [134, 132], arm: [100, 101], neck: -14 },
+    still: 1,
+    back: () => [mat(-1.15, 1.2)],
+  },
+  // From a seat with bent knees the legs go straight, the hands on two low stands carry everything.
+  lsit: {
+    a: { hip: [-0.04, 0.42], lean: 5, leg: [98, 6], sole: [0.17, -0.045], hand: [0.13, 0.38] },
+    b: { hip: [-0.04, 0.435], lean: 6, leg: [91, 91], sole: [0.12, 0.09], hand: [0.13, 0.38] },
+    elbow: -1,
+    rhythm: [1.2, 3, 1.4, 0.6],
+    still: 1,
+    back: () => [line(-0.5, 0.012, 1.1, 0.012, 0.012)],
+    front: () => [
+      line(0.02, 0.32, 0.24, 0.32),
+      line(0.05, 0.02, 0.05, 0.32, 0.018),
+      line(0.21, 0.02, 0.21, 0.32, 0.018),
+    ],
   },
 }
 
@@ -332,5 +427,72 @@ function neckHold(t, main, help) {
   out.push(['body', limb(P(0.47, 0.32), P(0.36 + push, 0.71), 0.068, 0.048)])
   out.push(['body', limb(P(0.34 + push, 0.745), P(0.245 + push, 0.85), 0.05, 0.052)])
   out.push(['body', limb(P(0.225 + push, 0.88), P(0.12 + push, 0.985), 0.04, 0.03)])
+  return out
+}
+
+// Head and shoulders of somebody who lies on the back, from close up like `bust`. The head leaves the
+// mat, looks at the viewer, looks away and lies down again.
+function neckTurn(t, main, help) {
+  const angle = 2 * Math.PI * t
+  const up = Math.min(1, 1.6 * Math.abs(Math.sin(angle / 2)))
+  const turned = 1.2 * Math.sin(angle)
+  const lift = rad(mix(-10, 24, up))
+  const crown = P(-Math.cos(lift), Math.sin(lift))
+  const pivot = P(0.14, 0.28)
+  const head = along(pivot, crown, 0.41)
+  // A point of the head: how far it is to the face when that looks straight ahead, and to the crown.
+  const at = (ahead, high) => along(head, crown, high, ahead)
+  const out = [mat(-0.56, 0.8)]
+  const add = (key, d) => out.push([key, d])
+  const face = Math.cos(turned),
+    near = Math.sin(turned)
+  // From the side the nose stands out of the head. It lies on the face that looks at the viewer.
+  const nose = [at(0.15 * face, 0), at(0.215 * face, -0.055)]
+  add('skin', limb(nose[0], nose[1], 0.045, 0.02))
+  add('skin', limb(P(0.2, 0.27), along(pivot, crown, 0.26), 0.1, 0.096))
+  add('skin', circle(head, 0.19))
+  add('skin', limb(at(0.04 * face, -0.07), at(0.13 * face, -0.15), 0.13, 0.055))
+  add('body', circle(at(-0.02 - 0.15 * near, -0.02), 0.045))
+  // Seen only while the face looks this way, otherwise it waits behind the shoulders.
+  const seen = Math.max(0, near)
+  const top = seen ? at(0.15 * face, 0.03) : P(0.5, 0.28)
+  const tip = seen ? at(0.2 * face, -0.05) : P(0.5, 0.28)
+  add('body', limb(top, mixed(top, tip, seen), 0.026 * seen, 0.04 * seen))
+  add('skin', 'M.8 .02L.35 .05C.22 .07 .16 .17 .16 .28C.16 .4 .23 .49 .35 .52L.8 .55Z')
+  add(
+    role(main, help)('neck') ?? 'skin',
+    limb(P(0.13, 0.275), along(pivot, crown, 0.21, 0.005), 0.05, 0.046),
+  )
+  return out
+}
+
+// Both arms bend with the back of the hand to the viewer, each hand holds a bottle of water.
+function bottleCurl(t, main, help) {
+  const out = [line(-0.42, 0.012, 0.42, 0.012, 0.012)]
+  const add = (key, d) => out.push([key, d])
+  const has = role(main, help)
+  for (const s of [-1, 1]) {
+    add('body', limb(P(0.1 * s, 0.92), P(0.125 * s, 0.5), 0.088, 0.058))
+    add('body', limb(P(0.125 * s, 0.5), P(0.13 * s, 0.09), 0.056, 0.036))
+    add('body', limb(P(0.13 * s, 0.07), P(0.17 * s, 0.035), 0.04, 0.032))
+  }
+  upright(out, P(0, 0.94), 0)
+  const bend = mix(8, 138, t)
+  for (const s of [-1, 1]) {
+    const shoulder = P(0.185 * s, 1.4)
+    const elbow = P(0.235 * s, 1.11)
+    const hand = P(elbow.x + 0.02 * s, elbow.y - FORE * Math.cos(rad(bend)))
+    add('body', limb(shoulder, elbow, 0.064, 0.046))
+    if (has('biceps'))
+      add(has('biceps'), limb(mixed(shoulder, elbow, 0.3), mixed(shoulder, elbow, 0.85), 0.042, 0.034))
+    add('body', limb(elbow, hand, 0.05, 0.036))
+    if (has('forearm'))
+      add(has('forearm'), limb(mixed(elbow, hand, 0.1), mixed(elbow, hand, 0.6), 0.036, 0.028))
+    const x = (d) => P(hand.x + d * s, hand.y)
+    add('rim', limb(x(0.09), x(0.2), 0.062, 0.03))
+    add('rim', limb(x(-0.13), x(0.1), 0.066))
+    add('steel', limb(x(0.215), x(0.235), 0.034))
+    add('body', limb(x(-0.035), x(0.03), 0.052))
+  }
   return out
 }

@@ -19,6 +19,7 @@ import { days, fmt, monday, num, recall, remember, total } from './day'
 import { groupNames, joinNames, plural, trainingDays } from './gym'
 import { facts } from './microText'
 import { mealNow } from './nutrition'
+import { useOutfit } from './outfit'
 import {
   eating,
   lacks,
@@ -82,6 +83,7 @@ const WeekFlags = ({ items, today }) => {
 
 const LAGGING = ['back', 'legs']
 function TilePicture({ id, items, goals, today, next }) {
+  const look = useOutfit()
   if (id === 'eat') return <DayPlate meals={plate} bare />
   if (id === 'week') return <WeekFlags items={items} today={today} />
   if (id === 'summer') return <Road part={0.55} />
@@ -92,7 +94,7 @@ function TilePicture({ id, items, goals, today, next }) {
   const part = plannedOn(goals, today)?.lifts.find((lift) => lift.name === next)?.part
   const move = part && moveOf(next, part)
   if (move) return <Moves id={move} still bare />
-  return <Figure item={findExercise(next) ?? findExercise('Отжимания')} still />
+  return <Figure item={look(next) ?? findExercise('Отжимания')} still />
 }
 
 const Tiles = ({ list, open, goals, today, ...rest }) => (
@@ -503,13 +505,14 @@ function Ahead({ ahead: { date, day }, items, today }) {
 }
 
 function Today({ items, goals, today, day, hands }) {
+  const look = useOutfit()
   const { queue, name, entries, schedule, offer, aim } = day
   const is = training({ queue, entries, schedule, offer })
   if (is.kind === 'today') {
     const { next, open, left, started } = is
     const part = aim(next)?.part
     const move = part && moveOf(next, part)
-    const item = findExercise(next)
+    const item = look(next)
     const rest = left.filter((other) => other !== next)
     const done = queue.length - left.length
     return (
