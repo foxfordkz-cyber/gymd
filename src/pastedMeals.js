@@ -7,35 +7,19 @@ import { energy, mealNow } from './nutrition.js'
 
 // --- are two names one food ---
 
+// «Яйцо», «яиц» and «яичница» are one word.
 const tidy = (text) =>
-  text.toLowerCase().replaceAll('ё', 'е').replace(/яиц/g, 'яйц').replace(/яич/g, 'яйч')
+  text
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replace(/я[ий](?=[цч])/g, 'egg')
 // They tell how it was made or how much there was, not what it is.
 const WEAK =
   /^(?:варен|жарен|запечен|отварн|туш[её]н|свеж|домашн|обычн|больш|маленьк|средн|ломт|кусо|порци|тарелк|стакан|чашк|ложк|штук|шт$|гр?$|мл$|остат|сковород|кастрюл|холодильн|примерн|около|еще|вторая|второй|половин)/
-const SMALL = new Set([
-  'со',
-  'из',
-  'на',
-  'без',
-  'для',
-  'под',
-  'или',
-  'по',
-  'от',
-  'мен',
-  'пен',
-  'бен',
-  'және',
-  'with',
-  'and',
-  'of',
-  'the',
-  'из',
-  'за',
-])
+const SMALL = /^(?:со|из|на|без|для|под|или|по|от|за|мен|пен|бен|және|with|and|of|the)$/
 const wordsOf = (name) =>
   (tidy(name).match(/\p{L}{2,}|\d+(?:[.,]\d+)?(?= ?%)/gu) ?? [])
-    .filter((word) => !SMALL.has(word))
+    .filter((word) => !SMALL.test(word))
     .map((word) => ({ word, weight: WEAK.test(word) ? 0.3 : 1 }))
 function sameWord(a, b) {
   if (a === b) return true
@@ -176,8 +160,10 @@ export function standing(rows, records) {
     free.delete(record)
   }
   // The foods of a plate.
-  for (const record of [...free])
-    for (const piece of piecesOf(record)) {
+  for (const record of [...free]) {
+    const pieces = piecesOf(record)
+    const found = []
+    for (const piece of pieces) {
       const at = rows
         .map((row, i) => ({ i, name: alike(row.name, piece.name), row }))
         .filter(({ i, name, row }) => !out[i] && (name >= 0.6 || looksAlike(row.name, piece.name)))
@@ -185,8 +171,14 @@ export function standing(rows, records) {
       if (!at) continue
       const sure = piece.kcal !== null && near(at.row.kcal, piece.kcal, 0.3, 30)
       put(at.i, sure ? 'written' : 'ask', null)
+      found.push(at)
       free.delete(record)
     }
+    // «Яблоко, творог» has one number for both.
+    const kcal = found.reduce((sum, { row }) => sum + row.kcal, 0)
+    if (found.length > 1 && found.length === pieces.length && near(kcal, record.kcal, 0.15, 20))
+      for (const { i } of found) put(i, 'written', null)
+  }
   best(1)
   // A text that knows all of the diary tells the whole day. Otherwise the same food under another meal may
   // be a second portion.
@@ -245,6 +237,16 @@ export function placed(rows, { hour, past = false, like = [] }) {
     i = end
   }
   return rows.map((row, i) => ({ ...row, meal: out[i] }))
+}
+
+// Every food of the text with its meal and with what the diary knows about it.
+export function offered(day, items, { today, hour }) {
+  const is = standing(
+    day.rows,
+    items.filter((e) => e.type === 'meals' && e.date === day.date),
+  )
+  const like = is.map(({ like }) => like)
+  return placed(day.rows, { hour, past: day.date < today, like }).map((row, i) => ({ ...row, ...is[i] }))
 }
 
 // --- the record ---

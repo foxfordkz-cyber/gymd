@@ -22,7 +22,8 @@ const whole = (n) => num(Math.round(n))
 
 const ROUND = 2 * Math.PI * 109
 // The day as it is, and on its rim in black what the asked food adds. Above the norm the rim goes on inside.
-function MorePlate({ is, eaten, wanted }) {
+// `more` are the names of the new foods, they lie on the plate without a share of its rim.
+export function MorePlate({ is, more }) {
   const goal = is.goal || is.after || 1
   const from = Math.min(1, is.before / goal)
   const to = is.after / goal
@@ -33,15 +34,9 @@ function MorePlate({ is, eaten, wanted }) {
       strokeDasharray: `${Math.max(0, b - a) * round} ${round}`,
     }
   }
-  // The new foods lie on the plate without a share of its rim, the black arc is theirs.
-  const more = [...eaten.filter((_, i) => !is.written[i]), ...wanted]
   return (
     <span className="talk-plate">
-      <DayPlate
-        meals={[...is.meals, ...more.map((row) => ({ name: titleOf(row), kcal: 0 }))]}
-        goal={is.goal}
-        bare
-      />
+      <DayPlate meals={[...is.meals, ...more.map((name) => ({ name, kcal: 0 }))]} goal={is.goal} bare />
       {is.goal > 0 && (
         <svg viewBox="48 12 244 244" aria-hidden="true">
           <circle
@@ -108,7 +103,7 @@ export function EatCard({ card, change }) {
   const noted = (row) => (row.guess ? 'примерно' : row.usual ? 'обычная порция' : null)
   return (
     <>
-      <MorePlate is={is} eaten={eaten} wanted={wanted} />
+      <MorePlate is={is} more={[...eaten.filter((_, i) => !is.written[i]), ...wanted].map(titleOf)} />
       <ul className="talk-foods">
         {eaten.map((row, i) => (
           <Portion

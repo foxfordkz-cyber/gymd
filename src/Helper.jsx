@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'lucide-react'
 import Body from './Body'
 import Conversation, { AskBar, useTalk } from './Conversation'
+import { AskTable } from './Pasted'
+import { readPasted } from './pastedDay.js'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
 import Figure from './Figure'
 import { STEPS } from './FirstSteps'
@@ -679,7 +681,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
   const [waits, wait] = useState(null)
   const place = {
     diary: { goals, items, today, hour: new Date().getHours() },
-    ...{ claude, online, id, day, coach },
+    ...{ claude, online, id, day, coach, whole: ready.summer },
     ...{ minor: young(goals.about), account: id },
   }
   const ask = (text, more) => {
@@ -688,10 +690,14 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
     else wait({ text, more })
     if (asked !== 'talk') pick('talk')
   }
+  // What another app has shared: a day of food goes to its card, everything else waits in the field.
+  const [given, give] = useState(null)
   useEffect(() => {
     if (!first || first.asked) return
     first.asked = true
-    ask(first.text)
+    const { text, shared, photo } = first
+    if (shared && (photo || !readPasted(text, place.diary))) give({ text, photo })
+    else ask(text)
   }, [first])
   useEffect(() => {
     if (!waits || !ready.eat) return
@@ -726,6 +732,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
   const bar = (
     <AskBar
       dock
+      given={given}
       send={(text, image) => ask(text, { image })}
       busy={turns.at(-1)?.busy}
       stop={talk.stop}
@@ -795,6 +802,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
             Подключить Claude
           </button>
         )}
+        <AskTable />
         <button className="text-btn" onClick={() => hands.open('plan')}>
           <ListPlus />
           Вставить список дел

@@ -776,6 +776,9 @@ async function route(request, env, url, headers, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    // «Поделиться» belongs to the service worker of the phone. Without one the thing is not read here.
+    if (url.pathname === '/share' && request.method === 'POST')
+      return new Response(null, { status: 303, headers: { Location: '/?shared=lost' } })
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
     let response
     const extra = new Headers()

@@ -6,6 +6,7 @@ import { plain } from './askedAbout.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
 import { lang } from './lang.js'
+import { readPasted } from './pastedDay.js'
 import { readWeek } from './weekText.js'
 
 const KEPT = 24
@@ -158,6 +159,21 @@ const LONG = {
   text: [`Помещается ${LONGEST} знаков. План недели можно вставить целиком.`],
 }
 
+// A day of food from another chat. It is only read: nothing of it goes to Claude, also not with the next
+// question, and only a tap writes it. See src/Pasted.jsx.
+const dayTurn = (day, { today, hour }) => ({
+  ...{ me: 'День еды из другого чата', chip: true, by: 'paste' },
+  card: { kind: 'pasted', day, today, hour, picks: {}, moved: {} },
+  head: `Прочитано блюд: ${day.rows.length}.`,
+})
+const NO_TABLE = {
+  ...NO_KEY,
+  head: 'Здесь нет таблицы.',
+  text: ['Попроси свою ИИ ответить таблицей, такую Gymd прочитает сам.'],
+  next: [],
+  act: 'table',
+}
+
 // A plan from another chat is no question. It goes to the page that reads plans.
 function pasted(text) {
   if (text.length < 40 || !text.includes('\n')) return null
@@ -275,8 +291,13 @@ export function conversation(id, demo) {
       turns = []
     }
     const last = before(again)
-    const care = image ? null : careFor(me, plain)
-    const own = image || care || force ? null : (pasted(me) ?? alone(me, place.diary, last))
+    const eaten = image || force ? null : readPasted(me, place.diary)
+    const care = image || eaten ? null : careFor(me, plain)
+    const own = eaten
+      ? dayTurn(eaten, place.diary)
+      : image || care || force
+        ? null
+        : (pasted(me) ?? alone(me, place.diary, last))
     const reach = place.claude && !place.minor
     const turn = {
       ...{ id: crypto.randomUUID(), me, chip, photo: !!image, image, care },
@@ -292,7 +313,8 @@ export function conversation(id, demo) {
       },
     }
     if (own) Object.assign(turn, own)
-    else if (me.length > LONGEST) Object.assign(turn, LONG)
+    else if (me.length > LONGEST)
+      Object.assign(turn, (me.match(/ккал|kcal/gi)?.length ?? 0) > 2 ? NO_TABLE : LONG)
     else if (reach && place.online) Object.assign(turn, { busy: true, by: 'claude' })
     else if (care) Object.assign(turn, kindWords(care))
     else {

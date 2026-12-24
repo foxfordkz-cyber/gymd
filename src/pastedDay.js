@@ -79,13 +79,13 @@ function middle(from, to) {
 }
 
 const KCAL = 'ккал|kcal|калори[а-яі]*|кал|calories|cals?'
-const KJ = 'кдж|kj'
+const KJ = /кдж|kj/.source
 const find = (text, unit) => {
   const [, a, b] = RegExp(`${range(unit)}\\s*(?:${unit})${END}`, 'i').exec(text) ?? []
   return a === undefined ? null : middle(a, b)
 }
 const anyNumber = (text) => {
-  const [, a, b] = RegExp(range(`г|гр|g|${KCAL}|${KJ}`), 'i').exec(text) ?? []
+  const [, a, b] = RegExp(range(`${GRAM}|${KCAL}|${KJ}`), 'i').exec(text) ?? []
   return a === undefined ? null : middle(a, b)
 }
 const kcalIn = (text) => {
@@ -95,9 +95,11 @@ const kcalIn = (text) => {
   return kj === null ? null : Math.round(kj / 4.184)
 }
 
+const UNIT = /г|гр|g|мл|ml/.source
+const GRAM = /г|гр|g/.source
 const WEIGHT = '(?:кг|kg|г|гр|грамм[а-яі]*|g|gr|grams?|мл|ml|л|l|литр[а-я]*)'
 const FIRST_WEIGHT = RegExp(
-  `${range('г|гр|g|мл|ml')}\\s*(кг|kg|л|l|литр[а-я]*|г|гр|грамм[а-яі]*|g|gr|grams?|мл|ml)${END}`,
+  `${range(UNIT)}\\s*(кг|kg|л|l|литр[а-я]*|г|гр|грамм[а-яі]*|g|gr|grams?|мл|ml)${END}`,
   'i',
 )
 const TIMES = RegExp(
@@ -123,7 +125,7 @@ function weightIn(text) {
 
 const LABEL = {
   protein: 'белк[а-я]*|белок|б|proteins?|p|а[қк]уыз[а-яі]*|а',
-  fat: 'жир[а-я]*|ж|fats?|f|май|м',
+  fat: /жир[а-я]*|ж|fats?|f|май|м/.source,
   carbs: 'углевод[а-я]*|угл|у|carbs?|carbohydrates?|c|к[өо]м[іи]рсу[а-яі]*|к',
 }
 const TRIPLE = RegExp(
@@ -131,9 +133,9 @@ const TRIPLE = RegExp(
 )
 const labels = Object.entries(LABEL).map(([key, words]) => [
   key,
-  RegExp(`(?:^|[^${A}])(?:${words})\\.?\\s*[:=–—-]?\\s*[~≈<]?\\s*${range('г|гр|g')}`, 'i'),
+  RegExp(`(?:^|[^${A}])(?:${words})\\.?\\s*[:=–—-]?\\s*[~≈<]?\\s*${range(GRAM)}`, 'i'),
   RegExp(
-    `${range('г|гр|g')}\\s*(?:г|гр|g)?\\.?\\s*(?:${words.replace(/\|[a-zа-я](?=\||$)/g, '')})${END}`,
+    `${range(GRAM)}\\s*(?:г|гр|g)?\\.?\\s*(?:${words.replace(/\|[a-zа-я](?=\||$)/g, '')})${END}`,
     'i',
   ),
 ])
@@ -182,9 +184,10 @@ const TIME_OF_DAY = [
 const mealWords = MEALS.map(([meal, words]) => [meal, word(`(?:на |в |for |at )?(?:${words})`)])
 // A name in quotes is a brand: «Доброе утро» was not eaten in the morning because of it.
 const unquoted = (text) => text.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, (part) => ' '.repeat(part.length))
+const CLOCK = /(?:^|[^\d])(([01]?\d|2[0-3])[:.][0-5]\d)(?!\d|\s*(?:г|мл|ккал))/
 function mealIn(text) {
   const said = low(unquoted(text))
-  const [, clock] = /(?:^|[^\d])([01]?\d|2[0-3])[:.][0-5]\d(?!\d|\s*(?:г|мл|ккал))/.exec(said) ?? []
+  const clock = CLOCK.exec(said)?.[2]
   const found = mealWords.find(([, words]) => words.test(said))?.[0]
   if (found) return found
   const only = said.replace(/[^\p{L}]/gu, '')
@@ -202,6 +205,18 @@ function onlyMeal(text) {
     .replace(word('ас|тама[қк]|при[е]м пищи|meal|time|время|утро|день|вечер|итого|всего'), ' ')
   for (const [, words] of mealWords) rest = rest.replace(words, ' ')
   return letters(rest) === 0 ? meal : null
+}
+
+// «Завтрак, 8:30»: the first hour that the text tells for each meal.
+function clocksIn(text) {
+  const out = {}
+  for (const line of text.split('\n')) {
+    const clock = CLOCK.exec(low(line))?.[1]
+    if (!clock || !(letters(line) === 0 || /[|\t]/.test(line) || onlyMeal(line))) continue
+    const meal = mealIn(line)
+    if (meal) out[meal] ??= clock.replace('.', ':').replace(/^0(?=\d)/, '')
+  }
+  return out
 }
 
 // --- what is no food ---
@@ -243,10 +258,7 @@ function nameOf(text, weighed) {
       : all,
   )
   if (weighed)
-    name = name.replace(
-      RegExp(`(\\S),?\\s+[~≈]?\\s*${range('г|гр|g|мл|ml')}\\s*${WEIGHT}\\.?$`, 'i'),
-      '$1',
-    )
+    name = name.replace(RegExp(`(\\S),?\\s+[~≈]?\\s*${range(UNIT)}\\s*${WEIGHT}\\.?$`, 'i'), '$1')
   for (const [, words] of MEALS) {
     const tail = RegExp(`\\s*[,–—-]?\\s+(?:на |в |for |at )?(?:${words})\\s*$`, 'i')
     if (tail.test(low(name)) && letters(name.slice(0, tail.exec(low(name)).index)) > 1)
@@ -540,7 +552,7 @@ function numbersOf(cell, at) {
     return { kcal: all, protein, fat, carbs, grams: weightIn(cell('grams')) }
   }
   const more = at.macros
-    ? macrosIn('БЖУ ' + cell('macros'))
+    ? macrosIn('p/f/c ' + cell('macros'))
     : at.protein || at.fat || at.carbs
       ? {}
       : macrosIn(kcal)
@@ -711,7 +723,7 @@ const joined = (parts) =>
   }, [])
 // The name goes up to its numbers: «Хумус 9% (70 г) — 200 ккал», «Мёд, 1 ч. л. (~8 г) — 25 ккал».
 function headOf(text) {
-  const weight = RegExp(`^[~≈]?\\s*${range('г|гр|g|мл|ml')}\\s*${WEIGHT}${END}\\s*`, 'i').exec(text)
+  const weight = RegExp(`^[~≈]?\\s*${range(UNIT)}\\s*${WEIGHT}${END}\\s*`, 'i').exec(text)
   const from = weight ? weight[0].length : 0
   const rest = text.slice(from)
   const ends = [
@@ -719,7 +731,7 @@ function headOf(text) {
     /:/,
     /\s*[([][^)\]]*\d/,
     /,\s+[~≈]?\d/,
-    RegExp(`\\s[~≈]?${range('г|гр|g|мл|ml')}\\s*${WEIGHT}${END}`, 'i'),
+    RegExp(`\\s[~≈]?${range(UNIT)}\\s*${WEIGHT}${END}`, 'i'),
     RegExp(`\\s[~≈]?${range(KCAL)}\\s*(?:${KCAL})${END}`, 'i'),
   ].map((end) => end.exec(rest)?.index ?? rest.length)
   const name = rest.slice(0, Math.min(...ends))
@@ -872,7 +884,7 @@ function collect(text) {
   }
 }
 
-// { date, said, rows, sum, goal, water, lost, ahead } or null when the text is no list of eaten foods. The
+// { date, said, rows, sum, goal, water, lost, clocks, ahead } or null when the text is no list of eaten foods. The
 // meal of a row is null when the text does not tell it.
 export function readPasted(text, { today, hour }) {
   if (!/\d/.test(text) || text.length < 20) return null
@@ -898,6 +910,7 @@ export function readPasted(text, { today, hour }) {
     goal: real && real[0] >= 800 && real[1] <= 8000 ? real : null,
     water,
     lost: lost.slice(0, 5),
+    clocks: clocksIn(clean),
   }
 }
 

@@ -1,0 +1,197 @@
+/* A day of food from another chat: one white card for each meal, below them the button that writes all of it. */
+.pasted > .talk-plate {
+  max-width: 176px;
+}
+.pasted-day {
+  margin-top: -8px;
+  text-align: center;
+}
+.pasted-day strong {
+  font: 800 30px/32px var(--plate);
+}
+.pasted .tabs {
+  background: var(--card);
+}
+.pasted .tabs button {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.pasted .tabs button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.pasted-meal,
+.pasted-written {
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.pasted-meal h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+}
+.pasted-meal h4 span {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pasted :is(.pasted-meal, .pasted-written) li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding: 4px 0;
+}
+.pasted-food {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.pasted-food > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.pasted-food b {
+  display: block;
+  font-weight: 600;
+  line-height: 20px;
+}
+.pasted-food small {
+  display: block;
+  line-height: 18px;
+}
+.pasted-food .food-pic {
+  width: 40px;
+  height: 40px;
+}
+/* The mark on the picture: this food goes into the diary. */
+.pasted-pic {
+  position: relative;
+  flex: none;
+}
+.pasted-pic > svg {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--ink);
+  stroke-width: 3;
+}
+.pasted li.out .food-pic {
+  opacity: 0.35;
+}
+.pasted li.out b {
+  font-weight: 400;
+}
+.pasted li.out:not(:has(.pasted-more button)) b {
+  text-decoration: line-through;
+}
+.pasted-meal .talk-grams {
+  background: var(--soft);
+}
+.pasted-more {
+  flex: 1 0 100%;
+}
+div.pasted-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+div.pasted-more small {
+  flex: 1 0 100%;
+}
+.pasted-more button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+.pasted-more button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.pasted-written summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pasted-written ul {
+  margin-top: 8px;
+}
+/* The button stays in reach over the field, however long the day is. */
+.pasted-save {
+  position: sticky;
+  z-index: 1;
+  bottom: 84px;
+}
+.pasted-save .primary {
+  min-height: 52px;
+  box-shadow: 0 0 0 6px var(--tone);
+}
+.pasted-request {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card);
+  white-space: pre-wrap;
+  user-select: all;
+}
+.talk-bar .talk-paste {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  border-radius: 24px;
+  background: var(--soft);
+  font-weight: 600;
+}
+.talk-paste svg {
+  width: 20px;
+  height: 20px;
+}
+.talk-note {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  background: var(--card);
+}
+@media (max-width: 379px) {
+  .pasted-meal,
+  .pasted-written {
+    padding: 10px;
+  }
+  .pasted-food {
+    gap: 8px;
+  }
+  .pasted-food .food-pic {
+    width: 32px;
+    height: 32px;
+  }
+}

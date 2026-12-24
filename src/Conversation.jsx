@@ -1,10 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowUp, Camera, Check, Square, Undo2, X } from 'lucide-react'
+import { ArrowUp, Camera, Check, ClipboardPaste, Square, Undo2, X } from 'lucide-react'
 import { dayWith, freshRows, writeCard } from './alone.js'
-import { num } from './day'
+import { iso, num } from './day'
 import { preparePhoto } from './Editor'
 import { mealFrom, titleOf } from './foodSaid.js'
+import { t } from './lang.js'
 import { mealNow } from './nutrition'
+import { pastedFrom } from './pastedDay.js'
+import Pasted, { AskTable } from './Pasted'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
 import { SENT_WITH_QUESTION } from './sentToClaude'
@@ -15,8 +18,29 @@ const small = (name) => name[0].toLowerCase() + name.slice(1)
 
 // --- the field ---
 
-// The one place for questions: on the page of the day and at the lower edge of the helper.
-export function AskBar({ send, busy, stop, photo, dock }) {
+const nowIs = () => ({ today: iso(), hour: new Date().getHours() })
+async function clipboard() {
+  // The copy of a table may be plain cells without their rows, the HTML beside it has them.
+  if (navigator.clipboard.read)
+    try {
+      const parts = { text: '', html: '' }
+      for (const item of await navigator.clipboard.read())
+        for (const [key, type] of [
+          ['text', 'text/plain'],
+          ['html', 'text/html'],
+        ])
+          if (item.types.includes(type)) parts[key] ||= await (await item.getType(type)).text()
+      return parts
+    } catch (e) {
+      if (e.name === 'NotAllowedError') throw e
+    }
+  return { text: await navigator.clipboard.readText() }
+}
+
+// The one place for questions: on the page of the day and at the lower edge of the helper. A day of food from
+// another chat needs no second tap, it is sent as soon as it is pasted. `given` came from another app: it fills
+// the field and waits for the person.
+export function AskBar({ send, busy, stop, photo, dock, given }) {
   const [text, type] = useState('')
   const [image, take] = useState(null)
   const [error, err] = useState('')
@@ -32,16 +56,51 @@ export function AskBar({ send, busy, stop, photo, dock }) {
     // The keyboard goes away, the answer needs the room.
     document.activeElement?.blur()
   }
-  async function choose(event) {
-    const chosen = event.target.files?.[0]
-    event.target.value = ''
-    if (!chosen) return
+  async function show(chosen) {
     err('')
     try {
       take(await preparePhoto(chosen))
     } catch (e) {
       err(e.message)
     }
+  }
+  function choose(event) {
+    const chosen = event.target.files?.[0]
+    event.target.value = ''
+    if (chosen) show(chosen)
+  }
+  useEffect(() => {
+    if (!given || given.taken) return
+    given.taken = true
+    if (given.text) type(given.text)
+    if (given.photo) show(given.photo)
+  }, [given])
+  // True when the text is a day of food and has gone to its card.
+  function sendDay(parts) {
+    const day = !image && pastedFrom(parts, nowIs())
+    if (!day) return false
+    send(day)
+    type('')
+    err('')
+    document.activeElement?.blur()
+    return true
+  }
+  async function paste() {
+    err('')
+    try {
+      const parts = await clipboard()
+      if (sendDay(parts)) return
+      if (parts.text?.trim()) type(parts.text.trim())
+      else err('Буфер пуст. Сначала скопируй ответ своей ИИ.')
+    } catch {
+      err('Браузер не дал прочитать буфер. Вставь ответ в поле.')
+      bar.current?.querySelector('textarea').focus()
+    }
+  }
+  function change(value) {
+    // The keyboard of a phone pastes without a paste event: many signs come at once.
+    if (value.length - text.length > 40 && sendDay({ text: value })) return
+    type(value)
   }
   // The keyboard of a phone covers the lower half of a full sheet: the sheet becomes shorter by it.
   useEffect(() => {
@@ -71,6 +130,18 @@ export function AskBar({ send, busy, stop, photo, dock }) {
           </button>
         </span>
       )}
+      {image && photo && !text && !busy && (
+        <button
+          type="button"
+          className="talk-note"
+          onClick={() => {
+            send(t('Запиши эту еду'), image)
+            take(null)
+          }}
+        >
+          Записать эту еду
+        </button>
+      )}
       <ErrorMsg value={error} />
       <div>
         {photo && (
@@ -87,16 +158,25 @@ export function AskBar({ send, busy, stop, photo, dock }) {
           aria-label="Спроси своими словами"
           placeholder={dock ? 'Спроси что угодно' : 'Можно ещё картошку фри?'}
           rows={1}
-          maxLength={6000}
+          maxLength={20000}
           enterKeyHint="send"
           autoComplete="off"
           value={text}
-          onChange={(e) => type(e.target.value)}
+          onChange={(e) => change(e.target.value)}
+          onPaste={(e) => {
+            const [plain, html] = ['text/plain', 'text/html'].map((of) => e.clipboardData.getData(of))
+            if (sendDay({ text: plain, html })) e.preventDefault()
+          }}
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && ask(e)}
         />
         {busy ? (
           <button type="button" className="primary" aria-label="Остановить ответ" onClick={stop}>
             <Square />
+          </button>
+        ) : !text && !image ? (
+          <button type="button" className="talk-paste" onClick={paste}>
+            <ClipboardPaste />
+            Вставить
           </button>
         ) : (
           <button className="primary" aria-label="Спросить" disabled={!text.trim() && !image}>
@@ -334,6 +414,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
             Добавить продукт
           </button>
         )}
+        {act === 'table' && <AskTable full />}
         {act === 'week' && (
           <button className="primary full" onClick={() => hands.toWeek(me)}>
             Поставить в план недели
@@ -400,9 +481,13 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
   }, [last])
   return (
     <div className="talk">
-      {turns.map((turn) => (
-        <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
-      ))}
+      {turns.map((turn) =>
+        turn.card?.kind === 'pasted' ? (
+          <Pasted key={turn.id} {...{ turn, talk, place, hands }} />
+        ) : (
+          <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
+        ),
+      )}
       {told && <small className="talk-sent">{SENT_WITH_QUESTION}</small>}
     </div>
   )

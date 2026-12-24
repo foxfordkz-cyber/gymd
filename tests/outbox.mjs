@@ -287,3 +287,58 @@ test('answers without a network are put together and sent once, the stored ones 
   assert.deepEqual(p.calls, [call, call])
   assert.equal(p.files.size, 0)
 })
+
+const food = (name, kcal) => ({
+  date,
+  type: 'meals',
+  meal: 'Обед',
+  name,
+  kcal,
+  clientId: crypto.randomUUID(),
+})
+test('a whole day of food stands in the queue at once, travels in order and is taken back at once', async () => {
+  const p = phone(),
+    box = p.tab()
+  const foods = [food('Борщ', 230), food('Банан', 107), food('Банан', 107)]
+  const shown = await box.several(foods.map((entry) => ({ entry })))
+  assert.equal(p.calls.length, 0)
+  assert.equal(overlay([], box.read()).length, 3)
+  assert.equal(new Set(shown.map(({ id }) => id)).size, 3)
+  p.online = true
+  await box.flush()
+  assert.deepEqual(
+    p.calls.map(([, body]) => body.name),
+    ['Борщ', 'Банан', 'Банан'],
+  )
+  assert.equal(box.read().length, 0)
+  // The page still knows them under their temporary ids.
+  const back = shown.map(({ pending, ...prior }) => ({ entry: prior, prior, gone: true }))
+  await box.several(back)
+  await box.flush()
+  const gone = p.calls.slice(3)
+  assert.deepEqual(
+    gone.map(([, , method]) => method),
+    ['DELETE', 'DELETE', 'DELETE'],
+  )
+  for (const [path, { previous }] of gone) assert.equal(path, 'entries/' + previous.id)
+})
+
+test('a batch that cannot be kept leaves nothing behind, unsent food disappears without the network', async () => {
+  const p = phone(),
+    box = p.tab()
+  const setItem = p.storage.setItem
+  p.storage.setItem = () => {
+    throw Error('full')
+  }
+  await assert.rejects(box.several([{ entry: food('Борщ', 230) }, { entry: food('Чай', 2) }]), {
+    message: storageError,
+  })
+  p.storage.setItem = setItem
+  assert.equal(box.read().length, 0)
+  const shown = await box.several([{ entry: food('Борщ', 230) }, { entry: food('Чай', 2) }])
+  await box.several(shown.map((prior) => ({ entry: prior, prior, gone: true })))
+  assert.equal(box.read().length, 0)
+  p.online = true
+  await box.flush()
+  assert.equal(p.calls.length, 0)
+})
