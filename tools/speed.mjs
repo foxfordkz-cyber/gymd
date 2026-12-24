@@ -5,7 +5,15 @@
 // number. The server below stands in for Cloudflare and for the diary, all records are made up. It needs
 // openssl for a certificate, because browsers speak HTTP/2 and start a service worker only over https.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { createSecureServer } from 'node:http2'
 import { tmpdir } from 'node:os'
 import { extname, join, relative } from 'node:path'
@@ -21,7 +29,10 @@ const BYTES_PER_MS = 1600 / 8
 // What the Worker and its database need for an answer.
 const THINK = 60
 
-const builds = process.argv.slice(2).map((arg) => arg.split('=')).map(([a, b]) => [b ? a : 'dist', b ?? a])
+const builds = process.argv
+  .slice(2)
+  .map((arg) => arg.split('='))
+  .map(([a, b]) => [b ? a : 'dist', b ?? a])
 const work = mkdtempSync(join(tmpdir(), 'gymd-speed-'))
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -76,12 +87,13 @@ const kinds = {
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 }
-const pack = (bytes) =>
-  brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+const pack = (bytes) => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
 // public/_headers: a line with a path, then its headers.
 function rules(dist) {
   const list = []
-  for (const line of readFileSync(join(dist, '_headers'), 'utf8').split('\n').filter((l) => l.trim()))
+  for (const line of readFileSync(join(dist, '_headers'), 'utf8')
+    .split('\n')
+    .filter((l) => l.trim()))
     if (/^\S/.test(line)) list.push([line.trim(), {}])
     else {
       const [, name, value] = /^\s*(!?[^:\s]+)(?::\s*(.*))?$/.exec(line)
@@ -92,15 +104,21 @@ function rules(dist) {
       .filter(([rule]) => (rule.endsWith('*') ? path.startsWith(rule.slice(0, -1)) : rule === path))
       .reduce((all, [, headers]) => ({ ...all, ...headers }), {})
 }
-function site(dist) {
+// `next` is the version after this one: every script of the site itself has another name.
+function site(dist, next = false) {
   const files = new Map()
+  const changed = next
+    ? readdirSync(join(dist, 'assets')).filter((name) => /\.js$/.test(name) && !/^react-/.test(name))
+    : []
+  const renamed = (text) =>
+    changed.reduce((all, name) => all.replaceAll(name, name.replace(/\.js$/, 'x.js')), text)
   const headersOf = rules(dist)
   for (const name of readdirSync(dist, { recursive: true })) {
     const file = join(dist, name)
     if (!statSync(file).isFile()) continue
-    const path = '/' + relative(dist, file).replaceAll('\\', '/')
-    const raw = readFileSync(file)
+    const path = renamed('/' + relative(dist, file).replaceAll('\\', '/'))
     const packed = /\.(js|css|svg|html|webmanifest)$/.test(path)
+    const raw = packed ? Buffer.from(renamed(readFileSync(file, 'utf8'))) : readFileSync(file)
     const page = path === '/index.html' ? '/' : path
     files.set(page, {
       body: packed ? pack(raw) : raw,
@@ -121,7 +139,8 @@ execFileSync('openssl', [
 ])
 const sessions = new Set()
 async function serve(dist) {
-  const files = site(dist)
+  const versions = [site(dist), site(dist, true)]
+  let files = versions[0]
   const server = createSecureServer({
     key: readFileSync(join(work, 'key.pem')),
     cert: readFileSync(join(work, 'cert.pem')),
@@ -159,7 +178,8 @@ async function serve(dist) {
     await carry(stream, file.body)
   })
   await new Promise((done) => server.listen(0, done))
-  return { server, url: `https://localhost:${server.address().port}/`, files }
+  const turn = (version) => (files = versions[version])
+  return { server, url: `https://localhost:${server.address().port}/`, turn }
 }
 
 // Runs in the page before the site does. A thing counts as drawn one frame after it is there.
@@ -207,9 +227,7 @@ function observe() {
       }),
       { duration: 0, max: 0 },
     )
-    const files = performance
-      .getEntriesByType('resource')
-      .filter((e) => e.responseEnd <= text)
+    const files = performance.getEntriesByType('resource').filter((e) => e.responseEnd <= text)
     const weigh = (test) =>
       files.filter(({ name }) => test.test(name)).reduce((all, e) => all + e.encodedBodySize, 0)
     const bytes = { js: weigh(/\.js$/), css: weigh(/\.css$/), fonts: weigh(/\.woff2$/) }
@@ -230,7 +248,11 @@ const taps = [
   ['День', nav(0), some('.page-day .session')],
   ['День: добавить', some('.actions button'), some('dialog .add-menu')],
   ['Поиск еды', some('.add-meal'), some('dialog .shelf-foods button')],
-  ['Закрыть', some('dialog .modal-heading > button:last-child'), `() => !document.querySelector('dialog')`],
+  [
+    'Закрыть',
+    some('dialog .modal-heading > button:last-child'),
+    `() => !document.querySelector('dialog')`,
+  ],
   ['Открыть упражнение', some('.session .primary'), some('dialog .lift .done')],
   ['Записать подход', some('.lift .done'), some('.lift .tick[aria-pressed=true]')],
 ]
@@ -289,14 +311,17 @@ try {
   }
   for (let run = 0; run < RUNS; run++)
     // Old, new, new, old: whatever else the computer does falls on both.
-    for (const [name, { url }] of run % 2 ? [...sites].reverse() : sites) {
+    for (const [name, { url, turn }] of run % 2 ? [...sites].reverse() : sites) {
       const dir = join(work, name + run)
       known = false
       note(name, 'Первый вход, без аккаунта', await visit(url, dir + '-guest'))
       known = true
       note(name, 'Первый вход, свой дневник', await visit(url, dir))
       note(name, 'Второй вход', await visit(url, dir, 'kk'))
-      note(name, 'Второй вход, казахский', await visit(url, dir))
+      note(name, 'Второй вход, казахский', await visit(url, dir, 'ru'))
+      turn(1)
+      note(name, 'Первый вход после обновления сайта', await visit(url, dir))
+      turn(0)
       for (const old of [dir, dir + '-guest']) rmSync(old, { recursive: true, force: true })
       console.error(`run ${run + 1} of ${RUNS}, ${name}`)
     }

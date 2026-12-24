@@ -323,6 +323,8 @@ export function Lift({
         )
       lock(true)
       guard.current = 'saving'
+      // The tick shows with the tap, the answer comes later. An error takes it back.
+      setRows(next)
       // Repeating it unchanged is safe and tells what the diary holds now.
       let base = record
       if (unanswered.current) {
@@ -342,7 +344,6 @@ export function Lift({
       }
       const saved = await send(base ? 'entries/' + base.id : 'entries', body, base ? 'PUT' : 'POST')
       remember(saved)
-      setRows(next)
       modify(false)
       guard.current = null
       store(saved)
@@ -350,6 +351,7 @@ export function Lift({
       if (finish) close()
       return true
     } catch (e) {
+      setRows(rows)
       err(e.message)
       guard.current = dirty || unanswered.current ? 'dirty' : null
       reload()

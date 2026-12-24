@@ -699,7 +699,15 @@ async function route(request, env, url, headers) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    if (!url.pathname.startsWith('/api/')) {
+      const file = await env.ASSETS.fetch(request)
+      if (file.status !== 404) return file
+      // public/_headers lets phones keep the files of a build for a year. For some seconds after a deploy
+      // one can be missing, and that must not be kept.
+      const missing = new Response(file.body, file)
+      missing.headers.set('Cache-Control', 'no-store')
+      return missing
+    }
     let response
     const extra = new Headers()
     try {

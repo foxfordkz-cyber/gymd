@@ -31,6 +31,10 @@ jobs:
       - run: npx vite build --minify false --outDir ../new-plain --emptyOutDir
       - name: Modules
         run: |
+          (cd ../base-dist && ls -la . assets) > "$RUNNER_TEMP/files.txt"
+          node .speed-ci/graph.mjs ../base-dist >> "$RUNNER_TEMP/files.txt"
+          node .speed-ci/graph.mjs ../new-dist >> "$RUNNER_TEMP/files.txt"
+          cmp ../base-dist/assets/*.css ../new-dist/assets/*.css >> "$RUNNER_TEMP/files.txt" && echo same css >> "$RUNNER_TEMP/files.txt" || echo OTHER CSS >> "$RUNNER_TEMP/files.txt"
           node .speed-ci/sizes.mjs "$PWD/base" "$RUNNER_TEMP/sizes-base"
           node .speed-ci/sizes.mjs "$PWD" "$RUNNER_TEMP/sizes-new"
       - name: Profile

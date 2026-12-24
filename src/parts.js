@@ -151,7 +151,16 @@ function sortOf(line) {
     }
   return null
 }
-export const kindOf = (name) => sortOf(name.trim())?.kind ?? null
+// The diary asks for the same few names again and again, a hundred patterns each time.
+const kinds = new Map()
+export function kindOf(name) {
+  const line = name.trim()
+  if (!kinds.has(line)) {
+    if (kinds.size > 2000) kinds.clear()
+    kinds.set(line, sortOf(line)?.kind ?? null)
+  }
+  return kinds.get(line)
+}
 // A record without sets, repetitions and weight is a part when the plan or its name says so. Whatever has
 // sets counts as an exercise, also a run with the countdown. `planned` is the line of the plan with this name.
 export const partOfEntry = (e, planned) =>
