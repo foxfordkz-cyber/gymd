@@ -59,22 +59,27 @@ test('offline every screen opens, also one that was never opened before', async 
   await expect(page.locator('dialog .shelf-foods button').first()).toBeVisible()
 })
 
-test('a set is ticked with the tap, a refusal takes the tick back', async ({ page }) => {
-  const day = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
-  await signIn(page, { own: { ...goals, week: Array(7).fill(day) } })
-  const slow = Promise.withResolvers()
-  await page.route('**/api/entries', async (route) => {
-    await slow.promise
-    await route.fulfill({ status: 400, json: { error: 'Проверь запись.' } })
+test.describe('with a slow answer', () => {
+  // In WebKit an installed worker takes the request past `page.route`.
+  test.use({ serviceWorkers: 'block' })
+
+  test('a set is ticked with the tap, a refusal takes the tick back', async ({ page }) => {
+    const day = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] }
+    await signIn(page, { own: { ...goals, week: Array(7).fill(day) } })
+    const slow = Promise.withResolvers()
+    await page.route('**/api/entries', async (route) => {
+      await slow.promise
+      await route.fulfill({ status: 400, json: { error: 'Проверь запись.' } })
+    })
+    await page.locator('.session .primary').first().click()
+    const tick = page.locator('.lift .tick').first()
+    await expect(tick).toHaveAttribute('aria-pressed', 'false')
+    await page.locator('.lift .done').click()
+    await expect(tick).toHaveAttribute('aria-pressed', 'true')
+    slow.resolve()
+    await expect(page.locator('.lift').getByRole('alert')).toContainText('Проверь запись.')
+    await expect(tick).toHaveAttribute('aria-pressed', 'false')
   })
-  await page.locator('.session .primary').first().click()
-  const tick = page.locator('.lift .tick').first()
-  await expect(tick).toHaveAttribute('aria-pressed', 'false')
-  await page.locator('.lift .done').click()
-  await expect(tick).toHaveAttribute('aria-pressed', 'true')
-  slow.resolve()
-  await expect(page.locator('.lift').getByRole('alert')).toContainText('Проверь запись.')
-  await expect(tick).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('files of a build are kept for a year, a missing one is not kept', async ({ request }) => {
