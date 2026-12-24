@@ -69,7 +69,10 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     () => ({
       packs: packs ?? [],
       foods: foods ?? [],
-      meals: usualMeals(recent, date, meal, 60).map(({ meal: row }) => ({ ...row, asPlate: fromPlate(row) })),
+      meals: usualMeals(recent, date, meal, 60).map(({ meal: row }) => ({
+        ...row,
+        asPlate: fromPlate(row),
+      })),
     }),
     [packs, foods, recent, date, meal],
   )
@@ -83,7 +86,9 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     const added = rows
       .slice(0, room)
       .map((row) => ({ ...row, key: next(), ...(row.food && { step: stepFrom(row.grams) }) }))
-    const over = rows.slice(room).map((row) => ({ text: titleOf(row), name: titleOf(row), grams: row.grams }))
+    const over = rows
+      .slice(room)
+      .map((row) => ({ text: titleOf(row), name: titleOf(row), grams: row.grams }))
     const words = [...rest, ...over].map((row) => ({ ...row, key: next() }))
     change([...items, ...added])
     leave([...left, ...words])
@@ -125,7 +130,9 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
       ...more,
       values: {
         ...(label ?? { name: own ? titleOf(own) : words.name || words.text }),
-        ...Object.fromEntries(Object.entries(values ?? {}).filter(([, value]) => value != null && value !== '')),
+        ...Object.fromEntries(
+          Object.entries(values ?? {}).filter(([, value]) => value != null && value !== ''),
+        ),
         grams: own?.grams ?? words?.grams ?? '',
       },
     })
@@ -141,14 +148,19 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     if (own)
       change(
         items.map((item) =>
-          item === own ? { id: own.id, key: own.key, grams: own.grams, food, pack: made, own: true } : item,
+          item === own
+            ? { id: own.id, key: own.key, grams: own.grams, food, pack: made, own: true }
+            : item,
         ),
       )
     else {
       const words = left.find(({ key }) => key === target)
       if (items.length >= MOST) throw new Error('В одном блюде может быть до 12 продуктов.')
       const { grams } = made
-      change([...items, { id: null, key: next(), grams, food, pack: made, own: true, step: stepFrom(grams) }])
+      change([
+        ...items,
+        { id: null, key: next(), grams, food, pack: made, own: true, step: stepFrom(grams) },
+      ])
       leave(without(left, words))
     }
     pack(null)
@@ -158,7 +170,11 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
   async function ask() {
     setError('')
     try {
-      const { payload } = mealRequest({ configured: true, date, text: left.map((row) => row.text).join(', ') })
+      const { payload } = mealRequest({
+        configured: true,
+        date,
+        text: left.map((row) => row.text).join(', '),
+      })
       setBusy('ai')
       const result = await api('ai', payload)
       const draft = estimateDraft(result.meal, null)

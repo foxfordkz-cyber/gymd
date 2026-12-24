@@ -88,7 +88,10 @@ test('own products and usual meals win over the table', () => {
   assert.deepEqual([usual.food.name, usual.grams, usual.food.kcal], ['Гречка с курицей', 350, 120])
   // A usual meal is not a part of another one, and a curd is not a bake.
   assert.deepEqual(names(readFood('гречка, творожная запеканка', mine)), [170686, 'zapekanka'])
-  const parts = [{ id: 173424, grams: 100 }, { id: 174924, grams: 29 }]
+  const parts = [
+    { id: 173424, grams: 100 },
+    { id: 174924, grams: 29 },
+  ]
   const plate = { name: 'Завтрак чемпиона', grams: 129, kcal: 1, protein: 1, fat: 1, carbs: 1, parts }
   assert.deepEqual(read('завтрак чемпиона', { meals: [{ ...plate, asPlate: true }] })[0], {
     173424: 100,
@@ -103,10 +106,14 @@ test('a rest keeps the words, their weight and never becomes a food', () => {
     assert.deepEqual(read(word), [{}, [word]])
   for (const nothing of ['', '   ', '...', '40 г', undefined, null, 'Добрый день!'])
     assert.deepEqual(readFood(nothing).rows, [], String(nothing))
-  const many = 'яйцо, хлеб, сыр, банан, яблоко, рис, гречка, творог, кефир, помидор, огурец, морковь, тыква'
+  const many =
+    'яйцо, хлеб, сыр, банан, яблоко, рис, гречка, творог, кефир, помидор, огурец, морковь, тыква'
   const { rows, rest } = readFood(many)
   assert.equal(rows.length, 12)
-  assert.deepEqual(rest.map(({ name }) => name), ['Тыква варёная'.split(' ')[0]])
+  assert.deepEqual(
+    rest.map(({ name }) => name),
+    ['Тыква варёная'.split(' ')[0]],
+  )
 })
 
 test('every weight belongs to a food of the table and every word to a real food', () => {
@@ -124,16 +131,28 @@ test('a plate with a label keeps its numbers, its foods and the label', () => {
   const own = [{ ...items[0], said: null, food, pack: label }, items[1]]
   const made = mealOf(own)
   assert.equal(made.kcal, round(0.4 * 361 + 0.58 * onPlate(174924).kcal))
-  assert.deepEqual(made.parts, [{ id: 173904, grams: 40 }, { id: 174924, grams: 58 }])
+  assert.deepEqual(made.parts, [
+    { id: 173904, grams: 40 },
+    { id: 174924, grams: 58 },
+  ])
   assert.equal(nameOf(own), 'Каша «Добрый день», хлеб белый')
   assert.deepEqual(newPacks(own), label)
   assert.equal(newPacks(items), undefined)
   // Something without a food of the table: the list would be wrong, so there is none.
   assert.deepEqual(mealOf([...own, { id: null, key: 'x', grams: 30, food }]).parts, [])
   // A row grows on its own even when the same food lies there twice.
-  const twice = [{ id: 173904, grams: 50 }, { id: 173904, key: 'said-9', grams: 40 }]
-  assert.deepEqual(putOn(twice, 'said-9').map(({ grams }) => grams), [50, 45])
-  assert.deepEqual(putOn(twice, 173904).map(({ grams }) => grams), [55, 40])
+  const twice = [
+    { id: 173904, grams: 50 },
+    { id: 173904, key: 'said-9', grams: 40 },
+  ]
+  assert.deepEqual(
+    putOn(twice, 'said-9').map(({ grams }) => grams),
+    [50, 45],
+  )
+  assert.deepEqual(
+    putOn(twice, 173904).map(({ grams }) => grams),
+    [55, 40],
+  )
   assert.deepEqual(takeOff([{ id: 174924, key: 'said-1', grams: 58, note: { count: 2 } }], 'said-1'), [
     { id: 174924, key: 'said-1', grams: 29, note: null },
   ])
@@ -143,7 +162,14 @@ test('a label needs a name and numbers that fit, a barcode is not needed', () =>
   const typed = { name: 'Каша', kcal: '361', protein: '11', fat: '6,5', carbs: '62', grams: '40' }
   assert.equal(labelOf(typed).fat, 6.5)
   assert.equal(labelOf(typed, { said: 'каша добрый день' }).said, 'каша добрый день')
-  for (const bad of [{ name: '' }, { kcal: '' }, { kcal: '951' }, { protein: '50' }, { fat: 'x' }, { grams: '0' }])
+  for (const bad of [
+    { name: '' },
+    { kcal: '' },
+    { kcal: '951' },
+    { protein: '50' },
+    { fat: 'x' },
+    { grams: '0' },
+  ])
     assert.throws(() => labelOf({ ...typed, ...bad }))
   const old = { ...label, said: 'моя каша' }
   // The same name in another spelling replaces the label and keeps what the person calls it.

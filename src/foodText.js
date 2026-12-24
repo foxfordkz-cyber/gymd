@@ -42,11 +42,11 @@ const lexicon = FOODS.flatMap(([food, words, more]) =>
   words.split('|').map((phrase) => ({
     food,
     ...more,
-    words: phrase.split(' ').map((word) => ({ stem: word.replace(/^.*=/, ''), whole: word.includes('=') })),
+    words: phrase
+      .split(' ')
+      .map((word) => ({ stem: word.replace(/^.*=/, ''), whole: word.includes('=') })),
   })),
-).sort(
-  (a, b) => b.words.length - a.words.length || b.words[0].stem.length - a.words[0].stem.length,
-)
+).sort((a, b) => b.words.length - a.words.length || b.words[0].stem.length - a.words[0].stem.length)
 const singles = lexicon.filter(({ words }) => words.length === 1)
 
 const isWord = (word, { stem, whole }) =>
@@ -83,13 +83,19 @@ function similar(word) {
     if (stem.length < 4 || (word[0] !== stem[0] && sound(word[0]) !== sound(stem[0]))) continue
     const most = stem.length > 7 ? 2 : stem.length > 5 ? 1.5 : 1
     // The ending is not a mistake: the beginning of the word is compared with the stem.
-    for (let size = whole ? word.length : stem.length - 1; size <= Math.min(word.length, stem.length + 1); size++) {
+    for (
+      let size = whole ? word.length : stem.length - 1;
+      size <= Math.min(word.length, stem.length + 1);
+      size++
+    ) {
       if (!whole && !ENDING.test(word.slice(size))) continue
       const start = word.slice(0, size)
       const alike = sound(start) === sound(stem)
       if (!alike && stem.length < 5 && size < stem.length && word.length > size) continue
       // «Творк»: one letter is missing and the next one sounds alike.
-      const miss = alike ? 0.5 : Math.min(apart(start, stem, most), 0.5 + apart(sound(start), sound(stem), 1))
+      const miss = alike
+        ? 0.5
+        : Math.min(apart(start, stem, most), 0.5 + apart(sound(start), sound(stem), 1))
       if (miss > most || (!alike && stem.length < 5 && miss >= 1 && word.length < 5)) continue
       if (miss < least || (miss === least && stem.length > best.words[0].stem.length)) {
         best = entry
@@ -180,7 +186,9 @@ function joinNumbers(tokens) {
       const both =
         token.number === 100 && last.number < 10
           ? last.number * 100
-          : last.number >= 10 && token.number < 10 ** Math.floor(Math.log10(last.number)) && token.number >= 1
+          : last.number >= 10 &&
+              token.number < 10 ** Math.floor(Math.log10(last.number)) &&
+              token.number >= 1
             ? last.number + token.number
             : null
       if (both) {
@@ -202,8 +210,10 @@ function joinNumbers(tokens) {
   return out
 }
 
-const GREETING = /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
-const TIME = /(?:^|\s)(?:в|сағат|сагат)\s+\d{1,2}(?:[:.]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?д[ае])?(?=[\s,.]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
+const GREETING =
+  /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
+const TIME =
+  /(?:^|\s)(?:в|сағат|сагат)\s+\d{1,2}(?:[:.]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?д[ае])?(?=[\s,.]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
 
 // From words to things: a food, an amount, a joint between foods, a word nobody knows.
 function things(tokens, kazakh) {
@@ -213,7 +223,12 @@ function things(tokens, kazakh) {
     const token = tokens[i]
     const { from, to, word } = token
     const add = (thing, many = 1) => {
-      out.push({ from, to: tokens[i + many - 1].to, words: words.slice(i, i + many).filter(Boolean), ...thing })
+      out.push({
+        from,
+        to: tokens[i + many - 1].to,
+        words: words.slice(i, i + many).filter(Boolean),
+        ...thing,
+      })
       i += many
     }
     if (token.sign) add({ kind: 'next', strong: true })
@@ -224,7 +239,8 @@ function things(tokens, kazakh) {
       const plain = inPlainLetters(word ?? '')
       const food = word && foodAt(words, i, kazakh)
       // "Батон" and "булка" are food and a measure at once, "банан" is not a "бан".
-      if (token.measure && !(food && food.many > 1)) add({ kind: 'measure', measure: token.measure, exact: token.exact })
+      if (token.measure && !(food && food.many > 1))
+        add({ kind: 'measure', measure: token.measure, exact: token.exact })
       else if (food) add({ kind: food.kind ?? 'food', ...food }, food.many)
       else if (WITH.test(plain)) add({ kind: 'with' })
       else if (WITHOUT.test(plain)) add({ kind: 'without' })
@@ -297,10 +313,14 @@ function amounts(list) {
     } else if (first.kind === 'number') {
       const unit = list[i + 1 + skipped]
       if (unit?.kind === 'measure')
-        put({ number: first.number, measure: unit.measure, exact: unit.exact, said: first.said }, 2 + skipped)
+        put(
+          { number: first.number, measure: unit.measure, exact: unit.exact, said: first.said },
+          2 + skipped,
+        )
       else put({ number: first.number, said: first.said }, second?.kind === 'times' ? 2 : 1)
     } else if (first.kind === 'measure') {
-      const turned = second?.kind === 'number' && third?.kind !== 'measure' && /^(?:g|ml|piece)$/.test(first.measure)
+      const turned =
+        second?.kind === 'number' && third?.kind !== 'measure' && /^(?:g|ml|piece)$/.test(first.measure)
       if (turned) put({ number: second.number, measure: first.measure }, 2)
       else put({ number: 1, measure: first.measure, exact: first.exact, alone: true }, 1)
     } else {
@@ -326,7 +346,11 @@ function mentionsOf(list) {
   for (const things of chunks) {
     const known = things.some(({ kind }) => kind === 'food')
     // "Яйца, 2 штуки": the amount belongs to the food before the comma.
-    if (!known && things.length && things.every(({ kind }) => ['amount', 'skip', 'state'].includes(kind))) {
+    if (
+      !known &&
+      things.length &&
+      things.every(({ kind }) => ['amount', 'skip', 'state'].includes(kind))
+    ) {
       const last = mentions.at(-1)
       const amount = things.find(({ kind }) => kind === 'amount')
       if (last && amount && !last.amount) last.amount = amount
@@ -344,12 +368,16 @@ function readChunk(things, mentions, rest, before) {
   const firstAmount = things.findIndex(({ kind }) => kind === 'amount')
   // "Творог 200 г сметана 20 г" against "200 г творога 20 г сметаны".
   const after =
-    firstFood >= 0 && firstFood < firstAmount && heads.length === measures.length && things.at(-1).kind === 'amount'
+    firstFood >= 0 &&
+    firstFood < firstAmount &&
+    heads.length === measures.length &&
+    things.at(-1).kind === 'amount'
   let waiting = null
   let role = null
   let last = null
   // «С молоком и сахаром»: the sugar is added too.
-  if (before && isInstrumental(heads[0]?.words.at(-1)) && !things.some(({ kind }) => kind === 'with')) role = before
+  if (before && isInstrumental(heads[0]?.words.at(-1)) && !things.some(({ kind }) => kind === 'with'))
+    role = before
   const loose = []
   let states = []
   let percent = null
@@ -397,11 +425,15 @@ function readChunk(things, mentions, rest, before) {
       const toNext =
         !after &&
         next &&
-        (next.kind === 'food' || next.kind === 'name' || next.kind === 'state' || next.kind === 'skip') &&
+        (next.kind === 'food' ||
+          next.kind === 'name' ||
+          next.kind === 'state' ||
+          next.kind === 'skip') &&
         things.slice(at + 1).some(({ kind, other }) => kind === 'food' || other) &&
         !isWeight(thing)
       if (free && !toNext) last.amount = thing
-      else if (waiting && !waiting.measure && thing.measure) waiting = { ...thing, number: waiting.number * thing.number }
+      else if (waiting && !waiting.measure && thing.measure)
+        waiting = { ...thing, number: waiting.number * thing.number }
       else waiting = thing
     } else if (thing.kind === 'with') role = 'with'
     else if (thing.kind === 'without') role = 'without'
@@ -432,7 +464,8 @@ function weigh(id, measure, mention) {
   const own = { ...portions[id], ...WEIGHTS[id] }
   const piece = pieceOf(id)
   const [first] = piece ?? []
-  const kind = { ломтик: 'slice', 'ст. ложка': 'tbsp', стакан: 'cup' }[piece?.[1][0]] ?? (piece && 'piece')
+  const kind =
+    { ломтик: 'slice', 'ст. ложка': 'tbsp', стакан: 'cup' }[piece?.[1][0]] ?? (piece && 'piece')
   if (kind) own[kind] = first
   const { cup } = own
   const tbsp = own.tbsp ?? (own.tsp ? own.tsp * 3 : cup ? cup / 16 : null)
@@ -445,7 +478,9 @@ function weigh(id, measure, mention) {
     case 'tsp':
       return own.tsp ?? (tbsp ? tbsp / 3 : null)
     case 'plate':
-      return typeof id === 'number' && cup && !DRINKS.has(id) ? Math.max(cup, firstGrams(id)) : firstGrams(id)
+      return typeof id === 'number' && cup && !DRINKS.has(id)
+        ? Math.max(cup, firstGrams(id))
+        : firstGrams(id)
     case 'slice':
       // A lump of sugar and a piece of meat, but not a whole apple.
       return own.slice ?? (own.piece && own.piece < 50 ? own.piece : null)
@@ -477,7 +512,12 @@ function shareAmount(mention) {
     } else if (isWeight(amount) && main.id && id && !BREADS.has(main.id)) {
       const total = gramsOf(id, mention).grams
       const [most, less] = [main, mention].map((one) => gramsOf(one.id, { ...one, amount: null }).grams)
-      const part = (grams) => ({ ...amount, measure: 'g', number: (total * grams) / (most + less), whole: total })
+      const part = (grams) => ({
+        ...amount,
+        measure: 'g',
+        number: (total * grams) / (most + less),
+        whole: total,
+      })
       main.amount = part(most)
       mention.amount = part(less)
     }
@@ -518,7 +558,8 @@ function gramsOf(id, mention) {
   }
   const each = weigh(id, measure, mention)
   // Nobody weighed the segment of an apple: the usual portion stands there and the note asks to check it.
-  if (each == null && measure === 'slice' && weigh(id, 'piece')) return { grams: round(usual), note: { usual: true } }
+  if (each == null && measure === 'slice' && weigh(id, 'piece'))
+    return { grams: round(usual), note: { usual: true } }
   const weight = each ?? usual
   return { grams: round(number * weight), note: { count: number, measure, each: round(weight) } }
 }
@@ -534,7 +575,8 @@ function formOf([dry, cooked], { states, amount, role, main }) {
   if (states.some((state) => state.raw)) return dry
   if (states.length) return cooked
   if (!amount) return cooked
-  if (isWeight(amount)) return amount.number * (/^(?:kg|l)$/.test(amount.measure) ? 1000 : 1) < DRY_UNDER ? dry : cooked
+  if (isWeight(amount))
+    return amount.number * (/^(?:kg|l)$/.test(amount.measure) ? 1000 : 1) < DRY_UNDER ? dry : cooked
   if (!amount.measure) return amount.number > 15 && amount.number < DRY_UNDER ? dry : cooked
   if (amount.measure === 'cup') return dry
   if (amount.measure === 'tbsp' && dry === 173904) return dry
@@ -549,7 +591,9 @@ function idOf(mention) {
   if (food === 'oil') {
     const main = mention.main
     // «Хлеб с маслом», «каша с маслом» against a spoon of oil.
-    const butter = main && (BREADS.has(main.id) || Array.isArray(main.food) || main.food === 'bliny' || main.id === 170440)
+    const butter =
+      main &&
+      (BREADS.has(main.id) || Array.isArray(main.food) || main.food === 'bliny' || main.id === 170440)
     return butter || mention.amount?.measure === 'slice' ? 173410 : 171025
   }
   if (states.some((state) => state.raw) && RAW_FORM[food]) return RAW_FORM[food]
@@ -565,7 +609,9 @@ function nameOf(text, names) {
   const sorted = [...names].sort((a, b) => a.from - b.from)
   const words = sorted.map(({ from, to }) => text.slice(from, to))
   const line = words.join(' ')
-  return sorted.every(({ words: [word] }) => ADJECTIVE.test(word ?? '')) ? line.toLowerCase() : `«${cap(line)}»`
+  return sorted.every(({ words: [word] }) => ADJECTIVE.test(word ?? ''))
+    ? line.toLowerCase()
+    : `«${cap(line)}»`
 }
 
 const plainName = (id) =>
@@ -583,7 +629,10 @@ const stemOf = (word) => {
 }
 const isOwnWord = ({ word, measure, number, percent }) =>
   word && !measure && number == null && percent == null && !SMALL_WORDS.test(word)
-const wordsIn = (text) => tokensOf(text).tokens.filter(isOwnWord).map(({ word }) => word)
+const wordsIn = (text) =>
+  tokensOf(text)
+    .tokens.filter(isOwnWord)
+    .map(({ word }) => word)
 const sameWord = (a, b) => {
   if (a === b || stemOf(a) === stemOf(b)) return true
   const least = Math.min(a.length, b.length)
@@ -599,8 +648,16 @@ const percentIn = (text) => {
 
 // { packs, foods, meals } as one list. The numbers are for 100 g.
 function ownList({ packs = [], foods = [], meals = [] }) {
-  const per = (row, grams = 100) => (key) => (row[key] * 100) / grams
-  const values = (get) => ({ kcal: get('kcal'), protein: get('protein'), fat: get('fat'), carbs: get('carbs') })
+  const per =
+    (row, grams = 100) =>
+    (key) =>
+      (row[key] * 100) / grams
+  const values = (get) => ({
+    kcal: get('kcal'),
+    protein: get('protein'),
+    fat: get('fat'),
+    carbs: get('carbs'),
+  })
   return [
     ...packs.map((pack) => ({
       kind: 'pack',
@@ -634,7 +691,10 @@ function ownList({ packs = [], foods = [], meals = [] }) {
     ...own,
     like: closest(own),
     percent: percentIn(own.name),
-    calls: own.calls.filter(Boolean).map(wordsIn).filter((words) => words.length),
+    calls: own.calls
+      .filter(Boolean)
+      .map(wordsIn)
+      .filter((words) => words.length),
   }))
 }
 
@@ -652,11 +712,7 @@ function closest({ name, food }) {
 // добрый день" is «Каша «Добрый день»».
 function findOwn(tokens, own) {
   const said = tokens.flatMap((token, at) =>
-    token.sign
-      ? [{ at, end: true }]
-      : isOwnWord(token)
-        ? [{ at, word: token.word }]
-        : [],
+    token.sign ? [{ at, end: true }] : isOwnWord(token) ? [{ at, word: token.word }] : [],
   )
   const found = []
   const taken = new Set()
@@ -669,7 +725,9 @@ function findOwn(tokens, own) {
       if (run.some(({ end, at }) => end || taken.has(at))) continue
       const runWords = run.map(({ word }) => word)
       if (!within(runWords, words) || !within(words, runWords)) continue
-      const percent = tokens.slice(run[0].at, run.at(-1).at + 3).find((token) => token.percent != null)?.percent
+      const percent = tokens
+        .slice(run[0].at, run.at(-1).at + 3)
+        .find((token) => token.percent != null)?.percent
       if (percent != null && item.percent != null && percent !== item.percent) continue
       for (const { at } of run) taken.add(at)
       found.push({ item, at: run.map(({ at }) => at) })
@@ -685,7 +743,10 @@ function ownGrams(item, { amount }) {
   if (measure === 'kg' || measure === 'l') return { grams: round(number * 1000) }
   if (!measure && number > 15) return { grams: round(number) }
   const each = (measure === 'plate' ? item.portion : item.piece) ?? portion
-  return { grams: round(number * each), note: { count: number, measure: measure ?? 'piece', each: round(each) } }
+  return {
+    grams: round(number * each),
+    note: { count: number, measure: measure ?? 'piece', each: round(each) },
+  }
 }
 
 // "Творог 200 г" is the person's «Творог Домик 5%» when they have one: every word that was said is in its
@@ -733,7 +794,14 @@ export function readFood(text, mine = {}) {
   for (const token of tokens)
     if (token.own) {
       flush()
-      pieces.push({ kind: 'food', from: token.from, to: token.to, words: [token.word], food: null, own: token.own })
+      pieces.push({
+        kind: 'food',
+        from: token.from,
+        to: token.to,
+        words: [token.word],
+        food: null,
+        own: token.own,
+      })
     } else run.push(token)
   flush()
   const { mentions, rest } = mentionsOf(amounts(pieces))
@@ -750,11 +818,13 @@ export function readFood(text, mine = {}) {
     return {
       from,
       text: line.slice(from, to).trim(),
-      name: amount && amount.from > first && amount.from < last ? '' : cap(line.slice(first, last).trim()),
+      name:
+        amount && amount.from > first && amount.from < last ? '' : cap(line.slice(first, last).trim()),
       grams: amount && isWeight(amount) ? gramsOf(0, { amount }).grams : null,
     }
   }
-  const spanOf = (mention) => span([mention, ...mention.names, ...(mention.amount ? [mention.amount] : [])])
+  const spanOf = (mention) =>
+    span([mention, ...mention.names, ...(mention.amount ? [mention.amount] : [])])
   const put = (row) => rows.push(row)
 
   // The food comes before what is added to it: "сүт қосылған шай" says the milk first.
@@ -772,7 +842,15 @@ export function readFood(text, mine = {}) {
       if (item.parts)
         for (const part of item.parts)
           put({ id: part.id, grams: round((part.grams * grams) / item.portion), note: { last: true } })
-      else put({ id: item.like, grams, note, food: item.food, own: true, ...(item.label && { label: item.label }) })
+      else
+        put({
+          id: item.like,
+          grams,
+          note,
+          food: item.food,
+          own: true,
+          ...(item.label && { label: item.label }),
+        })
       continue
     }
     if (mention.food == null) {

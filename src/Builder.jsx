@@ -181,7 +181,18 @@ function Row({ item, change, words, scanFor }) {
 }
 
 // The plate of one meal. The rim shows how much of the day's calories lies on it.
-export default function Builder({ items, change, recent, day, byHand, scan, words, scanFor, claude, busy }) {
+export default function Builder({
+  items,
+  change,
+  recent,
+  day,
+  byHand,
+  scan,
+  words,
+  scanFor,
+  claude,
+  busy,
+}) {
   const sum = mealOf(items)
   const goal = day?.goals.kcal
   const left = goal ? Math.round(goal - day.kcal - sum.kcal) : null
