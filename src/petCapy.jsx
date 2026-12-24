@@ -20,12 +20,11 @@ const SIZE = [
   { head: 1.02, neck: 76, wide: 58, leg: 25, long: 130, deep: 66, arm: 19, ear: 0.95, eye: 1.1 },
   { head: 1.1, neck: 90, wide: 66, leg: 29, long: 150, deep: 76, arm: 21, ear: 0.9, eye: 1 },
 ]
-export function sizes(stage, round, strong) {
+export function sizes(stage, strong) {
   const s = SIZE[stage]
   return {
     ...s,
-    belly: s.wide * (1 + 0.26 * round),
-    deep: s.deep * (1 + 0.24 * round),
+    belly: s.wide,
     arm: s.arm * (1 + 0.3 * strong),
     chest: 1 + 0.12 * strong,
     big: s.eye,
@@ -53,11 +52,39 @@ export const moods = {
 }
 
 export const acts = {
+  hop: { shut: null, lids: 0.36, tail: null },
+  dip: {
+    pose: 'Tub',
+    shut: null,
+    lids: 0.36,
+    mouth: 'smile',
+    ears: [0, 0],
+    tail: null,
+    thing: null,
+    turn: 0,
+    down: 0,
+    up: 0,
+  },
+  lie: { pose: 'Curl', lids: 0.62, mouth: 'flat', ears: [-10, 10], tail: null, thing: null, turn: 0 },
+  shake: {
+    pose: 'Wet',
+    shut: 'sleep',
+    mouth: 'flat',
+    ears: [0, 0],
+    tail: null,
+    thing: null,
+    arms: null,
+    turn: 0,
+    down: 0,
+  },
   purr: { tail: null },
   play: { pose: 'Sit', lids: 0.2, mouth: 'smile', thing: null, tail: null, legs: null, look: [0, -0.9] },
   walk: { tail: null, lids: 0.36 },
-  eat: { tail: null, down: 22 },
+  eat: { tail: null, down: 6 },
   squat: { tail: null, lids: 0.36 },
+  lift: { tail: null, lids: 0.3 },
+  five: { tail: null, lids: 0.3 },
+  flip: { pose: 'Up', tail: null, lids: 0.2, mouth: 'smile' },
 }
 
 export function Ears({ n, near, far }) {
@@ -142,11 +169,12 @@ export function Sit({ n, arms = [0, 0] }) {
   return {
     head: [4, -h - 20 * n.head],
     neck: [4, -h + 32 * n.head, t + 12],
+    dip: h * 0.24,
     cape: [n.belly, h * 0.5],
     under: (
       <>
         <path
-          d={d`M${-t} ${-h}C${-W} ${-h * 0.8} ${-W - 6} ${-h * 0.4} ${-W - 4} ${-h * 0.2}C${-W} 0 ${-W * 0.6} 0 0 0S${W} 0 ${W + 4} ${-h * 0.2}C${W + 6} ${-h * 0.4} ${W} ${-h * 0.8} ${t} ${-h}z`}
+          d={d`M${-t} ${-h}C${-W} ${-h * 0.8} ${-W - 6} ${-h * 0.4} ${-W - 4} ${-h * 0.2}C${-W} 0 ${-W * 0.6} 0 0 0S${W} 0 ${W + 4} ${-h * 0.2}C${W + 6} ${-h * 0.4} ${W} ${-h * 0.8} ${t} ${-h}Q0 ${-h - 24} ${-t} ${-h}z`}
           fill={FUR}
         />
         <path
@@ -298,22 +326,40 @@ export function Tub({ n }) {
     cape: null,
     limbs: [],
     tail: null,
+    dip: h * 0.62,
     under: (
       <>
-        <ellipse cy={-h} rx={W} ry="13" fill="#7a4a24" />
-        <ellipse cy={-h + 2} rx={W - 7} ry="9.5" fill="#86b6ee" />
-        <path
-          d={d`M${-n.wide * 0.8} ${-h + 5}C${-n.wide} ${-h - 34} ${n.wide} ${-h - 34} ${n.wide * 0.86} ${-h + 5}z`}
-          fill={FUR}
-        />
+        <g className="pet-tub">
+          <ellipse cy={-h} rx={W} ry="13" fill="#7a4a24" />
+          <g className="pet-water">
+            <ellipse cy={-h + 2} rx={W - 7} ry="9.5" fill="#86b6ee" />
+          </g>
+        </g>
+        <g className="pet-soak">
+          <path
+            d={d`M${-n.wide * 0.62} ${-h - 34}C${-n.wide * 0.96} ${-h - 26} ${-n.wide * 1.02} ${-h - 4} ${-n.wide * 1.02} ${-h + 12}L${-n.wide * 0.9} -9H${n.wide * 0.9}L${n.wide * 1.02} ${-h + 12}C${n.wide * 1.02} ${-h - 4} ${n.wide * 0.96} ${-h - 26} ${n.wide * 0.62} ${-h - 34}z`}
+            fill={FUR}
+          />
+          <path
+            d={d`M${n.wide * 0.62} ${-h - 34}C${n.wide * 0.96} ${-h - 26} ${n.wide * 1.02} ${-h - 4} ${n.wide * 1.02} ${-h + 12}L${n.wide * 0.9} -9H${n.wide * 0.4}C${n.wide * 0.7} ${-h * 0.5} ${n.wide * 0.66} ${-h - 10} ${n.wide * 0.3} ${-h - 34}z`}
+            fill={DIM}
+          />
+          <path
+            d={d`M${-n.wide * 0.34} ${-h - 30}C${-n.wide * 0.6} ${-h} ${-n.wide * 0.56} ${-h * 0.6} ${-n.wide * 0.4} -10H${n.wide * 0.4}C${n.wide * 0.56} ${-h * 0.6} ${n.wide * 0.6} ${-h} ${n.wide * 0.34} ${-h - 30}z`}
+            fill={BELLY}
+          />
+        </g>
       </>
     ),
     over: (
       <>
-        <path
-          d={d`M${-W + 7} ${-h + 2}C${-W * 0.5} ${-h + 7} ${-W * 0.2} ${-h - 1} 0 ${-h + 3}S${W * 0.6} ${-h - 1} ${W - 7} ${-h + 2}C${W - 14} ${-h + 14} ${-W + 14} ${-h + 14} ${-W + 7} ${-h + 2}z`}
-          fill="#a9cbf1"
-        />
+        <g className="pet-water">
+          <path
+            className="pet-wave"
+            d={d`M${-W + 7} ${-h + 2}C${-W * 0.5} ${-h + 7} ${-W * 0.2} ${-h - 1} 0 ${-h + 3}S${W * 0.6} ${-h - 1} ${W - 7} ${-h + 2}C${W - 14} ${-h + 24} ${-W + 14} ${-h + 24} ${-W + 7} ${-h + 2}z`}
+            fill="#a9cbf1"
+          />
+        </g>
         <path
           d={d`M${-W} ${-h}C${-W * 0.6} ${-h + 17} ${W * 0.6} ${-h + 17} ${W} ${-h}L${W - 9} -4C${W * 0.5} 5 ${-W * 0.5} 5 ${-W + 9} -4z`}
           fill="#c98645"
@@ -333,6 +379,11 @@ export function Tub({ n }) {
           stroke="#5c6068"
           strokeWidth="6"
         />
+        {[-1, 1].map((side) => (
+          <g key={side} className={side < 0 ? 'pet-paw' : 'pet-paw pet-paw2'}>
+            <Toes x={side * n.wide * 0.66} y={-h + 20} w={n.arm + 9} />
+          </g>
+        ))}
         <g
           className="pet-steam"
           fill="none"
@@ -349,8 +400,75 @@ export function Tub({ n }) {
   }
 }
 
+// Out of the water: it sits, and the drops fly when it shakes itself.
+export function Wet({ n }) {
+  const shape = Sit({ n })
+  const [x, y] = shape.head
+  const k = n.head
+  return {
+    ...shape,
+    over: [
+      [-66, -30, -34, -22],
+      [-70, 4, -40, 4],
+      [-52, -52, -20, -36],
+      [70, -34, 34, -24],
+      [74, 2, 40, 2],
+      [54, -54, 22, -34],
+      [-58, 34, -30, 22],
+      [62, 36, 32, 20],
+    ].map(([a, b, far, up], i) => (
+      <g key={i} transform={d`translate(${x + a * k} ${y + b * k})`}>
+        <g
+          className="pet-spray"
+          opacity="0"
+          style={{ '--x': far + 'px', '--y': up + 'px', '--late': 0.3 + (i % 3) * 0.13 + 's' }}
+        >
+          <circle r="4.4" fill="#5a9be0" />
+          <circle cx="-1.4" cy="-1.4" r="1.4" fill="#fff" />
+        </g>
+      </g>
+    )),
+  }
+}
+
 export function Curl({ n }) {
   return { ...Lie({ n }), turn: 3 }
+}
+
+// On its back, the belly up and all four feet in the air.
+export function Back({ n }) {
+  const x = n.long * 0.56,
+    h = n.deep + 4,
+    paw = n.leg * 0.4 + 14
+  return {
+    shift: -x * 0.42,
+    head: [x + 24 * n.head, -57 * n.head],
+    turn: 84,
+    under: (
+      <>
+        <path
+          d={d`M${-x} -10C${-x - 6} ${-h * 0.8} ${-x * 0.5} ${-h} 0 ${-h}S${x + 6} ${-h * 0.8} ${x + 4} -12C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={FUR}
+        />
+        <path
+          d={d`M${-x + 2} -16C${-x * 0.5} ${-h * 0.2} ${x * 0.5} ${-h * 0.2} ${x + 4} -18L${x + 3} -8C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={DIM}
+        />
+        <path
+          d={d`M${-x * 0.86} ${-h * 0.66}C${-x * 0.6} ${-h * 1.02} ${x * 0.6} ${-h * 1.03} ${x * 0.94} ${-h * 0.72}C${x * 0.5} ${-h * 0.5} ${-x * 0.5} ${-h * 0.46} ${-x * 0.86} ${-h * 0.66}z`}
+          fill={BELLY}
+        />
+      </>
+    ),
+    far: [
+      [-x * 0.5, -h * 0.84, 196, <Leg key="f1" n={n} long={paw} sock={0.5} back />],
+      [x * 0.42, -h * 0.86, 160, <Leg key="f2" n={n} long={paw} sock={0.5} back />],
+    ],
+    limbs: [
+      [-x * 0.68, -h * 0.76, 206, <Leg key="l" n={n} long={paw + 2} sock={0.5} />],
+      [x * 0.62, -h * 0.76, 150, <Leg key="r" n={n} long={paw + 2} sock={0.62} />],
+    ],
+  }
 }
 
 export const Crown = () => (
@@ -406,3 +524,27 @@ export const Band = () => (
     <path d="M-12-38l1 10M16-38l-1 10" stroke="#fbf1e0" strokeWidth="3" />
   </>
 )
+
+export function Raised({ n, children }) {
+  const x = n.belly + 26,
+    y = -n.neck + 2
+  return (
+    <>
+      <path
+        d={d`M${n.belly * 0.6} ${-n.neck * 0.42}Q${x - 2} ${-n.neck * 0.4} ${x} ${y}`}
+        fill="none"
+        stroke={FUR}
+        strokeWidth={n.arm + 1}
+        strokeLinecap="round"
+      />
+      {children && <g transform={d`translate(${x} ${y - 7})`}>{children}</g>}
+      <g transform={d`translate(${x} ${y - 7})`}>
+        <path
+          d="M-13 9C-15-1-15-13-10-13s4 4 5 6c0-6 0-12 5-12s5 6 5 12c1-2 1-6 5-6s5 12 3 22c-2 6-24 6-26 0z"
+          fill={FOOT}
+        />
+        <ellipse cy="3" rx="7" ry="5" fill={SNOUT2} />
+      </g>
+    </>
+  )
+}

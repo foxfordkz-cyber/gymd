@@ -23,22 +23,35 @@ export const Horns = ({ x = 0, y = 0, s = 1, stroke = CREAM, w = 3 }) => (
   />
 )
 
-// `full` from 0 to 1. The front wall hides the lower part of the food.
-export function Bowl({ full = 0, w = 74, tone = BLUE }) {
-  const r = w / 2
+// `food` is a drawing in a box of 64. It lies behind the front wall. Without it `full` from 0 to 1 shows a
+// heap of something warm.
+export function Bowl({ full = 0, w = 74, tone = BLUE, food }) {
+  const r = w / 2,
+    big = w * 0.86
   return (
     <>
-      <path d={d`M${-r * 0.62} 0h${r * 1.24}l${r * 0.38}-26H${-r}z`} fill={tone[0]} />
-      <path d={d`M${r * 0.2} 0h${r * 0.42}l${r * 0.38}-26h${-r * 0.5}z`} fill={tone[2]} />
       <ellipse cy="-26" rx={r} ry={r * 0.24} fill={tone[1]} />
       <ellipse cy="-25.4" rx={r * 0.84} ry={r * 0.17} fill={tone[2]} />
-      {full > 0 && (
+      {food && (
+        <svg x={-big / 2} y={-22 - big * 0.8} width={big} height={big} viewBox="0 0 64 64">
+          {food}
+        </svg>
+      )}
+      {!food && full > 0 && (
         <path
-          d={d`M${-r * 0.8}-25C${-r * 0.6} ${-27 - 20 * full} ${r * 0.6} ${-27 - 20 * full} ${r * 0.8}-25 ${r * 0.5}-20 ${-r * 0.5}-20 ${-r * 0.8}-25z`}
+          d={d`M${-r * 0.8} -25C${-r * 0.6} ${-27 - 20 * full} ${r * 0.6} ${-27 - 20 * full} ${r * 0.8} -25V-16H${-r * 0.8}z`}
           fill="#c98645"
         />
       )}
-      <Horns y={-11} s={0.62} stroke={CREAM} w={3.4} />
+      <path
+        d={d`M${-r} -26C${-r * 0.7} ${-26 + r * 0.32} ${r * 0.7} ${-26 + r * 0.32} ${r} -26L${r * 0.62} 0H${-r * 0.62}z`}
+        fill={tone[0]}
+      />
+      <path
+        d={d`M${r * 0.5} ${-26 + r * 0.2}C${r * 0.76} ${-26 + r * 0.14} ${r * 0.92} ${-26 + r * 0.06} ${r} -26L${r * 0.62} 0H${r * 0.2}z`}
+        fill={tone[2]}
+      />
+      <Horns y={-9} s={0.62} stroke={CREAM} w={3.4} />
     </>
   )
 }
