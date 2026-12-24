@@ -71,6 +71,7 @@ import {
   WeekPage,
   WeightGoal,
   dayHeading,
+  fetchFood,
   fetchLater,
   pages,
   sheets,
@@ -465,6 +466,9 @@ function Dashboard({ session, exit }) {
   }, [toast])
   const loaded = data?.mark === fetchKey
   const ready = loaded || (own && (!online || unreachable || me.local))
+  useEffect(() => {
+    if (ready || error) fetchLater()
+  }, [ready, error])
   const { week } = savedGoals
   const read = (entries) => (own ? underPlan(overlay(entries, rows), week) : entries)
   const items = useMemo(() => read(loaded ? data.entries : []), [loaded, data, own, rows, week])
@@ -1758,16 +1762,11 @@ function Dashboard({ session, exit }) {
 }
 function App() {
   const { session, exit, enter, offline, warning, connect } = useSession()
-  const drawn = session !== undefined
-  // The worker stores the whole site, so it waits until everything else is here.
+  useEffect(() => void fetchFood(), [])
   useEffect(() => {
-    if (!drawn) return
-    fetchLater().then(() => {
-      if (import.meta.env.PROD && 'serviceWorker' in navigator)
-        navigator.serviceWorker.register('/sw.js')
-    })
-  }, [drawn])
-  if (!drawn)
+    if (session === null) fetchLater()
+  }, [session])
+  if (session === undefined)
     return (
       <div className="loading">
         <Logo />

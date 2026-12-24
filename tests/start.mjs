@@ -2,12 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { request as ask } from '../src/api.js'
+import { month, shift } from '../src/day.js'
 
 const start = readFileSync('public/start.js', 'utf8')
-function launch({ online = true, storage = new Map() } = {}) {
+function launch({ online = true, storage = new Map(), account, signOut, now } = {}) {
   const events = {},
     status = {},
-    timers = []
+    timers = [],
+    asked = []
+  const page = { status }
   let reloads = 0
   class Element {
     matches(selector) {
@@ -16,10 +20,23 @@ function launch({ online = true, storage = new Map() } = {}) {
   }
   const fire = (name) => events[name]?.({ target: new Element() })
   const navigator = { onLine: online }
+  const window = {}
+  const kept = { 'gymd-active': account, 'gymd-signout': signOut }
   runInNewContext(start, {
+    window,
     navigator,
     Element,
-    document: { getElementById: () => status },
+    AbortSignal,
+    Date: now
+      ? class extends Date {
+          constructor(...args) {
+            super(...(args.length ? args : [now]))
+          }
+        }
+      : Date,
+    fetch: async (path, { headers }) => asked.push([path, headers?.['X-Gymd-Account']]),
+    localStorage: { getItem: (key) => kept[key] ?? null },
+    document: { getElementById: () => page.status },
     location: {
       reload() {
         reloads++
@@ -36,6 +53,9 @@ function launch({ online = true, storage = new Map() } = {}) {
   return {
     fire,
     status,
+    page,
+    window,
+    asked,
     connect() {
       navigator.onLine = true
       fire('online')
@@ -88,6 +108,90 @@ test('a late script error cannot reload an already open diary', () => {
   page.fire('load')
   page.fire('error')
   assert.equal(page.flush(), 0)
+})
+
+test('a screen without its file opens the site again, but only while it is on the screen', () => {
+  const page = launch()
+  page.fire('load')
+  page.fire('missing')
+  assert.match(page.status.textContent, /Обновляю/)
+  assert.equal(page.flush(), 1)
+
+  const left = launch()
+  left.fire('load')
+  left.fire('missing')
+  left.page.status = null
+  assert.equal(left.flush(), 0)
+  // The next one counts again.
+  left.page.status = {}
+  left.fire('missing')
+  assert.equal(left.flush(), 1)
+})
+
+test('offline a screen without its file waits for the network', () => {
+  const page = launch({ online: false })
+  page.fire('load')
+  page.fire('missing')
+  assert.match(page.status.textContent, /Жду подключения/)
+  // The person looks at another screen that is not here either.
+  page.page.status = {}
+  page.fire('missing')
+  assert.match(page.page.status.textContent, /Жду подключения/)
+  assert.equal(page.flush(), 0)
+  page.connect()
+  assert.equal(page.flush(), 1)
+
+  const left = launch({ online: false })
+  left.fire('load')
+  left.fire('missing')
+  left.page.status = null
+  left.connect()
+  assert.equal(left.flush(), 0)
+})
+
+test('the diary of a signed-in person is asked for before the app is here', () => {
+  for (const today of ['2026-01-31', '2026-12-24', '2028-02-29']) {
+    const { asked, window } = launch({ account: 'me', now: new Date(today + 'T00:30:00') })
+    // The same days as in src/main.jsx.
+    const first = month(today)
+    const history = `history?from=${shift(first, -62)}&to=${shift(month(first, 1), 13)}&owner=me`
+    assert.deepEqual(asked, [
+      ['/api/me', undefined],
+      ['/api/people', 'me'],
+      ['/api/' + history, 'me'],
+    ])
+    assert.deepEqual(Object.keys(window.asked), ['id', 'me', 'people', history])
+  }
+  const main = readFileSync('src/main.jsx', 'utf8')
+  assert.match(main, /const from = shift\(start, -62\),\s+to = shift\(month\(start, 1\), 13\)/)
+  assert.deepEqual(launch().asked, [])
+  assert.deepEqual(launch({ account: 'me', online: false }).asked, [])
+  assert.deepEqual(launch({ account: 'me', signOut: 'me' }).asked, [])
+})
+
+test('an early answer is used once and never for another account', async (t) => {
+  const { navigator, fetch } = globalThis
+  t.after(() => {
+    delete globalThis.asked
+    Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+    globalThis.fetch = fetch
+  })
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true })
+  globalThis.fetch = async (path) => Response.json({ from: 'network', path })
+  const early = () => Promise.resolve(Response.json({ from: 'early' }))
+  globalThis.asked = { id: 'me', me: early(), people: early(), 'history?': early() }
+  assert.equal((await ask('me')).from, 'early')
+  assert.equal((await ask('me')).from, 'network')
+  assert.equal((await ask('people', undefined, 'GET', 'other')).from, 'network')
+  assert.equal((await ask('people', undefined, 'GET', 'me')).from, 'early')
+  // A refused or lost answer is asked for again.
+  globalThis.asked = {
+    id: 'me',
+    me: Promise.resolve(Response.json({}, { status: 401 })),
+    people: Promise.resolve(null),
+  }
+  assert.equal((await ask('me')).from, 'network')
+  assert.equal((await ask('people', undefined, 'GET', 'me')).from, 'network')
 })
 
 const source = readFileSync('src/sw.js', 'utf8')

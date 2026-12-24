@@ -1490,3 +1490,16 @@ test('server recomputes a weekly proposal, rejects a forged step and stale decis
   assert.equal(goals.protein, 145)
   await decide(2350, 409)
 })
+
+test('a missing file of a build is never kept by a phone', async () => {
+  const kept = 'public, max-age=31536000, immutable'
+  const get = async (path, status) => {
+    const ASSETS = {
+      fetch: async () => new Response('', { status, headers: { 'Cache-Control': kept } }),
+    }
+    const response = await worker.fetch(new Request(origin + path), { ASSETS })
+    return [response.status, response.headers.get('Cache-Control')]
+  }
+  assert.deepEqual(await get('/assets/food-1.js', 404), [404, 'no-store'])
+  assert.deepEqual(await get('/assets/food-1.js', 200), [200, kept])
+})

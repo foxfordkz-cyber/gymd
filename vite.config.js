@@ -42,11 +42,15 @@ const text = fileURLToPath(new URL('src/jsx', import.meta.url))
 export default {
   build: {
     assetsInlineLimit: 0,
-    // React stays the same from one version of the site to the next, so a phone keeps its file.
+    // React stays the same from one version of the site to the next, so a phone keeps its file. Whatever
+    // the first screen needs is one more file, see src/later.jsx for the others.
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 1 },
+            { name: 'first', test: /[\\/]src[\\/]main\.jsx$/ },
+          ],
         },
       },
     },

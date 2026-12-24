@@ -35,14 +35,20 @@ export const sheets = {
   ...{ import: [more], finish: [more], plan: [more], reminders: [more], claude: [more] },
 }
 
-// The most likely ones first, one after the other.
+// Food is what people write down most often, so its file comes while the diary is still on its way.
+export const fetchFood = () => food.get().catch(() => {})
+// The others follow one by one. A screen that is opened without its file asks for it again.
+let started = false
 export async function fetchLater() {
+  if (started) return
+  started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
   for (const { get } of [food, body, plan, results, more]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
-    // A screen that is opened without its file asks for it again.
     await get().catch(() => {})
   }
+  // The worker stores the whole site. By now the phone has loaded most of it.
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')
 }
 
 // The page that was there stays until the files of the next one have come, so nothing blinks or jumps.

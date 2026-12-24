@@ -1,6 +1,6 @@
 // Warm-up, cardio and cool-down: the parts of a training that are measured in minutes. A part keeps
 // `sets` and `reps` of 1, so a page from before this file can still open the plan.
-import { findExercise, isMachine } from './catalog.js'
+import { catalog, findExercise, isMachine } from './catalog.js'
 import { LONGEST, lasting } from './day.js'
 import { kazakhPart } from './kazakh.js'
 import { sameExercise } from './lifting.js'
@@ -151,15 +151,15 @@ function sortOf(line) {
     }
   return null
 }
-// The diary asks for the same few names again and again, a hundred patterns each time.
-const kinds = new Map()
+// The diary asks for the same few names again and again. The patterns above take a phone long to prepare,
+// so the names of the catalogue go without them.
+const kinds = new Map(catalog.map(({ name, cardio }) => [name, cardio ? 'cardio' : null]))
 export function kindOf(name) {
   const line = name.trim()
-  if (!kinds.has(line)) {
-    if (kinds.size > 2000) kinds.clear()
-    kinds.set(line, sortOf(line)?.kind ?? null)
-  }
-  return kinds.get(line)
+  if (kinds.has(line)) return kinds.get(line)
+  const kind = sortOf(line)?.kind ?? null
+  if (kinds.size < 2000) kinds.set(line, kind)
+  return kind
 }
 // A record without sets, repetitions and weight is a part when the plan or its name says so. Whatever has
 // sets counts as an exercise, also a run with the countdown. `planned` is the line of the plan with this name.
