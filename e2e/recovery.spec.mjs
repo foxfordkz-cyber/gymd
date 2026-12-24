@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { diaryOf, gains, people } from '../tests/made-up/eightWeeks.mjs'
 import { entry } from '../tests/made-up/summer.mjs'
-import { goals, signIn } from './diary.mjs'
+import { december, goals, signIn } from './diary.mjs'
 import { tab } from './menu.mjs'
 
 test.use({ serviceWorkers: 'block' })
@@ -42,7 +42,6 @@ test('after a training one tap says how it went, a second one takes it back, nob
     name: 'Приседания',
     setsData: [{ kg: 60, reps: 8, done: true }],
   })
-  const { december } = await import('./diary.mjs')
   await signIn(page, { entries: [...december, trained], feelings: [] })
   const sent = watch(page, 'feeling')
   const finish = page.getByRole('dialog', { name: 'Итог тренировки' })
@@ -234,9 +233,8 @@ test('the new weight stands in the fields on the day of the training', async ({ 
     .getByRole('button', { name: /^Начать/ })
     .click()
   await expect(page.locator('.lift-note')).toContainText('5 подходов по 6 с весом 62,5 кг')
-  await expect(
-    page.getByRole('textbox', { name: /Вес/ }).or(page.locator('input[aria-label*="кг"]')).first(),
-  ).toHaveAttribute('placeholder', '62,5')
+  await expect(page.getByLabel('Вес, кг · подход 1')).toHaveAttribute('placeholder', '62,5')
+  await expect(page.getByLabel('Повторы · подход 1')).toHaveAttribute('placeholder', '6')
 })
 
 test('another portion of food: a habit is added and removed with one tap', async ({ page }) => {
