@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Check, Target } from 'lucide-react'
 import Body from './Body'
-import { Turn, UndoLine } from './Change'
+import { Back, Turn, UndoLine } from './Change'
 import Forecast from './Forecast'
 import { Filling, FoodPic, SmallPlate } from './Plate'
 import { Dial, Moon, NormPlate, Peak, Person, TapeBody } from './Scenes'
@@ -187,7 +187,7 @@ const Sign = ({ sign, low, ...rest }) => (
 )
 
 // The sentence, three signs and one step. The same on the card and on the page of the story.
-function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave }) {
+function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave, undo }) {
   const { verdict, signs, step, start, topic } = answer
   const kg = items.findLast((e) => e.type === 'weight' && e.kg)?.kg
   return (
@@ -229,6 +229,7 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
             {step.button}
           </button>
         )}
+        {undo && <Back act={undo} />}
         <ErrorMsg value={error} />
       </div>
     </>
@@ -236,10 +237,7 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
 }
 
 export const CoachPage = ({ coach, close }) => (
-  <>
-    <Answer coach={coach} Title="h2" leave={close} />
-    {coach.undo && <UndoLine undo={coach.undo} />}
-  </>
+  <Answer coach={coach} Title="h2" leave={close} undo={coach.undo} />
 )
 
 export function CoachCard({ coach }) {

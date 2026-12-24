@@ -12,7 +12,7 @@ const changed = (page) => page.getByRole('region', { name: 'Изменение �
 const rest = (page) => page.getByRole('region', { name: 'Отдых' })
 const morning = (page) => page.getByRole('region', { name: 'Как сегодня силы?' })
 const back = (region) => region.getByRole('button', { name: 'Вернуть' })
-const bench = (page) => page.locator('.session').getByText('Жим лёжа', { exact: true })
+const bench = (page) => page.locator('.session .planned').filter({ hasText: 'Жим лёжа' })
 // What was sent to a route of the API, in order.
 const watch = (page, path) => {
   const sent = []
@@ -71,7 +71,7 @@ test('after a training one tap says how it went, a second one takes it back, nob
     expect(Math.min(height, width), name).toBeGreaterThanOrEqual(44)
   }
   await answer('Колено').click()
-  await expect(finish.locator('.place-map .hurts')).toHaveCount(2)
+  await expect(finish.locator('.places .hurts')).toHaveCount(2)
   // The offer stands under the answer, squats are on Tuesday next week.
   const offer = finish.getByRole('region', { name: 'Отдых' })
   await expect(offer).toContainText('Колено болит, а в плане недели 1 упражнение на колено.')
@@ -198,7 +198,7 @@ test('the same load for weeks: before and after, one tap changes the plan, one t
   await open(page, people.same)
   const sent = watch(page, 'goals')
   await tab(page, 'Тело')
-  await expect(card(page).locator('.coach-verdict')).toHaveText(/60 кг × 8 уже 8 недель/)
+  await expect(card(page).locator('.coach-verdict')).toHaveText(/60\sкг\s×\s8 уже 8\sнедель/)
   await expect(card(page).locator('.turn b')).toHaveText(['4 × 8', '5 × 6'])
   await expect(card(page).locator('.turn')).toContainText('62,5 кг')
   await expect(changed(page)).toHaveCount(0)
@@ -259,7 +259,14 @@ test('a new norm goes back to the old one from the card and from the page of the
   await tab(page, 'Тело')
   await accept.click()
   await back(changed(page)).click()
-  await expect(accept).toBeVisible()
+  // Taken back is decided too: this week the same number is not offered again.
+  await expect(changed(page)).toHaveCount(0)
+  await expect(card(page).locator('.coach-step')).toBeVisible()
+  await expect(accept).toHaveCount(0)
+
+  await page.evaluate(() => localStorage.clear())
+  await open(page, { ...people.same, weeks })
+  await tab(page, 'Тело')
   await accept.click()
   await expect(changed(page)).toBeVisible()
   await tab(page, 'Цель')
@@ -281,12 +288,42 @@ test('who is doing well gets no offer: the next training and nothing to undo', a
   await expect(rest(page)).toHaveCount(0)
 })
 
-test('a refused answer says so, the buttons stay', async ({ page }) => {
+test('an answer that the server could not take waits on the phone', async ({ page }) => {
   await signIn(page, { own: goals, feelings: [] })
   await page.route('**/api/feeling', (route) =>
     route.fulfill({ status: 500, json: { error: 'Не получилось сохранить.' } }),
   )
   await morning(page).getByRole('button', { name: 'Сил нет' }).click()
-  await expect(morning(page).getByRole('alert')).toHaveText('Не получилось сохранить.')
-  await expect(morning(page).getByRole('button', { name: 'Сил нет' })).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Самочувствие' })).toContainText('Сил нет')
+  await expect(page.locator('.outbox summary')).toContainText('Ждут отправки · 1')
+})
+
+test('the page of the story holds the change and the way back on the smallest phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  for (const person of [people.same, people.hungry, people.sleepless, people.shoulder]) {
+    await page.evaluate(() => localStorage.clear()).catch(() => {})
+    await open(page, person)
+    await page.locator('.story-card').click()
+    const story = page.getByRole('dialog', { name: /^Итоги недели/ })
+    const next = story.getByRole('button', { name: 'Дальше' })
+    while (!(await story.locator('.coach-verdict').count())) await next.click()
+    const room = () =>
+      story.locator('section').evaluate((section) => {
+        const parts = [...section.children].map((part) => part.getBoundingClientRect())
+        return [
+          section.scrollHeight - section.clientHeight,
+          ...parts.slice(1).map((part, i) => parts[i].bottom - part.top),
+        ].filter((over) => over > 1)
+      })
+    expect(await room(), person.who).toEqual([])
+    await story.locator('.coach-step .primary').click()
+    await expect(story.getByRole('button', { name: 'Вернуть' })).toBeVisible()
+    expect(await room(), person.who).toEqual([])
+    await story.getByRole('button', { name: 'Вернуть' }).click()
+    await expect(story.getByRole('button', { name: 'Вернуть' })).toHaveCount(0)
+    await next.click()
+    await expect(story.locator('.coach-verdict')).toHaveCount(0)
+  }
 })
