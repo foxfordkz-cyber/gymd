@@ -16,7 +16,7 @@ import {
   feelingData,
   readBody,
 } from './shared.js'
-import { digest, random, throttle, toHex } from './limits.js'
+import { digest, network, random, throttle, toHex } from './limits.js'
 import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
@@ -24,6 +24,7 @@ import { wasInReps } from '../src/catalog.js'
 import { withMarks } from '../src/feel.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
+import { stale } from '../src/goalLists.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
@@ -123,10 +124,14 @@ async function auth(request, env, register) {
   )
   const password = newPassword(body.password)
 
-  const ip = request.headers.get('CF-Connecting-IP') || 'local'
-  const limits = [[`auth-ip:${ip}`, 35]]
-  if (!register) limits.push([`login:${username}`, 12])
+  // Few attempts from one network, more from all of them together: whoever knows a user name must
+  // not be able to keep its owner out with wrong passwords.
+  const from = network(request)
+  const limits = [[`auth-ip:${from}`, 35]]
+  if (!register) limits.push([`login:${username} ${from}`, 12])
   await throttle(db, limits, 15 * 60000)
+  // Counted apart: what the line above has turned away must not use up the attempts of the others.
+  if (!register) await throttle(db, [[`login:${username}`, 100]], 15 * 60000)
 
   let account
   if (register) {
@@ -255,10 +260,10 @@ async function resetPassword(request, env) {
   const username = text(body.username, 32).toLowerCase()
   const code = text(body.code, 256)
   const password = newPassword(body.password)
-  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  const from = network(request)
   const limits = [
-    [`auth-ip:${ip}`, 35],
-    [`reset:${username}`, 12],
+    [`auth-ip:${from}`, 35],
+    [`reset:${username} ${from}`, 12],
   ]
   await throttle(db, limits, 15 * 60000)
   const member = await db.prepare('SELECT id FROM users WHERE username=?').bind(username).first()
@@ -301,9 +306,16 @@ async function people(db, user) {
     ...profile(row),
     types: row.id === user.id ? TYPES : JSON.parse(row.types || '[]'),
   }))
-  const permissions = user.admin
-    ? (await db.prepare('SELECT owner,viewer,types FROM shares').all()).results
-    : []
+  // The administrator arranges the access, everybody else sees who may read the own diary.
+  const { results: permissions } = user.admin
+    ? await db.prepare('SELECT owner,viewer,types FROM shares').all()
+    : await db
+        .prepare(
+          `SELECT s.owner,s.viewer,s.types,u.name FROM shares s JOIN users u ON u.id=s.viewer
+           WHERE s.owner=? ORDER BY u.created,u.id`,
+        )
+        .bind(user.id)
+        .all()
   return json({ people, shares: permissions.map((s) => ({ ...s, types: JSON.parse(s.types) })) })
 }
 
@@ -385,11 +397,12 @@ async function history(db, user, path, query) {
   const types = owner === user.id ? TYPES : JSON.parse(permissions.results[0]?.types || '[]')
   requireValue(types.length, denied, 403)
   const entries = records.results.map(entry)
-  // What a meal cost stays private, like the goals and the budget.
+  // What a meal cost stays private, like the goals and the budget. So does the note of a training, people
+  // write there what hurts, and how hard a set was, like the other answers about well-being.
   if (owner !== user.id)
     for (const item of entries) {
       delete item.price
-      // So does how hard a set was, like the other answers about well-being.
+      if (item.note) item.note = ''
       for (const set of item.setsData ?? []) {
         delete set.feel
         delete set.aim
@@ -442,9 +455,19 @@ async function createOnce(db, owner, clientId, type, date, data) {
 }
 
 // Only the given fields change, so a phone with old data cannot wipe a plan made on a computer.
-async function saveGoals(db, user, patch) {
-  requireValue(patch && typeof patch === 'object' && !Array.isArray(patch), 'Проверьте цели.')
-  const updated = await updateGoals(db, user, (old) => checkedGoals(db, user.id, old, patch))
+async function saveGoals(db, user, body) {
+  requireValue(body && typeof body === 'object' && !Array.isArray(body), 'Проверьте цели.')
+  const { previous, ...patch } = body
+  requireValue(previous == null || typeof previous === 'object', 'Проверьте цели.')
+  const updated = await updateGoals(db, user, async (old) => {
+    const next = await checkedGoals(db, user.id, old, patch)
+    if (previous && stale(previous, old, next))
+      throw new UserError(
+        'Список уже изменился на другом устройстве. Здесь он обновлён, проверь и сохрани ещё раз.',
+        409,
+      )
+    return next
+  })
   return json({ goals: await safeAccountGoals(db, user.id, updated) })
 }
 
@@ -500,6 +523,14 @@ async function saveFeeling(db, user, body) {
   return json({ entry: feelingEntry(row) })
 }
 
+// What json_patch needs to turn one record into the other: null takes a value out.
+function changed(old, next) {
+  const patch = {}
+  for (const key of new Set([...Object.keys(old), ...Object.keys(next)]))
+    if (JSON.stringify(old[key]) !== JSON.stringify(next[key])) patch[key] = next[key] ?? null
+  return patch
+}
+
 async function saveEntry(db, user, request, id) {
   const body = await readBody(request)
   const { type } = body
@@ -525,18 +556,24 @@ async function saveEntry(db, user, request, id) {
         'Проверьте исходную запись.',
       )
     }
+    // The weight and the measurements of a day are one record. Only what was changed here is written,
+    // so a phone with an old copy does not take away what another device has added.
+    const merge = type === 'weight' && body.previous && typeof body.previous === 'object'
+    const next = merge
+      ? JSON.stringify(changed(entryData({ ...body.previous, type }), JSON.parse(data)))
+      : data
     // A retry after a lost answer finds its own data already stored and succeeds.
     const original = compare
       ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
       : []
     row = await db
       .prepare(
-        `UPDATE OR IGNORE entries SET date=?,data=?
+        `UPDATE OR IGNORE entries SET date=?,data=${merge ? 'json_patch(data,?)' : '?'}
       WHERE id=? AND owner=? AND type=? ${
         compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
-      } RETURNING id,type,date,data,created`,
+      } ${merge ? "AND json_patch(data,?)<>'{}'" : ''} RETURNING id,type,date,data,created`,
       )
-      .bind(date, data, id, user.id, type, ...original)
+      .bind(date, next, id, user.id, type, ...original, ...(merge ? [next] : []))
       .first()
     if (!row) {
       const existing = await db

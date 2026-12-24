@@ -111,6 +111,7 @@ import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, week
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
+import { known } from './goalLists'
 import { PartForm } from './Part'
 import { asLift, exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
@@ -358,6 +359,15 @@ function Dashboard({ session, exit }) {
     },
   })
   const { api, online, rows } = pending
+  // Products, habits and the week of another device appear without opening the page anew. A form that
+  // is open keeps what it was opened with, unless its save has just been refused.
+  const saves = useRef(0)
+  async function freshGoals(refused) {
+    const started = saves.current
+    const fresh = await api('me')
+    if (saves.current !== started || fresh.user.id !== user.id) return
+    if (refused || !windowOpen.current) setGoals(fresh.goals)
+  }
   const packs = useMemo(
     () =>
       rows.reduce(
@@ -420,6 +430,7 @@ function Dashboard({ session, exit }) {
         today.current = iso()
         pick((shown) => (shown === before ? today.current : shown))
       }
+      if (!me.demo && !windowOpen.current) freshGoals().catch(() => {})
       reload()
     }
     document.addEventListener('visibilitychange', fn)
@@ -657,7 +668,13 @@ function Dashboard({ session, exit }) {
   const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
-    const { goals: saved } = await api('goals', patch, 'PUT')
+    const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
+    saves.current++
+    const { goals: saved } = await api('goals', body, 'PUT').catch(async (e) => {
+      if (e.status === 409) await freshGoals(true).catch(() => {})
+      throw e
+    })
+    saves.current++
     setGoals(saved)
     guard.current = null
     if (!helping) show((active) => (active === modal ? null : active))
@@ -735,7 +752,11 @@ function Dashboard({ session, exit }) {
     <Relief items={history} goals={goals} today={now} id={me.demo ? null : user.id} save={saveGoals} />
   )
   const record = (type, more) => show({ kind: 'edit', type, initial: list(type)[0], ...more })
-  const saveFood = (index, food) => saveGoals({ foods: putFood(goals.foods, index, food) })
+  // By its name: the list may have changed on another device since the window was opened.
+  const saveFood = (old, food) => {
+    const at = old?.index == null ? null : (goals.foods ?? []).findIndex((f) => f.name === old.name)
+    return saveGoals({ foods: putFood(goals.foods, at, food) })
+  }
   function go(id) {
     turn(id)
     window.scrollTo(0, 0)
@@ -1677,8 +1698,8 @@ function Dashboard({ session, exit }) {
             <Product
               food={modal.food}
               goal={goals.protein}
-              save={(food) => saveFood(modal.food?.index, food)}
-              remove={modal.food?.index == null ? null : () => saveFood(modal.food.index)}
+              save={(food) => saveFood(modal.food, food)}
+              remove={modal.food?.index == null ? null : () => saveFood(modal.food)}
             />
           )}
           {modal.kind === 'coach' && own && (
