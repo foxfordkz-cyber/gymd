@@ -33,8 +33,8 @@ export const dayName = ({ rows }) => {
 // `feel` saves an answer about this training, `children` is what the coach says to it.
 export default function Finish({ items, date, close, felt, feel, children }) {
   const day = useMemo(() => daySummary(items, date), [items, date])
-  const marked = useMemo(
-    () => items.filter((e) => e.type === 'workouts' && e.date === date && e.setsData?.some(setMark)),
+  const workouts = useMemo(
+    () => items.filter((e) => e.type === 'workouts' && e.date === date),
     [items, date],
   )
   const [busy, set] = useState(false),
@@ -92,9 +92,9 @@ export default function Finish({ items, date, close, felt, feel, children }) {
           ))}
         </ul>
       )}
-      <MarkedSets rows={marked} />
+      <MarkedSets rows={workouts.filter((e) => e.setsData?.some(setMark))} />
       {feel && (
-        <AfterTraining felt={felt} marked={guessAfter(marked)} answer={feel}>
+        <AfterTraining felt={felt} marked={guessAfter(workouts)} answer={feel}>
           {children}
         </AfterTraining>
       )}
