@@ -47,17 +47,22 @@ test('a day at home asks for no weight and its last exercise leads to the result
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
   await page.evaluate(
     (text) => Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => text } }),
-    '**Сәрсенбі (үй): Бүкіл дене**\n1. Отырып-тұру – 3 × 15\n2. Бөксе көпірі – 3 × 15',
+    `**Дүйсенбі (зал): Аяқ**
+1. Штангамен отырып-тұру – 4 × 8
+
+**Сәрсенбі (үй): Бүкіл дене**
+1. Отырып-тұру – 3 × 15
+2. Бөксе көпірі – 3 × 15`,
   )
   await dialog(page).getByRole('button', { name: 'Вставить из буфера' }).click()
-  await expect(dialog(page).getByLabel('Название')).toHaveValue('Дома: Всё тело')
+  await expect(dialog(page).getByLabel('Название тренировки 2')).toHaveValue('Дома: Всё тело')
   await shot(page, 'home-plan')
   await dialog(page)
     .getByRole('button', { name: /^Поставить в неделю/ })
     .click()
   await page.locator('.plan-day').nth(2).click()
   await dialog(page).getByRole('button', { name: 'Тренироваться по нему сегодня' }).click()
-  for (const [i, name] of ['Приседания без веса', 'Ягодичный мост без веса'].entries()) {
+  for (const [i, name] of ['Приседания без веса', 'Ягодичный мост'].entries()) {
     if (!i) await page.locator('.session-line').first().getByRole('button').first().click()
     await expect(dialog(page).getByRole('heading', { name }).first()).toBeVisible()
     await expect(dialog(page).getByLabel(/^Вес, кг/)).toHaveCount(0)
@@ -67,7 +72,7 @@ test('a day at home asks for no weight and its last exercise leads to the result
         .getByRole('button', { name: `Подход ${n} готов` })
         .click()
       const rest = page.locator('.rest-screen').getByRole('button', { name: 'Закончить отдых' })
-      if (n < 3 || !i) await rest.click()
+      if (n < 3) await rest.click()
     }
     await shot(page, 'home-done-' + i)
     await dialog(page)

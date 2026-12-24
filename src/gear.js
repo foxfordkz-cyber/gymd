@@ -7,8 +7,19 @@ import { suggest } from './schedule.js'
 
 // Lunges and bridges in the home routine share names with the gym versions.
 const home = suggest('home').days
+const HOME = /^дома(?!\p{L})/iu
 export const homeLift = (day, name) =>
-  home.some((preset) => preset.name === day?.name && preset.lifts.some((l) => l.name === name))
+  home.some((preset) => preset.name === day?.name && preset.lifts.some((l) => l.name === name)) ||
+  // «Дома: Всё тело» from a plan of the person.
+  (HOME.test(day?.name ?? '') && !!bare(day.lifts?.find((l) => l.name === name)))
+
+// A line of a plan with empty hands, or null when it names a weight or a tool or needs one.
+export function bare(lift) {
+  const words = `${lift?.volume ?? ''} ${lift?.note ?? ''}`
+  if (!lift || lift.part || /\d\s*(?:кг|kg)|штанг|гантел|гир(?!ек)/i.test(words)) return null
+  const item = emptyHanded(lift.name)
+  return item?.load === 'body' ? item : null
+}
 
 export const unloaded = (name) => /на одной ноге|single.?leg/i.test(name) || EMPTY.test(exercise(name))
 
