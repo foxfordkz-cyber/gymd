@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: d94905dea30bca4a261b6950543d767e174a6c57
+          ref: 7c081a97e5f8f24c390182aa3984c5d1d26d0b39
           path: base
       - uses: actions/setup-node@v4
         with:
