@@ -14,7 +14,8 @@
   --yellow: #edb51c;
   --muscle: #c5cad1;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --plate: 'Sofia Sans Extra Condensed Variable', 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
+  --plate:
+    'Sofia Sans Extra Condensed Variable', 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
   color: var(--ink);
   background: var(--floor);
   font:
@@ -231,6 +232,10 @@ textarea {
 ::placeholder {
   color: #767b84;
   opacity: 1;
+}
+input[aria-invalid='true'] {
+  border: 2px solid var(--ink);
+  padding: 11px 15px;
 }
 input[type='checkbox'] {
   width: 24px;
