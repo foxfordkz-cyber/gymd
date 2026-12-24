@@ -1316,14 +1316,6 @@ function Dashboard({ session, exit }) {
             </div>
             <div className="col">
               <Meals entries={list('meals')} own={own} edit={edit} />
-              {own && date === iso() && (
-                <Suggest
-                  meals={list('meals')}
-                  history={history}
-                  goals={goals}
-                  put={(meal) => edit('meals', meal)}
-                />
-              )}
               {own && date <= now && (
                 <Usual
                   items={history}
@@ -1331,6 +1323,14 @@ function Dashboard({ session, exit }) {
                   today={now}
                   add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
                   change={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date === iso() && (
+                <Suggest
+                  meals={list('meals')}
+                  history={history}
+                  goals={goals}
+                  put={(meal) => edit('meals', meal)}
                 />
               )}
               {own && date <= now && (
@@ -1543,10 +1543,12 @@ function Dashboard({ session, exit }) {
               close={close}
               rest={rest}
               following={following(modal.name)}
+              last={queue.length > 0 && !following(modal.name)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)
                 if (planned) launch(planned)
+                else if (queue.length) open('finish')
                 else start()
               }}
             />

@@ -7,7 +7,7 @@ const round = (n) => Math.round((n + Number.EPSILON) * 1e9) / 1e9
 export function number(input, label, min, max, { optional = false, integer = false } = {}) {
   const value = clean(input).replace(',', '.')
   if (optional && !value) return null
-  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) throw new Error(`Укажите число в поле «${label}».`)
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) throw new Error(`Укажи число в поле «${label}».`)
   const n = Number(value)
   if (integer && !Number.isInteger(n)) throw new Error(`В поле «${label}» нужно целое число.`)
   if (n < min || n > max) {
@@ -43,12 +43,12 @@ export function mealDraft(meal) {
 // A typed weight is more reliable than a photo. Keep it separate from the
 // serving inferred by the model, which remains the basis of subsequent edits.
 export function mealRequest({ configured, date, text, image, weight }) {
-  if (!configured) throw new Error('Для оценки блюда подключите Claude.')
+  if (!configured) throw new Error('Для оценки блюда подключи Claude.')
   const description = clean(text)
-  if (!description && !image) throw new Error('Добавьте фото или описание блюда.')
+  if (!description && !image) throw new Error('Добавь фото или описание блюда.')
   const measured = number(weight, 'Вес порции', 0.001, 10000, { optional: true })
   const message = measured ? `Вес порции ${measured} г. ${description}`.trim() : description
-  if (message.length > 600) throw new Error('Сократите описание блюда.')
+  if (message.length > 600) throw new Error('Сократи описание блюда.')
   return {
     measured,
     payload: { mode: 'meal', date, text: message, ...(image ? { image } : {}) },
@@ -81,7 +81,7 @@ export function mealTotals(values, basis = 0) {
     carbs: round(c * ratio),
   }
   if (portion.kcal > 30000 || Math.max(portion.protein, portion.fat, portion.carbs) > 5000)
-    throw new Error('Проверьте вес порции и единицы измерения.')
+    throw new Error('Проверь вес порции и единицы измерения.')
   return portion
 }
 
@@ -101,22 +101,22 @@ export function makeEntry(type, date, v, basis = 0) {
       if (cm !== null) entry[key] = cm
     }
     // The tape measure alone is enough for a record.
-    const kg = number(v.kg, 'Вес', 0.001, 1000, { optional: Object.keys(entry).length > 2 })
+    const kg = number(v.kg, 'Вес', 25, 400, { optional: Object.keys(entry).length > 2 })
     return kg === null ? entry : { ...entry, kg }
   }
   if (type === 'sleep') {
     const h = number(v.h, 'Часы', 0, 24, { integer: true, optional: true }) ?? 0
     const m = number(v.m, 'Минуты', 0, 59, { integer: true, optional: true }) ?? 0
     if (h + m === 0 || h * 60 + m > 1440)
-      throw new Error('Укажите длительность сна от минуты до 24 часов.')
+      throw new Error('Укажи длительность сна от минуты до 24 часов.')
     return { ...entry, hours: (h * 60 + m) / 60 }
   }
   const name = clean(v.name)
   if (type === 'tasks') {
-    if (!name || name.length > 240) throw new Error('Введите задачу длиной до 240 символов.')
+    if (!name || name.length > 240) throw new Error('Введи задачу длиной до 240 символов.')
     return { ...entry, name, done: !!v.done }
   }
-  if (!name || name.length > 120) throw new Error('Введите название длиной до 120 символов.')
+  if (!name || name.length > 120) throw new Error('Введи название длиной до 120 символов.')
   if (type === 'meals') {
     const price = mealPrice(v, basis)
     const meal = { ...entry, meal: v.meal, name, ...mealTotals(v, basis) }

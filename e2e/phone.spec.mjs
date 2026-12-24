@@ -715,7 +715,7 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await expect(dialog(page).getByLabel('Вес, кг')).toHaveValue('68,5')
   await dialog(page).getByLabel('Вес, кг').fill('около 70')
   await dialog(page).getByRole('button', { name: 'Сохранить цели' }).click()
-  await expect(dialog(page).getByRole('alert')).toContainText('Укажите число в поле «Вес, кг»')
+  await expect(dialog(page).getByRole('alert')).toContainText('Укажи число в поле «Вес, кг»')
 })
 
 // Extra width of the page, the open sheet and everything that scrolls inside it.
