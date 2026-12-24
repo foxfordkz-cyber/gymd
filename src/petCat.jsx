@@ -19,12 +19,11 @@ const SIZE = [
   { head: 1, ear: 1.1, neck: 88, wide: 46, leg: 44, long: 106, deep: 46, tail: 1.08, arm: 14 },
   { head: 1, ear: 1, neck: 108, wide: 52, leg: 54, long: 122, deep: 52, tail: 1.25, arm: 16 },
 ]
-export function sizes(stage, round, strong) {
+export function sizes(stage, strong) {
   const s = SIZE[stage]
   return {
     ...s,
-    belly: s.wide * (1 + 0.34 * round),
-    deep: s.deep * (1 + 0.3 * round),
+    belly: s.wide,
     arm: s.arm * (1 + 0.4 * strong),
     chest: 1 + 0.16 * strong,
     // The blue eyes of a newborn kitten turn amber in the first weeks.
@@ -377,6 +376,42 @@ export function Curl({ n }) {
   }
 }
 
+// On its back, the belly up and all four feet in the air.
+export function Back({ n }) {
+  const x = n.long * 0.56,
+    h = n.deep + 8,
+    paw = n.leg * 0.4 + 14
+  return {
+    shift: -x * 0.4,
+    head: [x + 20 * n.head, -51 * n.head],
+    turn: 82,
+    under: (
+      <>
+        <path
+          d={d`M${-x} -10C${-x - 6} ${-h * 0.8} ${-x * 0.5} ${-h} 0 ${-h}S${x + 6} ${-h * 0.8} ${x + 4} -12C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={FUR}
+        />
+        <path
+          d={d`M${-x + 2} -16C${-x * 0.5} ${-h * 0.2} ${x * 0.5} ${-h * 0.2} ${x + 4} -18L${x + 3} -8C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={DIM}
+        />
+        <path
+          d={d`M${-x * 0.86} ${-h * 0.66}C${-x * 0.6} ${-h * 1.02} ${x * 0.6} ${-h * 1.03} ${x * 0.94} ${-h * 0.72}C${x * 0.5} ${-h * 0.5} ${-x * 0.5} ${-h * 0.46} ${-x * 0.86} ${-h * 0.66}z`}
+          fill={CREAM}
+        />
+      </>
+    ),
+    far: [
+      [-x * 0.5, -h * 0.84, 196, <Leg key="f1" n={n} long={paw} sock={0.5} back />],
+      [x * 0.42, -h * 0.86, 160, <Leg key="f2" n={n} long={paw} sock={0.5} back />],
+    ],
+    limbs: [
+      [-x * 0.68, -h * 0.76, 206, <Leg key="l" n={n} long={paw + 2} sock={0.5} />],
+      [x * 0.62, -h * 0.76, 150, <Leg key="r" n={n} long={paw + 2} sock={0.62} />],
+    ],
+  }
+}
+
 // On two legs, the arms to the front: for the squats after a training of its people. The legs stand on
 // the ground, everything else goes down with the hips by `dip`.
 export function Up({ n }) {
@@ -423,3 +458,30 @@ export const Band = () => (
     <path d="M-10-27l1 9M14-27l-1 9" stroke="#fbf1e0" strokeWidth="3" />
   </>
 )
+
+// The front paw in the air, in front of everything: for a high five and for a very small dumbbell.
+export function Raised({ n, children }) {
+  const t = 21 * n.chest,
+    x = n.belly + 27,
+    y = -n.neck - 12
+  return (
+    <>
+      <path
+        d={d`M${t * 0.7} ${-n.neck * 0.56}Q${x - 4} ${-n.neck * 0.5} ${x} ${y}`}
+        fill="none"
+        stroke={FUR}
+        strokeWidth={n.arm + 2}
+        strokeLinecap="round"
+      />
+      {children && <g transform={d`translate(${x} ${y - 7})`}>{children}</g>}
+      <g transform={d`translate(${x} ${y - 8})`}>
+        <path d="M-9 14h18v8c-6-3-12 2-18 0z" fill={CREAM} />
+        <ellipse rx="14" ry="15" fill={CREAM} />
+        <ellipse cy="5" rx="6.5" ry="5.4" fill={PAD} />
+        <circle cx="-7" cy="-5" r="2.8" fill={PAD} />
+        <circle cy="-8" r="2.8" fill={PAD} />
+        <circle cx="7" cy="-5" r="2.8" fill={PAD} />
+      </g>
+    </>
+  )
+}

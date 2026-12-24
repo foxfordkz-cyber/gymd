@@ -19,12 +19,11 @@ const SIZE = [
   { head: 1.02, neck: 76, wide: 58, leg: 25, long: 130, deep: 66, arm: 19, ear: 0.95, eye: 1.1 },
   { head: 1.1, neck: 90, wide: 66, leg: 29, long: 150, deep: 76, arm: 21, ear: 0.9, eye: 1 },
 ]
-export function sizes(stage, round, strong) {
+export function sizes(stage, strong) {
   const s = SIZE[stage]
   return {
     ...s,
-    belly: s.wide * (1 + 0.26 * round),
-    deep: s.deep * (1 + 0.24 * round),
+    belly: s.wide,
     arm: s.arm * (1 + 0.3 * strong),
     chest: 1 + 0.12 * strong,
     big: s.eye,
@@ -57,6 +56,9 @@ export const acts = {
   walk: { tail: null, lids: 0.36 },
   eat: { tail: null, down: 22 },
   squat: { tail: null, lids: 0.36 },
+  lift: { tail: null, lids: 0.3 },
+  five: { tail: null, lids: 0.3 },
+  flip: { pose: 'Up', tail: null, lids: 0.2, mouth: 'smile' },
 }
 
 export function Ears({ n, near, far }) {
@@ -352,6 +354,42 @@ export function Curl({ n }) {
   return { ...Lie({ n }), turn: 3 }
 }
 
+// On its back, the belly up and all four feet in the air.
+export function Back({ n }) {
+  const x = n.long * 0.56,
+    h = n.deep + 4,
+    paw = n.leg * 0.4 + 14
+  return {
+    shift: -x * 0.42,
+    head: [x + 24 * n.head, -57 * n.head],
+    turn: 84,
+    under: (
+      <>
+        <path
+          d={d`M${-x} -10C${-x - 6} ${-h * 0.8} ${-x * 0.5} ${-h} 0 ${-h}S${x + 6} ${-h * 0.8} ${x + 4} -12C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={FUR}
+        />
+        <path
+          d={d`M${-x + 2} -16C${-x * 0.5} ${-h * 0.2} ${x * 0.5} ${-h * 0.2} ${x + 4} -18L${x + 3} -8C${x} 1 ${-x} 1 ${-x} -10z`}
+          fill={DIM}
+        />
+        <path
+          d={d`M${-x * 0.86} ${-h * 0.66}C${-x * 0.6} ${-h * 1.02} ${x * 0.6} ${-h * 1.03} ${x * 0.94} ${-h * 0.72}C${x * 0.5} ${-h * 0.5} ${-x * 0.5} ${-h * 0.46} ${-x * 0.86} ${-h * 0.66}z`}
+          fill={BELLY}
+        />
+      </>
+    ),
+    far: [
+      [-x * 0.5, -h * 0.84, 196, <Leg key="f1" n={n} long={paw} sock={0.5} back />],
+      [x * 0.42, -h * 0.86, 160, <Leg key="f2" n={n} long={paw} sock={0.5} back />],
+    ],
+    limbs: [
+      [-x * 0.68, -h * 0.76, 206, <Leg key="l" n={n} long={paw + 2} sock={0.5} />],
+      [x * 0.62, -h * 0.76, 150, <Leg key="r" n={n} long={paw + 2} sock={0.62} />],
+    ],
+  }
+}
+
 export const Crown = () => (
   <>
     <circle cy="-15" r="16" fill="#f2901f" />
@@ -405,3 +443,27 @@ export const Band = () => (
     <path d="M-12-38l1 10M16-38l-1 10" stroke="#fbf1e0" strokeWidth="3" />
   </>
 )
+
+export function Raised({ n, children }) {
+  const x = n.belly + 26,
+    y = -n.neck + 2
+  return (
+    <>
+      <path
+        d={d`M${n.belly * 0.6} ${-n.neck * 0.42}Q${x - 2} ${-n.neck * 0.4} ${x} ${y}`}
+        fill="none"
+        stroke={FUR}
+        strokeWidth={n.arm + 1}
+        strokeLinecap="round"
+      />
+      {children && <g transform={d`translate(${x} ${y - 7})`}>{children}</g>}
+      <g transform={d`translate(${x} ${y - 7})`}>
+        <path
+          d="M-13 9C-15-1-15-13-10-13s4 4 5 6c0-6 0-12 5-12s5 6 5 12c1-2 1-6 5-6s5 12 3 22c-2 6-24 6-26 0z"
+          fill={FOOT}
+        />
+        <ellipse cy="3" rx="7" ry="5" fill={SNOUT2} />
+      </g>
+    </>
+  )
+}

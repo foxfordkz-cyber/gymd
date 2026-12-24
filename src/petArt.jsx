@@ -39,18 +39,61 @@ const MOODS = {
     ...{ thing: 'bed', cheeks: true },
   },
 }
+const asleep = {
+  shut: 'sleep',
+  mouth: 'flat',
+  tail: null,
+  ears: [-10, 10],
+  thing: null,
+  turn: 0,
+  look: null,
+}
 // What it does for a moment, whatever its mood is.
 const ACTS = {
-  sleep: {
-    pose: 'Curl',
-    shut: 'sleep',
-    mouth: 'flat',
+  // Another way to sleep in every night. `peek`: one eye opens and falls shut again.
+  sleep: { ...asleep, pose: 'Curl' },
+  sleep1: { ...asleep, pose: 'Lie' },
+  sleep2: { ...asleep, pose: 'Back', arms: null, legs: null },
+  sleep3: { ...asleep, pose: 'Sit', turn: 12, down: 8, arms: null, legs: null },
+  back: {
+    pose: 'Back',
+    shut: 'happy',
+    mouth: 'puff',
     tail: null,
-    ears: [-10, 10],
+    ears: [8, -8],
     thing: null,
-    turn: 0,
+    cheeks: true,
+    arms: null,
   },
-  peek: { pose: 'Curl', lids: 0.5, mouth: 'flat', tail: null, ears: [0, 0], thing: null, turn: 0 },
+  five: {
+    pose: 'Sit',
+    lids: 0,
+    shine: true,
+    mouth: 'laugh',
+    tail: 'side',
+    thing: null,
+    raise: true,
+  },
+  lift: {
+    pose: 'Sit',
+    lids: 0.1,
+    mouth: 'flat',
+    tail: 'side',
+    thing: null,
+    tiny: true,
+    band: true,
+    raise: true,
+  },
+  flip: {
+    pose: 'Stand',
+    lids: 0,
+    shine: true,
+    mouth: 'laugh',
+    tail: 'up',
+    thing: null,
+    legs: null,
+    up: 4,
+  },
   purr: { shut: 'happy', mouth: 'smile', ears: [-12, 12] },
   eat: {
     pose: 'Sit',
@@ -79,8 +122,8 @@ const ACTS = {
 function Eye({ art, n, x, id, side, mood, look }) {
   const { y } = art.face
   const r = art.face.r * (n.big ?? 1)
-  const { lids = 0, slope = 0, wide = 1, shut } = mood
-  if (shut)
+  const { lids = 0, slope = 0, wide = 1, shut, peek } = mood
+  if (shut && !(peek && side < 0))
     return (
       <>
         <ellipse cx={x} cy={y + 1} rx={r + 1} ry={r * 0.86} fill={art.colours.fur} />
@@ -93,7 +136,7 @@ function Eye({ art, n, x, id, side, mood, look }) {
         />
       </>
     )
-  const open = (lids - 1) * 2.15 * r
+  const open = ((peek ? 0.4 : lids) - 1) * 2.15 * r
   return (
     <g transform={`translate(${x} ${y})`}>
       <clipPath id={id}>
@@ -260,9 +303,9 @@ const around = {
     ),
   },
   meal: {
-    last: () => (
+    last: (n, dish) => (
       <Put x={6} y={5}>
-        <things.Bowl full={1} w={92} />
+        <things.Bowl full={1} w={78} food={dish} />
       </Put>
     ),
   },
@@ -334,10 +377,14 @@ function useLife(on) {
 export default function PetArt({
   kind = 'cat',
   stage = 0,
-  body: { round = 0, strong = 0 } = {},
+  // The pose, see ACTS.
+  strong = 0,
   mood = 'calm',
   wears = null,
   act = null,
+  peek,
+  dish,
+  tower,
   look,
   lean = 0,
   fit,
@@ -348,15 +395,15 @@ export default function PetArt({
   const id = useId()
   const [ref, moment, seen] = useLife(live)
   const art = KINDS[kind] ?? cat
-  const n = art.sizes(stage, round, strong)
-  const m = { ...MOODS[mood], ...art.moods?.[mood], ...ACTS[act], ...art.acts?.[act] }
+  const n = art.sizes(stage, strong)
+  const m = { ...MOODS[mood], ...art.moods?.[mood], ...ACTS[act], ...art.acts?.[act], peek }
   if (act === 'purr' && m.pose === 'Tub') m.thing = null
   const shape = art[m.pose]({ n, legs: m.legs ?? undefined, arms: m.arms ?? undefined })
   const thing = around[m.thing]
   const [hx, hy] = shape.head
   const gaze = look ?? (moment === 'glance' ? [0.9, -0.1] : (m.look ?? [0, 0]))
   const neck = shape.neck
-  const limbs = shape.limbs?.map((at, i) => <Limb key={i} at={at} i={i + 2} />)
+  const limbs = shape.limbs?.map((at, i) => !(m.raise && i) && <Limb key={i} at={at} i={i + 2} />)
   const state = [
     'pet',
     ...(seen ? ['pet-live'] : []),
@@ -375,7 +422,7 @@ export default function PetArt({
       data-mood={mood}
       aria-hidden="true"
     >
-      <g transform="translate(160 280)">
+      <g transform={d`translate(${160 + (shape.shift ?? 0)} 280)`}>
         <ellipse
           className="pet-shadow"
           cy="1"
@@ -435,6 +482,11 @@ export default function PetArt({
                     <Put x={0} y={m.crown === 'cloth' ? 5 : wears === 'takiya' ? -24 : m.band ? 2 : 0}>
                       <g className="pet-crown">
                         <art.Crown />
+                        {tower && (
+                          <g transform="translate(1 -30) scale(.86)">
+                            <art.Crown />
+                          </g>
+                        )}
                       </g>
                     </Put>
                   )}
@@ -450,8 +502,19 @@ export default function PetArt({
             </g>
           </g>
           {shape.over}
+          {m.raise && (
+            <g className="pet-raise">
+              <art.Raised n={n}>
+                {m.tiny && (
+                  <g transform="translate(0 8) scale(.62)">
+                    <things.Dumbbell />
+                  </g>
+                )}
+              </art.Raised>
+            </g>
+          )}
         </g>
-        {thing?.last?.(n)}
+        {thing?.last?.(n, dish)}
       </g>
     </svg>
   )
