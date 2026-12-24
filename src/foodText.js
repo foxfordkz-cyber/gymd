@@ -365,7 +365,7 @@ function foodAt(words, at, kazakh) {
   const said = kazakhFoodAt(words, at, kazakh)
   if (!said) {
     // "Ет сорпасы", "картоп пюресі": the same word with the ending that joins it to the one before.
-    const bare = kazakh && at > 0 ? plain.replace(/(?:с[ыі]|(?<=[^аеёиоуыэюяіөүұә])[ыі])$/, '') : plain
+    const bare = kazakh && at > 0 ? plain.replace(/с[ыі]$|([^аеёиоуыэюяіөүұә])[ыі]$/, '$1') : plain
     return bare !== plain && bare.length > 3 ? foodAt([bare], 0, kazakh) : null
   }
   if (said.none) return { kind: 'skip', many: said.many }
@@ -679,9 +679,7 @@ function gramsOf(id, mention) {
     }
     if (added && id === 167746) return { grams: portions[id].slice, note: { usual: true } }
     const piece = mention.one && !isPlural(mention.words.at(-1)) && weigh(id, 'piece')
-    // Instant noodles are one pack, the usual plate of pasta would be three of them.
-    const pack = id === 171177 && portions[id].pack
-    return { grams: round((piece || pack || usual) * (mention.times ?? 1)), note: { usual: true } }
+    return { grams: round((piece || usual) * (mention.times ?? 1)), note: { usual: true } }
   }
   const { number, said } = amount
   let { measure } = amount

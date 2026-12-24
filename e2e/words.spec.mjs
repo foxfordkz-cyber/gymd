@@ -42,8 +42,8 @@ async function savedMeals(page) {
 
 test('a sentence becomes rows with their weights and is saved only after a tap', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
-  const saved = await savedMeals(page)
   await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
   await open(page)
   await write(page, sentence)
   const rows = rowsOf(page)
@@ -89,8 +89,8 @@ test('a sentence becomes rows with their weights and is saved only after a tap',
 })
 
 test('the tap that saves reads an unread sentence first', async ({ page }) => {
-  const saved = await savedMeals(page)
   await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
   await open(page)
   await dialog(page).getByLabel('Напиши, что ешь').fill('2 яйца')
   await press(page, 'Добавить')
@@ -110,8 +110,8 @@ test('the numbers of the pack are kept, then the same words give the exact produ
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 })
-  const saved = await savedMeals(page)
   await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
   await open(page)
   await write(page, sentence)
   const porridge = rowsOf(page).first()
@@ -144,8 +144,8 @@ test('the numbers of the pack are kept, then the same words give the exact produ
 
 test('a barcode gives the row the numbers of its pack', async ({ page }) => {
   const code = '4600605021514'
-  const saved = await savedMeals(page)
   await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
   await page.route('**/api/barcode?**', (route) =>
     route.fulfill({
       json: {
@@ -228,13 +228,13 @@ test('a sentence in Kazakh is read and answered in Kazakh', async ({ page }) => 
   await page.addInitScript(() => localStorage.setItem('gymd-lang', '"kk"'))
   await signIn(page, { entries: [] })
   await open(page, kk)
-  await dialog(page).getByLabel(kk('Напиши, что ешь')).fill('40 г ботқа және 2 тілім нан жедім, пломбир')
+  await dialog(page).getByLabel(kk('Напиши, что ешь')).fill('40 г ботқа және 2 тілім нан жедім, торт')
   await press(page, kk('Положить на тарелку'))
   const rows = rowsOf(page, kk('На тарелке'))
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText(kk('Считаю как «Овсянка сухая»'))
   await expect(rows.last()).toContainText('2\u00a0тілім, әрқайсысын 29\u00a0г деп есептеймін')
-  await expect(dialog(page).getByRole('region', { name: kk('Не понято') })).toContainText('пломбир')
+  await expect(dialog(page).getByRole('region', { name: kk('Не понято') })).toContainText('торт')
   await rows
     .first()
     .getByRole('button', { name: kk('С упаковки') })

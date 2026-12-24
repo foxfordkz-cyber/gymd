@@ -46,7 +46,6 @@ PORTIONS = {
     173740: {"cup": (1, "cup"), "tbsp": (1, "tbsp")},
     173757: {"cup": (1, "cup")},
     172429: {"cup": (1, "cup"), "tbsp": (1, "tbsp")},
-    171177: {"pack": (1, "package without flavor packet")},
     172684: {"slice": (1, "slice, regular")},
     172688: {"slice": (1, "slice")},
     174924: {"slice": (1, "slice")},

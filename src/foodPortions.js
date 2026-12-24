@@ -37,7 +37,6 @@ export const portions = {
   173740: { cup: 177, tbsp: 11 },
   173757: { cup: 164 },
   172429: { cup: 196, tbsp: 12.2 },
-  171177: { pack: 81 },
   172684: { slice: 32 },
   172688: { slice: 32 },
   174924: { slice: 29 },
