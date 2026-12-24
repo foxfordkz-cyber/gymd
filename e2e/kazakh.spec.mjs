@@ -147,3 +147,107 @@ test('a name the site gave is Kazakh in its field and Russian in the diary', asy
   expect(JSON.stringify(saved[0].week)).toContain('"Ноги"')
   expect(JSON.stringify(saved[0].week)).not.toMatch(/[әғқңөұүһі]/i)
 })
+
+// The answer of Claude for a person who reads Kazakh, see inKazakh in server/ai.js.
+const answer = {
+  days: [
+    {
+      days: [1, 4],
+      name: 'Ноги и ягодицы',
+      lifts: [
+        { name: 'Приседания', sets: 4, reps: 8, volume: '4 × 8–10', note: 'Демалыс 90 секунд' },
+        { name: 'Болгарские выпады', sets: 3, reps: 10, volume: '3 × 10 әр аяққа' },
+        { name: 'Боковая планка', sets: 3, reps: 30, sec: true },
+      ],
+    },
+  ],
+  things: [
+    { name: 'Қыздыру 10 минут', days: [1, 4] },
+    { name: 'Созылу 5 минут', days: [1, 4] },
+    { name: 'Жаяу жүру 30 минут', days: [2] },
+  ],
+  note: '',
+}
+const pasted = `Сейсенбі, жұма: Аяқ және бөксе
+Қыздыру 10 минут
+Отырып-тұру 4 рет 8-10, демалыс 90 секунд
+Болгарлық отырып-тұру 3 рет әр аяққа 10-нан
+Бүйірлік планка 3 рет 30 секундтан
+Созылу 5 минут`
+const inWeek = ['Разминка', 'Приседания', 'Болгарские выпады', 'Боковая планка', 'Заминка']
+
+for (const [from, take] of [
+  ['Claude', (page) => button(dialog(page), 'Составить через Claude здесь').click()],
+  [
+    'a text',
+    async (page) => {
+      await dialog(page).getByLabel(kk('Или любой план текстом')).fill(pasted)
+      await button(dialog(page), 'Разобрать план').click()
+    },
+  ],
+])
+  test(`a Kazakh plan from ${from} is one plan for a person with Kazakh and one with Russian`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    let own = { ...goals, week: Array(7).fill(null) }
+    await start(page)
+    await signIn(page)
+    await page.route('**/api/me', (route) =>
+      route.fulfill({
+        json: { user: { id: 'me', name: 'Саша', username: 'sasha' }, goals: own, aiConfigured: true },
+      }),
+    )
+    await page.route('**/api/ai', (route) => route.fulfill({ json: answer }))
+    await page.route('**/api/goals', (route) => {
+      own = { ...own, ...route.request().postDataJSON() }
+      return route.fulfill({ json: { goals: own } })
+    })
+    await page.goto('/')
+    await open(page, 'Тренировки', 'План недели')
+    await button(page, 'Вставить план от ИИ').click()
+    await take(page)
+
+    const lines = dialog(page).locator('.import-day li')
+    await expect(lines).toHaveCount(5)
+    for (const [i, name] of inWeek.entries()) await expect(lines.nth(i)).toContainText(kk(name))
+    await expect(lines.nth(1)).toContainText(/Демалыс 90\sсек/)
+    await expect(lines.nth(2)).toContainText('әр аяққа')
+    expect(await russian(page)).toEqual([])
+    await around(page)
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await extra(page), width + ' px').toBeLessThanOrEqual(0)
+    }
+    await dialog(page).locator('.lift-save .primary').click()
+
+    await expect(dialog(page)).toHaveCount(0)
+    expect(own.week.map((day) => day?.name ?? null)).toEqual([
+      null,
+      'Ноги и ягодицы',
+      null,
+      null,
+      'Ноги и ягодицы',
+      null,
+      null,
+    ])
+    expect(own.week[1].lifts.map((lift) => lift.name)).toEqual(inWeek)
+    expect(JSON.stringify(own)).not.toMatch(/[әғқңөұүһі]/i)
+
+    // The same plan on the screen of a person with Russian.
+    for (const lang of ['kk', 'ru']) {
+      await page.evaluate((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+      await page.reload()
+      const say = lang === 'kk' ? kk : (text) => text
+      const key = (name) => page.getByRole('button', { name: say(name), exact: true })
+      await key('Тренировки').last().click()
+      await key('План недели').first().click()
+      const day = page.locator('.plan-day.busy').first()
+      await expect(day).toContainText(say('Ноги и ягодицы'))
+      expect(await extra(page)).toBeLessThanOrEqual(0)
+      await day.click()
+      for (const name of inWeek) await expect(dialog(page)).toContainText(say(name))
+      if (lang === 'ru') expect(await dialog(page).innerText()).not.toMatch(/[әғқңөұүһі]/i)
+      else expect(await russian(page)).toEqual([])
+    }
+  })

@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { checkKey, handleAI } from '../server/ai.js'
+import { trainingName } from '../src/kazakh.js'
+import words from '../src/kk.js'
+import { translator } from '../src/translate.js'
+
+const say = translator(words)
 
 // The SDK is real. Only its network transport is replaced.
 function setup(t, withKey = true) {
@@ -496,6 +501,16 @@ test('A person who reads Kazakh gets a Kazakh answer, names of exercises stay as
     assert.match(system, /Отвечай по-русски/)
     assert.doesNotMatch(system, /казах/)
   }
+})
+
+test('Every word that Claude may use for a training has a Kazakh text', async (t) => {
+  const { run, log } = setup(t)
+  await run({ mode: 'coach', text: 'Бүгін қалай?', lang: 'kk' })
+  const [, list] = /Название тренировки составь только из этих слов.*?: (.+?)\./.exec(log[0].system)
+  const names = list.split(', ')
+  assert.ok(names.length > 10)
+  for (const name of [...names, 'Грудь, плечи и трицепс', 'Всё тело и кардио'])
+    assert.equal(trainingName(say(name)), name)
 })
 
 test('Week mode without a key asks to paste a ready plan', async (t) => {

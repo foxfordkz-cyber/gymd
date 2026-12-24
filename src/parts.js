@@ -2,6 +2,7 @@
 // `sets` and `reps` of 1, so a page from before this file can still open the plan.
 import { findExercise, isMachine } from './catalog.js'
 import { LONGEST, lasting } from './day.js'
+import { kazakhPart } from './kazakh.js'
 import { sameExercise } from './lifting.js'
 import { evenClock } from './times.js'
 
@@ -129,6 +130,11 @@ const CARRIED = /^\p{L}*\s*ходьб\p{L}*\s+(?:выпад|фермер|с ги
 
 // Which part of a training a line begins with: { kind, sure, word } or null. "Бег" is only likely.
 function sortOf(line) {
+  const kazakh = kazakhPart(line)
+  if (kazakh) {
+    const known = !kazakh.sure && findExercise(line)
+    return known && !known.cardio ? null : kazakh
+  }
   const lively = /^динамическ\p{L}* растяжк\p{L}*/iu.exec(line)
   if (lively) return { kind: 'warm', sure: true, word: lively[0] }
   for (const [list, sure] of [
@@ -153,7 +159,7 @@ const NUMBER = '\\d+(?:[.,]\\d+)?'
 const SPAN =
   `(${NUMBER})(?:\\s*[-–—]\\s*(${NUMBER}))?[\\s-]*` +
   // "5:30 мин/км" is a pace.
-  `(мин|min|час(?!т)|hour|ч${END}|h${END})\\p{L}*(?!\\p{L}|\\s*/\\s*(?:км|km))\\.?`
+  `(мин|min|час(?!т)|са[ғг]ат|hour|ч${END}|h${END})\\p{L}*(?!\\p{L}|\\s*/\\s*(?:км|km))\\.?`
 const TIME = new RegExp(SPAN, 'giu')
 // Safari before 16.4 has no look-behind, so the signs before a number are looked at here. "30 мин" of
 // "5:30 мин" is no time of its own.
@@ -194,7 +200,7 @@ function readTime(line) {
     return { at: way.index, end: way.index + way[0].length, volume: range(way[1], way[2]) + ' км' }
   const times = spans.map((time) => {
     const [from, to, unit] = time.slice(found ? 2 : 1)
-    const scale = /^[чh]/i.test(unit) ? 60 : 1
+    const scale = /^(?:[чh]|са)/i.test(unit) ? 60 : 1
     const rounds = found ? Number(found[1]) : 0
     const each = value(from) * scale
     return {
@@ -214,8 +220,9 @@ function readTime(line) {
 const even = (line) =>
   evenClock(line, (n) => shown(n / 60) + ' мин')
     .replace(/(?:^|\s)(?:от|from)\s+(\d+)\s+(?:до|to)\s+(?=\d)/giu, ' $1–')
+    .replace(/жарты са[ғг]ат\p{L}*/giu, inMinutes(30))
     .replace(
-      /(\d+)\s*(?:час\p{L}*|ч\.?|h)\s*(\d+)\s*(?:мин|min)\p{L}*/giu,
+      /(\d+)\s*(?:час\p{L}*|са[ғг]ат\p{L}*|ч\.?|h)\s*(\d+)\s*(?:мин|min)\p{L}*/giu,
       (_, h, m) => `${h * 60 + +m} мин`,
     )
     // "1:30 ч"
@@ -229,7 +236,7 @@ const cut = (s, max) => (s.length > max ? s.slice(0, max - 1).replace(/[\s,.;]+\
 const tidy = (s) =>
   s
     .trim()
-    .replace(/(^|[\s,(])1\s*(?:подход\p{L}*|сет\p{L}*|sets?)(?!\p{L})/giu, '$1')
+    .replace(/(^|[\s,(])1\s*(?:подход\p{L}*|сет\p{L}*|sets?|жиын\p{L}*)(?!\p{L})/giu, '$1')
     .replace(/\(\s*\)/g, '')
     .replace(/^\(([^()]*)\)$/, '$1')
     .replace(/^[\s\-–—:;,.|/)]+|[\s\-–—:;,.|/(]+$/g, '')
@@ -276,17 +283,18 @@ const PLAIN = [
 ]
 // "Время: 40 минут" is about the whole training, "Разминка перед каждой тренировкой" about the whole plan.
 const ABOUT =
-  /^(?:общее |общая |примерное |total )?(?:время|длительность|продолжительность|duration|time|уақыт\p{L}*)(?!\p{L})/iu
+  /^(?:общее |общая |примерное |total |жалпы |жатты[ғг]у )?(?:время|длительность|продолжительность|duration|time|уа[қк]ыт\p{L}*|[ұу]за[қк]ты[ғг]\p{L}*)(?!\p{L})/iu
 const ALWAYS = new RegExp(
   '(?:кажд|всех|всеми|люб)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:трениров|заняти)|раз\\p{L}*\\s+в\\s+неделю' +
-    '|(?:every|each)\\s+(?:workout|training|session)|times\\s+(?:a|per)\\s+week',
+    '|(?:every|each)\\s+(?:workout|training|session)|times\\s+(?:a|per)\\s+week' +
+    '|(?:[әа]р(?:б[іи]р)?|барлы[қк])\\s+жатты[ғг]у|аптасына\\s+\\d+(?:\\s*[-–—]\\s*\\d+)?\\s+(?:рет|к[үу]н)',
   'iu',
 )
 export const isGeneral = (line) => ABOUT.test(line) || ALWAYS.test(line)
-const NONE = /[:–—-]\s*(?:нет|не нужн\p{L}*|без не[её]|none|no)[.\s]*$/iu
+const NONE = /[:–—-]\s*(?:нет|не нужн\p{L}*|без не[её]|жо[қк]|керек емес|none|no)[.\s]*$/iu
 // The line a part was read from, for the days on which it is only a thing to do.
 const said = new WeakMap()
-const STEPS = /шаг|steps?(?!\p{L})/iu
+const STEPS = /шаг|steps?(?!\p{L})|\d\s*[қк]адам/iu
 
 // "Кардио 1:30" may be an hour and a half or ninety seconds. The words stay, the minutes are left open.
 function readClock(line) {
@@ -342,9 +350,14 @@ function readNamed(source, lift) {
     return null
   const short = head.length <= 40 && head.split(' ').length <= 5
   // "10 минут разминка на дорожке"
-  const rest = /^(?:разминк|заминк|кардио|warm|cool|cardio)/i.test(word) ? head.slice(word.length) : head
+  const rest = /^(?:разминк|заминк|кардио|warm|cool|cardio)|[қк]ызды|созыл/i.test(word)
+    ? head.slice(word.length)
+    : head
+  // "20 минут жүгіру" names the run, "20 минут бега" has it in another case.
   const [name, extra] = leads
-    ? [PARTS[kind], rest]
+    ? kind === 'cardio' && short && kazakhPart(head)
+      ? [large(head), '']
+      : [PARTS[kind], rest]
     : short
       ? [large(head), '']
       : [large(word), head.slice(word.length)]
@@ -363,7 +376,7 @@ const AMOUNT = /^[~≈]?\s*\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+)?\s*(?:мин|mi
 export function partsIn(title) {
   const pieces = title
     .split(
-      /\s*[;,+](?!\d)\s*(?![^(]*\))|\s+(?:и|and)\s+(?=кардио|разминк|заминк|растяжк|cardio|stretch)/iu,
+      /\s*[;,+](?!\d)\s*(?![^(]*\))|\s+(?:и|and|ж[әа]не|мен|пен|бен)\s+(?=кардио|разминк|заминк|растяжк|cardio|stretch|[қк]ызды|созыл|ж[үу]г[іи]р)/iu,
     )
     // "Лёгкий бег 5 км, 30 минут" is one thing.
     .reduce((all, piece) => {
@@ -382,7 +395,9 @@ export function partRow(row, read) {
   const at = row.findIndex((c) => kindOf(c))
   if (at < 0 || row.some((c) => !kindOf(c) && read(c)?.sets > 1)) return null
   const [name, ...more] = row.slice(at)
-  const about = more.join(', ').replace(/^(\d+)\s*,\s*(?=\d+(?:[.,]\d+)?[^,\d]*(?:мин|min))/i, '$1x')
+  const about = more
+    .join(', ')
+    .replace(/^(\d+)\s*,\s*(?=\d+(?:[.,]\d+)?[^,\d]*(?:мин|min|са[ғг]ат))/i, '$1x')
   const line = about ? name + ': ' + about : name
   const before = row.slice(0, at).filter((c) => /\p{L}{2}/u.test(c))
   return readPart(line, read(line)) && { line, before: before.join(', ') }
@@ -392,11 +407,11 @@ export function partRow(row, read) {
 const BODY = new RegExp(
   '^(?:(?:основн|главн|силов|рабоч)\\p{L}*(?:\\s+(?:част|блок|трениров|работ|комплекс)\\p{L}*)?' +
     '|упражнения|(?:main|strength|working)(?:\\s+(?:part|block|workout|sets|training))?|exercises' +
-    '|негізгі(?:\\s+\\p{L}+)?|күш(?:\\s+\\p{L}+)?)' +
+    '|нег[іи]зг[іи](?:\\s+\\p{L}+)?|к[үу]ш(?:\\s+\\p{L}+)?|жатты[ғг]улар)' +
     `\\s*(?:\\([^()]*\\))?\\s*[:–—-]?\\s*(?:[~≈]?\\s*${SPAN})?\\s*[:.]?$`,
   'iu',
 )
-const LIGHTLY = /без вес|пуст|лёгк|легк|разминоч|bodyweight|empty|light/i
+const LIGHTLY = /без вес|пуст|лёгк|легк|разминоч|салма[қк]сыз|бос |же[ңн][іи]л|bodyweight|empty|light/i
 
 // "Кардио:" gives one part for every line below it that names a machine or a time.
 function machines(own, lines) {
