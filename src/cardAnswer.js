@@ -348,6 +348,7 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
   const norm = told?.step?.kind === 'norm'
   let coach = false,
     weight = false,
+    rest = false,
     early = false
   const found = new Map()
   topics.forEach((topic, order) => {
@@ -396,6 +397,11 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
         if (!open) continue
         const off = readable(card, person, signals)
         if (off === EARLY) early = true
+        // Closed by the card itself («not with pain») or because it raises the load.
+        if (calm && !aboutWeight(card) && (off === null || raises(card))) {
+          rest = true
+          continue
+        }
         if (off === null || off === EARLY || (calm && raises(card))) continue
         if (coachOnSame(told, place.lift) || (norm && BODY.includes(topic))) {
           coach = true
@@ -417,7 +423,13 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
   const best = [...found.values()].sort((a, b) => (better(a.at, b.at) ? -1 : 1)).slice(0, MANY)
   return {
     cards: best.map(({ at, ...row }) => row),
-    ...{ doctor: weight, coach, early: early && !best.length, about: lift?.lift ?? null },
+    ...{
+      doctor: weight,
+      coach,
+      early: early && !best.length,
+      rest: rest && !best.length,
+      about: lift?.lift ?? null,
+    },
   }
 }
 const defined = (all) =>

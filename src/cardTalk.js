@@ -36,6 +36,12 @@ export async function cardTalk(question, { items, goals, today, hour, id, noGoal
   if (found.cards.length)
     return first ? { ...first, more: shownCard(found) } : { ...empty, card: shownCard(found) }
   if (found.coach) return first ? { ...first, text: [...first.text, ...step.text] } : step
+  if (found.rest)
+    return {
+      ...empty,
+      head: 'Сейчас важнее отдых, новой нагрузки пока не надо.',
+      text: [told?.step?.text].filter(Boolean),
+    }
   if (found.early)
     return {
       ...empty,

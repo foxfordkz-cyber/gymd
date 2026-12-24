@@ -769,7 +769,7 @@ async function tasksTool({ question }, diary) {
         ? [
             'На экране уже стоят эти задания. Ответь по первому, с числами человека, и ничего к ним не добавляй.',
           ]
-        : found.coach || found.early
+        : found.coach || found.early || found.rest
           ? []
           : none),
       ...found.cards.flatMap(({ card, lift, amount, facts, open }) => [
@@ -784,6 +784,7 @@ async function tasksTool({ question }, diary) {
         PROOF[card.proof],
       ]),
       found.coach && told.step?.text && `про это сейчас говорит тренер: ${told.step.text}`,
+      found.rest && 'сейчас важнее отдых: не предлагай ничего, что добавляет нагрузку или режет еду',
       found.early && 'для этого движения пока рано: сначала 12 недель обычных тренировок',
     ],
   }

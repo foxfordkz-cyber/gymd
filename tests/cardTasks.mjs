@@ -389,6 +389,14 @@ test('for a doctor there is no food in the answer, under a pause no harder train
       assert.equal(week.raises(card), false, card.id)
 })
 
+test('with pain the answer is rest, not silence', () => {
+  for (const question of ['есть только 15 минут', 'как научиться подтягиваться']) {
+    const { cards, rest } = ask(question, people.shoulder)
+    assert.deepEqual([cards, rest], [[], true], question)
+  }
+  assert.equal(ask('есть только 15 минут', people.good).rest, false)
+})
+
 test('never more than three cards, and nothing Russian is left in Kazakh', () => {
   for (const question of ['мало времени на тренировку', 'как лучше спать', 'белка мало', 'присед стоит'])
     for (const person of Object.values(people)) assert.ok(ask(question, person).cards.length <= 3)

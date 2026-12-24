@@ -876,17 +876,21 @@ function Dashboard({ session, exit }) {
       aim: () => setAim(),
     },
   })
-  const weekTask = own && stories?.whole && date === now && (
-    <WeekTask
-      items={history}
-      saved={savedGoals}
-      goals={goals}
-      today={now}
-      id={me.demo ? null : user.id}
-      day={page === 'day'}
-      hands={{ saveGoals, saveWeek }}
-    />
-  )
+  // The task of the week is chosen by the diary, an empty one has its first steps.
+  const weekTask = own &&
+    stories?.whole &&
+    date === now &&
+    (history.length > 0 || goals.week?.some(Boolean)) && (
+      <WeekTask
+        items={history}
+        saved={savedGoals}
+        goals={goals}
+        today={now}
+        id={me.demo ? null : user.id}
+        day={page === 'day'}
+        hands={{ saveGoals, saveWeek }}
+      />
+    )
   const calendar = {
     api,
     owner,
