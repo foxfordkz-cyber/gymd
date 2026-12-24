@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Check, Target } from 'lucide-react'
 import Body from './Body'
+import { Back, Turn, UndoLine } from './Change'
 import Forecast from './Forecast'
 import { Filling, FoodPic, SmallPlate } from './Plate'
 import { Dial, Moon, NormPlate, Peak, Person, TapeBody } from './Scenes'
@@ -12,18 +13,31 @@ import { SETS, SMALL, coach, coachWeek, wayToSummer } from './coach.js'
 import { days, fmt, num, recall, remember, shift } from './day'
 import { plural, trainingDays } from './gym'
 import { mealDraft, mealNow } from './nutrition'
+import { takeBack, undoable } from './undo'
 import { assessment } from './weight'
 import { span } from './weekStory'
 import './coach.css'
 
-// What the button of a step does. `hands` are the functions of the page.
-async function follow(step, today, hands) {
+// What the button of a step does. `hands` are the functions of the page. The answer is what `takeBack`
+// needs, for the steps that can be taken back.
+async function follow(step, today, goals, hands) {
   const { kind } = step
-  if (kind === 'week') return hands.saveWeek(step.week)
-  if (kind === 'norm') return hands.saveGoals({ decision: step.decision })
+  if (kind === 'week') {
+    await hands.saveWeek(step.week)
+    return { kind, week: goals.week, since: goals.weekSince, now: step.week }
+  }
+  if (kind === 'norm') {
+    await hands.saveGoals({ decision: step.decision })
+    return { kind }
+  }
+  if (kind === 'ease') {
+    await hands.saveGoals({ ease: step.ease })
+    return { kind }
+  }
   if (kind === 'habit') {
     const habit = { ...step.habit, id: crypto.randomUUID(), since: today }
-    return hands.saveGoals({ habits: [...hands.habits, habit] })
+    await hands.saveGoals({ habits: [...hands.habits, habit] })
+    return { kind, id: habit.id }
   }
   if (kind === 'tasks') {
     for (const task of step.tasks)
@@ -42,7 +56,9 @@ async function follow(step, today, hands) {
 }
 // These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
 // new step would follow every tap.
-const AT_ONCE = ['week', 'norm', 'habit', 'tasks']
+const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
+// These cannot wait for the next week.
+const NOW = ['fast', 'pain', 'tired']
 
 // The answer for the last full week. `on` is false while nobody looks at it or records are missing.
 export function useCoach({ on, items, goals, today, id, hands }) {
@@ -55,25 +71,36 @@ export function useCoach({ on, items, goals, today, id, hands }) {
     [on, items, goals, start, today],
   )
   if (!fresh) return null
-  const same = kept?.start === start && fresh.topic !== 'fast'
+  const back = undoable(kept?.undo, goals, today)
+  const same =
+    kept?.start === start && !NOW.includes(fresh.topic) && (back || kept.undo?.kind !== 'ease')
   const answer = same ? kept : fresh
+  const save = (next) => {
+    keep(next)
+    if (id) remember('coach-' + id, next)
+  }
   async function act() {
     lock(true)
     err('')
     try {
-      await follow(answer.step, today, hands)
+      const undo = await follow(answer.step, today, goals, hands)
       if (!AT_ONCE.includes(answer.step.kind)) return
-      const { week, decision, ...step } = answer.step
-      const next = { ...answer, step: { ...step, over: true } }
-      keep(next)
-      if (id) remember('coach-' + id, next)
+      const { week, decision, ease, ...step } = answer.step
+      save({ ...answer, step: { ...step, over: true }, ...(undo && { undo }) })
     } catch (e) {
       err(e.message)
     } finally {
       lock(false)
     }
   }
-  return { answer, act, busy, error, items, goals }
+  const undo =
+    same && back
+      ? async () => {
+          await takeBack(kept.undo, goals, today, hands)
+          save(null)
+        }
+      : null
+  return { answer, act, undo, busy, error, items, goals }
 }
 
 const Night = ({ part }) => (
@@ -160,12 +187,13 @@ const Sign = ({ sign, low, ...rest }) => (
 )
 
 // The sentence, three signs and one step. The same on the card and on the page of the story.
-function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave }) {
+function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3', leave, undo }) {
   const { verdict, signs, step, start, topic } = answer
   const kg = items.findLast((e) => e.type === 'weight' && e.kg)?.kg
   return (
     <>
       <Title className="coach-verdict">{verdict}</Title>
+      {answer.note && <p className="doctor">{answer.note}</p>}
       {signs.length > 0 && (
         <ul className="coach-signs">
           {signs.map((sign) => (
@@ -175,16 +203,22 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
       )}
       <div className="coach-step">
         <div>
-          <span className="coach-thing">
-            <StepPicture step={step} goals={goals} kg={kg} />
-          </span>
+          {!step.turn && (
+            <span className="coach-thing">
+              <StepPicture step={step} goals={goals} kg={kg} />
+            </span>
+          )}
           <p>{step.text}</p>
         </div>
-        {step.over || step.done ? (
-          <p className="coach-done" role="status">
-            <Check />
-            {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
-          </p>
+        {step.turn && <Turn turn={step.turn} />}
+        {!step.button ? null : step.over || step.done ? (
+          <div className="coach-over">
+            <p className="coach-done" role="status">
+              <Check />
+              {step.over ? 'Сделано, следующий шаг через неделю' : 'На сегодня записано'}
+            </p>
+            {undo && <Back act={undo} />}
+          </div>
         ) : (
           <button
             className="primary full"
@@ -204,17 +238,22 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
   )
 }
 
-export const CoachPage = ({ coach, close }) => <Answer coach={coach} Title="h2" leave={close} />
+export const CoachPage = ({ coach, close }) => (
+  <Answer coach={coach} Title="h2" leave={close} undo={coach.undo} />
+)
 
 export function CoachCard({ coach }) {
   return (
-    <section className="card coach" aria-labelledby="coach-title">
-      <div className="card-head">
-        <h2 id="coach-title">Что дальше</h2>
-        <small>{span(coach.answer.start)}</small>
-      </div>
-      <Answer coach={coach} />
-    </section>
+    <>
+      <section className="card coach" aria-labelledby="coach-title">
+        <div className="card-head">
+          <h2 id="coach-title">Что дальше</h2>
+          <small>{span(coach.answer.start)}</small>
+        </div>
+        <Answer coach={coach} />
+      </section>
+      {coach.undo && <UndoLine undo={coach.undo} />}
+    </>
   )
 }
 
