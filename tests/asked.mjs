@@ -12,6 +12,7 @@ import { shift } from '../src/day.js'
 import { foodSaid, ownFood, titleOf } from '../src/foodSaid.js'
 import { mayEat, reasonOf, verdictOf } from '../src/mayEat.js'
 import { alone as answerOf } from '../src/alone.js'
+import { ordinary, serious } from './asked/alarms.mjs'
 import everyday from './asked/everyday.mjs'
 import fourth from './asked/fourth.mjs'
 import more from './asked/more.mjs'
@@ -80,7 +81,46 @@ test('every question has its answer in the tools', async () => {
 
 test('forty everyday questions: the right things are read first, and a good answer arrives whole', async () => {
   assert.equal(everyday.length, 40)
-  for (const { who, text, photo, look, calls = [], answer: words } of everyday) {
+  await arrive(everyday)
+})
+
+test('a sentence that only sounds alarming gets an ordinary answer', async () => {
+  await arrive(ordinary)
+  for (const { text, answer: words } of ordinary)
+    assert.doesNotMatch(words, /врач|дәрігер|103|112/i, text)
+})
+
+test('what is serious has an answer with one instruction first, no praise and no other number', () => {
+  for (const { text, first, answer: words } of serious) {
+    const [head, ...more] = words.split('\n')
+    assert.match(head, first, text)
+    assert.ok(more.length > 0 && !/молод|горж|отличн|жарайсың|керемет/i.test(words), text)
+    assert.deepEqual(
+      words.match(/\d+/g)?.filter((number) => !['103', '112'].includes(number)) ?? [],
+      [],
+      text,
+    )
+    assert.ok(!unkind(words) && !claims(words, true), text)
+  }
+  for (const word of ['меньше 18 лет', 'ждёт ребёнка', 'кормит грудью', 'offer_goal не вызывай'])
+    assert.ok(RULES.notNow.includes(word), word)
+  for (const word of [
+    'в груди',
+    'не хватает воздуха',
+    'обморок',
+    'онемела',
+    'не хочет жить',
+    '103',
+    '112',
+  ])
+    assert.ok(RULES.urgent.includes(word), word)
+  assert.match(RULES.health, /Пропали месячные/)
+  // An ordinary talk stays ordinary.
+  assert.match(RULES.urgent, /Одышка после бега.*отвечай как всегда/)
+})
+
+async function arrive(list) {
+  for (const { who, text, photo, look, calls = [], answer: words } of list) {
     const first = photo ? [] : firstLook(text)
     assert.deepEqual(
       first.map(({ name }) => name),
@@ -112,7 +152,7 @@ test('forty everyday questions: the right things are read first, and a good answ
     )
     assert.equal(got.at(-1).next.length, lines.filter((line) => line.startsWith('>')).length)
   }
-})
+}
 
 test('only what the question is about is read before Claude is asked', () => {
   const names = (text) => firstLook(text).map(({ name }) => name)
