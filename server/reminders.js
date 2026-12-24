@@ -9,7 +9,7 @@ const MOST_MESSAGES = 40
 const TWO_HOURS = 2 * 3600
 const HOUR = 3600000
 
-function zoneName(value) {
+export function zoneName(value) {
   let known = typeof value === 'string' && /^[A-Za-z0-9_+/-]{1,64}$/.test(value)
   try {
     if (known) new Intl.DateTimeFormat('en-GB', { timeZone: value })

@@ -21,6 +21,7 @@ import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
 import { wasInReps } from '../src/catalog.js'
+import { petRoute } from './pet.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
 import { stale } from '../src/goalLists.js'
@@ -736,6 +737,13 @@ async function route(request, env, url, headers) {
       return saveWater(db, user, await readBody(request))
     case 'PUT feeling':
       return saveFeeling(db, user, await readBody(request))
+    case 'GET pet':
+    case 'POST pet':
+    case 'PUT pet':
+    case 'DELETE pet':
+    case 'POST pet/answer':
+    case 'POST pet/care':
+      return petRoute(routeKey, request, db, user, url.searchParams)
     case 'POST entries':
       return saveEntry(db, user, request)
   }
