@@ -1,7 +1,6 @@
 import React from 'react'
 import { strokes } from './Moves'
-import { loads } from './course'
-import './course.css'
+import { loads } from './coursePlan'
 
 const WIDE = 350
 const GROUND = 150

@@ -9,7 +9,6 @@ import { lengthLine, lengthOf, longest, moveLine, paceLine, span, stepsOf, walke
 import { makeEntry } from './nutrition'
 import { partAmount } from './parts'
 import { useGuide } from './useGuide'
-import './guide.css'
 
 const sides = { left: 'Левая сторона', right: 'Правая сторона' }
 const steepness = ({ up }) => (up ? up.reduce((a, b) => a + b, 0) / up.length : 0)

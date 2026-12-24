@@ -17,7 +17,7 @@ import Moves, { moveOf, onTreadmill } from './Moves'
 import { prepareSound, useAwake } from './Rest'
 import { ErrorMsg } from './Tools'
 import { clock, goesOn } from './day'
-import Stretch, { drawingOf } from './Stretch'
+import { FirstStretch } from './later'
 import { guideLine, longest, walker } from './guideSteps'
 import { sameExercise } from './lifting'
 import { makeEntry } from './nutrition'
@@ -28,11 +28,11 @@ import './parts.css'
 const icons = { warm: Flame, cardio: HeartPulse, cool: Wind }
 export function PartThumb({ kind, name, part }) {
   const Icon = icons[kind]
-  const stretch = part?.moves?.map(drawingOf).find(Boolean)
   const move = part?.stages ? walker(longest(part.stages)) : moveOf(name, kind)
+  const usual = move ? <Moves id={move} still bare /> : <Icon />
   return (
     <span className="thumb part-thumb">
-      {stretch ? <Stretch id={stretch} still /> : move ? <Moves id={move} still bare /> : <Icon />}
+      {part?.moves ? <FirstStretch part={part}>{usual}</FirstStretch> : usual}
     </span>
   )
 }

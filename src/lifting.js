@@ -1,5 +1,6 @@
 import { inSeconds, isTimed, plannedInSeconds, weighed } from './catalog.js'
 import { shift, stretch } from './day.js'
+import { byMarks, passed, whyMarks } from './feel.js'
 import { exercise } from './names.js'
 
 export { exercise }
@@ -71,8 +72,11 @@ export const nextInSeconds = remembered((items, date, name, lift = null) => {
   return last ? inSeconds(last) : isTimed(name)
 })
 
-// Seconds are never compared with repetitions: `inReps` says which records are asked for.
-export const targets = remembered((items, date, name, count = 3, inReps = !isTimed(name)) => {
+// Seconds are never compared with repetitions: `inReps` says which records are asked for. Marks of the last
+// training (feel.js) go before the usual rule, then `by` names the one that decided. `careful` is true
+// while the body asks for rest.
+export const targets = remembered((items, date, name, count = 3, inReps, careful = false) => {
+  inReps ??= !isTimed(name)
   const key = exercise(name)
   const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
   const history = items
@@ -83,7 +87,7 @@ export const targets = remembered((items, date, name, count = 3, inReps = !isTim
     .sort((a, b) => b.date.localeCompare(a.date))
   const canProgress = sameCompleteSessions(history[0], history[1])
 
-  return Array.from({ length: count }, (_, i) => {
+  const rows = Array.from({ length: count }, (_, i) => {
     const last = history.find((row) => completed(row.at(i)))
     if (!last) return { prior: null, suggestion: null, reason: 'Нет выполненного подхода' }
     const { kg, reps } = last.at(i)
@@ -94,17 +98,30 @@ export const targets = remembered((items, date, name, count = 3, inReps = !isTim
       reason: addRep ? 'Если было легко' : 'Повторить прошлый подход',
     }
   })
+  // A plan that was saved without a single set is no training.
+  const [last, before] = history
+    .map(({ date, count, at }) => ({
+      date,
+      sets: Array.from({ length: Math.min(count, 100) }, (_, i) => at(i) ?? {}),
+    }))
+    .filter(({ sets }) => sets.some(passed))
+  const marks = last && byMarks(rows, { name, last, before, timed: !inReps, careful })
+  if (!marks) return rows
+  const reason = whyMarks(marks, !inReps)
+  return rows.map((row, i) => ({ ...row, suggestion: marks.suggest(row, i), reason, by: marks.by }))
 })
 
 // A weight in the plan goes before the last time until it was lifted once.
-export const fromPlan = (guide, items, date, name, lift) => {
+export const fromPlan = (guide, items, date, name, lift, careful = false) => {
   const lifted = (row) =>
     row.type === 'workouts' &&
     row.date < date &&
     row.date > shift(date, -28) &&
     sameExercise(row.name, name) &&
-    completedSets(row).some((set) => set.kg >= lift.kg)
-  return !lift?.kg || items.some(lifted)
+    // Tried is enough: what did not go is not asked for again.
+    (completedSets(row).some((set) => set.kg >= lift.kg) ||
+      !!row.setsData?.some((set) => set.feel === 'failed' && set.kg >= lift.kg))
+  return careful || !lift?.kg || items.some(lifted)
     ? guide
     : guide.map((row) => (row.prior ? { ...row, suggestion: { kg: lift.kg, reps: lift.reps } } : row))
 }
@@ -148,14 +165,26 @@ export const lastWorkout = remembered((items, date) => {
 // so repetitions above 12 add nothing.
 export const oneRepMax = ({ kg, reps }) => (reps === 1 ? kg : kg * (1 + Math.min(reps, 12) / 30))
 
+// The records of every exercise. A question about one of them then does not read the whole diary.
+const byExercise = remembered((items) => {
+  const rows = new Map()
+  for (const row of items) {
+    if (row.type !== 'workouts') continue
+    const key = exercise(row.name)
+    if (!rows.has(key)) rows.set(key, [])
+    rows.get(key).push(row)
+  }
+  return rows
+})
+export const rowsOf = (items, name) => byExercise(items).get(exercise(name)) ?? []
+
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.
 // A timed exercise is judged by its seconds, or by the weight if it is done with one. Records that are
 // counted the other way are left out, `older` says on how many days. Without `inReps` the last record
 // decides which of the two is asked for.
 export const strengthProgress = remembered((items, name, inReps = null) => {
-  const rows = items
-    .filter((row) => row.type === 'workouts' && sameExercise(row.name, name))
+  const rows = rowsOf(items, name)
     .map((row) => ({ date: row.date, seconds: inSeconds(row), sets: completedSets(row) }))
     .filter((row) => row.sets.length)
   const last = rows.reduce((a, b) => (a && a.date > b.date ? a : b), null)

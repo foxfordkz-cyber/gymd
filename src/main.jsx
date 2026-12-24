@@ -32,6 +32,7 @@ import './plate-kk.css'
 import './style.css'
 import './gym.css'
 import './week.css'
+import './looks'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
@@ -39,23 +40,55 @@ import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
-import ClaudeKey from './ClaudeKey'
-import Editor from './Editor'
 import ExportData from './Export'
-import Finish from './Finish'
 import { Morning } from './Feeling'
-import { EaseLine, Relief } from './Change'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
-import Vitamins from './Vitamins'
-import Story, { StoryCard, StoryRow } from './Story'
-import { CoachCard, Summer, useCoach } from './Coach.jsx'
+import {
+  ClaudeCost,
+  ClaudeKey,
+  CoachCard,
+  DayPlan,
+  EaseLine,
+  Editor,
+  Finish,
+  FoodMark,
+  GoalNote,
+  Guide,
+  Helper,
+  Money,
+  Month,
+  Product,
+  Progress,
+  Protein,
+  Relief,
+  ReminderSheet,
+  Setup,
+  Story,
+  Suggest,
+  Summer,
+  TaskList,
+  Usual,
+  Vitamins,
+  WeekImport,
+  WeekMaker,
+  WeekPage,
+  WeightGoal,
+  dayHeading,
+  fetchFood,
+  fetchLater,
+  fetchRest,
+  forgetTalk,
+  pages,
+  sheets,
+  titleOf,
+  useArrived,
+} from './later'
+import { StoryCard, StoryRow } from './StoryCards'
+import { useCoach } from './useCoach'
 import { toldOn } from './weekStory'
-import Suggest from './Suggest'
 import Together from './Together'
-import Usual from './Usual'
-import WeightGoal, { FoodMark, GoalNote } from './WeightGoal'
 import { formula, normForWeek, visibleGoals } from './norms'
 import FirstSteps from './FirstSteps'
 import Language from './Language'
@@ -66,30 +99,22 @@ import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Traini
 import Install from './Install'
 import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
-import Month from './Month'
-import Progress from './Progress'
-import ReminderSheet from './ReminderSheet'
 import { keep, leave, tapped } from './push'
-import Setup from './Setup'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
-import { Money, Product, Protein } from './Shelf'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
-import Helper, { titleOf } from './Helper'
-import TaskList from './TaskList'
+import AskBar from './AskBar'
 import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
-import WeekImport from './WeekImport'
-import { DayPlan, WeekMaker, WeekPage, dayHeading } from './WeekPlan'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
-import { useSession, cachePacks } from './offlineSession'
+import { activeAccount, useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
-import { feelingOn } from './wellbeing'
+import { feelingOn, mustRest } from './wellbeing'
 import { OutboxLine, Pending } from './OutboxView'
 import {
   days,
@@ -106,13 +131,13 @@ import {
   shift,
   total,
 } from './day'
+import { passed } from './feel.js'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { known } from './goalLists'
 import { PartForm } from './Part'
-import Guide from './Guide'
 import { hasGuide } from './guideSteps'
 import { useCourse } from './useCourse'
 import { overWeekday, refit } from './course'
@@ -258,8 +283,10 @@ function Dashboard({ session, exit }) {
   const [directory, people] = useState({ people: [user], shares: [] }),
     [data, setData] = useState(null),
     [year, setYear] = useState(null),
-    [modal, show] = useState(null),
+    [sheet, show] = useState(null),
     [told, tell] = useState(null)
+  const guided = sheet?.kind === 'part' && !sheet.initial && hasGuide(sheet.part)
+  const modal = useArrived(sheet, sheets[guided ? 'guide' : sheet?.kind])
   const [error, err] = useState(''),
     [toast, say] = useState(''),
     [busy, lock] = useState(false),
@@ -297,7 +324,7 @@ function Dashboard({ session, exit }) {
   const [later, postpone] = useState(() => !me.demo && recall('later-' + user.id, false))
   const finished = (name) => {
     const row = list('workouts').find((e) => sameExercise(e.name, name))
-    return row && (!row.setsData || strengthSummary(row.setsData).completed > 0)
+    return row && (!row.setsData || row.setsData.some(passed))
   }
   // The next planned exercise after `name`, or the first one that is still untouched.
   const following = (name) => {
@@ -399,7 +426,8 @@ function Dashboard({ session, exit }) {
     const from = shift(start, -62),
       to = shift(month(start, 1), 13)
     Promise.all([api('people'), api('history?from=' + from + '&to=' + to + '&owner=' + owner)])
-      .then(([users, h]) => {
+      .then(async ([users, h]) => {
+        if (h.feelings && mustRest(h.feelings, savedGoals.ease, iso())) await fetchRest()
         if (active) {
           failed(false)
           people(users)
@@ -466,6 +494,9 @@ function Dashboard({ session, exit }) {
   }, [toast])
   const loaded = data?.mark === fetchKey
   const ready = loaded || (own && (!online || unreachable || me.local))
+  useEffect(() => {
+    if (ready || error) fetchLater()
+  }, [ready, error])
   const { week } = savedGoals
   const read = (entries) => (own ? underPlan(overlay(entries, rows), week) : entries)
   const items = useMemo(() => read(loaded ? data.entries : []), [loaded, data, own, rows, week])
@@ -597,8 +628,9 @@ function Dashboard({ session, exit }) {
   async function write(entry, prior, clientId = draft.current) {
     const id = prior?.id
     entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
+    let result
     try {
-      const result = await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
+      result = await api(id ? 'entries/' + id : 'entries', entry, id ? 'PUT' : 'POST')
       store(result.entry)
       if (!result.entry.pending) say('Запись сохранена')
     } catch (e) {
@@ -606,6 +638,13 @@ function Dashboard({ session, exit }) {
       throw e
     }
     if (!helping) close()
+    return result.entry
+  }
+  async function erase(entry) {
+    const result = await api('entries/' + entry.id, { previous: entry }, 'DELETE')
+    if (result.entry?.pending) return
+    store(entry, true)
+    say('Запись удалена')
   }
   async function markPart({ name, minutes }) {
     lock(true)
@@ -664,11 +703,7 @@ function Dashboard({ session, exit }) {
     if (!confirm) return ask(true)
     lock(true)
     try {
-      const result = await api('entries/' + modal.initial.id, { previous: modal.initial }, 'DELETE')
-      if (!result.entry?.pending) {
-        store(modal.initial, true)
-        say('Запись удалена')
-      }
+      await erase(modal.initial)
     } catch (e) {
       err(e.message)
     } finally {
@@ -793,6 +828,7 @@ function Dashboard({ session, exit }) {
       if (!(await pending.logout())) return
       leave(user.id)
       remember('plan-' + user.id, null)
+      forgetTalk(user.id)
       exit()
     } catch (e) {
       err(e.message)
@@ -809,7 +845,7 @@ function Dashboard({ session, exit }) {
     plan: 'Список дел',
     add: 'Добавить',
     setup: 'Настроим за минуту',
-    norm: 'Норма на день',
+    norm: 'Цель и норма',
     maker: 'План недели',
     import: 'План от ИИ',
     planDay: modal?.kind === 'planDay' && dayHeading(modal.index, now),
@@ -835,7 +871,8 @@ function Dashboard({ session, exit }) {
           ? 'Завтра'
           : fmt(date, { weekday: 'long' })
   const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
-  const page = pageIn(menu, tab)
+  const wanted = pageIn(menu, tab)
+  const page = useArrived(wanted, pages[wanted])
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
   // One answer for the last full week. It is counted only where somebody sees it.
@@ -1113,6 +1150,9 @@ function Dashboard({ session, exit }) {
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}
+        {ready && own && page === 'day' && (
+          <AskBar send={(text) => show({ kind: 'coach', first: { text } })} />
+        )}
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
@@ -1450,7 +1490,7 @@ function Dashboard({ session, exit }) {
           <RestBar
             rest={rest}
             open={() => {
-              const row = workouts.find((e) => e.setsData?.some((s) => !s.done)) ?? workouts.at(-1)
+              const row = workouts.find((e) => e.setsData?.some((s) => !passed(s))) ?? workouts.at(-1)
               if (row) {
                 rest.resize(true)
                 editWorkout(row)
@@ -1574,6 +1614,7 @@ function Dashboard({ session, exit }) {
               close={close}
               rest={rest}
               following={following(modal.name)}
+              careful={mustRest(history, goals.ease, date)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)
@@ -1651,6 +1692,7 @@ function Dashboard({ session, exit }) {
                 @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
               </p>
               <Language />
+              {user.admin && claude && <ClaudeCost api={api} />}
               <button className="secondary" onClick={() => open('goals')}>
                 <Target />
                 Мои цели
@@ -1753,11 +1795,12 @@ function Dashboard({ session, exit }) {
           )}
           {modal.kind === 'coach' && own && (
             <Helper
-              {...{ api, date, claude, connect, goals, coach }}
+              {...{ claude, connect, goals, coach }}
               asked={modal.ask}
+              first={modal.first}
               // The answers are about today, so is the page behind them.
               pick={(ask) => {
-                if (ask && ask !== 'claude') pick(now)
+                if (ask) pick(now)
                 show({ kind: 'coach', ask })
               }}
               id={me.demo ? null : user.id}
@@ -1770,11 +1813,24 @@ function Dashboard({ session, exit }) {
               }}
               day={{ queue, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
               hands={{
-                ...{ write, saveWeek, open, start, build, record, launch, close },
+                ...{
+                  write,
+                  erase,
+                  saveWeek,
+                  saveGoals,
+                  drink,
+                  open,
+                  start,
+                  build,
+                  record,
+                  launch,
+                  close,
+                },
+                walk: async (count) => store((await api('steps', { date: now, count }, 'PUT')).entry),
+                toWeek: (text) => show({ kind: 'import', text }),
                 edit: editWorkout,
                 aim: () => setAim(),
               }}
-              toWeek={(text) => show({ kind: 'import', text })}
             />
           )}
           {modal.kind === 'plan' && own && (
@@ -1837,6 +1893,12 @@ function Dashboard({ session, exit }) {
 }
 function App() {
   const { session, exit, enter, offline, warning, connect } = useSession()
+  useEffect(() => {
+    if (activeAccount()) fetchFood()
+  }, [])
+  useEffect(() => {
+    if (session === null) fetchLater()
+  }, [session])
   if (session === undefined)
     return (
       <div className="loading">
@@ -1866,4 +1928,3 @@ const root = createRoot(document.getElementById('root'))
 prepare()
   .catch(() => {})
   .finally(() => root.render(<App />))
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')

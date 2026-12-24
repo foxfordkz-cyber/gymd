@@ -12,6 +12,12 @@ export const drawingOf = ({ name, tip }) => {
 }
 export const howOf = ({ name, tip }) => tip ?? ids.get(name)?.how ?? null
 
+// The picture of a list of stretches in a line of the day: the first one that has a drawing.
+export function FirstStretch({ part, children }) {
+  const id = part.moves.map(drawingOf).find(Boolean)
+  return id ? <Stretch id={id} still /> : children
+}
+
 // One person who stretches. The left side is the right one in a mirror.
 export default function Stretch({ id, side, still }) {
   const root = useRef(null)

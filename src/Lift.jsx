@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Timer, Trash2 } from 'lucide-react'
 import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
 import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
+import { FeelMark, SetFeel, howFar } from './SetFeel'
 import Technique from './Technique'
 import { ErrorMsg } from './Tools'
 import { inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
@@ -19,6 +20,7 @@ import {
   seconds,
   stretch,
 } from './day'
+import { FEEL, passed, setMark, stepMark, tapMark } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
@@ -30,6 +32,9 @@ export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
 export const label = (s, timed) =>
   (s.kg > 0 ? display(s.kg) + ' × ' : '') +
   (timed ? lasting(s.reps) : s.reps + (s.kg > 0 ? '' : ' повт.'))
+// The same for a set that did not work out: "60 × 8 из 12".
+export const came = (s, timed) =>
+  setMark(s) !== 'failed' ? label(s, timed) : (s.kg > 0 ? display(s.kg) + ' × ' : '') + howFar(s, timed)
 // A time in a field: "40" or "1:30". Text that is not a time stays as it was typed.
 const tidy = (value) => {
   const n = seconds(value)
@@ -68,7 +73,10 @@ function parseRow(row, timed) {
         ? 'Для отметки заполни вес и время. Без веса укажи 0 кг.'
         : 'Для отметки заполни вес и повторы. Для своего веса укажи 0 кг.',
     )
-  return { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
+  const set = { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
+  // Every set says its mark, `null` for none: the server keeps the marks that an older page leaves out.
+  const marked = { ...set, feel: row.feel, ...(row.feel === 'failed' && { aim: row.aim }) }
+  return setMark(marked) ? marked : { ...set, feel: null }
 }
 const quietly = (timed) => (row) => {
   try {
@@ -135,6 +143,7 @@ export function Lift({
   rest,
   following,
   aim,
+  careful,
   next: another,
 }) {
   // A set with a weight must not change the drawing in the middle of the training.
@@ -165,7 +174,7 @@ export function Lift({
   )
   // The set that is being timed: { row, from, total } and `held` after the end.
   const [hold, time] = useState(null)
-  const [record, remember] = useState(initial),
+  const [record, setRecord] = useState(initial),
     [error, err] = useState(''),
     [busy, lock] = useState(false),
     [dirty, modify] = useState(false)
@@ -177,8 +186,18 @@ export function Lift({
     [weighted, weigh] = useState(() => !!initial?.setsData.some((s) => s.kg > 0)),
     [bar, setBar] = useState(() => recall('bar', 20))
   const [note, annotate] = useState(initial?.note || '')
+  // The set whose choice of marks is open. While its rest goes on, coming back opens it again.
+  const rested = rest.active && rest.next?.set?.name === name ? rest.next.set.row : null
+  const [marking, mark] = useState(rested)
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
+    // The record as the diary holds it now, and the marks that are still on their way there.
+    stored = useRef(initial),
+    wanted = useRef(null),
+    sending = useRef(null),
+    typing = useRef(0),
+    here = useRef(true),
+    choice = useRef(null),
     ticked = useRef(0),
     tapped = useRef(false),
     table = useRef(null),
@@ -188,8 +207,12 @@ export function Lift({
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
   const guide = useMemo(
-    () => fromPlan(targets(items, date, name, rows.length, inReps), items, date, name, quota),
-    [items, date, name, rows.length, inReps, quota],
+    () =>
+      fromPlan(
+        targets(items, date, name, rows.length, inReps, careful),
+        ...[items, date, name, quota, careful],
+      ),
+    [items, date, name, rows.length, inReps, quota, careful],
   )
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
@@ -201,8 +224,9 @@ export function Lift({
   )
   const later = inReps && nextInSeconds(items, date, name, aim)
   const info = strengthSummary(rows.map(quietly(timed)))
-  const canStep = guide.some((s) => s.suggestion?.reps > s.prior?.reps)
-  const current = rows.findIndex((s) => !s.done)
+  const told = guide.find((s) => s.by)
+  const canStep = !told && guide.some((s) => s.suggestion?.reps > s.prior?.reps)
+  const current = rows.findIndex((s) => !passed(s))
   const best = useMemo(() => {
     const parsed = rows.map(quietly(timed))
     return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i, inReps))
@@ -211,23 +235,36 @@ export function Lift({
   // An empty field stands for the target, for the set before it or for the plan of the week.
   // A set that was stopped early (`goal` is what it aimed at) does not make the next one shorter.
   const planned = [],
+    // What a set is meant to be, whatever is written in its field.
+    meant = [],
     ladder = quota ? repsBySet(quota) : []
   rows.forEach((row, i) => {
     const reps = ladder[i] || rows[i - 1]?.goal
     const hint = guide[i].suggestion ?? { ...planned[i - 1], ...(reps && { reps }) }
+    const target = hint?.reps || quota?.reps || usual
+    meant.push(row.goal || (timed ? seconds(target) : Number(target)) || 0)
     planned.push({
       kg:
         row.kg !== ''
           ? row.kg
           : display(hint?.kg ?? (kind === 'body' || (timed && !weighed(name)) ? 0 : null)),
-      reps: row.reps !== '' ? row.reps : shown(hint?.reps || quota?.reps || usual),
+      reps: row.reps !== '' ? row.reps : shown(target),
     })
   })
   const active = current < 0 ? rows.length - 1 : current
   const kg = planned[active].kg === '' ? NaN : read(planned[active].kg)
   const loaded = plates(Number.isFinite(kg) ? kg : bar, bar)
 
+  // A mark may arrive after the exercise was closed. Then the guard belongs to another one.
+  function protect(state) {
+    if (here.current) guard.current = state
+  }
+  function remember(entry) {
+    stored.current = entry
+    setRecord(entry)
+  }
   function update(next) {
+    typing.current++
     setRows(next)
     modify(true)
     guard.current = 'dirty'
@@ -258,15 +295,18 @@ export function Lift({
     if (row.done && Math.abs(Date.now() - ticked.current) < 600) return
     prepareSound()
     const { kg, reps } = planned[i]
+    const plain = { ...row, feel: null, aim: null, kept: null }
     const next = row.done
-      ? { ...row, done: false }
-      : { ...row, kg, reps: timed ? tidy(reps) : reps, done: true }
+      ? { ...plain, done: false }
+      : { ...plain, kg, reps: timed ? tidy(reps) : reps, done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
-    if (!(await save(all)) || !next.done) return
+    if (!(await save(all))) return
+    mark(next.done ? i : null)
+    if (!next.done) return
     ticked.current = Date.now()
     const parsed = all.map(quietly(timed))
     celebrate(newRecord(items, date, name, parsed, i, inReps))
-    const after = all.findIndex((r) => !r.done)
+    const after = all.findIndex((r) => !passed(r))
     if (!goesOn(date) || after < 0) return
     const target = guide[after].suggestion ?? {
       ...parsed[i],
@@ -277,8 +317,37 @@ export function Lift({
       label: `Дальше подход ${after + 1} из ${all.length}`,
       text: inWords(target, timed),
       was: was && 'В прошлый раз ' + label(was, timed),
+      set: { name, row: i },
     })
   }
+  // A mark is seen at once and saved behind it. Of quick taps only the last one travels.
+  const count = (row) => (timed ? seconds(row.reps) : Number(row.reps)) || 0
+  function put(i, change) {
+    const { reps, ...set } = change({ ...rows[i], reps: count(rows[i]) })
+    const next = rows.map((r, j) => (i === j ? { ...set, reps: reps ? shown(reps) : '' } : r))
+    setRows(next)
+    wanted.current = next
+    sending.current ??= (async () => {
+      while (wanted.current) {
+        const all = wanted.current
+        wanted.current = null
+        if (await save(all, false, true)) continue
+        modify(true)
+        protect('dirty')
+      }
+      sending.current = null
+    })()
+  }
+  const feelOf = (i) => (
+    <SetFeel
+      index={i}
+      set={quietly(timed)(rows[i])}
+      timed={timed}
+      busy={busy}
+      say={(feel) => put(i, (set) => tapMark(set, feel, meant[i], timed))}
+      count={(way) => put(i, (set) => stepMark(set, way, timed))}
+    />
+  )
   function patch(i, vals) {
     update(rows.map((r, j) => (i === j ? { ...r, ...vals } : r)))
   }
@@ -311,20 +380,27 @@ export function Lift({
     time({ ...hold, held })
     patch(hold.row, { ...planned[hold.row], reps: tidy(held), goal: hold.total, done: false })
   }
-  async function save(next, finish = false) {
+  // `calm` is the way of a mark: the fields stay open and what is typed meanwhile stays unsaved.
+  async function save(next, finish = false, calm = false) {
     if (busy) return
     err('')
     tell('')
+    const typed = typing.current
     try {
       const data = next.map((row) => parseRow(row, timed))
       if (!data.some((r) => r.reps != null || r.kg != null))
         throw Error(
           `Введи ${light ? '' : 'вес или '}${timed ? 'время' : 'повторы'} хотя бы для одного подхода.`,
         )
-      lock(true)
-      guard.current = 'saving'
+      if (!calm) {
+        lock(true)
+        // The tick shows with the tap, the answer comes later. An error takes it back.
+        setRows(next)
+        await sending.current
+        guard.current = 'saving'
+      }
       // Repeating it unchanged is safe and tells what the diary holds now.
-      let base = record
+      let base = stored.current
       if (unanswered.current) {
         base = await send(...unanswered.current)
         remember(base)
@@ -342,19 +418,21 @@ export function Lift({
       }
       const saved = await send(base ? 'entries/' + base.id : 'entries', body, base ? 'PUT' : 'POST')
       remember(saved)
-      setRows(next)
-      modify(false)
-      guard.current = null
+      if (!calm || typed === typing.current) {
+        modify(false)
+        protect(null)
+      }
       store(saved)
       tell('Сохранено')
       if (finish) close()
       return true
     } catch (e) {
+      if (!calm) setRows(rows)
       err(e.message)
-      guard.current = dirty || unanswered.current ? 'dirty' : null
+      protect(dirty || unanswered.current ? 'dirty' : null)
       reload()
     } finally {
-      lock(false)
+      if (!calm) lock(false)
     }
   }
   async function remove() {
@@ -363,11 +441,13 @@ export function Lift({
       return
     }
     lock(true)
+    await sending.current
     guard.current = 'saving'
     try {
-      const result = await api('entries/' + record.id, { previous: record }, 'DELETE')
+      const { current: last } = stored
+      const result = await api('entries/' + last.id, { previous: last }, 'DELETE')
       guard.current = null
-      if (!result.entry?.pending) store(record, true)
+      if (!result.entry?.pending) store(last, true)
       close()
     } catch (e) {
       err(e.message)
@@ -381,6 +461,18 @@ export function Lift({
   // With the own weight alone the repetitions or the time take the big numbers. A weight that was
   // written down now or last time brings the kilograms back.
   const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  // Under the last set of an exercise the choice may lie behind the button at the bottom.
+  const resting = rest.active && rest.big
+  const stopped = rows[marking]?.feel === 'failed'
+  useEffect(() => {
+    if (marking !== null && !resting) choice.current?.scrollIntoView({ block: 'nearest' })
+  }, [marking, resting, stopped])
   // The button is gone after the tap, the keyboard goes on with the weight.
   useEffect(() => {
     if (weighted === 'now') dial.current?.focus({ preventScroll: true })
@@ -516,6 +608,7 @@ export function Lift({
             Добавить вес
           </button>
         )}
+        {told && current >= 0 && <p className="lift-why">{told.reason}</p>}
         {timed && current >= 0 && goesOn(date) && (
           <button className="primary full time-key" onClick={() => start()}>
             <Timer />
@@ -532,71 +625,88 @@ export function Lift({
           </div>
           {rows.map((s, i) => {
             const { prior, suggestion } = guide[i]
+            const over = passed(s)
+            const said = over && setMark(quietly(timed)(s))
             return (
-              <div
-                className={'lift-grid ' + (s.done ? 'logged' : current === i ? 'next-set' : '')}
-                key={i}
-              >
-                <b>{i + 1}</b>
-                {suggestion ? (
+              <Fragment key={i}>
+                <div className={'lift-grid ' + (over ? 'logged' : current === i ? 'next-set' : '')}>
+                  <b>{i + 1}</b>
+                  {over ? (
+                    <button
+                      className="hint said"
+                      aria-expanded={marking === i}
+                      aria-label={`Как прошёл подход ${i + 1}?` + (said ? ' ' + FEEL[said] : '')}
+                      onClick={() => mark(marking === i ? null : i)}
+                    >
+                      {said ? <FeelMark set={quietly(timed)(s)} /> : <i className="feel-open" />}
+                      {prior && <span>{label(prior, timed)}</span>}
+                      {best[i] && <em>рекорд</em>}
+                    </button>
+                  ) : suggestion ? (
+                    <button
+                      className="hint"
+                      aria-label={
+                        'Подставить ориентир ' + label(suggestion, timed) + ' для подхода ' + (i + 1)
+                      }
+                      onClick={() =>
+                        patch(i, {
+                          kg: display(suggestion.kg),
+                          reps: shown(suggestion.reps),
+                          done: false,
+                        })
+                      }
+                    >
+                      {label(prior, timed)}
+                      {suggestion.reps > prior.reps && <ArrowUpRight />}
+                      {best[i] && <em>рекорд</em>}
+                    </button>
+                  ) : (
+                    <span className="hint">{best[i] ? <em>рекорд</em> : '—'}</span>
+                  )}
+                  {(light ? ['reps'] : ['kg', 'reps']).map((k) => (
+                    <input
+                      key={k}
+                      data-field={k}
+                      aria-label={
+                        (k === 'kg' ? 'Вес, кг' : timed ? 'Время' : 'Повторы') + ' · подход ' + (i + 1)
+                      }
+                      value={s[k]}
+                      inputMode={k === 'kg' ? 'decimal' : 'numeric'}
+                      maxLength={9}
+                      placeholder={over && k === 'reps' ? '0' : planned[i][k] || '–'}
+                      // WebKit drops a selection made on focus once the finger lifts, and typing then
+                      // mixes the old number with the new one. A tap selects on click instead.
+                      onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
+                      onFocus={(e) => tapped.current || e.target.select()}
+                      onClick={(e) => {
+                        if (tapped.current) e.target.select()
+                        tapped.current = false
+                      }}
+                      onChange={(e) => patch(i, { [k]: e.target.value })}
+                      // "90" becomes "1:30" when the typing is over.
+                      onBlur={() =>
+                        timed &&
+                        k === 'reps' &&
+                        s.reps !== tidy(s.reps) &&
+                        setRows(rows.map((r, j) => (i === j ? { ...r, reps: tidy(r.reps) } : r)))
+                      }
+                    />
+                  ))}
                   <button
-                    className="hint"
-                    aria-label={
-                      'Подставить ориентир ' + label(suggestion, timed) + ' для подхода ' + (i + 1)
-                    }
-                    onClick={() =>
-                      patch(i, {
-                        kg: display(suggestion.kg),
-                        reps: shown(suggestion.reps),
-                        done: false,
-                      })
-                    }
+                    className="tick"
+                    aria-pressed={s.done}
+                    aria-label={(s.done ? 'Снять отметку · подход ' : 'Выполнить подход ') + (i + 1)}
+                    onClick={() => toggle(i)}
                   >
-                    {label(prior, timed)}
-                    {!s.done && suggestion.reps > prior.reps && <ArrowUpRight />}
-                    {best[i] && <em>рекорд</em>}
+                    <Check />
                   </button>
-                ) : (
-                  <span className="hint">{best[i] ? <em>рекорд</em> : '—'}</span>
+                </div>
+                {over && marking === i && !resting && (
+                  <div className="feel-under" ref={choice}>
+                    {feelOf(i)}
+                  </div>
                 )}
-                {(light ? ['reps'] : ['kg', 'reps']).map((k) => (
-                  <input
-                    key={k}
-                    data-field={k}
-                    aria-label={
-                      (k === 'kg' ? 'Вес, кг' : timed ? 'Время' : 'Повторы') + ' · подход ' + (i + 1)
-                    }
-                    value={s[k]}
-                    inputMode={k === 'kg' ? 'decimal' : 'numeric'}
-                    maxLength={9}
-                    placeholder={planned[i][k] || '–'}
-                    // WebKit drops a selection made on focus once the finger lifts, and typing then
-                    // mixes the old number with the new one. A tap selects on click instead.
-                    onPointerDown={(e) => (tapped.current = document.activeElement !== e.target)}
-                    onFocus={(e) => tapped.current || e.target.select()}
-                    onClick={(e) => {
-                      if (tapped.current) e.target.select()
-                      tapped.current = false
-                    }}
-                    onChange={(e) => patch(i, { [k]: e.target.value })}
-                    // "90" becomes "1:30" when the typing is over.
-                    onBlur={() =>
-                      timed &&
-                      k === 'reps' &&
-                      s.reps !== tidy(s.reps) &&
-                      setRows(rows.map((r, j) => (i === j ? { ...r, reps: tidy(r.reps) } : r)))
-                    }
-                  />
-                ))}
-                <button
-                  className="tick"
-                  aria-pressed={s.done}
-                  aria-label={(s.done ? 'Снять отметку · подход ' : 'Выполнить подход ') + (i + 1)}
-                  onClick={() => toggle(i)}
-                >
-                  <Check />
-                </button>
-              </div>
+              </Fragment>
             )
           })}
           <div className="lift-tools">
@@ -605,7 +715,7 @@ export function Lift({
               Подход
             </button>
             <button
-              disabled={rows.length === 1 || rows.at(-1).done}
+              disabled={rows.length === 1 || passed(rows.at(-1))}
               onClick={() => update(rows.slice(0, -1))}
             >
               <Minus />
@@ -716,7 +826,16 @@ export function Lift({
           close={() => celebrate(null)}
         />
       ) : (
-        rest.active && rest.big && <RestScreen rest={rest} />
+        resting && (
+          <RestScreen rest={rest}>
+            {rested !== null && rows[rested] && passed(rows[rested]) && (
+              <>
+                {feelOf(rested)}
+                <ErrorMsg value={error} />
+              </>
+            )}
+          </RestScreen>
+        )
       )}
     </div>
   )

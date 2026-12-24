@@ -2,19 +2,8 @@
 // that the plan has come to, whichever of them was there first.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  endOn,
-  goalDay,
-  lastAgain,
-  onCourse,
-  putCourse,
-  refit,
-  stateOf,
-  suggestDays,
-  toWeek,
-  weekLog,
-  weekOn,
-} from '../src/course.js'
+import { onCourse, refit, weekLog, weekOn } from '../src/course.js'
+import { endOn, goalDay, lastAgain, putCourse, stateOf, suggestDays, toWeek } from '../src/coursePlan.js'
 import { readCourse } from '../src/courseText.js'
 import { REASONS } from '../src/courseTalk.js'
 import { untilIn } from '../src/courseWords.js'

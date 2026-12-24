@@ -1,5 +1,6 @@
 // What a plan by weeks says about itself, in short Russian sentences.
-import { changesIn, stepsIn } from './course.js'
+import { stepsIn } from './course.js'
+import { changesIn } from './coursePlan.js'
 import { num } from './day.js'
 import { longest, span } from './guideSteps.js'
 import { partAmount } from './parts.js'

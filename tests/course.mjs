@@ -1,23 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findExercise } from '../src/catalog.js'
+import { linesIn, onCourse, refit, weekLog, weekOn } from '../src/course.js'
 import {
   changesIn,
   clashes,
   growOn,
   lastAgain,
-  linesIn,
   loads,
-  onCourse,
   putCourse,
-  refit,
   stateOf,
   suggestDays,
   toWeek,
-  weekLog,
-  weekOn,
   without,
-} from '../src/course.js'
+} from '../src/coursePlan.js'
 import { readCourse } from '../src/courseText.js'
 import { exercise } from '../src/lifting.js'
 import { amount, plannedOn } from '../src/schedule.js'

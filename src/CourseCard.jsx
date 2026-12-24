@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import CourseWay from './CourseWay'
 import { ErrorMsg } from './Tools'
-import { canGrow, endOn, goalDay, growOn, lastAgain, stateOf, toWeek } from './course'
+import { canGrow, endOn, goalDay, growOn, lastAgain, stateOf, toWeek } from './coursePlan'
 import { REASONS, newsOf, stepsLine } from './courseTalk'
 import { fmt } from './day'
 

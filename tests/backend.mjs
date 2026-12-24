@@ -25,6 +25,10 @@ const stubs = registerHooks({
       export const checkKey = (key) => globalThis.checkKey(key)`
       return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
     }
+    if (specifier === './chat.js') {
+      const stub = `export const handleChat = (request, env, session) => Response.json({ id: session.user.id })`
+      return { url: 'data:text/javascript,' + encodeURIComponent(stub), shortCircuit: true }
+    }
     return next(specifier, context)
   },
 })
@@ -669,6 +673,31 @@ test('private pack labels survive goals patches and replay, never appearing in s
     assert.doesNotMatch(JSON.stringify(data), /96385074|036000291452|Мой товар/)
 })
 
+test('labels without a barcode are kept by name, with what the person calls them', async (t) => {
+  const { client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const numbers = { protein: 11, fat: 6, carbs: 62, grams: 40 }
+  const oats = { name: 'Каша «Добрый день»', said: 'моя каша', kcal: 361, ...numbers }
+  const bar = { name: 'Батончик', kcal: 400, ...numbers }
+  const parts = [{ id: 173904, grams: 40 }]
+  const meal = { type: 'meals', date: day, name: 'Каша', kcal: 144.4, ...numbers, parts }
+  const post = (pack, status) =>
+    a.call('entries', 'POST', { ...meal, clientId: crypto.randomUUID(), pack }, status)
+  const { entry } = await post([oats, { ...bar, extra: 'discard' }])
+  assert.deepEqual(entry.parts, parts)
+  assert.equal('pack' in entry, false)
+  assert.deepEqual((await a.call('me')).goals.packs, [bar, oats])
+  // The same name with other numbers takes the place of the old label.
+  const { said, ...update } = { ...oats, name: 'каша «добрый день»', kcal: 350 }
+  await post(update)
+  assert.deepEqual((await a.call('me')).goals.packs, [{ ...update, said }, bar])
+  for (const bad of [[], Array(13).fill(bar), [bar, { ...bar, said: '' }], { ...bar, said: '<b>' }])
+    await post(bad, 400)
+  await a.call('goals', 'PUT', { packs: [bar, { ...bar, name: 'БАТОНЧИК' }] }, 400)
+  assert.equal((await a.call('day?date=' + day)).entries.length, 2)
+})
+
 test('the week plan and weekly habits are kept, checked and changed part by part', async (t) => {
   const { client } = fixture(t)
   const a = client()
@@ -980,6 +1009,85 @@ test('strength sets preserve order, count only completed sets and support legacy
   })
   assert.equal(entry.sets, 2)
   assert.deepEqual(entry.setsData, setsData)
+})
+
+test('a set keeps how hard it was, an older page cannot delete it and nobody else sees it', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('Bob', await a.invite())
+  const plain = { kg: 60, reps: 12, done: true }
+  const setsData = [
+    { ...plain, feel: 'easy' },
+    { ...plain, feel: null },
+    { kg: 60, reps: 8, done: true, feel: 'failed', aim: 12 },
+    { kg: 60, reps: null, done: false, feel: 'failed', aim: 12 },
+  ]
+  const kept = [setsData[0], plain, setsData[2], setsData[3]]
+  const first = await a.record('workouts', { name: 'Press', setsData })
+  assert.deepEqual(first.setsData, kept)
+  // Nothing done is no completed set.
+  assert.equal(first.sets, 3)
+  const own = async () => (await a.call('day?date=' + day)).entries[0]
+  assert.deepEqual(await own(), first)
+
+  // A record without marks is stored with exactly the text from before, otherwise old copies would clash.
+  const bare = await a.record('workouts', { name: 'Row', setsData: [{ ...plain, feel: null }] })
+  const { data } = db.prepare('SELECT data FROM entries WHERE id=?').get(bare.id)
+  assert.deepEqual(JSON.parse(data).setsData, [plain])
+  assert.match(data, /"setsData":\[\{"kg":60,"reps":12,"done":true\}\]/)
+  await a.call('entries/' + bare.id, 'DELETE')
+
+  // The page from before the marks sends the sets without a word about them.
+  const put = (previous, sets) =>
+    a.call('entries/' + first.id, 'PUT', { ...previous, previous, setsData: sets })
+  const old = kept.map(({ feel, aim, ...set }) => set)
+  const more = [...old, { ...plain, reps: 11 }]
+  const second = (await put(first, more)).entry
+  assert.deepEqual(second.setsData, [...kept, more[4]])
+  // The new page says "none", and a set that is another one now loses the mark that cannot be true.
+  const third = (await put(second, [{ ...plain, feel: null }, plain, { ...plain, reps: 12 }, plain]))
+    .entry
+  assert.deepEqual(third.setsData, [plain, plain, plain, plain])
+
+  // An export can be sent back as it is.
+  const again = (await put(third, setsData)).entry
+  const [row] = (await a.call('export')).entries
+  assert.deepEqual(row.setsData, kept)
+  const { id, created, ...copy } = row
+  assert.deepEqual((await b.call('entries', 'POST', copy)).entry.setsData, kept)
+  assert.deepEqual(again.setsData, kept)
+
+  // Somebody who may read trainings sees the sets and not how they felt.
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types: ['workouts'] })
+  const seen = (await b.call('day?date=' + day + '&owner=' + a.id)).entries[0]
+  assert.deepEqual(seen.setsData, old)
+  assert.doesNotMatch(JSON.stringify(seen), /feel|aim|failed/)
+})
+
+test('a mark that cannot be true is refused', async (t) => {
+  const a = fixture(t).client()
+  await a.join('Owner', seed)
+  const set = { kg: 60, reps: 8, done: true }
+  for (const wrong of [
+    { ...set, feel: 'fine' },
+    { ...set, feel: 'toString' },
+    { ...set, feel: 7 },
+    { ...set, feel: 'easy', aim: 12 },
+    { ...set, aim: 12 },
+    { ...set, done: false, feel: 'easy' },
+    { ...set, feel: 'failed' },
+    { ...set, feel: 'failed', aim: 8 },
+    { ...set, feel: 'failed', aim: 8.5 },
+    { ...set, feel: 'failed', aim: '12' },
+    { ...set, feel: 'failed', aim: 10001 },
+    { ...set, done: false, feel: 'failed', aim: 12 },
+  ]) {
+    const body = { type: 'workouts', date: day, name: 'Press', setsData: [wrong] }
+    const { error } = await a.call('entries', 'POST', body, 400)
+    assert.equal(error, 'Проверьте отметку подхода.', JSON.stringify(wrong))
+  }
 })
 
 test('old repetitions of an exercise that is timed now are marked, never rewritten', async (t) => {
@@ -1555,6 +1663,45 @@ test('weight targets, age changes and food coverage are checked and kept private
   await b.call('goals', 'PUT', { about, kcal: 1800 }, 400)
 })
 
+test('the date of a goal is private, optional and survives a page that does not know it', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
+  const { db, client } = fixture(t)
+  const a = client()
+  const b = client()
+  await a.join('owner', seed)
+  await b.join('guest', await a.invite())
+  const about = { sex: 'f', born: 2005, height: 160, aim: 'lose' }
+  const until = new Date(Date.parse(day) + 128 * 86400000).toISOString().slice(0, 10)
+  const set = (body, status) => a.call('goals', 'PUT', body, status)
+  await a.record('weight', { kg: 70 })
+  const plain = (await set({ about, weight: 63, pace: 0.5, kcal: 1600, perWeek: 3 })).goals
+  assert.equal('until' in plain, false)
+  for (const bad of ['1 мая', 20270501, '2027-02-30', day, '2010-05-01']) await set({ until: bad }, 400)
+  const soon = new Date(Date.parse(day) + 30 * 86400000).toISOString().slice(0, 10)
+  await set({ until: soon }, 400)
+  const { goals } = await set({ about, weight: 63, until, pace: 0.5745, kcal: 1530 })
+  assert.deepEqual([goals.until, goals.pace, goals.weight], [until, 0.5745, 63])
+  // The form of an old page and small changes of any page leave it in place.
+  await set({ about, weight: 63, pace: 0.5, kcal: 1580 })
+  await set({ water: 1800 })
+  const kept = (await a.call('me')).goals
+  assert.deepEqual([kept.until, kept.pace, kept.kcal], [until, 0.5745, 1580])
+  // Others see the shared weight, never the goal. The export of the owner holds the date.
+  await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types: ['weight'] })
+  const seen = JSON.stringify([
+    await b.call('people'),
+    await b.call('me'),
+    await b.call(`history?from=${day}&to=${day}&owner=${a.id}`),
+  ])
+  assert.ok(seen.includes('"kg":70'))
+  assert.ok(!seen.includes(until))
+  assert.equal((await a.call('export')).goals.until, until)
+  const free = (await set({ until: null, pace: 0.5 })).goals
+  assert.deepEqual(['until' in free, free.pace, free.weight], [false, 0.5, 63])
+  const stored = JSON.parse(db.prepare('SELECT goals FROM users WHERE id=?').get(a.id).goals)
+  assert.equal('until' in stored, false)
+})
+
 test('server recomputes a weekly proposal, rejects a forged step and stale decisions', async (t) => {
   t.mock.method(Date, 'now', () => Date.parse(day + 'T10:00Z'))
   const { db, client } = fixture(t)
@@ -1607,4 +1754,17 @@ test('a page that is still open keeps the plan by weeks', async (t) => {
   assert.deepEqual(goals.course, course)
   assert.equal('course' in (await a.call('goals', 'PUT', { course: null })).goals, false)
   await a.call('goals', 'PUT', { course: { ...course, weeks: 99 } }, 400)
+})
+
+test('a missing file of a build is never kept by a phone', async () => {
+  const kept = 'public, max-age=31536000, immutable'
+  const get = async (path, status) => {
+    const ASSETS = {
+      fetch: async () => new Response('', { status, headers: { 'Cache-Control': kept } }),
+    }
+    const response = await worker.fetch(new Request(origin + path), { ASSETS })
+    return [response.status, response.headers.get('Cache-Control')]
+  }
+  assert.deepEqual(await get('/assets/food-1.js', 404), [404, 'no-store'])
+  assert.deepEqual(await get('/assets/food-1.js', 200), [200, kept])
 })

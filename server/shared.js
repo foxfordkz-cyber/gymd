@@ -1,9 +1,10 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
+import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
-import { maxPacks, validPack } from '../src/barcode.js'
+import { maxPacks, packKey, validPack } from '../src/barcode.js'
 import { KINDS, TIMES } from '../src/reminders.js'
 import { course } from './course.js'
 import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
@@ -105,15 +106,27 @@ function foods(rows) {
 
 export function checkedPack(row) {
   requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
-  const { code, name, kcal, protein, fat, carbs, grams } = row
-  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+  const { code, name, said, kcal, protein, fat, carbs, grams } = row
+  return {
+    ...(code !== undefined && { code }),
+    name: name.trim(),
+    ...(said !== undefined && { said: said.trim() }),
+    ...{ kcal, protein, fat, carbs, grams },
+  }
+}
+
+// The labels that came with a meal: one, or a list when a sentence named several new products.
+export function checkedPacks(rows) {
+  const list = [rows].flat()
+  requireValue(list.length > 0 && list.length <= 12, 'В одном блюде может быть до 12 продуктов.')
+  return list.map(checkedPack)
 }
 
 function packs(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
   const list = rows.map(checkedPack)
-  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  requireValue(new Set(list.map(packKey)).size === list.length, 'Штрихкоды повторяются.')
   return list
 }
 
@@ -234,6 +247,8 @@ export function goals(v) {
     ...macros(v, true),
     sleep: number(v.sleep, 24, { optional: true, positive: true }),
     weight: number(v.weight, 1000, { optional: true, positive: true }),
+    // The day of the goal. Only when given: goals without a date keep their shape.
+    ...(v.until == null ? {} : { until: dateKey(v.until) }),
     // Trainings a week.
     perWeek: number(v.perWeek, 7, { optional: true, positive: true, integer: true }),
     // Money for food a week, in tenge.
@@ -261,6 +276,8 @@ function strengthSets(rows) {
   )
   const setsData = rows.map((row) => {
     requireValue(typeof row?.done === 'boolean', 'Проверьте статус подхода.')
+    const { feel, aim } = row
+    requireValue((feel == null && aim == null) || setMark(row), 'Проверьте отметку подхода.')
     return {
       kg: !row.done && row.kg === null ? null : number(row.kg, 5000),
       reps:
@@ -268,6 +285,8 @@ function strengthSets(rows) {
           ? null
           : number(row.reps, 10000, { positive: true, integer: true }),
       done: row.done,
+      // How hard it was, if the person said it. Records without a mark keep their exact text.
+      ...(feel && { feel, ...(aim != null && { aim }) }),
     }
   })
   const completed = setsData.filter((row) => row.done)
@@ -299,7 +318,8 @@ export function waterData(v) {
 }
 
 const FEELINGS = {
-  after: Object.keys(AFTER),
+  // The marks of the sets may have answered already, SKIP takes that answer back.
+  after: [...Object.keys(AFTER), SKIP],
   // A skipped question is an answer too: another phone must not ask again.
   morning: [...Object.keys(MORNING), SKIP],
   pain: Object.keys(PLACES),

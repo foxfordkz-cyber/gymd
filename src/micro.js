@@ -178,7 +178,7 @@ const served = [
   ['plov', 'Плов', 300],
   ['borsch', 'Борщ', 350],
   ['besh', 'Бешбармак', 350],
-  ['kuyrdak', 'Куырдак', 250],
+  ['kuyrdak', 'Куырдак', 350],
   ['kozhe', 'Наурыз-коже', 300],
   ['sorpa', 'Сорпа', 300],
   ['kurt', 'Курт', 20],
@@ -186,33 +186,33 @@ const served = [
   ['shubat', 'Шубат', 200],
   ['shelpek', 'Шелпек', 80],
   ['lagman', 'Лагман', 400],
-  ['manty', 'Манты', 250],
-  ['pelmeni', 'Пельмени', 250],
-  ['samsa', 'Самса', 150],
-  ['kotleta', 'Котлеты', 100],
-  ['glazunya', 'Яичница', 120],
+  ['manty', 'Манты', 300],
+  ['pelmeni', 'Пельмени', 252],
+  ['samsa', 'Самса', 96],
+  ['kotleta', 'Котлеты', 75],
+  ['glazunya', 'Яичница', 108],
   ['omlet', 'Омлет', 150],
   ['syrniki', 'Сырники', 150],
-  ['bliny', 'Блины', 150],
+  ['bliny', 'Блины', 152],
   ['baursak', 'Баурсаки', 100],
-  ['doner', 'Донер', 350],
+  ['doner', 'Донер', 385],
   ['burger', 'Бургер', 220],
-  ['pizza', 'Пицца', 200],
+  ['pizza', 'Пицца', 214],
   ['olivie', 'Оливье', 150],
   ['vinegret', 'Винегрет', 150],
-  ['cheburek', 'Чебурек', 120],
-  ['belyash', 'Беляш', 120],
-  ['pirozhok', 'Пирожок', 120],
+  ['cheburek', 'Чебурек', 124],
+  ['belyash', 'Беляш', 119],
+  ['pirozhok', 'Пирожок', 123],
   ['lepeshka', 'Лепёшка', 60],
   ['zapekanka', 'Творожная запеканка', 200],
   ['shashlyk', 'Шашлык', 150],
   ['chicksoup', 'Куриный суп', 350],
   ['okroshka', 'Окрошка', 350],
-  ['pyure', 'Картофельное пюре', 200],
-  ['vareniki', 'Вареники', 250],
-  ['tsezar', 'Цезарь', 200],
-  ['rolly', 'Роллы', 200],
-  ['hotdog', 'Хот-дог', 150],
+  ['pyure', 'Картофельное пюре', 150],
+  ['vareniki', 'Вареники', 228],
+  ['tsezar', 'Цезарь', 300],
+  ['rolly', 'Роллы', 224],
+  ['hotdog', 'Хот-дог', 200],
 ].map(([id, name, grams]) => ({
   id,
   name,
@@ -221,6 +221,8 @@ const served = [
 }))
 const servedById = new Map(served.map((dish) => [dish.id, dish]))
 export const dishNames = served.map(({ id, name, grams }) => ({ id, name, grams }))
+// The recipe of a dish: "омлет из двух яиц" is as big as its eggs say.
+export const dishShares = (id) => servedById.get(id)?.parts ?? []
 
 // A food of the table or a dish, with the calories and the macros of 100 g.
 export function onPlate(id) {
@@ -258,6 +260,8 @@ function unfold(parts) {
 
 const SOUP = /(^|[^а-я])(?:суп|бульон|шорп|сорп|солянк|окрошк)/
 const UNCOOKED = /сух|сыр(?:ое|ой|ая)$/
+// A wrap of a tortilla with chicken, not the Japanese rolls and not the salad.
+const WRAP = /ролл[а-я]* (?:в лепешк|(?:с )?(?:цезар|кур))[а-я]*|цезар[а-я]* ролл[а-я]*/g
 const OTHER_FILLET = /индейк|индюш|рыб|лосос|семг|форел|треск|минта|сельд|селед|скумбри|тунц|тунец/
 const OTHER_PUREE = /(?:яблоч|фрукт|ягод|груш|банан|тыкв|овощ|морков)[а-я]* пюре/g
 const OTHER_BAKE = /(?:картоф|мяс|макарон|овощ|рисов|курин|рыбн)[а-я]* запеканк/g
@@ -277,7 +281,7 @@ function firstFood(text) {
 
 // The foods in a name read by inRussian. Every place holds the forms of one food, dry and cooked.
 function named(said) {
-  let rest = said
+  let rest = said.replace(WRAP, 'твистер')
   // A fillet alone is chicken, but not when the fish or the turkey is named.
   if (OTHER_FILLET.test(rest)) rest = rest.replace(/филе/g, '')
   // These are made of something else than the dish with the same name.
@@ -448,7 +452,8 @@ export const uses = [
 export const usesFor = (aim) => (aim === 'lose' ? [uses[4], uses[1], uses[0], uses[2], uses[3]] : uses)
 
 // Foods for one sitting that close a gap: ready to eat, no spices, and never above the upper level.
-const ASIDE = /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин/
+const ASIDE =
+  /сух|сыро[ейй]|Соль|Петрушка|Укроп|Чеснок|Майонез|Сахар|Вода|Мука|Масло|Чай|Кофе|протеин|Растворимый|Ролл/
 const PORTIONS = [
   [/орех|Миндаль|Кешью|Арахис|Семечки|Кунжут|Курага|Изюм|Финики|Шоколад|Мёд|Сыр/, 30],
   [/Хлеб/, 60],
