@@ -23,9 +23,10 @@ const weigh = (names) =>
   [...names].reduce((sum, name) => sum + gzipSync(scripts.get(name).code).length, 0) / 1024
 
 // With slow mobile internet (1.6 Mbit/s) every 20 KB are a tenth of a second of an empty page. 220 KB take
-// 1.1 s, and with the connection and the start of the app the day is there in two and a half seconds on a
-// slow phone, `node tools/speed.mjs dist` measures it. The whole site in one file was 313 KB, after the
-// split 206 KB were left, 66 of them React. The rest up to the limit is room for the next features.
+// 1.1 s, and with the connection and the start of the app a slow phone shows the login after two and a
+// half seconds and the diary after three, `node tools/speed.mjs dist` measures it. The whole site in one
+// file was 323 KB, after the split 210 KB were left, 66 of them React. The rest up to the limit is room
+// for the next features. A drawing or a rare screen goes through src/later.jsx instead.
 const LIMIT = 220
 test('the first part of the site stays small', () => {
   const size = weigh(first)
