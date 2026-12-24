@@ -38,6 +38,7 @@ for (const [file, name] of [
   ['first', 'sentences written before the reader'],
   ['more', 'more sentences'],
   ['second', 'sentences written after the reader was finished'],
+  ['third', 'sentences written after the second list was repaired'],
 ])
   if (existsSync(new URL(`said/${file}.mjs`, import.meta.url)))
     test(name + ' give the right foods and grams', async () => {

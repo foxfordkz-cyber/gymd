@@ -1,4 +1,4 @@
-// How many sentences of a list are read right: node tests/said/score.mjs first|more|second
+// How many sentences of a list are read right: node tests/said/score.mjs first|more|second|third
 import { readFood } from '../../src/foodText.js'
 
 const { default: list } = await import(`./${process.argv[2] ?? 'second'}.mjs`)
