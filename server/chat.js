@@ -4,7 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { dayNames, weekday } from '../src/schedule.js'
 import { careOf, needsCare, noDeficit, plain } from '../src/askedAbout.js'
-import { cardTopics } from '../src/cardTopics.js'
+import { cardTopics, wantsTask } from '../src/cardTopics.js'
 import { shift } from '../src/day.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
@@ -83,10 +83,10 @@ export function firstLook(question, talk = []) {
     return []
   const looks = LOOK.filter(([, , words]) => words.test(said)).map(([name, input]) => ({ name, input }))
   // The task for such a question goes first, the numbers of the subject beside it.
-  return [...(cardTopics(question) ? [{ name: 'tasks', input: { question } }] : []), ...looks].slice(
-    0,
-    2,
-  )
+  return [
+    ...(wantsTask(cardTopics(question)) ? [{ name: 'tasks', input: { question } }] : []),
+    ...looks,
+  ].slice(0, 2)
 }
 
 // Claude was too busy to begin, or it wrote the input of a tool that is no JSON. It has not said a word yet, so

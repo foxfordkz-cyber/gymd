@@ -41,7 +41,7 @@ const TOPICS = {
   hungry: [/голод(?:ен|на|но|ный)|хочется есть|хочу есть|не наеда|сытн|сытост|карн[а-я]* аш|аш бол/],
   evening: [/вечер|ноч|кешк|тунде/, /переку|жор|тянет|хочется|ем(?![а-я])|жеги/],
   sweets: [/сладк|сладост|шоколад|конфет|татти/],
-  sleep: [/(?:^| )(?:сон|сна|спать|сплю|спится|высып|недосып|засып|заснуть)|уйкы|уйыкта/],
+  sleep: [/(?:^| )(?:(?:сон|сна)(?![а-я])|спать|сплю|спится|высып|недосып|засып|заснуть)|уйкы|уйыкта/],
   coffee: [/кофе|кофеин|предтрен/],
   steps: [/шаг(?:и|ов|ам)|(?:больше|мало) хо(?:д|ж)|кадам|жаяу/],
   run: [/(?:^| )(?:бег(?:а|у|о|е)?(?:ть|ю|м)?(?![а-я])|бегать|бегаю|побежать)|пробеж|жугир/],
@@ -51,7 +51,7 @@ const TOPICS = {
     /(?:перед|до|после) трен|жаттыгу[а-я]* (?:алдында|дейин|кейин)/,
     /есть|поесть|съесть|ед[аыу]|кушать|же(?:у|й)|тамак/,
   ],
-  sore: [/болят мышц|мышц[а-я]* болят|крепатур|забит[а-я]* мышц|булшык/, /болят|крепатур|забит|сырка/],
+  sore: [/мышц|крепатур|забит|булшык/, /болят|крепатур|забит|сырка/],
   exams: [/сесси|экзамен|емтихан/],
   feast: [/(?:^| )то(?:й|е|я|ю|йда|йга)(?![а-я])|свадьб|праздник|застоль|мереке/],
   ramadan: [/рамадан|рамазан|(?:^| )ораз/],
@@ -62,7 +62,7 @@ const TOPICS = {
   arms: [/(?:^| )рук(?:и|у|ам)?(?![а-я])|бицепс|трицепс/],
   legs: [/(?:^| )ног(?:и|у|ам)?(?![а-я])|квадрицепс|бедр|(?:^| )аяк/],
   glutes: [/ягодиц|(?:^| )поп(?:а|у)(?![а-я])|боксе/],
-  abs: [/(?:^| )пресс|живот|кубик|(?:^| )ишти/],
+  abs: [/(?:^| )пресс|живот|кубик|(?:^| )ишти? булшык/],
   plan: [/план|сколько (?:раз|дней)|неше рет|жоспар/, /раз|дн(?:я|ей)|рет|кун/, TRAIN],
   warmup: [/разми|разогр|кыздыр/],
   back2: [/после (?:перерыв|отпуск|болезн|каникул)|давно не|перерыв|вернуться|узилис|кайта баста/],
@@ -74,18 +74,40 @@ const TOPICS = {
   salt: [/(?:^| )сол(?:ь|и|еного|ёного)(?![а-я])|(?:^| )туз/],
   vitamin: [/витамин[а-я]* [dд](?![а-я])/],
   cafe: [/столов|кафе|ресторан|асхана/],
-  together: [/вдвоем|вместе с|с (?:мужем|женой|другом|подругой|парнем|девушкой)|екеумиз|бирге/],
+  together: [
+    /вдвоем|вместе с|с (?:мужем|женой|другом|подругой|парнем|девушкой)|екеумиз|бирге/,
+    /трен|заним|спорт|(?:^| )зал|ужин|(?:^| )ед[аыу]|готов|жатты|тамак|кешк/,
+  ],
   period: [/месячн|менстр|етеккир/, /обильн|слабост|устал|коп/],
 }
+
+// Questions that sound like a subject and want something else than a task.
+const OTHER = [
+  // «What for» wants an explanation.
+  /зачем|что такое|неге керек|не деген/,
+  // A card knows nothing about an allergy.
+  /аллерг|непереносим|не перевар/,
+  // Out of breath, an aching joint, a pounding heart: questions about health.
+  /задых|дышать|одышк|тыныс|ентиг|(?:^| )но(?:ет|ют)(?![а-я])|щелка|хруст|сердц|журе[кг]/,
+  // «Move the legs to Sunday», «write down», «how much did I sleep»: the diary itself.
+  /^(?:добав|запиш|перенес|поменя|замени|удали|убери|поставь|отметь|напомни|покажи|сделай|составь|создай|напиши)/,
+  /(?:^| )(?:кос|жаз|ауыстыр|ошир|кой|корсет)(?:шы|ыншы|инши)?[.!]?$/,
+  /сколько (?:раз )?(?:я|у меня)(?![а-я])/,
+]
+
+const AMOUNTS = ['protein', 'iron', 'calcium', 'salt', 'vitamin', 'fibre', 'water']
 
 // { said, topics } or null. Pain, illness, pregnancy and an eating disorder have words of their own.
 export function cardTopics(question) {
   const said = plain(question ?? '')
-  // «What for» wants an explanation, a card is a task.
-  if (!said.trim() || needsCare(said) || /зачем|что такое|неге керек|не деген/.test(said)) return null
+  if (!said.trim() || needsCare(said) || OTHER.some((words) => words.test(said))) return null
   let topics = Object.keys(TOPICS).filter((key) => TOPICS[key].every((words) => words.test(said)))
   // A bar that does not go up is no body weight, and a skill is more exact than its muscle.
   if (topics.includes('stall')) topics = topics.filter((key) => key !== 'loses' && key !== 'gains')
+  // Sore after the bench press: about the soreness, not about more work for the chest.
+  if (topics.includes('sore')) topics = ['sore']
+  // «How much iron does a woman need» asks for a number.
+  if (/сколько|канша/.test(said)) topics = topics.filter((key) => !AMOUNTS.includes(key))
   if (DOWN.test(said)) topics = topics.filter((key) => key !== 'gains')
   return topics.length ? { said, topics } : null
 }
@@ -94,3 +116,14 @@ export const addsTask = (asked, about) =>
   !!asked &&
   ['weight', 'exercise'].includes(about?.kind) &&
   asked.topics.some((key) => ['stall', 'loses', 'gains', 'thin'].includes(key))
+// «How do I learn it», «it does not grow», «I have 15 minutes»: the task is the answer. For everything else
+// Claude decides by itself whether it needs the cards.
+const SKILL = ['pullup', 'dip', 'pushup', 'handstand', 'pistol', 'lsit', 'lever', 'planche', 'muscleup']
+const LEARN = /науч|освоить|не могу|не получа|не выход|уйрен|алмай|шыкпай/
+export const wantsTask = (asked) =>
+  !!asked &&
+  asked.topics.some(
+    (key) =>
+      ['stall', 'loses', 'gains', 'thin', 'time'].includes(key) ||
+      (SKILL.includes(key) && LEARN.test(asked.said)),
+  )
