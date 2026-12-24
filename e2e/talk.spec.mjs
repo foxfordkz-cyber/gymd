@@ -78,8 +78,12 @@ test('the next question knows the last one, another portion counts anew', async 
 })
 
 test('without a connection the site still answers and keeps the record', async ({ page, context }) => {
+  // The helper arrives after the day is drawn. An installed site has it, this page has no worker.
+  const helper = page.waitForResponse(/\/assets\/more-.*\.js$/)
   await signIn(page, hers)
   await expect(page.getByLabel(FIELD.ru)).toBeVisible()
+  await helper
+  await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   await ask(page, 'можно пиццу?')
   await expect(turn(page).getByRole('heading')).toHaveText(/^(Да|Можно)/)

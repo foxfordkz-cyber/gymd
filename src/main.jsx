@@ -76,6 +76,7 @@ import {
   WeightGoal,
   dayHeading,
   fetchFood,
+  fetchHelper,
   fetchLater,
   fetchRest,
   forgetTalk,
@@ -1122,7 +1123,7 @@ function Dashboard({ session, exit }) {
         {!queue.length && morning}
         {!queue.length && story}
         {ready && own && page === 'day' && (
-          <AskBar send={(text) => show({ kind: 'coach', first: { text } })} />
+          <AskBar wake={fetchHelper} send={(text) => show({ kind: 'coach', first: { text } })} />
         )}
         {ready && page === 'day' && (
           <div className="columns">
