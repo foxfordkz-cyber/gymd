@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { CalendarCheck, Check, ChevronLeft } from 'lucide-react'
+import { CalendarCheck, Check, ChevronLeft, Minus, Plus } from 'lucide-react'
 import CourseWay from './CourseWay'
 import { PartThumb } from './Part'
 import Thumb from './Thumb'
@@ -99,11 +99,12 @@ export function CourseLines({ lifts, children }) {
 export default function CourseSetup({ goals, found, today, save, back, children }) {
   const [days, setDays] = useState(() => suggestDays(found, goals)),
     [end, setEnd] = useState(found.until),
+    [count, setCount] = useState(found.weeks),
     [replace, setReplace] = useState(true),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const { kinds } = found
-  const weeks = end ? weeksTo(today, end) : found.weeks
+  const weeks = end ? weeksTo(today, end) : count
   // The last week of the text goes on until the chosen end.
   const { course } = putCourse(goals, found, { days, weeks }, today)
   // One weekday holds one kind of day.
@@ -116,6 +117,10 @@ export default function CourseSetup({ goals, found, today, save, back, children 
   const own = end && !named.some(({ date }) => date === end)
   const strong = days.flat().some((d) => exercises(goals.week?.[d]?.lifts ?? []).length)
   const empty = kinds.some((_, i) => !days[i].length)
+  const last = (n) => {
+    setCount(n)
+    setEnd(null)
+  }
   async function submit() {
     lock(true)
     err('')
@@ -165,12 +170,36 @@ export default function CourseSetup({ goals, found, today, save, back, children 
       ))}
       <section className="card course-ends">
         <h3>До какого числа</h3>
-        <div role="group" aria-label="До какого числа">
-          <button type="button" aria-pressed={!end} onClick={() => setEnd(null)}>
-            {inWeeks(found.weeks)}
+        {found.guess && <p>В тексте не сказано, сколько недель. Пока стоит {found.weeks}.</p>}
+        <div className="course-count">
+          <button
+            type="button"
+            className="icon"
+            aria-label="На неделю меньше"
+            disabled={weeks <= 1}
+            onClick={() => last(weeks - 1)}
+          >
+            <Minus />
           </button>
+          <b>{inWeeks(weeks)}</b>
+          <button
+            type="button"
+            className="icon"
+            aria-label="На неделю больше"
+            disabled={weeks >= MAX_WEEKS}
+            onClick={() => last(weeks + 1)}
+          >
+            <Plus />
+          </button>
+        </div>
+        <div role="group" aria-label="До какого числа">
           {named.map(({ date, till }) => (
-            <button key={date} type="button" aria-pressed={end === date} onClick={() => setEnd(date)}>
+            <button
+              key={date}
+              type="button"
+              aria-pressed={end === date}
+              onClick={() => setEnd(end === date ? null : date)}
+            >
               {till}
             </button>
           ))}

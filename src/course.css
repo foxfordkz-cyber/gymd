@@ -71,13 +71,29 @@
 .course-lines small {
   display: block;
 }
-.course-ends > div {
+.course-count {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  margin-top: 12px;
+  text-align: center;
+}
+.course-count b {
+  font: 800 32px/32px var(--plate);
+}
+.course-count .icon {
+  width: 56px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.course-ends > [role='group'] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0;
 }
-.course-ends button,
+.course-ends [role='group'] button,
 .course-ends label {
   display: grid;
   flex: 1 0 auto;

@@ -1685,7 +1685,12 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'goals' && (
-            <Goals goals={goals} kg={lastKg} norm={() => open('norm')} save={saveGoals} />
+            <Goals
+              goals={{ ...goals, steps: savedGoals.steps }}
+              kg={lastKg}
+              norm={() => open('norm')}
+              save={saveGoals}
+            />
           )}
           {modal.kind === 'product' && own && (
             <Product
