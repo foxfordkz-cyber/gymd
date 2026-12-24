@@ -91,15 +91,19 @@
 .pet[data-kind='capy'].pet-now-tail .pet-ear:not(.pet-ear2) {
   animation: capy-flick 0.6s ease-out;
 }
+/* The ear is small and half of it hides behind the head, so it has to swing far. */
 @keyframes capy-flick {
   12%,
-  44% {
-    rotate: -24deg;
+  46% {
+    translate: 0 -2px;
+    rotate: -46deg;
   }
-  28% {
-    rotate: 5deg;
+  29% {
+    translate: 0 0;
+    rotate: 8deg;
   }
-  64% {
+  68% {
+    translate: 0 0;
     rotate: 0deg;
   }
 }
