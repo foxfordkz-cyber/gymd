@@ -50,7 +50,7 @@ export function norm({ sex, age, height, kg, aim = 'keep', pace, trainings = 0 }
   const goal = aim === 'lose' && thin ? 'keep' : (aim ?? 'keep')
   const change = weekly(kg, goal, paces[goal].includes(pace) ? pace : undefined)
   // Somebody who spends less than the usual minimum keeps the weight with less, so no deficit is left.
-  const least = Math.max(Math.ceil(rest), Math.min(keep, LEAST[sex]))
+  const least = Math.max(Math.ceil(rest), goal === 'lose' ? Math.min(keep, LEAST[sex]) : 0)
   const wanted = near(keep + change * energyPerWeekKg, 10)
   const kcal = Math.max(least, wanted)
   // The norm cannot go low enough for the pace: `rate` is what it really gives, in kg a week.

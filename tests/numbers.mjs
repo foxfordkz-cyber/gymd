@@ -101,6 +101,9 @@ test('a norm saved below the minimum is shown at the minimum, a typed one is ref
       changeGoals(old, { ...old, ...patch }, patch, [{ type: 'weight', date: today, kg: 55 }], today),
     /слишком низкая/,
   )
+  // Who keeps the weight with less than that is left alone.
+  const keeper = { about: { ...old.about, aim: 'keep' }, perWeek: 3, kcal: 1150 }
+  assert.equal(visibleGoals(keeper, 55, today).kcal, 1150)
   // Far below the energy at rest nothing is shown, as before.
   assert.equal(visibleGoals({ ...old, kcal: 800 }, 55, today).kcal, null)
 })
