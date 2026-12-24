@@ -9,3 +9,11 @@ wrangler.jsonc
 test-results/
 playwright-report/
 .deployed/
+# The signed Android app of this installation, served as /gymd-steps.apk
+public/gymd-steps.apk
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

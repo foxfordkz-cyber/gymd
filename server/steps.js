@@ -1,6 +1,27 @@
 import { dateKey, json, readBody, requireValue, text } from './shared.js'
 import { digest, random, throttle } from './limits.js'
 
+// The Android app from android/. Its certificate is no secret, but every installation signs its own app,
+// so the fingerprint is a setting. Without it the site offers only the manual way.
+export const STEPS_APP = 'io.github.foxfordkz_cyber.gymd'
+export function signedBy(env) {
+  const hex = String(env.STEPS_APP_FINGERPRINT ?? '').replace(/[^0-9a-f]/gi, '')
+  return hex.length === 64 ? hex.toUpperCase().match(/../g).join(':') : null
+}
+// Android reads this file once when the app is installed, and only then opens our links in it.
+export function assetLinks(env) {
+  const print = signedBy(env)
+  if (!print) return null
+  const target = {
+    namespace: 'android_app',
+    package_name: STEPS_APP,
+    sha256_cert_fingerprints: [print],
+  }
+  const response = json([{ relation: ['delegate_permission/common.handle_all_urls'], target }])
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  return response
+}
+
 export const stepEntry = ({ date, count, source }) => ({
   id: 'steps-' + date,
   type: 'steps',

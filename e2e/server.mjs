@@ -53,6 +53,7 @@ const digest = createHash('sha256').update(ownerCode).digest('hex')
 const vars = [
   `OWNER_INVITE_HASH:${digest}`,
   'KEY_ENCRYPTION_SECRET:local-e2e-secret',
+  `STEPS_APP_FINGERPRINT:${'AB'.repeat(32)}`,
   `ANTHROPIC_BASE_URL:http://127.0.0.1:${claudePort}`,
 ]
 const args = ['dev', '--port', String(port), ...vars.flatMap((v) => ['--var', v]), ...shared]

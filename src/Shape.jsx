@@ -324,7 +324,7 @@ function Norm({ goals, open }) {
   )
 }
 
-export default function Shape({ items, date, own, goals, types, record, drink, open, road }) {
+export default function Shape({ items, date, own, goals, types, record, drink, open, road, app }) {
   const rows = (type) => items.filter((e) => e.type === type && e.date <= date)
   const body = rows('weight')
   return (
@@ -350,7 +350,7 @@ export default function Shape({ items, date, own, goals, types, record, drink, o
           />
         )}
         {types.includes('steps') && (
-          <Steps rows={rows('steps')} date={date} own={own} goal={goals.steps} open={open} />
+          <Steps rows={rows('steps')} date={date} own={own} goal={goals.steps} open={open} {...app} />
         )}
         {types.includes('sleep') && (
           <Sleep

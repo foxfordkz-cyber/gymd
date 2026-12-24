@@ -19,7 +19,15 @@ import {
 import { digest, network, random, throttle, toHex } from './limits.js'
 import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
-import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
+import {
+  assetLinks,
+  deviceSteps,
+  signedBy,
+  saveSteps,
+  stepHistory,
+  stepEntry,
+  stepKeys,
+} from './steps.js'
 import { wasInReps } from '../src/catalog.js'
 import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
@@ -107,7 +115,13 @@ async function accountResponse(env, user, accountGoals, headers) {
   accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
   const pushKey = (await pushKeys(env))?.open ?? null
   return json(
-    { user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+    {
+      user,
+      goals: accountGoals,
+      aiConfigured: Boolean(await claudeKey(env)),
+      pushKey,
+      stepsApp: Boolean(signedBy(env)),
+    },
     200,
     headers,
   )
@@ -770,7 +784,10 @@ async function route(request, env, url, headers) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    if (!url.pathname.startsWith('/api/')) {
+      const links = url.pathname === '/.well-known/assetlinks.json' && assetLinks(env)
+      return links || env.ASSETS.fetch(request)
+    }
     let response
     const extra = new Headers()
     try {

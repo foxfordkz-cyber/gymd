@@ -1231,6 +1231,7 @@ function Dashboard({ session, exit }) {
             record={record}
             drink={drink}
             open={open}
+            app={{ api, app: me.stepsApp }}
             road={
               stories?.whole && <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
             }
@@ -1455,7 +1456,7 @@ function Dashboard({ session, exit }) {
               : ''
           }
         >
-          {modal.kind === 'phone' && own && <Phone api={api} demo={me.demo} />}
+          {modal.kind === 'phone' && own && <Phone api={api} demo={me.demo} app={me.stepsApp} />}
           {modal.kind === 'stepEdit' && own && (
             <StepForm
               date={date}

@@ -17,6 +17,8 @@
       "database_id": "YOUR_D1_DATABASE_ID",
     },
   ],
+  // For the Android app from android/: the SHA-256 fingerprint of the certificate that signs it.
+  // "vars": { "STEPS_APP_FINGERPRINT": "AA:BB:…" },
   // Reminders are looked through every quarter of an hour. Nothing runs without VAPID_PRIVATE_KEY.
   "triggers": { "crons": ["*/15 * * * *"] },
 }

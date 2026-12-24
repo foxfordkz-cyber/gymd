@@ -34,7 +34,43 @@ export function StepsLine({ count, goal, open, write }) {
   )
 }
 
-export default function Steps({ rows, date, own, goal, open }) {
+// Only this package gets the key. A phone without the app opens the same address as a page that offers
+// it. Why not the plain address: docs/steps.md, «Кто может перехватить ключ».
+export function appLink(site, key) {
+  const link = `${site}/steps-app#key=${key}`
+  const [scheme, rest] = link.split('://')
+  return `intent://${rest}#Intent;scheme=${scheme};package=io.github.foxfordkz_cyber.gymd;S.browser_fallback_url=${encodeURIComponent(link)};end`
+}
+
+const offers = (app) => app && /Android/.test(navigator.userAgent)
+
+function ToApp({ api }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function connect() {
+    setBusy(true)
+    setError('')
+    try {
+      const { key } = await api('steps/keys', { name: 'Android' }, 'POST')
+      location.assign(appLink(location.origin, key))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button className="primary full" disabled={busy} onClick={connect}>
+        <Smartphone />
+        Подключить телефон
+      </button>
+      <ErrorMsg value={error} />
+    </>
+  )
+}
+
+export default function Steps({ rows, date, own, goal, open, api, app }) {
   const week = days(shift(date, -6), 7).map((day) => ({
     day,
     ...rows.find((row) => row.date === day),
@@ -42,6 +78,7 @@ export default function Steps({ rows, date, own, goal, open }) {
   const { count, source } = week.at(-1)
   const target = own ? stepGoal({ steps: goal }) : null
   const peak = Math.max(1, target, ...week.map((d) => d.count ?? 0))
+  const oneTap = own && offers(app) && week.every((d) => d.source !== 'device')
   return (
     <section className="card steps-card">
       <div className="card-head">
@@ -81,10 +118,11 @@ export default function Steps({ rows, date, own, goal, open }) {
           </li>
         ))}
       </ul>
+      {oneTap && <ToApp api={api} />}
       {own && (
         <button className="text-btn full" onClick={() => open('phone')}>
-          <Smartphone />
-          Подключить телефон
+          {!oneTap && <Smartphone />}
+          {oneTap ? 'Другой способ' : 'Подключить телефон'}
         </button>
       )}
     </section>
@@ -156,7 +194,7 @@ function CopyField({ label, value }) {
   )
 }
 
-export function Phone({ api, demo }) {
+export function Phone({ api, demo, app }) {
   const [keys, setKeys] = useState(null)
   const [secret, reveal] = useState('')
   const [busy, setBusy] = useState(false)
@@ -230,6 +268,12 @@ export function Phone({ api, demo }) {
     )
   return (
     <div className="stack">
+      {offers(app) && (
+        <>
+          <p>Приложение для Android само отправляет шаги раз в час.</p>
+          <ToApp api={api} />
+        </>
+      )}
       <p>Телефон сможет только отправлять шаги. Для каждого телефона создай отдельный ключ.</p>
       {instructions}
       {!keys && !error && <p>Загружаю ключи…</p>}
