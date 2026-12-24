@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { count, dishNames, foodById, onPlate, partsOf } from '../src/micro.js'
-import { mealOf } from '../src/plateFoods.js'
+import { count, dishNames, foodById, foodNames, onPlate, partsOf } from '../src/micro.js'
+import { firstGrams, mealOf, rowOf } from '../src/plateFoods.js'
 
 // What was measured in markets of Almaty: calories, protein, fat and carbohydrates in 100 g. Albuquerque
 // et al., 2022, Int J Public Health, doi 10.3389/ijph.2022.1604558, table 2, from the usual servings.
@@ -75,4 +75,19 @@ test('a puree of fruit and a bake of potatoes are not the dishes of the shelf', 
   assert.ok(!apple.some(({ id }) => id === 170440 || id === 173410))
   const bake = usual('Картофельная запеканка', { grams: 200, kcal: 220, protein: 6, fat: 8, carbs: 30 })
   assert.ok(!bake.some(({ id }) => id === 172182))
+})
+
+// One portion of a food is no more than a large plate. Only a doner is more, it is weighed whole.
+test('the first weight of a food is one portion that people eat', () => {
+  const kcal = (id) => rowOf({ id, grams: firstGrams(id) }).kcal
+  assert.equal(firstGrams(170698), 117)
+  assert.ok(kcal(170698) > 340 && kcal(170698) < 390, 'fries')
+  assert.ok(kcal(171177) < 420, 'instant noodles')
+  // 940 kcal are left: a burger and medium fries fit.
+  const burger = dishNames.find(({ name }) => name === 'Бургер').id
+  assert.ok(kcal(burger) + kcal(170698) < 940)
+  const big = [...dishNames, ...foodNames]
+    .filter(({ id }) => id && kcal(id) > 650)
+    .map(({ name }) => name)
+  assert.deepEqual(big, ['Донер'])
 })
