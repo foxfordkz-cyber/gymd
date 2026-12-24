@@ -119,7 +119,7 @@ export function Way({ pet, walk }) {
   return (
     <section className="card pet-way">
       <h3>Дорога дня</h3>
-      <svg viewBox="0 0 350 104" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <svg viewBox="0 0 350 104" aria-hidden="true">
         <path d="M0 0h350v104H0z" fill="#dce8f4" />
         <circle cx="262" cy="26" r="11" fill="#f7b43c" />
         <path d="M0 74l56-38 34 22 46-40 52 44 40-26 60 34 62-22v56H0z" fill="#a9bfdd" />

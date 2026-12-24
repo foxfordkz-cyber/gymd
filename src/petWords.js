@@ -132,7 +132,7 @@ export const THINGS = [
   { id: 'wool', at: 2, name: { cat: 'Клубок', capy: 'Второй мандарин' } },
   { id: 'scarf', at: 3, name: 'Шарф' },
   { id: 'takiya', at: 7, name: 'Тюбетейка' },
-  { id: 'blanket', at: 21, name: 'Накидка с орнаментом' },
+  { id: 'blanket', at: 21, name: 'Накидка' },
   { id: 'bell', at: 60, name: 'Колокольчик' },
 ]
 export const thingName = ({ name, text = name }, kind) => text[kind] ?? text

@@ -150,7 +150,7 @@ test('it has grown: small first, then bigger, and only once', async ({ page }) =
   await expect(card(page)).toContainText('Есть новость')
   await card(page).click()
   await expect(sheet(page).getByRole('heading', { name: 'Питомец подрос' })).toBeVisible()
-  await expect(sheet(page).getByText('Новая вещь: Накидка с орнаментом')).toBeVisible()
+  await expect(sheet(page).getByText('Новая вещь: Накидка')).toBeVisible()
   await button(page, 'Посмотреть').click()
   await expect(says(page)).toBeVisible()
   await button(page, 'Закрыть').click()

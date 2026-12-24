@@ -438,7 +438,7 @@ function Spring({ time, season, finds, lights }) {
         </g>
       )}
       {finds.slice(-3).map((find, i) => (
-        <g key={find} transform={`translate(${112 + i * 30} ${368 - (i % 2) * 4}) scale(.9)`}>
+        <g key={find} transform={`translate(${392 + i * 26} ${372 - (i % 2) * 4}) scale(.9)`}>
           {FINDS[find]}
         </g>
       ))}
