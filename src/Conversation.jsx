@@ -4,7 +4,9 @@ import { dayWith, freshRows, writeCard } from './alone.js'
 import { num } from './day'
 import { dayName } from './deadline'
 import { mealFrom, titleOf } from './foodSaid.js'
+import { t } from './lang.js'
 import { mealNow } from './nutrition'
+import Pasted, { AskTable } from './Pasted'
 import { dayNames, weekday } from './schedule'
 import { Card, EatCard, isReady, noteText } from './TalkCards'
 import { ErrorMsg } from './Tools'
@@ -261,6 +263,7 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
             Добавить продукт
           </button>
         )}
+        {act === 'table' && <AskTable full />}
         {act === 'week' && (
           <button className="primary full" onClick={() => hands.toWeek(me)}>
             Поставить в план недели
@@ -327,9 +330,13 @@ export default function Conversation({ talk, place, hands, answers, ask, connect
   }, [last])
   return (
     <div className="talk">
-      {turns.map((turn) => (
-        <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
-      ))}
+      {turns.map((turn) =>
+        turn.card?.kind === 'pasted' ? (
+          <Pasted key={turn.id} {...{ turn, talk, place, hands }} />
+        ) : (
+          <Turn key={turn.id} {...{ turn, talk, place, hands, answers, ask, connect }} />
+        ),
+      )}
       {told && <small className="talk-sent">{SENT_WITH_QUESTION}</small>}
     </div>
   )
