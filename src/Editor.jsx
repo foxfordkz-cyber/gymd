@@ -407,6 +407,8 @@ export default function Editor({
   api,
   configured = false,
   connect,
+  // Under 18 a photo is not sent anywhere, so nobody is asked for one.
+  minor = false,
   photoFirst = false,
   // Starts from the foods, not from the numbers of a label.
   plate = false,
@@ -618,7 +620,7 @@ export default function Editor({
               {[
                 ['plate', 'Собрать', CookingPot],
                 ['manual', 'Вручную', PencilLine],
-                ['photo', 'По фото', Camera],
+                ...(minor ? [] : [['photo', 'По фото', Camera]]),
                 ['recent', 'Частые', Clock3],
               ].map(([id, label, Icon]) => (
                 <button key={id} type="button" aria-pressed={mode === id} onClick={() => switchMode(id)}>

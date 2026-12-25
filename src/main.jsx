@@ -524,6 +524,9 @@ function Dashboard({ session, exit }) {
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
   const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
+  // Under 18 nothing goes to Claude: no photo, no plan, no list. The server refuses it as well.
+  const minor = young(goals.about)
+  const asksClaude = claude && !minor
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
@@ -1032,7 +1035,7 @@ function Dashboard({ session, exit }) {
   const morning = asks && page === 'day' && trainingDays(history).has(shift(now, -1)) && (
     <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
   )
-  const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
+  const addMeal = () => (asksClaude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
       <header className="top">
@@ -1142,7 +1145,7 @@ function Dashboard({ session, exit }) {
         {ready && own && page === 'day' && (
           <AskBar
             wake={fetchHelper}
-            note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
+            note={asksClaude && online && SENT_WITH_QUESTION}
             send={(text) => show({ kind: 'coach', first: { text } })}
           />
         )}
@@ -1209,7 +1212,7 @@ function Dashboard({ session, exit }) {
                       </strong>
                       <DayPlate meals={list('meals')} goal={own ? goals.kcal : 0} bare />
                     </button>
-                    {own && (
+                    {own && !minor && (
                       <button
                         className="icon"
                         aria-label="Фото еды"
@@ -1351,17 +1354,19 @@ function Dashboard({ session, exit }) {
               </Summary>
               {own && (
                 <div className="food-keys">
-                  <button className="primary" onClick={addMeal}>
-                    <Camera />
-                    {claude ? 'Снять еду' : 'Фото еды'}
-                  </button>
-                  {claude && online && (
+                  {!minor && (
+                    <button className="primary" onClick={addMeal}>
+                      <Camera />
+                      {asksClaude ? 'Снять еду' : 'Фото еды'}
+                    </button>
+                  )}
+                  {asksClaude && online && (
                     <button className="secondary" onClick={() => gallery.current?.click()}>
                       <ImagePlus />
                       Галерея
                     </button>
                   )}
-                  <button className="secondary" onClick={build}>
+                  <button className={minor ? 'primary' : 'secondary'} onClick={build}>
                     <CookingPot />
                     Собрать
                   </button>
@@ -1416,7 +1421,7 @@ function Dashboard({ session, exit }) {
               save={saveGoals}
               edit={setAim}
               api={api}
-              claude={claude}
+              claude={asksClaude}
             />
           </div>
         )}
@@ -1563,7 +1568,7 @@ function Dashboard({ session, exit }) {
               items={history}
               today={now}
               api={api}
-              configured={claude}
+              configured={asksClaude}
               initial={modal.text}
               save={saveImport}
             />
@@ -1798,7 +1803,7 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'plan' && own && (
-            <TaskList {...{ api, date, connect, close }} configured={claude} onAdded={reload} />
+            <TaskList {...{ api, date, connect, close }} configured={asksClaude} onAdded={reload} />
           )}
           {modal.kind === 'edit' && own && (
             <>
@@ -1807,7 +1812,8 @@ function Dashboard({ session, exit }) {
                 {...modal}
                 date={date}
                 api={api}
-                configured={claude}
+                configured={asksClaude}
+                minor={minor}
                 connect={connect}
                 day={
                   modal.type === 'meals'

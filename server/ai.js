@@ -583,6 +583,16 @@ async function respond({ mode, content, key, kazakh, facts, money, size }) {
   }
 }
 
+// The norm and the old helper look at the age themselves. The other three only know the account.
+async function underAge(db, id) {
+  const { goals } = (await db.prepare('SELECT goals FROM users WHERE id=?').bind(id).first()) ?? {}
+  return young(JSON.parse(goals ?? '{}').about, Number(currentDay().slice(0, 4)))
+}
+const TOO_YOUNG = {
+  meal: 'До 18 лет фото и описание еды в Claude не уходят. Напиши еду словами в «Собрать», сайт посчитает сам.',
+  week: 'До 18 лет план недели через Claude не составляется. Вставь готовый план текстом, сайт разберёт его сам.',
+}
+
 export async function handleAI(request, env, user, apiKey) {
   try {
     requireValue(user?.id, 'Войдите в аккаунт.', 401)
@@ -595,6 +605,10 @@ export async function handleAI(request, env, user, apiKey) {
     const key = await apiKey()
     const payload = { date, text: input }
     const content = []
+    if (['meal', 'week', 'plan'].includes(mode) && (await underAge(env.DB, user.id))) {
+      requireValue(mode === 'plan', TOO_YOUNG[mode], 403)
+      return json(localPlan(input))
+    }
     if (mode === 'meal') {
       requireValue(input || body.image, 'Добавьте описание или фото блюда.')
       requireValue(key, 'Claude пока не подключён. Укажите данные с упаковки вручную.', 503)

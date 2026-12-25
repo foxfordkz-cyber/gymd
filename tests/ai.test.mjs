@@ -403,6 +403,32 @@ test('a photo or a plan is paid from the same purse as the talk', async (t) => {
   assert.equal(log.length, 2)
 })
 
+test('under 18 no photo, no plan and no list goes to Claude', async (t) => {
+  const { run, db, log, mock } = setup(t)
+  const born = (year) =>
+    db
+      .prepare('UPDATE users SET goals=? WHERE id=?')
+      .run(JSON.stringify({ about: { sex: 'f', born: year, height: 165 } }), 'alice')
+  const week = { mode: 'week', text: '', days: [0, 2], place: 'home' }
+  born(2010)
+  const meal = await run({ mode: 'meal', text: 'Банан' })
+  assert.equal(meal.status, 403)
+  assert.match(meal.body.error, /До 18 лет/)
+  assert.equal((await run(week)).status, 403)
+  const list = await run({ mode: 'plan', text: 'Бег\nРастяжка' })
+  assert.deepEqual([list.body.mode, list.body.tasks.length], ['local', 2])
+  assert.equal((await run({ mode: 'coach' })).body.mode, 'local')
+  assert.equal((await run({ mode: 'norm' })).body.mode, 'local')
+  assert.equal(log.length, 0)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_usage').get().n, 0)
+  // Only the own age counts, and only while it is under 18.
+  mock.output = { tasks: [], note: '' }
+  await run({ mode: 'plan', text: 'Бег' }, 'bob')
+  born(2005)
+  await run({ mode: 'plan', text: 'Бег' })
+  assert.equal(log.length, 2)
+})
+
 test('one person cannot use up the requests of everybody', async (t) => {
   const { run, db } = setup(t)
   assert.equal((await run({ mode: 'coach' })).status, 200)
