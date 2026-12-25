@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { deleted, makeCopy, refusal, revived, shorten } from '../tools/backup.mjs'
+import { check, deleted, main, makeCopy, outdated, refusal, revived, shorten } from '../tools/backup.mjs'
 import { diaryOf, people } from './made-up/eightWeeks.mjs'
 
 const file = (path) => fileURLToPath(new URL('../' + path, import.meta.url))
@@ -292,25 +292,28 @@ test('deleted records come back, newer ones stay', () => {
   assert.throws(() => deleted(old, old, { login: 'nobody' }), /логина нет/)
 })
 
-// The tables of the pet and of #98 come without a change of the tool. A made-up schema stands for them.
+// New tables come without a change of the tool, as those of the pet did. Made-up ones stand for the next.
 const later = `${schema}
-CREATE TABLE pets (id TEXT PRIMARY KEY, name TEXT NOT NULL);
-CREATE TABLE pet_care (pet TEXT NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+CREATE TABLE boats (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE boat_trips (boat TEXT NOT NULL REFERENCES boats(id) ON DELETE CASCADE,
   owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL, count INTEGER NOT NULL,
-  PRIMARY KEY (pet, owner, date));
-CREATE TABLE share_asks (owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);`
+  PRIMARY KEY (boat, owner, date));
+CREATE TABLE boat_asks (owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);`
 test('a table that the tool has never heard of is copied, counted and given back', (t) => {
-  const care = (pet) => insert('pet_care', { pet, owner: 'anna', date: '2026-12-20', count: 3 })
-  const pets = ['one', 'two'].map((id) => insert('pets', { id, name: id }) + '\n' + care(id))
-  const old = [fill(later), ...pets, insert('share_asks', { owner: 'bolat' })].join('\n')
+  const trip = (boat) => insert('boat_trips', { boat, owner: 'anna', date: '2026-12-20', count: 3 })
+  const boats = ['one', 'two'].map((id) => insert('boats', { id, name: id }) + '\n' + trip(id))
+  const old = [fill(later), ...boats, insert('boat_asks', { owner: 'bolat' })].join('\n')
   const { rows } = makeCopy(folder(t), d1(old))
-  assert.deepEqual([rows.pets, rows.pet_care, rows.share_asks], [2, 2, 1])
-  assert.throws(() => makeCopy(folder(t), d1(old, old.replace(care('two'), ''))), /дневником: pet_care/)
-  // The second pet is gone with its care, only the first can have it back.
-  const now = [fill(later), insert('pets', { id: 'one', name: 'one' })].join('\n')
+  assert.deepEqual([rows.boats, rows.boat_trips, rows.boat_asks], [2, 2, 1])
+  assert.throws(
+    () => makeCopy(folder(t), d1(old, old.replace(trip('two'), ''))),
+    /дневником: boat_trips/,
+  )
+  // The second boat is gone with its trip, only the first can have it back.
+  const now = [fill(later), insert('boats', { id: 'one', name: 'one' })].join('\n')
   const back = deleted(old, now, { day: '2026-12-20' })
-  assert.equal(back.rows.pet_care, 1)
-  assert.match(back.sql, /INTO "pet_care" .*'one'/)
+  assert.equal(back.rows.boat_trips, 1)
+  assert.match(back.sql, /INTO "boat_trips" .*'one'/)
 })
 
 test('an account that was deleted before a restore is found and deleted again', () => {
@@ -329,6 +332,182 @@ test('an account that was deleted before a restore is found and deleted again', 
   assert.throws(() => revived(fill(), schema), /нет ни одного человека/)
 })
 
+// What a review of 25 December 2026 found. `main` gets the made-up wrangler, so the commands themselves are tried.
+const days = (n, hour = 12) => new Date(2026, 11, n, hour)
+const without = (login) => {
+  const db = load(fill())
+  db.exec(`DELETE FROM users WHERE id='${login}'`)
+  const order = (line) => (/INTO users/.test(line) ? 0 : /INTO sessions/.test(line) ? 1 : 2)
+  const lines = Object.entries(rowsOf(db)).flatMap(([t, rows]) =>
+    rows.map((r) => insert(t, JSON.parse(r))),
+  )
+  return [schema, ...lines.sort((a, b) => order(a) - order(b))].join('\n')
+}
+const listen = (t) => {
+  const said = []
+  t.mock.method(console, 'log', (line) => said.push(line))
+  return () => said.join('\n')
+}
+
+test('--back and --gone remove no copy, least of all the one they read', (t) => {
+  const said = listen(t)
+  for (const option of ['--back', '--gone']) {
+    const dir = folder(t)
+    for (let n = 1; n <= 14; n++) makeCopy(dir, { ...d1(fill()), now: days(n) })
+    const oldest = join(dir, readdirSync(dir).sort()[0])
+    const whole = readFileSync(oldest, 'utf8')
+    main(
+      [dir, '--local', option, oldest, ...(option === '--back' ? ['--day', '2020-01-01'] : [])],
+      d1(fill()).run,
+    )
+    assert.equal(readFileSync(oldest, 'utf8'), whole)
+    assert.equal(readdirSync(dir).length, 15)
+  }
+  assert.match(said(), /С тех пор ничего не удалено/)
+  assert.doesNotMatch(said(), /Удалено старых копий/)
+})
+
+test('whoever registered after the copy is named apart and never deleted', (t) => {
+  const said = listen(t)
+  const dir = folder(t)
+  const { file: copy } = makeCopy(dir, { ...d1(without('bolat')), now: days(1) })
+  const user = (id, created) =>
+    insert('users', { id, username: id, name: id, salt: 's', password_hash: 'h', created })
+  // The copy knows its own time from the database, whatever the clock of the computer or the name of the file says.
+  const vera = user('vera', Date.now() + 3_600_000)
+  main([dir, '--local', '--gone', copy], d1(fill() + '\n' + vera).run)
+  assert.match(said(), /оживил удалённые аккаунты:\n {2}users 1\n/)
+  assert.match(said(), /Пришли после той копии: 1\. Их аккаунты остаются/)
+  assert.doesNotMatch(said(), /vera|bolat/)
+  const sql = readFileSync(
+    join(
+      dir,
+      readdirSync(dir).find((f) => f.startsWith('gone-')),
+    ),
+    'utf8',
+  )
+  assert.match(
+    sql,
+    /^-- Пришли после той копии, их аккаунты остаются: vera\n-- bolat\nDELETE FROM users WHERE id='bolat';/,
+  )
+  assert.doesNotMatch(sql, /'vera'/)
+
+  // A copy of the older version has only the time in its name. Without that nothing is offered.
+  const plain = join(dir, 'gymd-2026-12-01-120000.sql')
+  writeFileSync(plain, without('bolat'))
+  const later = d1(`${fill()}\n${user('late', days(2).getTime())}`)
+  main([dir, '--local', '--gone', plain], later.run)
+  assert.match(said(), /Та копия сделана старой версией/)
+  assert.ok(
+    readdirSync(dir).every(
+      (f) => !/^gone/.test(f) || !readFileSync(join(dir, f), 'utf8').includes("'late'"),
+    ),
+  )
+  writeFileSync(join(dir, 'old.sql'), without('bolat'))
+  assert.throws(
+    () => main([dir, '--local', '--gone', join(dir, 'old.sql')], later.run),
+    /когда она сделана/,
+  )
+})
+
+test('files of other programs and of a run at the same time stay, what a stopped run left goes', (t) => {
+  const dir = folder(t)
+  const stopped = spawnSync(process.execPath, ['-e', '']).pid
+  const others = ['film.mkv.part', '.check-list', 'gymd-notes.sql.part']
+  writeFileSync(join(dir, others[0]), 'x')
+  mkdirSync(join(dir, others[1]))
+  writeFileSync(join(dir, others[1], 'mine.txt'), 'x')
+  writeFileSync(join(dir, others[2]), 'x')
+  writeFileSync(join(dir, `gymd-2026-12-01-120000.sql.${stopped}.part`), 'half a diary')
+  mkdirSync(join(dir, `.gymd-check-${stopped}-abc`))
+  mkdirSync(join(dir, '.check-Ab12Cd'))
+  writeFileSync(join(dir, '.check-Ab12Cd', 'wrangler.jsonc'), '{"name":"gymd-check"}')
+
+  // The second run starts while the first one has its export on the disk, and once more while it checks it.
+  const first = d1(fill())
+  let n = 0
+  const run = (args) => {
+    const answer = first.run(args)
+    if (args[1] === 'export' || args.includes('--persist-to'))
+      makeCopy(dir, { ...d1(fill()), now: days(2, n++) })
+    return answer
+  }
+  const { file: copy } = makeCopy(dir, { run, now: days(1) })
+  assert.ok(n >= 3 && existsSync(copy))
+  assert.deepEqual(
+    readdirSync(dir)
+      .filter((f) => !/^gymd-[\d-]+\.sql$/.test(f))
+      .sort(),
+    [...others].sort(),
+  )
+})
+
+test('a deleted person leaves the copies in 44 days at most, an accident leaves 30 days to notice it', (t) => {
+  const dir = folder(t)
+  const knows = () =>
+    readdirSync(dir).filter((f) => readFileSync(join(dir, f), 'utf8').includes("'bolat'")).length
+  for (let n = 1; n <= 14; n++) makeCopy(dir, { ...d1(fill()), now: days(n) })
+  // Half of the diary is gone with bolat. It may be an accident, so nothing is pushed out yet.
+  const small = without('bolat')
+  let last
+  for (let n = 15; n < 15 + 30; n++) last = makeCopy(dir, { ...d1(small), now: days(n) })
+  assert.deepEqual([knows(), last.shrunk], [14, true])
+  last = makeCopy(dir, { ...d1(small), now: days(45) })
+  assert.deepEqual([knows(), last.shrunk, readdirSync(dir).length], [0, false, 14])
+})
+
+test('the days until a person is gone from the copies, whenever another loss follows', () => {
+  // One copy every evening. The person is in the copies up to number 0.
+  const gone = (sizes) => {
+    let files = []
+    for (let n = -20; n < 80; n++) {
+      files.push({ n, time: n * 86_400_000 + (n % 3) * 1000, size: sizes(n) })
+      const { gone } = outdated(files)
+      files = files.filter((file) => !gone.includes(file))
+      if (n > 0 && files[0].n > 0) return n
+    }
+  }
+  assert.equal(
+    gone(() => 100),
+    14,
+  )
+  assert.equal(
+    gone((n) => (n > 0 ? 70 : 100)),
+    31,
+  )
+  for (let loss = 1; loss < 40; loss++) {
+    const once = gone((n) => (n >= loss ? 50 : 100))
+    const twice = gone((n) => (n >= loss ? 30 : n > 0 ? 70 : 100))
+    assert.ok(once <= 44 && twice <= 44, `${loss}: ${once}, ${twice}`)
+  }
+  // Rare copies: the last good one is older than 30 days when the accident comes, and still stays.
+  const rare = [0, 60, 120].map((day) => ({ time: day * 86_400_000, size: day < 120 ? 100 : 1 }))
+  assert.deepEqual(outdated(rare), { gone: [], shrunk: true })
+})
+
+test('--check sees a file that was cut off between two lines', (t) => {
+  const said = listen(t)
+  const dir = folder(t)
+  const { file: copy, rows } = makeCopy(dir, d1(fill()))
+  const { run } = d1(fill())
+  assert.deepEqual(check(copy, run), { rows, whole: true })
+  const lines = readFileSync(copy, 'utf8').split('\n')
+  const cut = join(dir, 'gymd-2026-12-02-120000.sql')
+  const entries = lines.findIndex((line) => line.startsWith('INSERT INTO entries'))
+  writeFileSync(cut, lines.slice(0, entries + 40).join('\n'))
+  assert.throws(() => main(['--check', cut], run), /Копия не целая.*entries/)
+  // Half of a copy would make living accounts look deleted.
+  assert.throws(() => main([dir, '--local', '--gone', cut], run), /Копия не целая/)
+  assert.throws(() => main([dir, '--local', '--back', cut], run), /Копия не целая/)
+  assert.doesNotMatch(said(), /Копия цела/)
+
+  // A copy of the older version has no numbers in it, and is not called whole.
+  writeFileSync(cut, fill())
+  main(['--check', cut], run)
+  assert.match(said(), /сделана старой версией, поэтому не видно/)
+  assert.doesNotMatch(said(), /Копия цела/)
+})
+
 // The same way as in docs/backup.md, with the D1 of wrangler.
 test('the whole way back with wrangler', { timeout: 300_000 }, (t) => {
   const dir = folder(t)
@@ -342,8 +521,11 @@ test('the whole way back with wrangler', { timeout: 300_000 }, (t) => {
     )
     return config
   }
+  // Wrangler writes the link to the whole export into its log. The tool must not let it write one.
+  const logs = join(dir, 'logs')
   const node = (...args) => {
     const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' }
+    if (args[0].endsWith('backup.mjs')) env.WRANGLER_LOG_PATH = logs
     const done = spawnSync(process.execPath, args, { encoding: 'utf8', env, cwd: dir })
     assert.equal(done.status, 0, done.stdout + done.stderr)
     return done.stdout
@@ -382,6 +564,8 @@ test('the whole way back with wrangler', { timeout: 300_000 }, (t) => {
   assert.match(copy, /^gymd-\d{4}-\d\d-\d\d-\d{6}\.sql$/)
   assert.match(said, new RegExp(`entries ${before.entries.length}\\n`))
   assert.doesNotMatch(said, /anna|bolat|Каша|sealed|Жим/)
+  assert.ok(!existsSync(logs), 'a log of wrangler is on the disk')
+  assert.match(node(file('tools/backup.mjs'), '--check', join(dir, 'copies', copy)), /^Копия цела/)
 
   const lost =
     "DELETE FROM entries WHERE date>'2026-12-10'; DROP TABLE steps; DELETE FROM users WHERE id='bolat'"

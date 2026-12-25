@@ -18,6 +18,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  rmdirSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -31,7 +32,13 @@ const wranglerPath = join(root, 'node_modules/wrangler/bin/wrangler.js')
 const schema = () => readFileSync(join(root, 'schema.sql'), 'utf8')
 const DATABASE = 'gymd-diary'
 const KEEP = 14
-const COPY = /^gymd-\d{4}-\d\d-\d\d-\d{6}\.sql$/
+const DAY = 86_400_000
+// Thirty daily copies. Half a day less, because no run starts at the same second as the one before.
+const HOLD = 29.5 * DAY
+const COPY = /^gymd-(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)(\d\d)\.sql$/
+// What a run leaves behind when it is stopped, with the number of its process.
+const PART = /^gymd-\d{4}-\d\d-\d\d-\d{6}\.sql(?:\.(\d+))?\.part$/
+const CHECK = /^\.gymd-check-(\d+)-/
 // D1 refuses a longer statement. The export writes one for every row, whatever its length.
 const LONGEST = 100_000
 
@@ -75,14 +82,15 @@ function place(folder) {
     )
 }
 
-// The output stays here: while the live diary is exported, it holds a link that opens the whole copy.
+// The output stays here: while the live diary is exported, it holds a link that opens the whole copy for an hour.
+// Wrangler would write the same link into its log file on the disk, so it writes none.
 function wrangler(args, cwd = root) {
   const done = spawnSync(process.execPath, [wranglerPath, ...args], {
     cwd,
     encoding: 'utf8',
     maxBuffer: 1 << 28,
     windowsHide: true,
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_COLOR: '1' },
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_WRITE_LOGS: 'false', NO_COLOR: '1' },
   })
   if (done.status === 0) return done.stdout
   const said = `${done.stdout}\n${done.stderr}`
@@ -96,6 +104,8 @@ function wrangler(args, cwd = root) {
 
 const TABLES = `SELECT name FROM sqlite_master
   WHERE type='table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*' ORDER BY name`
+// The same with the time of the database, in milliseconds as in `users.created`.
+const TABLES_NOW = TABLES.replace('SELECT name', 'SELECT name, unixepoch() * 1000 now')
 const COLUMNS = `SELECT m.name || '.' || p.name name FROM sqlite_master m JOIN pragma_table_info(m.name) p
   WHERE m.type='table'`
 
@@ -149,6 +159,23 @@ function open(sql) {
   return db
 }
 
+// The first line of a copy says when it was made and how many rows belong in every table. A file that was cut off
+// between two lines still loads without an error, only the numbers show it.
+const HEAD = /^-- gymd (\{.*\})\r?\n/
+const withHead = (sql, made, rows) => `-- gymd ${JSON.stringify({ made, rows })}\n${sql}`
+const headOf = (sql) => {
+  const found = HEAD.exec(sql)
+  return found && JSON.parse(found[1])
+}
+function complete(sql, rows) {
+  const head = headOf(sql)
+  if (!head) return false
+  const short = Object.keys(head.rows).filter((table) => rows[table] !== head.rows[table])
+  if (short.length)
+    throw new Refused(`Копия не целая, записей не столько, сколько было: ${short.join(', ')}.`)
+  return true
+}
+
 function read(sql, query) {
   const db = open(sql)
   const names = db.prepare(query).all()
@@ -161,7 +188,7 @@ function prove(file, run = wrangler) {
   const sql = readFileSync(file, 'utf8')
   const tables = read(sql, TABLES)
   if (!tables.length) throw new Refused('В копии нет ни одной таблицы.')
-  const dir = mkdtempSync(join(dirname(file), '.check-'))
+  const dir = mkdtempSync(join(dirname(file), `.gymd-check-${process.pid}-`))
   try {
     const config = join(dir, 'wrangler.jsonc')
     const d1 = [{ binding: 'DB', database_name: DATABASE, database_id: 'check' }]
@@ -185,36 +212,110 @@ function prove(file, run = wrangler) {
   }
 }
 
+// Loads a copy once more. `whole` is false for a copy of an older version of this tool: it has no numbers to compare.
+export function check(file, run = wrangler) {
+  const rows = prove(file, run)
+  return { rows, whole: complete(readFileSync(file, 'utf8'), rows) }
+}
+
+// The older copy that --back and --gone compare with. Half of a copy would make living accounts look deleted.
+export function olderCopy(file) {
+  const sql = readFileSync(file, 'utf8')
+  const db = open(sql)
+  const rows = {}
+  for (const { name: table } of db.prepare(TABLES).all())
+    rows[table] = db.prepare(`SELECT count(*) n FROM ${name(table)}`).get().n
+  db.close()
+  const whole = complete(sql, rows)
+  return { sql, whole, made: headOf(sql)?.made ?? timeOf(basename(file)) }
+}
+
 const stamp = (at) => {
   const [date, time] = new Date(at - at.getTimezoneOffset() * 60000).toISOString().split('T')
   return `${date}-${time.slice(0, 8).replaceAll(':', '')}`
+}
+// When a copy was made, read from its name, or undefined.
+function timeOf(file) {
+  const [, day, ...time] = COPY.exec(file) ?? []
+  return day && new Date(`${day}T${time.join(':')}`).getTime()
 }
 const copies = (folder) =>
   readdirSync(folder)
     .filter((f) => COPY.test(f))
     .sort()
 
-export function makeCopy(folder, { remote = false, config, run = wrangler, now = new Date() } = {}) {
+// Which copies may go. The last 14 stay. When the diary shrinks by more than a fifth, it may be an accident: the 14
+// copies from before it stay for 30 days, and the first small one with them, because it says when that was. After that
+// they go too, or a person who was deleted would stay in them for ever.
+export function outdated(files) {
+  const stay = new Set(files.slice(-KEEP))
+  const last = files.at(-1)?.time
+  let most = 0
+  let shrunk = false
+  for (const [i, { size, time }] of files.entries()) {
+    if (size >= 0.8 * most) {
+      most = Math.max(most, size)
+      continue
+    }
+    most = size
+    if (last - time >= HOLD) continue
+    shrunk = true
+    for (const file of files.slice(Math.max(0, i - KEEP), i + 1)) stay.add(file)
+  }
+  return { gone: files.filter((file) => !stay.has(file)), shrunk }
+}
+
+const running = (pid) => {
+  try {
+    return process.kill(pid, 0)
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+// What a stopped run left behind is private too. Files of other programs and of a run that still works are not touched.
+function tidy(folder) {
+  for (const f of readdirSync(folder)) {
+    const path = join(folder, f)
+    const [mine, pid] = PART.exec(f) ?? CHECK.exec(f) ?? []
+    const found = statSync(path, { throwIfNoEntry: false })
+    if (!found) continue
+    if (mine) {
+      const age = Date.now() - found.mtimeMs
+      // Without a number it is from an older version. A number may belong to another program by now.
+      if (pid ? !running(Number(pid)) || age > DAY : age > DAY / 24)
+        rmSync(path, { recursive: true, force: true })
+    } else if (f.startsWith('.check-') && found.isDirectory()) {
+      // The older version called its folder so. It is known by what is in it.
+      const config = join(path, 'wrangler.jsonc')
+      if (!readdirSync(path).length) rmdirSync(path)
+      else if (existsSync(config) && readFileSync(config, 'utf8').includes('"gymd-check"'))
+        rmSync(path, { recursive: true, force: true })
+    }
+  }
+}
+
+// With `keep` no old copy is removed: --back and --gone still need one of them.
+export function makeCopy(
+  folder,
+  { remote = false, config, run = wrangler, now = new Date(), keep = false } = {},
+) {
   place(folder)
   mkdirSync(folder, { recursive: true, mode: 0o700 })
-  // What a stopped run left behind is private too.
-  for (const f of readdirSync(folder))
-    if (f.startsWith('.check-') || f.endsWith('.part'))
-      rmSync(join(folder, f), { recursive: true, force: true })
+  tidy(folder)
   const at = [...(config ? ['--config', resolve(config)] : []), remote ? '--remote' : '--local']
   const file = join(resolve(folder), `gymd-${stamp(now)}.sql`)
-  const part = file + '.part'
+  const part = `${file}.${process.pid}.part`
 
   // Somebody may write into the diary between the export and the count. Then it is done once more.
   let rows, wrong
   for (let attempt = 0; attempt < 3; attempt++) {
     run(['d1', 'export', DATABASE, ...at, '--skip-confirmation', '--output', part])
     const sql = shorten(readFileSync(part, 'utf8'))
-    writeFileSync(part, sql)
     chmodSync(part, 0o600)
     const tables = read(sql, TABLES)
     if (!tables.length) throw new Refused('В базе нет ни одной таблицы, копировать нечего.')
-    const [live, names] = count(run, at, tables, TABLES)
+    const [live, names] = count(run, at, tables, TABLES_NOW)
+    writeFileSync(part, withHead(sql, names[0].now, live))
     rows = prove(part, run)
     // A table that the export left out is wrong too.
     wrong = names.map((t) => t.name).filter((t) => !tables.includes(t) || rows[t] !== live[t])
@@ -223,13 +324,16 @@ export function makeCopy(folder, { remote = false, config, run = wrangler, now =
   if (wrong.length)
     throw new Refused(`Копия не совпала с дневником: ${wrong.join(', ')}. Запусти ещё раз.`)
 
-  const old = copies(folder)
   renameSync(part, file)
-  // An emptied diary must not push out the copies from before the accident, however many days pass.
-  const size = (f) => statSync(join(folder, f)).size
-  const shrunk = statSync(file).size < 0.8 * Math.max(0, ...old.map(size))
-  const gone = shrunk ? [] : copies(folder).slice(0, -KEEP)
-  for (const f of gone) rmSync(join(folder, f))
+  const { gone, shrunk } = outdated(
+    copies(folder).map((f) => ({
+      path: join(folder, f),
+      time: timeOf(f),
+      size: statSync(join(folder, f)).size,
+    })),
+  )
+  if (keep) return { file, rows, gone: 0, shrunk }
+  for (const { path } of gone) rmSync(path, { force: true })
   return { file, rows, gone: gone.length, shrunk }
 }
 
@@ -289,24 +393,31 @@ export function deleted(oldSql, newSql, { day, login } = {}) {
 
 // Accounts that a restore has brought back: people of the diary of today who were already gone in the copy
 // from before the restore. The statements are those of the site when somebody deletes an account.
-export function revived(nowSql, beforeSql) {
+// Whoever registered after that copy is missing in it too and has deleted nothing: `made` tells them apart.
+export function revived(nowSql, beforeSql, made = headOf(beforeSql)?.made ?? Infinity) {
   const [now, before] = [nowSql, beforeSql].map((sql) => {
     const db = open(sql)
-    const users = db.prepare('SELECT id, username, quote(id) quoted FROM users').all()
+    const users = db.prepare('SELECT id, username, created, quote(id) quoted FROM users').all()
     db.close()
     return users
   })
   if (!before.length)
     throw new Refused('В той копии нет ни одного человека. По ней не понять, кто удалил свой дневник.')
   const stayed = new Set(before.map((u) => u.id))
-  const people = now.filter((u) => !stayed.has(u.id))
+  const missing = now.filter((u) => !stayed.has(u.id))
+  const people = missing.filter((u) => u.created <= made)
+  const newer = missing.filter((u) => u.created > made)
   const sql = people.flatMap(({ username, quoted }) => [
     `-- ${username}`,
     `DELETE FROM users WHERE id=${quoted};`,
     `DELETE FROM invites WHERE hash LIKE 'reset:' || ${quoted} || ':%';`,
     `DELETE FROM ai_usage WHERE bucket LIKE '%user:' || ${quoted} || ':%';`,
   ])
-  return { rows: { users: people.length }, sql: sql.join('\n') }
+  if (sql.length && newer.length)
+    sql.unshift(
+      `-- Пришли после той копии, их аккаунты остаются: ${newer.map((u) => u.username).join(', ')}`,
+    )
+  return { rows: { users: people.length }, newer: newer.length, sql: sql.join('\n') }
 }
 
 const list = (rows) =>
@@ -314,8 +425,9 @@ const list = (rows) =>
     .map(([table, n]) => `  ${table} ${n}`)
     .join('\n')
 
-function main() {
+export function main(args = process.argv.slice(2), run = wrangler) {
   const { values, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       remote: { type: 'boolean' },
@@ -328,10 +440,14 @@ function main() {
       gone: { type: 'string' },
     },
   })
-  const { remote, config, check, back, gone, day } = values
-  if (check) {
-    place(dirname(resolve(check)))
-    console.log(`Копия цела, её можно загрузить. Записей:\n${list(prove(resolve(check)))}`)
+  const { remote, config, back, gone, day } = values
+  if (values.check) {
+    place(dirname(resolve(values.check)))
+    const { rows, whole } = check(resolve(values.check), run)
+    const said = whole
+      ? 'Копия цела, её можно загрузить. Записей'
+      : 'Копию можно загрузить. Она сделана старой версией, поэтому не видно, все ли записи в ней. Записей'
+    console.log(`${said}:\n${list(rows)}`)
     return
   }
   if (remote && values.local)
@@ -340,22 +456,30 @@ function main() {
   if (!folder || positionals.length > 1)
     throw new Refused('Скажи папку для копий: node tools/backup.mjs <папка> --remote')
   if (day && !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Refused('День пишется так: --day 2026-12-24')
-  // Read first: the new copy may push the old one out of the folder.
   if (back && gone) throw new Refused('Выбери одно: --back или --gone.')
-  const old = (back || gone) && readFileSync(back || gone, 'utf8')
+  const old = (back || gone) && olderCopy(resolve(back || gone))
+  if (gone && !old.made)
+    throw new Refused(
+      'По этой копии не видно, когда она сделана. Верни файлу прежнее имя: gymd-дата-время.sql',
+    )
   console.log('Копирую и проверяю. Это займёт минуту или две.')
-  const copy = makeCopy(folder, { remote, config })
+  const copy = makeCopy(folder, { remote, config, run, keep: !!old })
   console.log(`Копия готова и проверена: ${copy.file}\n${list(copy.rows)}`)
   if (copy.gone) console.log(`Удалено старых копий: ${copy.gone}. Остаются последние ${KEEP}.`)
   if (copy.shrunk)
     console.log(
-      'Она заметно меньше прежних. Проверь дневник. Старые копии остаются, пока ты не удалишь их вручную.',
+      `Дневник стал заметно меньше прежних копий. Проверь его. ${KEEP} копий до этого хранятся ещё 30 дней.`,
     )
   console.log('В файле вес, еда, сон и самочувствие людей. Не отправляй его и не клади в облако.')
   if (!old) return
 
   const now = readFileSync(copy.file, 'utf8')
-  const { rows, sql } = back ? deleted(old, now, { day, login: values.goals }) : revived(now, old)
+  if (!old.whole)
+    console.log('Та копия сделана старой версией, не видно, все ли записи в ней. Проверь числа.')
+  const { rows, sql, newer } = back
+    ? deleted(old.sql, now, { day, login: values.goals })
+    : revived(now, old.sql, old.made)
+  if (newer) console.log(`Пришли после той копии: ${newer}. Их аккаунты остаются.`)
   if (!sql)
     return console.log(back ? '\nС тех пор ничего не удалено.' : '\nУдалённых аккаунтов здесь нет.')
   const file = join(resolve(folder), `${back ? 'back' : 'gone'}-${stamp(new Date())}.sql`)
