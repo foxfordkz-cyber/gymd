@@ -722,7 +722,7 @@ function Dashboard({ session, exit }) {
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
   const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
-  async function saveGoals(patch) {
+  async function saveGoals(patch, stay = helping) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
     saves.current++
     const { goals: saved } = await api('goals', body, 'PUT').catch(async (e) => {
@@ -732,7 +732,7 @@ function Dashboard({ session, exit }) {
     saves.current++
     setGoals(saved)
     guard.current = null
-    if (!helping) show((active) => (active === modal ? null : active))
+    if (!stay) show((active) => (active === modal ? null : active))
     return saved
   }
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
@@ -1387,6 +1387,7 @@ function Dashboard({ session, exit }) {
               {own && date <= now && (
                 <Usual
                   items={history}
+                  dishes={goals.dishes}
                   date={date}
                   today={now}
                   add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
@@ -1838,6 +1839,7 @@ function Dashboard({ session, exit }) {
                     : null
                 }
                 aim={goals[modal.type]}
+                saveDishes={(dishes) => saveGoals({ dishes }, true)}
                 recent={history
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}

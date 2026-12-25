@@ -4,6 +4,7 @@ import { foodCalled } from './foodSaid.js'
 import { picturesOf } from './foodPictures.js'
 import { onPlate, partsOf } from './micro.js'
 import { energy, mealNow } from './nutrition.js'
+import { perGram } from './ownDishes.js'
 
 // --- are two names one food ---
 
@@ -189,6 +190,39 @@ export function standing(rows, records) {
   })
 }
 
+// --- the own dishes ---
+
+const round = (n) => Math.round(n * 10) / 10
+const NUMBERS = ['kcal', 'protein', 'fat', 'carbs']
+// A text often names a dish of the person without its numbers. Then those of the dish stand in: all of them, or
+// the protein, the fat and the carbohydrates for the calories that the text has.
+export function withDishes(day, dishes = []) {
+  if (!dishes.length) return day
+  const called = (name) => dishes.find((dish) => alike(dish.name, name) > 0.999)
+  const rows = day.rows.map((row) => {
+    const dish = called(row.name)
+    if (!dish) return row
+    const made = row.grams ? perGram(dish) : null
+    if (row.protein !== null || !(dish.kcal > 0)) return made ? { ...row, made } : row
+    const [protein, fat, carbs] = macros.map((key) => round((dish[key] * row.kcal) / dish.kcal))
+    return { ...row, protein, fat, carbs, ...(made && { made }) }
+  })
+  const found = new Set()
+  for (const { name, grams, meal } of day.bare ?? []) {
+    const dish = called(name)
+    if (!dish) continue
+    const share = grams && dish.grams ? grams / dish.grams : 1
+    const made = perGram(dish)
+    found.add(name)
+    rows.push({
+      ...{ name: dish.name, grams: dish.grams && round(dish.grams * share) },
+      ...Object.fromEntries(NUMBERS.map((key) => [key, round(dish[key] * share)])),
+      ...{ portion: '', meal, by: meal ? 'heading' : null, ...(made && { made }) },
+    })
+  }
+  return { ...day, rows, lost: day.lost.filter((name) => !found.has(name)) }
+}
+
 // --- the meal of a row ---
 
 const ORDER = ['Завтрак', 'Обед', 'Ужин']
@@ -260,7 +294,6 @@ export function contradicts({ name, kcal, protein, fat, carbs }) {
   return near(made, kcal, 0.3, 40) ? null : Math.round(made)
 }
 
-const round = (n) => Math.round(n * 10) / 10
 const clearly = (name) => foodCalled(name.replace(/\([^)]*\)|\d+ ?(?:шт|г)(?![а-я])/g, '').trim())
 // Protein, fat and carbohydrates for a row whose text has none: those of the same food in the table of the site.
 // Null when the site does not know the food, the record has zeros then.
@@ -274,7 +307,7 @@ export function recordOf(row, date) {
   const { grams, kcal } = row
   const pieces = grams === null && row.portion && /\d/.test(row.portion) && ` (${row.portion})`
   const name = pieces && row.name.length + pieces.length <= 120 ? row.name + pieces : row.name
-  const clear = clearly(row.name)
+  const clear = row.made ? null : clearly(row.name)
   let { protein, fat, carbs } = row
   if (protein === null) [protein, fat, carbs] = fromTable(row, clear) ?? [0, 0, 0]
   const meal = {
@@ -282,6 +315,11 @@ export function recordOf(row, date) {
     ...{ grams: grams === null ? null : round(grams), kcal: round(kcal) },
     ...{ protein: round(protein), fat: round(fat), carbs: round(carbs) },
   }
+  if (row.made)
+    return {
+      ...meal,
+      parts: row.made.map(({ id, grams: part }) => ({ id, grams: round(part * grams) })),
+    }
   const found =
     clear?.id != null && grams && kcal > 0 ? partsOf({ ...meal, name: onPlate(clear.id).name }) : null
   const parts =

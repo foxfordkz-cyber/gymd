@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, Plus, Undo2 } from 'lucide-react'
 import { fmt, num, shift, total } from './day'
 import { plural } from './gym'
 import { lang } from './lang.js'
-import { contradicts, fromTable, meals, offered, recordOf } from './pastedMeals.js'
+import { contradicts, fromTable, meals, offered, recordOf, withDishes } from './pastedMeals.js'
 import { FoodPic } from './Plate'
 import { MorePlate } from './TalkCards'
 import { ErrorMsg } from './Tools'
@@ -213,8 +213,9 @@ export default function Pasted({ turn, talk, place, hands }) {
   const [busy, lock] = useState(false)
   const [error, err] = useState('')
   const { card, saved } = turn
-  const { day, today, hour, picks, moved } = card
+  const { today, hour, picks, moved } = card
   const { items, goals } = place.diary
+  const day = useMemo(() => withDishes(card.day, goals.dishes), [card.day, goals.dishes])
   // Nobody has eaten tomorrow yet: a date ahead is a slip of the chat, the other day is one tap away.
   const date = card.date ?? (day.ahead ? today : day.date)
   const put = (change) => talk.change(turn.id, { card: { ...card, ...change } })

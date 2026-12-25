@@ -340,6 +340,13 @@
 .usual .record .icon {
   margin: 0;
 }
+.usual-mine {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--red);
+}
 .usual .record .usual-add {
   border-radius: 12px;
   background: var(--ink);

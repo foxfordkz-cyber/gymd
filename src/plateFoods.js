@@ -365,10 +365,14 @@ export function mealOf(items) {
     .map((item) => ({ ...item, grams: round(Number(item.grams) || 0) }))
     .filter(({ grams }) => grams > 0)
   const weights = new Map()
-  for (const { id, grams } of eaten) weights.set(id, round((weights.get(id) ?? 0) + grams))
+  // An own dish is one row and knows its foods for one gram.
+  for (const { id, grams, parts } of eaten)
+    for (const part of parts ?? [{ id, grams: 1 }])
+      weights.set(part.id, round((weights.get(part.id) ?? 0) + part.grams * grams))
   const sum = (key) => round(eaten.reduce((all, item) => all + rowOf(item)[key], 0))
   return {
-    parts: weights.has(null) ? [] : [...weights].map(([id, grams]) => ({ id, grams })),
+    parts:
+      weights.has(null) || weights.size > MOST ? [] : [...weights].map(([id, grams]) => ({ id, grams })),
     grams: round(eaten.reduce((all, { grams }) => all + grams, 0)),
     kcal: sum('kcal'),
     protein: sum('protein'),

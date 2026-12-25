@@ -29,6 +29,8 @@ import { validPack } from './barcode'
 import { newPacks, useWords } from './useWords'
 import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
+import MyDish from './MyDish'
+import { dishCalled } from './ownDishes'
 import './editor.css'
 
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
@@ -420,6 +422,7 @@ export default function Editor({
   tape = false,
   // The weekly habit being changed.
   habit = null,
+  saveDishes,
 }) {
   const isMeal = type === 'meals'
   const [mode, setMode] = useState(() =>
@@ -459,7 +462,10 @@ export default function Editor({
     ...{ items, change: changePlate, recent, date, day, api, setBusy, setError },
     meal: values.meal,
   })
-  const choices = isMeal ? frequentMeals(recent) : []
+  const dishes = day?.goals?.dishes ?? []
+  const choices = isMeal
+    ? [...dishes, ...frequentMeals(recent).filter(({ name }) => !dishCalled(dishes, name))]
+    : []
   const editing = !!initial?.id || !!habit
   // Weekdays on which the thing to do comes back. None means only this day.
   const [repeat, setRepeat] = useState(habit?.days ?? [])
@@ -533,6 +539,17 @@ export default function Editor({
     )
   }
 
+  // The meal as the form has it now.
+  const mealHere = () =>
+    mode === 'plate'
+      ? makeEntry(type, date, {
+          ...mealOf(items),
+          name: title?.trim() || nameOf(items),
+          meal: values.meal,
+          price: values.price,
+        })
+      : makeEntry(type, date, values, basis)
+
   async function submit(event) {
     event.preventDefault()
     if (busy || (isMeal && !writes)) return
@@ -541,16 +558,9 @@ export default function Editor({
       const onPlate = isMeal && mode === 'plate'
       // A sentence that nobody has read yet is read first. Only the next tap saves.
       if (onPlate && words.text.trim()) return words.read()
-      const made = onPlate && mealOf(items)
-      if (onPlate && !(made.grams > 0)) throw new Error('Положи на тарелку хотя бы один продукт.')
-      const entry = onPlate
-        ? makeEntry(type, date, {
-            ...made,
-            name: title?.trim() || nameOf(items),
-            meal: values.meal,
-            price: values.price,
-          })
-        : makeEntry(type, date, values, basis)
+      if (onPlate && !(mealOf(items).grams > 0))
+        throw new Error('Положи на тарелку хотя бы один продукт.')
+      const entry = isMeal ? mealHere() : makeEntry(type, date, values, basis)
       const labels = onPlate && newPacks(items)
       if (labels) entry.pack = labels
       if (habit && !repeat.length) throw new Error('Выбери дни недели или удали дело.')
@@ -648,7 +658,11 @@ export default function Editor({
               (choices.length ? (
                 <div className="ge-choices">
                   {choices.map((item) => (
-                    <button key={item.id} type="button" onClick={() => pick(mealDraft(item))}>
+                    <button
+                      key={item.id ?? item.name}
+                      type="button"
+                      onClick={() => pick(mealDraft(item))}
+                    >
                       <span>
                         {item.name}
                         {item.grams ? <small>{fmt(item.grams)} г</small> : null}
@@ -822,6 +836,16 @@ export default function Editor({
               </div>
             </details>
           </>
+        )}
+        {isMeal && writes && saveDishes && (initial?.id || initial?.dish || items.length > 1) && (
+          <MyDish
+            read={mealHere}
+            table={initial?.id ? recent.filter((e) => e.date === date && e.meal === initial.meal) : []}
+            old={initial?.dish ?? initial?.name}
+            dishes={dishes}
+            save={saveDishes}
+            fail={setError}
+          />
         )}
         {error && (
           <p className="ge-error" role="alert">

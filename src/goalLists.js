@@ -1,6 +1,6 @@
-// The products, the habits and the week of a plan are saved as whole lists. Next to a new list the page
+// The products, the dishes, the habits and the week of a plan are saved as whole lists. Next to a new list the page
 // sends the one it started from, so an old copy never takes away what another device has added.
-const lists = ['foods', 'habits', 'week']
+const lists = ['foods', 'dishes', 'habits', 'week']
 
 export function known(goals, patch) {
   const names = lists.filter((name) => name in patch)
