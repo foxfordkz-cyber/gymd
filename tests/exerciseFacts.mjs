@@ -2,6 +2,7 @@
 // doctor is named. The sources stand in docs/coach.md.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
 import { catalog, findExercise, inSeconds, plannedInSeconds, wasInReps } from '../src/catalog.js'
 import { coach, moreFor } from '../src/coach.js'
 import { eased, loads } from '../src/easier.js'
@@ -14,7 +15,7 @@ import { diaryOf, gains, people } from './made-up/eightWeeks.mjs'
 import { load } from './plans/score.mjs'
 import { last, others, rows, understood } from './plans/names.mjs'
 
-const reader = await load(new URL('../src', import.meta.url).pathname.replace(/^\/(?=\w:)/, ''))
+const reader = await load(fileURLToPath(new URL('../src', import.meta.url)))
 const helps = (id) => catalog.find((item) => item.id === id).help
 const id = (name) => findExercise(name)?.id
 const felt = (date, pain) => entry('feeling', date, { pain })
