@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { remember } from './day'
 
 // The day and the sets of a training are in the first file of the site. The other screens arrive in a few
 // more files, as soon as the day is drawn and the phone has nothing to do. `parts` is empty until then.
@@ -33,12 +34,15 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  ...{ health: [more], account: [more] },
 }
 
 // Food is what people write down most often, so its file comes while the diary is still on its way.
 export const fetchFood = () => food.get().catch(() => {})
 // Who needs rest has a card about it on top of the day. It is drawn together with the day.
 export const fetchRest = () => results.get().catch(() => {})
+// The helper is on its way while the question is being written.
+export const fetchHelper = () => Promise.all([more.get(), results.get()]).catch(() => {})
 // The others follow one by one. A screen that is opened without its file asks for it again.
 let started = false
 export async function fetchLater() {
@@ -98,8 +102,11 @@ function screen(from, name, quiet) {
   return function Later(props) {
     const [missing, miss] = useState(false)
     const [, draw] = useState(false)
+    const Screen = from.parts?.[name]
     useEffect(() => {
-      if (from.parts) return
+      // The file may arrive between the drawing and this line. What was drawn counts, not what is here now,
+      // otherwise the place stays empty until something else draws the page again.
+      if (Screen) return
       let wanted = true
       from.get().then(
         () => wanted && draw(true),
@@ -109,7 +116,6 @@ function screen(from, name, quiet) {
         wanted = false
       }
     }, [])
-    const Screen = from.parts?.[name]
     if (Screen) return <Screen {...props} />
     return missing && !quiet ? <Missing /> : null
   }
@@ -138,16 +144,28 @@ export const Story = screen(results, 'Story')
 export const CoachCard = screen(results, 'CoachCard')
 export const Summer = screen(results, 'Summer')
 export const Relief = screen(results, 'Relief', true)
+// Without a network the page stands as before, only without the task.
+export const WeekTask = screen(results, 'WeekTask', true)
 export const Helper = screen(more, 'Helper')
 export const WeekImport = screen(more, 'WeekImport')
 export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
+export const HealthSheet = screen(more, 'HealthSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const ClaudeCost = screen(more, 'ClaudeCost', true)
+export const ExportData = screen(more, 'ExportData', true)
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)
 export const titleOf = (...question) => more.parts?.titleOf(...question)
+
+// After the sign-out nothing of the talk with the helper stays on the phone. Without its file there is no
+// open talk, only the stored one.
+export function forgetTalk(id) {
+  more.parts?.forgetTalk(id)
+  remember('talk-' + id, null)
+}
 
 // The rules of the coach. Undefined while they are on their way, null when nobody needs them.
 export function useCoachRules(wanted) {

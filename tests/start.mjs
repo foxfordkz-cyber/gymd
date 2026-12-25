@@ -200,6 +200,7 @@ function request(path, fetch, mode = 'navigate') {
   runInNewContext(source, {
     VERSION: 'test',
     FILES: ['/', '/start.js'],
+    LATER: [],
     URL,
     fetch,
     self: { location: { origin: 'https://gymd.test' }, addEventListener: (k, fn) => (handlers[k] = fn) },
@@ -222,6 +223,45 @@ test('the shell and starter work offline, API requests stay outside the cache', 
   assert.equal(await request('/', offline), 'stored /')
   assert.equal(await request('/start.js', offline, 'cors'), 'stored /start.js')
   assert.equal(request('/api/history', offline), undefined)
+})
+
+test('a large file is kept after its first use and opens without a network then', async () => {
+  const kept = new Map([['/start.js', 'stored']])
+  const handlers = {},
+    asked = [],
+    waits = []
+  let online = true
+  runInNewContext(source, {
+    ...{ VERSION: 'test', FILES: ['/', '/start.js'], LATER: ['/assets/cards.js'], URL },
+    fetch: async ({ url }) => {
+      asked.push(url)
+      if (!online) throw new Error('offline')
+      return new Response('cards', { status: asked.length === 1 ? 500 : 200 })
+    },
+    self: { location: { origin: 'https://gymd.test' }, addEventListener: (k, fn) => (handlers[k] = fn) },
+    caches: {
+      match: async (key) => kept.get(key),
+      open: async () => ({ put: async (key, response) => kept.set(key, await response.text()) }),
+    },
+  })
+  const get = async (path) => {
+    let response
+    handlers.fetch({
+      request: { method: 'GET', mode: 'cors', url: 'https://gymd.test' + path },
+      respondWith: (r) => (response = r),
+      waitUntil: (work) => waits.push(work),
+    })
+    const got = await response
+    await Promise.all(waits)
+    return got
+  }
+  // An answer that failed is not kept.
+  assert.equal((await get('/assets/cards.js')).status, 500)
+  assert.equal(kept.has('/assets/cards.js'), false)
+  assert.equal(await (await get('/assets/cards.js')).text(), 'cards')
+  online = false
+  assert.equal(await get('/assets/cards.js'), 'cards')
+  assert.equal(asked.length, 2)
 })
 
 test('no regular expression looks behind: Safari before 16.4 would show an empty page', () => {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { recall, remember } from './day'
 import { useCoachRules } from './later'
 import { mealDraft, mealNow } from './nutrition'
-import { takeBack, undoable } from './undo'
+import { stays, takeBack, undoable } from './undo'
 
 // What the button of a step does. `hands` are the functions of the page. The answer is what `takeBack`
 // needs, for the steps that can be taken back.
@@ -43,8 +43,6 @@ async function follow(step, today, goals, hands) {
 // These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
 // new step would follow every tap.
 export const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
-// These cannot wait for the next week.
-const NOW = ['fast', 'pain', 'tired']
 
 // The answer for the last full week. `on` is false while nobody looks at it or records are missing.
 export function useCoach({ on, items, goals, today, id, hands }) {
@@ -61,8 +59,7 @@ export function useCoach({ on, items, goals, today, id, hands }) {
   if (rules === undefined) return undefined
   if (!fresh) return null
   const back = undoable(kept?.undo, goals, today)
-  const same =
-    kept?.start === start && !NOW.includes(fresh.topic) && (back || kept.undo?.kind !== 'ease')
+  const same = stays(kept, fresh, start, goals, today)
   const answer = same ? kept : fresh
   const save = (next) => {
     keep(next)

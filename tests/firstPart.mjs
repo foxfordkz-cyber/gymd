@@ -28,18 +28,39 @@ const weigh = (names) =>
 // file was 323 KB, after the split 210 KB were left, 66 of them React. The rest up to the limit is room
 // for the next features. A drawing or a rare screen goes through src/later.jsx instead.
 const LIMIT = 220
-test('the first part of the site stays small', () => {
+test('the first part of the site stays small', (t) => {
   const size = weigh(first)
+  t.diagnostic(`${size.toFixed(1)} KB of ${LIMIT}`)
   assert.ok(size < LIMIT, `${size.toFixed(1)} KB of ${LIMIT}. Rare screens belong into src/later.jsx`)
 })
 
+const { source } = output.find((f) => f.fileName === 'sw.js')
+const [stored, later] = ['FILES', 'LATER'].map((name) =>
+  JSON.parse(new RegExp(`^const ${name} = (.*)$`, 'm').exec(source)[1]),
+)
 test('the worker stores every script and every style, so all screens open offline', () => {
-  const { source } = output.find((f) => f.fileName === 'sw.js')
-  const stored = JSON.parse(/^const FILES = (.*)$/m.exec(source)[1])
   for (const { fileName } of output)
-    if (/\.(js|css)$/.test(fileName) && fileName !== 'sw.js')
+    if (/\.(js|css)$/.test(fileName) && fileName !== 'sw.js' && !later.includes('/' + fileName))
       assert.ok(stored.includes('/' + fileName), fileName)
   assert.ok(scripts.size > first.size)
   // The styles are one file: a screen that comes later must not change what is already drawn.
   assert.equal(output.filter((f) => f.fileName.endsWith('.css')).length, 1)
+})
+
+test('only the coaching cards wait for the first person who needs them', (t) => {
+  const cards = [...scripts.values()].filter((f) => f.moduleIds.some((id) => /[\\/]cards[\\/]/.test(id)))
+  assert.deepEqual(later.toSorted(), cards.map(({ fileName }) => '/' + fileName).toSorted())
+  // Nothing else is in these files: a screen in them would not open without a network.
+  for (const { moduleIds, fileName } of cards) {
+    assert.ok(!first.has(fileName) && !stored.includes('/' + fileName), fileName)
+    for (const id of moduleIds)
+      assert.match(id, /[\\/]src[\\/](cards[\\/][^\\/]+\.json|cardFiles\.js)|rolldown/)
+  }
+  const names = cards.map(({ fileName }) => fileName)
+  t.diagnostic(`the cards: ${weigh(names).toFixed(1)} KB`)
+  t.diagnostic(
+    `all other scripts: ${weigh([...scripts.keys()].filter((n) => !names.includes(n))).toFixed(1)} KB`,
+  )
+  // What the authors keep about a source stays in the repository.
+  for (const name of names) assert.doesNotMatch(scripts.get(name).code, /"?opened"?:/)
 })

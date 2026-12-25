@@ -4,7 +4,7 @@ import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
-const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть', exact: true }).click()
 
 async function register(page, { name, username, code }) {
   await page.goto('/')
@@ -86,7 +86,9 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   // Claude makes a plan inside the app, the owner moves a day and it stays after a reload.
   await page.getByRole('button', { name: /^План недели/ }).click()
   await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
-  await expect(dialog(page).getByText(/^В Claude отправятся текст, твои цели и сводка/)).toBeVisible()
+  await expect(
+    dialog(page).getByText(/^В Claude отправятся текст, твои цели, дата цели и сводка/),
+  ).toBeVisible()
   await dialog(page).getByRole('button', { name: 'Составить через Claude здесь' }).click()
   await expect(dialog(page).getByText('План от проверочного сервера.')).toBeVisible()
   const legs = dialog(page).getByRole('group', { name: 'Дни для тренировки 1' })

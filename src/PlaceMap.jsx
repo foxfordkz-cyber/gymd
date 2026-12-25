@@ -29,6 +29,11 @@ const DOTS = {
     [288, 1235],
     [436, 1235],
   ],
+  shin: [
+    [292, 1110],
+    [434, 1110],
+  ],
+  chest: [[362, 410]],
 }
 // The back view stands nearer than in the outline.
 const NEARER = -220

@@ -104,8 +104,10 @@ function Waiting({ row, box, api, reload, pick }) {
   return (
     <li>
       <button className="text-btn" onClick={() => pick(body.date)}>
-        {fmt(body.date)} · {row.deleted ? 'Удаление · ' : ''}
-        {describe(body)}
+        <span>
+          <span>{fmt(body.date)}</span> · {row.deleted && <span>Удаление · </span>}
+          <span>{describe(body)}</span>
+        </span>
       </button>
       {row.error && <p role="alert">{row.error.message}</p>}
       {row.error?.status === 409 && previous && !current && button('compare', 'Сравнить с сервером')}

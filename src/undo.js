@@ -33,3 +33,11 @@ export function takeBack(undo, goals, today, hands) {
     return hands.saveGoals({ habits: goals.habits.filter((h) => h.id !== undo.id) })
   return hands.saveGoals({ ease: endEase(goals.ease, today) })
 }
+
+// An answer of the coach stays all week after its button was pressed, otherwise a new step would follow
+// every tap. These topics cannot wait for the next week.
+const NOW = ['fast', 'pain', 'tired']
+export const stays = (kept, fresh, start, goals, today) =>
+  kept?.start === start &&
+  !NOW.includes(fresh.topic) &&
+  (undoable(kept.undo, goals, today) || kept.undo?.kind !== 'ease')

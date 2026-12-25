@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { Share2 } from 'lucide-react'
 import Body from './Body'
-import { AfterTraining } from './Feeling'
+import AfterTraining from './AfterTraining'
 import { ErrorMsg } from './Tools'
 import { findExercise } from './catalog'
 import { fmt, num } from './day'

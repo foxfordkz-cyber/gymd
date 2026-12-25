@@ -12,6 +12,8 @@ export const limit = () => AbortSignal.timeout?.(12000)
 const accountKey = 'gymd-active'
 const packKey = 'gymd-packs-'
 const signOutKey = 'gymd-signout'
+// The conversation with the helper, see src/talk.js.
+const talkKey = 'gymd-talk-'
 export function activeAccount() {
   try {
     return localStorage.getItem(accountKey)
@@ -25,7 +27,7 @@ function activate(id) {
   if (previous === id) return
   try {
     localStorage.removeItem(accountKey)
-    if (previous) localStorage.removeItem(packKey + previous)
+    if (previous) for (const key of [packKey, talkKey]) localStorage.removeItem(key + previous)
     if (id) localStorage.setItem(accountKey, id)
   } catch {
     // Online access can still work with storage disabled.

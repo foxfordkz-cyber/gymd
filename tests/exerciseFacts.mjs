@@ -126,7 +126,8 @@ test('a painful place pauses the exercises that load it', () => {
     assert.equal(id(name), undefined, name)
     assert.deepEqual(
       Object.keys(PLACES).filter((place) => loads(name, place)),
-      places,
+      // A pain in the chest pauses every exercise.
+      [...places, 'chest'],
       name,
     )
   }
@@ -175,9 +176,12 @@ test('every answer about pain names the signs that need a doctor at once', () =>
   for (const place of Object.keys(PLACES))
     for (const goals of plans) {
       const answer = restAnswer({ items: [felt(today, place)], goals, today })
+      // With a pain in the chest nobody waits for a doctor.
       assert.match(
         answer.urgent,
-        /^Резкая или очень сильная боль, отёк, онемение, травма: сразу к врачу\.$/,
+        place === 'chest'
+          ? /^Не проходит, отдаёт в руку или челюсть, есть пот или одышка: сразу 103\.$/
+          : /^Резкая или очень сильная боль, отёк, онемение, травма: сразу к врачу\.$/,
       )
       // Pain is answered with a pause and never with another exercise.
       assert.ok(['rest', 'ease'].includes(answer.step.kind))
@@ -216,6 +220,9 @@ test('a place that hurt within four weeks gets no new exercise that loads it', (
       const next = offered(name, { ...(name === 'Скручивания' && easy), pain })
       assert.ok(!next || !loads(next, pain), `${name}, ${pain}: ${next}`)
     }
+  // After a pain in the chest nothing gets harder either: no set and no kilogram more.
+  for (const name of ['Скручивания', 'Жим ногами', 'Жим лёжа'])
+    assert.equal(offered(name, { ...easy, pain: 'chest' }), null, name)
   const old = [felt(shift(today, -30), 'knee'), felt(shift(today, -20), 'back')]
   assert.deepEqual(soreNow(old, today), ['back'])
 })

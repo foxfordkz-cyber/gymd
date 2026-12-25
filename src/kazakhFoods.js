@@ -32,7 +32,10 @@ const WORDS = [
 
   ['индейка', 'күркетауық төс|сан? ет|фарш?, күрке тауық төс|сан? ет|фарш?'],
   ['печень куриная', 'тауық бауыр'],
-  ['бедро', 'тауық сан|сирақ|бұт|балтыр ет?'],
+  ['бедро', 'тауық сан|бұт ет?'],
+  ['куриная ножка', 'тауық сирақ|балтыр ет?'],
+  ['твистер', 'орама|ролл цезарь, цезарь орама|ролл, нанға оралған тауық'],
+  ['растворимый кофе с сахаром', 'қантты еритін кофе'],
   ['куриное филе', 'тауық төс ет?'],
   ['курица', 'тауық ет|фарш?, балапан ет'],
   ['грудка', 'төс ет?'],
@@ -344,3 +347,48 @@ export function begunInKazakh(start) {
   const found = phrases.filter(({ text, russian }) => text.startsWith(start) && russian)
   return [...new Set(found.reverse().map(({ russian }) => russian))]
 }
+
+// The same words one by one, for a whole sentence: the food that begins at a word, in Russian, how many words
+// it takes and whether it only comes with another food ("сүтпен", "қаймақ қосылған"). `none` is a word that
+// says that something is not there ("қантсыз"). An empty `russian` is a food without numbers in the table.
+const NO_FOOD = /^(?:сирне|сырне|сырдария|майлы|майда|майдан|тузды|балдар|суга|суда|судагы|алд|сырт)/
+const PLAIN = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и' }
+export const inPlainLetters = (text) => text.replace(/[әғқңөұүһі]/g, (letter) => PLAIN[letter])
+// Many people type without the Kazakh letters: "жумыртка", "сут". The endings are read loosely there.
+const LOOSE =
+  /^(?:[ыи]?(?:н[ыи]?н?|м?д[ыиае]н?|т[ыиае]н?|[гк][ае]|[мбп]ен(?:ен)?|[лдт][ае]р[ыи]?)?|с[ыи]н?)$/
+const plainPhrases = phrases.map(({ russian, words }) => ({
+  russian,
+  words: words.map(({ stem, of }) => ({ stem: inPlainLetters(stem), of })),
+}))
+const isPlainWord = (word, { stem, of }) =>
+  word.startsWith(stem) &&
+  LOOSE.test(word.slice(stem.length)) &&
+  !(of && word === stem) &&
+  // "Суп" is no water and "майонез" no butter.
+  (stem.length > 2 || word.length - stem.length !== 1)
+
+export function kazakhFoodAt(words, at, plain = false) {
+  const word = words[at]
+  if (AND.test(word)) return null
+  if (WITHOUT.test(word) && phrases.some(({ words: [own] }) => word.startsWith(own.stem)))
+    return { many: 1, none: true }
+  const fits = (of, same) =>
+    of.words.every(
+      (own, n) => at + n < words.length && same(words[at + n], own, n === of.words.length - 1),
+    )
+  const phrase =
+    phrases.find((of) => fits(of, isWord)) ??
+    (plain && plainPhrases.find((of) => of.words[0].stem !== 'ет' && fits(of, isPlainWord)))
+  if (!phrase) return null
+  const many = phrase.words.length
+  const ending = words[at + many - 1].slice(phrase.words.at(-1).stem.length)
+  return {
+    many,
+    russian: phrase.russian,
+    beside: BESIDE.test(ending),
+    ...(phrase.russian === '' && NO_FOOD.test(inPlainLetters(word)) && { empty: true }),
+  }
+}
+export const isAdded = (word) => ADDED.test(word)
+export const isNot = (word) => NOT.test(word)

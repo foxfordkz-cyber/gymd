@@ -4,6 +4,8 @@ import { ErrorMsg } from './Tools'
 import { WeekChoice, firstChoice, weekOf } from './WeekPlan'
 import { num, shift } from './day'
 import { ageOf, daysAt, minimumWeight, norm, paces } from './norms'
+import { HealthAsk } from './HealthSheet'
+import { weightForDoctor } from './health'
 import { firstWeight } from './newDiary'
 import Forecast, { percent } from './Forecast'
 import GoalDay, { WeightAim } from './GoalDay'
@@ -96,6 +98,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
     }),
     [choice, change] = useState(() => firstChoice(goals)),
     [sample, offer] = useState(null),
+    [said, answer] = useState(null),
     [error, err] = useState(''),
     [asked, mark] = useState(false),
     [busy, lock] = useState(false)
@@ -118,10 +121,14 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
   const body = name === 'aim' ? read() : {}
   const wanted = Number(values.wanted.replace(',', '.'))
   const aim = !wanted || wanted === body.kg ? 'keep' : wanted < body.kg ? 'lose' : 'gain'
-  const way = values.until && plan({ ...body, trainings }, wanted || body.kg, today, values.until)
+  // What somebody has said about the health goes before the goal: then a doctor decides about losing weight.
+  const health = said ?? goals.health
+  const held = aim === 'lose' && weightForDoctor({ health })
+  const way =
+    !held && values.until && plan({ ...body, trainings }, wanted || body.kg, today, values.until)
   const usual = paces[aim].includes(values.pace) ? values.pace : (paces[aim][1] ?? 0)
   const pace = way ? way.pace : usual
-  const result = norm({ ...body, aim, pace, trainings })
+  const result = norm({ ...body, ...(held ? { aim: 'keep' } : { aim, pace }), trainings })
   // The chosen pace can need less food than the minimum allows, then the real pace is shown.
   const days = result.limited ? daysAt(body.kg, wanted, result.rate) : null
   const review = result.limited && {
@@ -152,10 +159,9 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
         }
         return go(step + 1)
       }
-      const typed = result.reason
-        ? null
-        : number(values.wanted, 'Желаемый вес', 25, 400, { optional: true })
-      const until = result.reason ? null : values.until
+      const typed =
+        result.reason || held ? null : number(values.wanted, 'Желаемый вес', 25, 400, { optional: true })
+      const until = result.reason || held ? null : values.until
       // A weight is kept until a day as well.
       const target = typed ?? (until ? weight : null)
       if (target && tooLow) throw Error('Цель ниже ИМТ 18,5.')
@@ -168,6 +174,7 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
           weight: target,
           pace: target ? pace : null,
           ...((until || goals.until) && { until }),
+          ...(said && { health: { ...said, date: today } }),
           ...(result.reason
             ? { kcal: null, protein: null, fat: null, carbs: null }
             : { kcal, protein, fat, carbs }),
@@ -259,6 +266,11 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
                     Поставить {num(lowest)} кг
                   </button>
                 </div>
+              ) : held ? (
+                <p className="tip">
+                  Снижение веса сейчас решает врач. Норма ниже такая, чтобы вес держался, цель пока не
+                  ставлю.
+                </p>
               ) : (
                 <GoalDay
                   body={{ ...body, trainings }}
@@ -294,6 +306,10 @@ export default function Setup({ goals, kg, today, only, wish, save }) {
                 </GoalDay>
               )}
             </>
+          )}
+          {/* Once, and only with a goal of the weight. */}
+          {!result.reason && aim !== 'keep' && !health && (
+            <HealthAsk about={{ sex: values.sex }} answer={answer} />
           )}
           {(result.reason || !(tooLow || way)) && (
             <Result

@@ -1,6 +1,6 @@
 // A goal with a date: 63 kg by the first of May. The pace follows from the date, and the limits of
 // norms.js decide whether the date can stand. Nothing here is a new limit.
-import { fmt, shift } from './day.js'
+import { fmt, num, shift } from './day.js'
 import { daysTo, energyPerWeekKg, minimumWeight, norm, paces, weekly } from './norms.js'
 
 // `goals.until` is the day, `goals.pace` the steady share of the body weight a week that leads there.
@@ -99,3 +99,9 @@ export function inWords(kg, aim, pace) {
     mood: part <= 0.5 ? 'очень спокойно' : part <= 6 / 7 ? 'спокойно' : 'быстрый темп',
   }
 }
+
+// "63 кг к 1 мая", the goal in one line.
+export const goalName = (aim, kg, date, today) =>
+  aim === 'keep'
+    ? `Держать ${num(kg)} кг до ${dayName(date, today)}`
+    : `${num(kg)} кг к ${dayName(date, today)}`

@@ -1,12 +1,14 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
+import { HEALTH } from '../src/health.js'
 import { LONGEST } from '../src/day.js'
 import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
-import { maxPacks, validPack } from '../src/barcode.js'
+import { maxPacks, packKey, validPack } from '../src/barcode.js'
+import { LONGEST_FAST } from '../src/ramadan.js'
 import { KINDS, TIMES } from '../src/reminders.js'
-import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
+import { AFTER, LEVELS, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -105,15 +107,27 @@ function foods(rows) {
 
 export function checkedPack(row) {
   requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
-  const { code, name, kcal, protein, fat, carbs, grams } = row
-  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+  const { code, name, said, kcal, protein, fat, carbs, grams } = row
+  return {
+    ...(code !== undefined && { code }),
+    name: name.trim(),
+    ...(said !== undefined && { said: said.trim() }),
+    ...{ kcal, protein, fat, carbs, grams },
+  }
+}
+
+// The labels that came with a meal: one, or a list when a sentence named several new products.
+export function checkedPacks(rows) {
+  const list = [rows].flat()
+  requireValue(list.length > 0 && list.length <= 12, 'В одном блюде может быть до 12 продуктов.')
+  return list.map(checkedPack)
 }
 
 function packs(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
   const list = rows.map(checkedPack)
-  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  requireValue(new Set(list.map(packKey)).size === list.length, 'Штрихкоды повторяются.')
   return list
 }
 
@@ -227,6 +241,57 @@ function ease(v) {
   }
 }
 
+// What a person said about the health: `has` may be empty, that is an answer too. `skip` is «I do not want to
+// answer» and holds nothing else. Which cards it closes: src/health.js.
+function health(v) {
+  const wrong = 'Проверь ответ о здоровье.'
+  const date = dateKey(v.date)
+  if (v.skip === true) return { skip: true, date }
+  requireValue(Array.isArray(v.has) && v.has.every((key) => Object.hasOwn(HEALTH, key)), wrong)
+  return { has: Object.keys(HEALTH).filter((key) => v.has.includes(key)), date }
+}
+
+// Ramadan has a last day, so that nobody has to remember to switch it off.
+function fasting(v) {
+  const [since, until] = [dateKey(v.since), dateKey(v.until)]
+  requireValue(
+    since <= until && Date.parse(until) - Date.parse(since) <= LONGEST_FAST * DAY,
+    'Последний день Оразы должен быть не дальше 40 дней.',
+  )
+  return { since, until, ...(v.off === true && { off: true }) }
+}
+
+// The tasks of the week that were taken, and the ones that are over. Only ids, dates and the exercise:
+// the words of a card never come from the page.
+const CARD = /^[a-z0-9]+(-[a-z0-9]+){1,7}$/
+const HOW = ['worked', 'not', 'no']
+function cards({ on = [], past = [] }) {
+  const wrong = 'Проверьте задачу недели.'
+  requireValue(Array.isArray(on) && on.length <= 2 && Array.isArray(past) && past.length <= 60, wrong)
+  const id = (row) => {
+    requireValue(typeof row?.id === 'string' && row.id.length <= 60 && CARD.test(row.id), wrong)
+    return row.id
+  }
+  return {
+    on: on.map((row) => {
+      const { ticks = [] } = row
+      requireValue(Array.isArray(ticks) && ticks.length <= 40, wrong)
+      return {
+        id: id(row),
+        since: dateKey(row.since),
+        ...(row.name == null ? {} : { name: text(row.name, 120) }),
+        // The number before the task, for example the steps of a day.
+        ...(row.from == null ? {} : { from: number(row.from, 200000) }),
+        ...(ticks.length && { ticks: [...new Set(ticks.map(dateKey))] }),
+      }
+    }),
+    past: past.map((row) => {
+      requireValue(HOW.includes(row?.how), wrong)
+      return { id: id(row), date: dateKey(row.date), how: row.how }
+    }),
+  }
+}
+
 export function goals(v) {
   return {
     ...macros(v, true),
@@ -250,6 +315,9 @@ export function goals(v) {
     goal: text(v.goal, 500, false),
     ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
     ...(v.ease == null ? {} : { ease: ease(v.ease) }),
+    ...(v.cards == null ? {} : { cards: cards(v.cards) }),
+    ...(v.health == null ? {} : { health: health(v.health) }),
+    ...(v.fasting == null ? {} : { fasting: fasting(v.fasting) }),
   }
 }
 
@@ -307,6 +375,7 @@ const FEELINGS = {
   // A skipped question is an answer too: another phone must not ask again.
   morning: [...Object.keys(MORNING), SKIP],
   pain: Object.keys(PLACES),
+  painLevel: LEVELS,
 }
 // Only the answers of this request. `null` takes one back.
 export function feelingData(v) {

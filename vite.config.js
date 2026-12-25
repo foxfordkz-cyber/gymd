@@ -23,15 +23,36 @@ function serviceWorker() {
         'index.html',
       ])
         hash.update(readFileSync(name))
-      const files = ['/', ...publicFiles.map((f) => '/' + f), ...built.map((f) => '/' + f.fileName)]
+      // The coaching cards wait until somebody needs them, then they are kept too.
+      const isLater = ({ moduleIds = [] }) => moduleIds.some((id) => /[\\/]src[\\/]cards[\\/]/.test(id))
+      const paths = (list) => list.map((f) => '/' + f.fileName)
+      const files = ['/', ...publicFiles.map((f) => '/' + f), ...paths(built.filter((f) => !isLater(f)))]
       const source = readFileSync('src/sw.js', 'utf8')
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
         source: `const VERSION = '${hash.update(source).digest('hex').slice(0, 16)}'
 const FILES = ${JSON.stringify(files)}
+const LATER = ${JSON.stringify(paths(built.filter(isLater)))}
 ${source}`,
       })
+    },
+  }
+}
+
+// What a source says and when it was opened is for the authors, the page shows only the link.
+function shortCards() {
+  return {
+    name: 'gymd-short-cards',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]src[\\/]cards[\\/](training|food-recovery)\.json$/.test(id)) return null
+      const cards = JSON.parse(code).map((card) => ({
+        ...card,
+        sources: card.sources.map(({ says, kind, opened, ...source }) => source),
+      }))
+      return { code: JSON.stringify(cards), map: null }
     },
   }
 }
@@ -57,5 +78,5 @@ export default {
   },
   oxc: { jsx: { runtime: 'automatic', importSource: 'gymd-text' } },
   resolve: { alias: { 'gymd-text': text } },
-  plugins: [serviceWorker()],
+  plugins: [shortCards(), serviceWorker()],
 }

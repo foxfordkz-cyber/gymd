@@ -1,0 +1,391 @@
+/* The task of the week: one drawing, one sentence, three buttons. A taken one is a row of things that
+   fill up: plates for exercises, food for food, moons for sleep. */
+.week-tasks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.week-tasks:empty {
+  display: none;
+}
+.week-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+/* A long name of an exercise goes under the heading, both stay whole. */
+.week-task .card-head {
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+}
+.week-task h3 {
+  font-size: 32px;
+  line-height: 32px;
+}
+.week-task.on-going {
+  gap: 8px;
+}
+.week-task.on-going h3 {
+  font-size: 26px;
+  line-height: 27px;
+}
+.task-top {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+/* Every drawing gets its size here. Safari gives one without a width 300 px. */
+.task-picture {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.task-picture > :is(svg, .food-pic, .night-disc, .thumb) {
+  position: static;
+  width: 80px;
+  height: 80px;
+  background-color: transparent;
+}
+.task-picture > .night-disc {
+  background-color: #1c2b52;
+}
+.task-often,
+.task-why {
+  color: var(--mute);
+}
+.task-often {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.task-yours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.task-amount {
+  font: 800 30px/32px var(--plate);
+}
+.task-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 12px;
+  border-left: 3px solid var(--yellow);
+}
+.task-goal dt {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.task-goal dd + dt {
+  margin-top: 8px;
+}
+.task-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.task-buttons > button {
+  flex: 1 1 96px;
+  padding-inline: 12px;
+}
+.task-buttons > .full {
+  flex-basis: 100%;
+}
+.task-buttons > .secondary {
+  min-height: 48px;
+}
+.task-things {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0;
+}
+.task-things li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.task-things li > :is(svg, .dish, .night-disc) {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 48px;
+  height: 48px;
+}
+.task-things li small {
+  font-size: 13px;
+  line-height: 16px;
+}
+.task-things.daily {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.task-things.daily li > :is(svg, .dish, .night-disc) {
+  width: 100%;
+  max-width: 40px;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* The bar behind the plates. */
+.task-things.on-bar {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding-inline: 14px;
+}
+.task-things.on-bar::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 4px) 0 auto;
+  height: 8px;
+  border-radius: 4px;
+  background: #a9b0b9;
+}
+.disc {
+  fill: #e3e6ea;
+}
+.disc.filled {
+  fill: #d9303c;
+}
+.disc-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+}
+.scale {
+  fill: #dfe3e8;
+}
+.scale.filled {
+  fill: #2f62b5;
+}
+.tap {
+  fill: #fff;
+  stroke: #c5cad1;
+  stroke-width: 3;
+}
+.tap.filled {
+  fill: var(--blue);
+  stroke: var(--blue);
+}
+.dish {
+  display: grid !important;
+  place-items: center;
+  border: 2px solid #dfe3e8;
+  border-radius: 50%;
+  background: #fff;
+}
+.dish .food-pic {
+  position: static;
+  width: 78%;
+  height: 78%;
+}
+.task-things li[data-state='miss'] > :is(svg, .dish, .night-disc) {
+  opacity: 0.45;
+}
+.task-things li[data-state='done'] > :is(svg, .dish, .night-disc) {
+  animation: task-in 0.4s var(--ease) both;
+  animation-delay: calc(var(--order) * 60ms);
+}
+@keyframes task-in {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+.task-count {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.task-count b {
+  font: 800 34px/36px var(--plate);
+}
+.task-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.task-result svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.task-verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.task-verdict > b {
+  font: 800 30px/32px var(--plate);
+}
+.task-verdict .task-buttons {
+  margin-top: 6px;
+}
+.task-verdict .secondary {
+  background: var(--card);
+}
+.task-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.card-sources summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--mute);
+  font-size: 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.card-sources summary::-webkit-details-marker {
+  display: none;
+}
+.card-sources summary svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.2s var(--ease);
+}
+.card-sources[open] summary svg {
+  transform: rotate(180deg);
+}
+.card-sources li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.card-sources p {
+  padding-bottom: 8px;
+}
+.card-sources a {
+  display: block;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.card-sources small {
+  display: block;
+}
+@media (max-width: 359px) {
+  .task-top {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .task-picture {
+    width: 76px;
+    height: 76px;
+  }
+  .task-picture > :is(svg, .food-pic, .night-disc, .thumb) {
+    width: 64px;
+    height: 64px;
+  }
+  .week-task h3 {
+    font-size: 28px;
+    line-height: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-things li[data-state='done'] > :is(svg, .dish, .night-disc) {
+    animation: none;
+  }
+}
+
+/* The same cards as an answer of the helper. */
+.task-answer {
+  /* Answers stand on coloured plates too, the grey of the white ones is too light there. */
+  --mute: #454a52;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.task-taken {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.task-taken svg {
+  flex: none;
+  width: 18px;
+}
+.task-answer > section,
+.task-answer > details > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.task-answer h4 {
+  font: 800 27px/28px var(--plate);
+}
+.task-answer > details {
+  border-top: 1px solid var(--line);
+}
+.task-answer > details > div {
+  padding-bottom: 8px;
+}
+.task-answer > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.task-answer > details > summary::-webkit-details-marker {
+  display: none;
+}
+.task-answer > details > summary svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  transition: transform 0.2s var(--ease);
+}
+.task-answer > details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.task-open {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.task-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-facts dt {
+  color: var(--mute);
+}
+.task-facts dd {
+  flex: none;
+  font: 800 22px/24px var(--plate);
+}

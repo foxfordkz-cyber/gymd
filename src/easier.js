@@ -17,6 +17,7 @@ const WORK = {
   hip: { main: ['quadriceps', 'hamstring', 'gluteal', 'adductors'], help: [] },
   knee: { main: ['quadriceps', 'hamstring', 'adductors'], help: [] },
   ankle: { main: ['calves', 'quadriceps'], help: [] },
+  shin: { main: ['calves'], help: [] },
 }
 // What the muscles do not say. Hands on the floor with a bent wrist, arms overhead on a bar, hips that
 // lift the legs or the whole trunk, a loaded or turning back, a head held off the floor. The sources:
@@ -52,10 +53,12 @@ function beside(name) {
 // Running and jumping hit the foot, the knee and the hip. A bicycle does not.
 const JUMPS =
   /бег|дорож|пробеж|спринт|скакал|пры[жг]|джамп|бёрпи|берпи|футбол|баскетбол|волейбол|ж[үу]г[іи]р|сек[іи]р|\brun|sprint|\bjog|jump|skip|^rope$|treadmill|burpee|football|basketball/i
-const LEGS = ['hip', 'knee', 'ankle']
+const LEGS = ['hip', 'knee', 'ankle', 'shin']
 
 // Does this exercise load the place? Of a name that the site does not know nothing can be said.
 export function loads(name, place) {
+  // Pain in the chest is no matter of one muscle: until a doctor has seen it every exercise is too much.
+  if (place === 'chest') return true
   if (LEGS.includes(place) && JUMPS.test(name)) return true
   if (place === 'back' && SITUPS.test(name)) return true
   const item = findExercise(name) ?? beside(name)

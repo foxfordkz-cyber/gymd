@@ -1,0 +1,607 @@
+[
+  {
+    "set": "control",
+    "id": "c01",
+    "text": "Девушка худеет и тренируется дома, пятая неделя. Полных отжиманий выходит 2, последний подход тяжёлый.",
+    "person": {
+      "goal": "lose",
+      "level": "new",
+      "place": "home",
+      "flags": [
+        "beginner"
+      ]
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Отжимания",
+      "muscle": "chest",
+      "lastReps": 2,
+      "sets": 3,
+      "setFeel": "hard",
+      "sameResultFor": 3,
+      "restSeconds": 90,
+      "weeklySetsForMuscle": 9,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 5,
+      "missedTrainings": 0
+    },
+    "card": "training-push-up-from-knees"
+  },
+  {
+    "set": "control",
+    "id": "c02",
+    "text": "Парень второй месяц в зале, румынская тяга 40 кг. После неё устаёт поясница, а не ноги, боли нет.",
+    "person": {
+      "goal": "gain",
+      "level": "new",
+      "place": "gym",
+      "flags": [
+        "beginner"
+      ]
+    },
+    "asks": "technique",
+    "signals": {
+      "exercise": "hinge",
+      "name": "Румынская тяга",
+      "muscle": "legs",
+      "lastReps": 10,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 2,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 8,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 7,
+      "missedTrainings": 0
+    },
+    "card": "training-form-romanian"
+  },
+  {
+    "set": "control",
+    "id": "c03",
+    "text": "Парень держит передний вис в группировке 8 секунд и хочет дальше. Подтягивается 12 раз.",
+    "person": {
+      "goal": "skill",
+      "level": "strong",
+      "place": "bar",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "lever",
+      "wants": "lever",
+      "muscle": "back",
+      "lastReps": 12,
+      "bestSeconds": 8,
+      "sets": 4,
+      "setFeel": "hard",
+      "sameResultFor": 4,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 14,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 4,
+      "trainingWeeks": 50,
+      "missedTrainings": 0
+    },
+    "card": "training-front-lever-tuck"
+  },
+  {
+    "set": "control",
+    "id": "c04",
+    "text": "Девушка в зале, жим ногами 3 по 12, отдыхает 40 секунд. Последний подход всегда заметно хуже первого.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "squat",
+      "name": "Жим ногами",
+      "muscle": "legs",
+      "lastReps": 12,
+      "sets": 3,
+      "setFeel": "hard",
+      "sameResultFor": 2,
+      "restSeconds": 40,
+      "weeklySetsForMuscle": 12,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 20,
+      "missedTrainings": 0
+    },
+    "card": "training-rest-ninety"
+  },
+  {
+    "set": "control",
+    "id": "c05",
+    "text": "Жим стоя идёт четвёртым в тренировке и пять тренировок не растёт. Отдых уже 3 минуты.",
+    "person": {
+      "goal": "strength",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Жим стоя",
+      "muscle": "shoulders",
+      "lastReps": 6,
+      "sets": 4,
+      "setFeel": "hard",
+      "sameResultFor": 5,
+      "restSeconds": 180,
+      "weeklySetsForMuscle": 12,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 40,
+      "missedTrainings": 0,
+      "orderInTraining": 4
+    },
+    "card": "training-order-first"
+  },
+  {
+    "set": "control",
+    "id": "c06",
+    "text": "Девушка тренируется дома, неделю была в поездке и пропустила две тренировки. Самочувствие хорошее.",
+    "person": {
+      "goal": "health",
+      "level": "middle",
+      "place": "home",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "squat",
+      "name": "Приседания без веса",
+      "muscle": "legs",
+      "lastReps": 20,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 2,
+      "restSeconds": 60,
+      "weeklySetsForMuscle": 0,
+      "daysSinceMuscle": 9,
+      "trainingsPerWeek": 2,
+      "trainingWeeks": 16,
+      "missedTrainings": 2
+    },
+    "card": "training-back-after-week"
+  },
+  {
+    "set": "control",
+    "id": "c07",
+    "text": "Парень тренирует всё тело шесть дней в неделю дома, подходы идут нормально, по утрам есть силы. Спрашивает, как распределить нагрузку.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "home",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Отжимания",
+      "muscle": "chest",
+      "lastReps": 16,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 1,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 18,
+      "daysSinceMuscle": 1,
+      "trainingsPerWeek": 6,
+      "trainingWeeks": 24,
+      "missedTrainings": 0,
+      "morning": "strong"
+    },
+    "card": "training-full-body-daily"
+  },
+  {
+    "set": "control",
+    "id": "c08",
+    "text": "Парень подтягивается 9 раз, ходит на турник пять дней в неделю и хочет больше. Подходы не срывает.",
+    "person": {
+      "goal": "skill",
+      "level": "middle",
+      "place": "bar",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Подтягивания",
+      "wants": "pullup",
+      "muscle": "back",
+      "lastReps": 9,
+      "sets": 4,
+      "setFeel": "right",
+      "sameResultFor": 3,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 16,
+      "daysSinceMuscle": 1,
+      "trainingsPerWeek": 5,
+      "trainingWeeks": 30,
+      "missedTrainings": 0
+    },
+    "card": "training-pullup-daily-steps"
+  },
+  {
+    "set": "control",
+    "id": "c09",
+    "text": "Дома гантели по 8 кг, жим сидя 3 по 18 легко, тяжелее гантелей нет.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "home",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Жим гантелей сидя",
+      "muscle": "shoulders",
+      "lastReps": 18,
+      "sets": 3,
+      "setFeel": "easy",
+      "sameResultFor": 3,
+      "restSeconds": 90,
+      "weeklySetsForMuscle": 9,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 15,
+      "missedTrainings": 0,
+      "heavier": "no"
+    },
+    "card": "training-light-dumbbells"
+  },
+  {
+    "set": "control",
+    "id": "c10",
+    "text": "Девушка висит на турнике 40 секунд, австралийских подтягиваний выходит 12, обычных пока ноль.",
+    "person": {
+      "goal": "skill",
+      "level": "middle",
+      "place": "bar",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "wants": "pullup",
+      "muscle": "back",
+      "lastReps": 0,
+      "bestSeconds": 40,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 2,
+      "weeklySetsForMuscle": 9,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 14,
+      "missedTrainings": 0
+    },
+    "card": "training-pullup-lowering"
+  },
+  {
+    "set": "control",
+    "id": "c11",
+    "text": "Девушка первый раз в зале, хочет худеть, может ходить три раза в неделю. С чего начать, непонятно.",
+    "person": {
+      "goal": "lose",
+      "level": "new",
+      "place": "gym",
+      "flags": [
+        "beginner"
+      ]
+    },
+    "signals": {
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 1,
+      "missedTrainings": 0,
+      "weeklySetsForMuscle": 0,
+      "sameResultFor": 0
+    },
+    "card": "training-plan-three-days"
+  },
+  {
+    "set": "control",
+    "id": "c12",
+    "text": "Подтягивания с весом 13 тренировок подряд одинаковые, сон и еда в порядке, подходы трудные.",
+    "person": {
+      "goal": "strength",
+      "level": "strong",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Подтягивания",
+      "muscle": "back",
+      "lastReps": 6,
+      "sets": 5,
+      "setFeel": "hard",
+      "sameResultFor": 13,
+      "restSeconds": 180,
+      "weeklySetsForMuscle": 14,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 60,
+      "missedTrainings": 0,
+      "morning": "strong"
+    },
+    "card": "training-stall-six-weeks"
+  },
+  {
+    "set": "fresh",
+    "id": "f01",
+    "text": "Девушка в зале, сгибания на бицепс 3 по 10, веса идут нормально, руки хочет сильнее. На руки 6 подходов в неделю.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Сгибания на бицепс",
+      "muscle": "arms",
+      "lastReps": 10,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 1,
+      "restSeconds": 75,
+      "weeklySetsForMuscle": 6,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 28,
+      "missedTrainings": 0
+    },
+    "card": "training-add-rep"
+  },
+  {
+    "set": "fresh",
+    "id": "f02",
+    "text": "Парень держит наклон для планша 12 секунд, запястья спокойны, хочет планш.",
+    "person": {
+      "goal": "skill",
+      "level": "strong",
+      "place": "home",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "planche",
+      "wants": "planche",
+      "muscle": "shoulders",
+      "bestSeconds": 12,
+      "sets": 4,
+      "setFeel": "hard",
+      "sameResultFor": 3,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 12,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 4,
+      "trainingWeeks": 70,
+      "missedTrainings": 0
+    },
+    "card": "training-planche-lean"
+  },
+  {
+    "set": "fresh",
+    "id": "f03",
+    "text": "Парень отжимается 24 раза, три подхода легко, третью тренировку одно и то же. Хочет мышцы.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "home",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Отжимания",
+      "muscle": "chest",
+      "lastReps": 24,
+      "sets": 3,
+      "setFeel": "easy",
+      "sameResultFor": 3,
+      "restSeconds": 90,
+      "weeklySetsForMuscle": 9,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 20,
+      "missedTrainings": 0
+    },
+    "card": "training-harder-push-up"
+  },
+  {
+    "set": "fresh",
+    "id": "f04",
+    "text": "Девушка с опытом, жим ногами: последний подход впервые не вышел, до этого всё росло.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "squat",
+      "name": "Жим ногами",
+      "muscle": "legs",
+      "lastReps": 10,
+      "sets": 4,
+      "setFeel": "failed",
+      "sameResultFor": 0,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 12,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 30,
+      "missedTrainings": 0
+    },
+    "card": "training-failed-once"
+  },
+  {
+    "set": "fresh",
+    "id": "f05",
+    "text": "Отпуск 18 дней, пропущено восемь тренировок. До него жим лёжа 50 кг.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "push",
+      "name": "Жим лёжа",
+      "muscle": "chest",
+      "lastReps": 9,
+      "sets": 4,
+      "setFeel": "right",
+      "sameResultFor": 1,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 0,
+      "daysSinceMuscle": 19,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 44,
+      "missedTrainings": 8
+    },
+    "card": "training-back-after-two-weeks"
+  },
+  {
+    "set": "fresh",
+    "id": "f06",
+    "text": "Сегодня есть только 25 минут, обычно тренировка идёт час. Парень набирает мышцы в зале.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Тяга верхнего блока",
+      "muscle": "back",
+      "lastReps": 10,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 2,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 12,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 26,
+      "missedTrainings": 0,
+      "minutesToday": 25
+    },
+    "card": "training-pairs"
+  },
+  {
+    "set": "fresh",
+    "id": "f07",
+    "text": "Девушка хочет отжиматься на брусьях, стоит на прямых руках 35 секунд, повтора пока нет.",
+    "person": {
+      "goal": "strength",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "dip",
+      "wants": "dip",
+      "muscle": "chest",
+      "lastReps": 0,
+      "bestSeconds": 35,
+      "sets": 3,
+      "setFeel": "right",
+      "sameResultFor": 2,
+      "weeklySetsForMuscle": 6,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 18,
+      "missedTrainings": 0
+    },
+    "card": "training-dip-lowering"
+  },
+  {
+    "set": "fresh",
+    "id": "f08",
+    "text": "Новичок дома, спрашивает, правильно ли отжимается: таз провисает к концу подхода.",
+    "person": {
+      "goal": "health",
+      "level": "new",
+      "place": "home",
+      "flags": [
+        "beginner"
+      ]
+    },
+    "asks": "technique",
+    "signals": {
+      "exercise": "push",
+      "name": "Отжимания",
+      "muscle": "chest",
+      "lastReps": 9,
+      "sets": 3,
+      "setFeel": "hard",
+      "sameResultFor": 2,
+      "restSeconds": 90,
+      "weeklySetsForMuscle": 6,
+      "daysSinceMuscle": 2,
+      "trainingsPerWeek": 3,
+      "trainingWeeks": 4,
+      "missedTrainings": 0
+    },
+    "card": "training-form-push-up"
+  },
+  {
+    "set": "fresh",
+    "id": "f09",
+    "text": "Парень тренируется четыре раза в неделю, все подходы до отказа, утром силы есть. На мышцу 14 подходов, результат растёт.",
+    "person": {
+      "goal": "gain",
+      "level": "middle",
+      "place": "gym",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Тяга штанги в наклоне",
+      "muscle": "back",
+      "lastReps": 9,
+      "sets": 4,
+      "setFeel": "failed",
+      "sameResultFor": 0,
+      "restSeconds": 150,
+      "weeklySetsForMuscle": 14,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 4,
+      "trainingWeeks": 33,
+      "missedTrainings": 0,
+      "morning": "strong"
+    },
+    "card": "training-leave-one-two"
+  },
+  {
+    "set": "fresh",
+    "id": "f10",
+    "text": "Подтягивания 5, цель 10, два раза в неделю, подходы трудные, но без срыва.",
+    "person": {
+      "goal": "strength",
+      "level": "middle",
+      "place": "bar",
+      "flags": []
+    },
+    "signals": {
+      "exercise": "pull",
+      "name": "Подтягивания",
+      "wants": "pullup",
+      "muscle": "back",
+      "lastReps": 5,
+      "sets": 3,
+      "setFeel": "hard",
+      "sameResultFor": 4,
+      "restSeconds": 120,
+      "weeklySetsForMuscle": 7,
+      "daysSinceMuscle": 3,
+      "trainingsPerWeek": 2,
+      "trainingWeeks": 16,
+      "missedTrainings": 0
+    },
+    "card": "training-pullup-three-to-ten"
+  }
+]

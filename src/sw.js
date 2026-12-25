@@ -1,5 +1,5 @@
-/* global VERSION, FILES */
-// Built by vite.config.js, which fills in VERSION and FILES.
+/* global VERSION, FILES, LATER */
+// Built by vite.config.js, which fills in VERSION, FILES and LATER.
 // Only the static app shell is stored. Diary data under /api/ never reaches this cache.
 const CACHE = 'gymd-' + VERSION
 // Holds the chosen language and nothing else, src/push.js writes it.
@@ -51,9 +51,19 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  if (FILES.includes(url.pathname))
+  // Files of the second list are large and not needed at once: they are kept after their first use.
+  const later = LATER.includes(url.pathname)
+  if (later || FILES.includes(url.pathname))
     event.respondWith(
-      caches.match(url.pathname, { cacheName: CACHE }).then((stored) => stored || fetch(request)),
+      caches.match(url.pathname, { cacheName: CACHE }).then(async (stored) => {
+        if (stored) return stored
+        const response = await fetch(request)
+        if (later && response.ok) {
+          const copy = response.clone()
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)))
+        }
+        return response
+      }),
     )
 })
 
