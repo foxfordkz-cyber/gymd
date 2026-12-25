@@ -229,6 +229,17 @@ for (const lang of ['ru', 'kk'])
     await ask(page, first, lang)
     await expect(turn(page).getByRole('button', { name: SET[lang], exact: true })).toBeVisible()
     await whole(first)
+    // Name, old value and new value stand apart from each other.
+    const apart = await turn(page)
+      .locator('.talk-way li')
+      .evaluateAll((rows) =>
+        rows.map((row) => {
+          const boxes = [...row.children].map((part) => part.getBoundingClientRect())
+          return Math.min(...boxes.slice(1).map((box, i) => box.left - boxes[i].right))
+        }),
+      )
+    expect(apart.length).toBeGreaterThan(1)
+    expect(Math.min(...apart)).toBeGreaterThan(5)
     expect(sent).toEqual([])
     await tap(SET[lang])
     await expect(turn(page).getByRole('button', { name: BACK[lang], exact: true })).toBeVisible()

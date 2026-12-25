@@ -117,7 +117,7 @@ function headOf({ head, card }, today) {
   if (head) return head
   // A meal of another day says which one before the tap.
   if (card?.kind === 'write' && card.date !== today)
-    return `За ${dayName(card.date, today)} (${small(dayNames[weekday(card.date)])}), ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
+    return `За ${dayName(card.date, today)} (${small(dayNames[weekday(card.date)])}). ${card.meal}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'write')
     return `На ${small(card.meal)}: ${whole(mealFrom(card.rows).kcal)}\u00a0ккал.`
   if (card?.kind === 'note') return noteText(card)
@@ -216,7 +216,10 @@ function Turn({ turn, talk, place, hands, answers, ask, connect }) {
         {waits && !saved && (
           <div className="talk-keys">
             <button className="primary" disabled={busy} onClick={() => store(rows)}>
-              {(card.kind === 'goal' && !('weight' in card.patch) && 'until' in card.patch
+              {(card.kind === 'goal' &&
+              !('weight' in card.patch) &&
+              'until' in card.patch &&
+              place.diary.goals.until
                 ? 'Перенести дату'
                 : PRESS[card.kind]) ??
                 (rows?.length === 2 ? 'Записать оба' : rows?.length > 2 ? 'Записать всё' : 'Записать')}
