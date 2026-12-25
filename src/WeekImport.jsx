@@ -14,6 +14,7 @@ import { latestWeight } from './weight'
 import { plural } from './gym'
 import { inDiaryWords } from './kazakhPlan'
 import { PartThumb } from './Part'
+import { tidyPairs, tied } from './pairs.js'
 import { exercises, joinThings } from './parts'
 import { amount, dayList, plannedDays, trainingsOn } from './schedule'
 import { MAX_TEXT, askWeek, readWeek, spread, weekFrom } from './weekText'
@@ -118,7 +119,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
             <p className="replaced">Встанет вместо старой: {trainingsOn(goals.week, row.days)}.</p>
           )}
           <ul>
-            {row.lifts.map((lift) => (
+            {row.lifts.map((lift, at) => (
               <li key={lift.name}>
                 {lift.part ? (
                   <PartThumb kind={lift.part} name={lift.name} />
@@ -130,6 +131,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
                 <span>
                   {lift.name}
                   <b>{amount(lift)}</b>
+                  {tied(row.lifts, at) && <small>Суперсет с верхним</small>}
                   {lift.said && (
                     <small>В плане {lift.said.replaceAll(' ', '\u00a0')}, а здесь время</small>
                   )}
@@ -139,7 +141,7 @@ function Preview({ goals, found, today, kg, save, back, again }) {
                   type="button"
                   className="icon"
                   aria-label={'Убрать · ' + lift.name}
-                  onClick={() => change(i, { lifts: row.lifts.filter((l) => l !== lift) })}
+                  onClick={() => change(i, { lifts: tidyPairs(row.lifts.filter((l) => l !== lift)) })}
                 >
                   <X />
                 </button>

@@ -503,7 +503,7 @@ const Lifts = ({ names, aim }) => (
             <Thumb item={findExercise(name)} name={name} />
           )}
           <b>{name}</b>
-          {lift && <small>{amount(lift)}</small>}
+          {lift && <small>{amount(lift) + (lift.pair ? ', суперсет' : '')}</small>}
         </li>
       )
     })}

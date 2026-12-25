@@ -3,13 +3,14 @@ import { ExternalLink, Play } from 'lucide-react'
 import { Body } from './later'
 import Figure from './Figure'
 import { muscleNames } from './catalog'
+import videos from './videos.js'
 
 const list = (muscles) => muscles.map((m) => muscleNames[m]).join(', ')
 
 // Nothing is requested from YouTube until the person asks for the video.
 function Video({ item }) {
   const [open, show] = useState(false)
-  const { id, author } = item.video
+  const { id, author } = videos[item.id]
   if (!open)
     return (
       <button className="video-open" onClick={() => show(true)}>
@@ -68,7 +69,7 @@ export default function Technique({ item, children }) {
           )}
         </dl>
       </div>
-      {item.video && <Video key={item.id} item={item} />}
+      {videos[item.id] && <Video key={item.id} item={item} />}
       {children}
     </div>
   )

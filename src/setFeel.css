@@ -27,6 +27,12 @@
   color: #fff;
   background: var(--ink);
 }
+.feel-choice small {
+  color: inherit;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 14px;
+}
 .feel-art {
   display: block;
   width: 100%;
@@ -181,6 +187,9 @@
   background: var(--card);
 }
 @media (max-width: 359px) {
+  .feel-count.reserve small {
+    display: none;
+  }
   .feel-choice {
     gap: 4px;
   }
@@ -198,4 +207,11 @@
 }
 .feel-under:not(:has(.feel-count)) {
   scroll-margin-bottom: 236px;
+}
+
+/* The flame of a warm-up set stands where the others have their number. */
+.lift-grid > b .lucide {
+  display: block;
+  width: 18px;
+  height: 18px;
 }

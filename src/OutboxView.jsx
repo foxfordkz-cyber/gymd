@@ -27,7 +27,11 @@ function describe(e) {
     .map((s) => {
       const mark = setMark(s)
       if (mark === 'failed') return set({ ...s, reps: s.reps ?? 0 }) + ' из ' + amount(s.aim)
-      return (s.done ? '' : 'план ') + set(s) + (mark ? ' (' + FEEL[mark].toLowerCase() + ')' : '')
+      return (
+        (s.warm ? 'разминка ' : s.done ? '' : 'план ') +
+        set(s) +
+        (mark ? ' (' + FEEL[mark].toLowerCase() + (s.left != null ? ', ещё ' + s.left : '') + ')' : '')
+      )
     })
     .join(', ')
   return [

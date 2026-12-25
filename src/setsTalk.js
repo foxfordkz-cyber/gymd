@@ -2,7 +2,7 @@
 // down is said, and what the next training asks for comes from the same place as on its page.
 import { findExercise, inSeconds } from './catalog.js'
 import { fmt, lasting, num, shift } from './day.js'
-import { effort, outOf, passed, setMark } from './feel.js'
+import { effort, outOf, passed, setMark, workingSets } from './feel.js'
 import { exercise, strengthNames, strengthProgress, targets } from './lifting.js'
 import { PLACES, mustRest, painNow } from './wellbeing.js'
 
@@ -80,9 +80,9 @@ const say = (head, text = [], more = {}) => ({
 const HOW = 'После подхода можно отметить: легко, в самый раз, тяжело или не вышло.'
 const names = (rows, most = 3) => [...new Set(rows.map(({ name }) => name))].slice(0, most).join(', ')
 const card = (rows) => ({ kind: 'sets', of: rows.map(({ date, name }) => ({ date, name })) })
-const has = (row, marks) => (row.setsData ?? []).some((set) => marks.includes(setMark(set)))
+const has = (row, marks) => workingSets(row).some((set) => marks.includes(setMark(set)))
 const trained = (items, today) =>
-  items.filter((e) => e.type === 'workouts' && e.date <= today && e.setsData?.some(passed))
+  items.filter((e) => e.type === 'workouts' && e.date <= today && workingSets(e).some(passed))
 
 // What the marks make of the next training. The numbers wait on its page, here stands the way.
 const NEXT = {
@@ -145,7 +145,7 @@ function why({ name: words }, diary) {
           ? 'Часть подходов отмечена как тяжёлая.'
           : 'По отметкам идёт нормально.'
   const tough = last || is.hard > 0
-  return say(head, [tough && known[0], ahead(diary, name, own[0].setsData.length)], more)
+  return say(head, [tough && known[0], ahead(diary, name, workingSets(own[0]).length)], more)
 }
 
 const NOT_TRAINED = [
@@ -178,14 +178,14 @@ function onDay({ ask, ago }, diary) {
         : ask === 'failed'
           ? `Вышло не всё: ${names(found)}.`
           : `Тяжело было: ${names(found)}.`,
-      [ahead(diary, first.name, first.setsData.length)],
+      [ahead(diary, first.name, workingSets(first).length)],
       {
         card: card(found),
         next: found.slice(0, 2).map(({ name }) => `Почему тяжело ${name.toLowerCase()}?`),
       },
     )
   }
-  const open = rows.reduce((sum, row) => sum + row.setsData.filter((set) => !passed(set)).length, 0)
+  const open = rows.reduce((sum, row) => sum + workingSets(row).filter((set) => !passed(set)).length, 0)
   return say(
     open
       ? `Не сделано подходов: ${open}.`
@@ -217,7 +217,7 @@ function overall({ ask }, diary) {
     ])
   return say(
     ask === 'easy' ? `Легко идёт: ${names(rows)}.` : `Тяжело идёт: ${names(rows)}.`,
-    [ahead(diary, rows[0].name, rows[0].setsData.length)],
+    [ahead(diary, rows[0].name, workingSets(rows[0]).length)],
     { card: card(rows) },
   )
 }

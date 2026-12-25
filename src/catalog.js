@@ -1,5 +1,4 @@
 import calisthenics, { IRON } from './calisthenics.js'
-import videos from './videos.js'
 import { kazakhLift } from './kazakhLifts.js'
 import { exercise } from './names.js'
 
@@ -820,8 +819,7 @@ const gym = [
     ],
   },
 ]
-const described = (item) => ({ ...item, video: videos[item.id] ?? null })
-export const catalog = [...gym, ...calisthenics].map(described)
+export const catalog = [...gym, ...calisthenics]
 export const byId = (id) => catalog.find((item) => item.id === id)
 const byWidth = [...calisthenics, ...gym].map(({ id }) => byId(id))
 

@@ -6,7 +6,8 @@ import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
 import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
-import { FEEL, setMark } from '../src/feel.js'
+import { tidyPairs } from '../src/pairs.js'
+import { FEEL, setMark, workingSets } from '../src/feel.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { spend } from './spend.js'
 import { AFTER, MORNING, PLACES, easeOn } from '../src/wellbeing.js'
@@ -94,22 +95,24 @@ function workoutHistory({ date, data, created }) {
   const { name, minutes, kg, sets, reps, setsData, sec } = JSON.parse(data)
   // Keep the full exercise name. Two variants may only differ at the end.
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
+  // Warm-up sets say nothing about the strength.
+  const own = workingSets({ setsData }).slice(0, 20)
   // Position is significant. Never expose unperformed targets as actual loads,
   // even when the entry also has a legacy top-level weight or repetition count.
-  const performed = setsData.slice(0, 20).map((set) => {
+  const performed = own.map((set) => {
     const mark = setMark(set)
     const felt = mark && { feel: FEEL[mark].toLowerCase(), ...(mark === 'failed' && { aim: set.aim }) }
     // Tried and nothing came out: that is no completed set, but the coach has to know.
     return set?.done === true || mark ? { kg: set.kg, reps: set.reps ?? 0, ...felt } : null
   })
-  const completed = setsData.slice(0, 20).filter((set) => set?.done === true).length
+  const completed = own.filter((set) => set?.done === true).length
   return {
     date,
     name,
     minutes,
     ...(inSeconds({ name, sec, inReps: wasInReps(name, created) }) && { inSeconds: true }),
     sets: completed,
-    incomplete: completed !== setsData.length,
+    incomplete: completed !== own.length,
     setsData: performed,
   }
 }
@@ -181,7 +184,7 @@ async function diary(db, owner, date) {
       MAX(CASE WHEN type='weight' THEN json_extract(data,'$.kg') END) weight,
       COUNT(CASE WHEN type='workouts' AND (
         COALESCE(json_array_length(data,'$.setsData'),0)=0 OR EXISTS (
-          SELECT 1 FROM json_each(data,'$.setsData') WHERE json_type(value,'$.done')='true'
+          SELECT 1 FROM json_each(data,'$.setsData') WHERE json_type(value,'$.done')='true' AND json_type(value,'$.warm') IS NULL
         )
       ) THEN 1 END) workouts
       FROM entries WHERE owner=? AND date BETWEEN ? AND ? GROUP BY date ORDER BY date`,
@@ -246,11 +249,12 @@ function localCoach({ date, days, goals, tasks, workouts, steps }) {
   }
   lines.push(`Дней с тренировками за две недели — ${days.filter((d) => d.workouts > 0).length}.`)
   for (const w of workouts.filter((w) => w.date === date && w.setsData).slice(0, 3)) {
-    const results = w.setsData
+    const own = workingSets(w)
+    const results = own
       .filter(Boolean)
       .map((s) => `${s.kg} кг × ${w.inSeconds ? lasting(s.reps) : s.reps}`)
     const detail = results.length ? ' ' + results.join(', ') + '.' : ''
-    lines.push(`${w.name} — выполнено ${w.sets} из ${w.setsData.length}.${detail}`)
+    lines.push(`${w.name} — выполнено ${w.sets} из ${own.length}.${detail}`)
   }
   if (pending.length)
     lines.push(
@@ -315,6 +319,7 @@ const schema = {
             sets: { type: 'integer' },
             reps: { type: 'integer' },
             seconds: { type: 'boolean' },
+            superset: { type: 'integer' },
             volume: str,
             note: str,
           }),
@@ -391,7 +396,9 @@ const prompts = {
     `Если упражнение держат или делают на время, reps — секунды до ${LONGEST} и seconds=true. ` +
     `На время делают ${timed.join(', ')}. Если план считает в секундах другое упражнение, тоже ставь seconds=true. ` +
     'volume — подходы и повторы словами плана до 60 знаков, если двух чисел мало, например «3 × 8–12 на ногу», иначе пустая строка. ' +
-    'note — отдых и техника этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
+    'superset — 0, а если план велит делать соседние упражнения по очереди с одним отдыхом (суперсет, трисет, A1 и A2), ' +
+    'у них один и тот же номер от 1. sets — только рабочие подходы. ' +
+    'note — отдых, техника, разминочные подходы и запас (RIR, RPE) этого упражнения из плана до 240 знаков, иначе пустая строка. ' +
     'Если в плане сначала расписание по дням, а ниже один список упражнений, это состав тренировки из расписания, а не последнего дня. ' +
     `В одной тренировке до ${MAX_LIFTS} упражнений. ` +
     'Футбол, бассейн и другое занятие без подходов — день с пустым lifts. Разминка, растяжка и кардио после тренировки — ' +
@@ -424,14 +431,17 @@ function plannedWeek({ days, things, note }) {
       return {
         days: on(weekdays),
         name: text(name.slice(0, 40), 40),
-        lifts: lifts.map((l) => ({
-          name: text(l.name, 120),
-          sets: whole(l.sets, 20),
-          reps: whole(l.reps, l.seconds ? LONGEST : 1000),
-          ...(l.seconds && { sec: true }),
-          ...(l.volume?.trim() && { volume: text(l.volume.slice(0, 60), 60) }),
-          ...(l.note?.trim() && { note: text(l.note.slice(0, 240), 240) }),
-        })),
+        lifts: tidyPairs(
+          lifts.map((l) => ({
+            name: text(l.name, 120),
+            sets: whole(l.sets, 20),
+            reps: whole(l.reps, l.seconds ? LONGEST : 1000),
+            ...(l.seconds && { sec: true }),
+            ...(l.volume?.trim() && { volume: text(l.volume.slice(0, 60), 60) }),
+            ...(l.note?.trim() && { note: text(l.note.slice(0, 240), 240) }),
+            ...(l.superset > 0 && { pair: l.superset }),
+          })),
+        ),
       }
     }),
     things: things

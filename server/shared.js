@@ -1,7 +1,7 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
 import { LONGEST } from '../src/day.js'
-import { setMark } from '../src/feel.js'
+import { leftOf, setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, packKey, validPack } from '../src/barcode.js'
@@ -165,6 +165,10 @@ function week(rows) {
         // The words of the plan and its advice.
         ...(lift.volume && { volume: text(lift.volume, 60) }),
         ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
+        // Neighbours with the same number are a superset, src/pairs.js.
+        ...(lift.pair != null && {
+          pair: number(lift.pair, MAX_LIFTS, { positive: true, integer: true }),
+        }),
         // A warm-up, cardio or a cool-down is counted in minutes.
         ...(lift.part != null && part(lift)),
       })),
@@ -273,8 +277,10 @@ function strengthSets(rows) {
   )
   const setsData = rows.map((row) => {
     requireValue(typeof row?.done === 'boolean', 'Проверьте статус подхода.')
-    const { feel, aim } = row
+    const { feel, aim, warm, left } = row
     requireValue((feel == null && aim == null) || setMark(row), 'Проверьте отметку подхода.')
+    requireValue(warm == null || typeof warm === 'boolean', 'Проверьте разминочный подход.')
+    requireValue(left == null || leftOf(row) === left, 'Проверьте, сколько ещё осталось сил.')
     return {
       kg: !row.done && row.kg === null ? null : number(row.kg, 5000),
       reps:
@@ -283,10 +289,11 @@ function strengthSets(rows) {
           : number(row.reps, 10000, { positive: true, integer: true }),
       done: row.done,
       // How hard it was, if the person said it. Records without a mark keep their exact text.
-      ...(feel && { feel, ...(aim != null && { aim }) }),
+      ...(feel && { feel, ...(aim != null && { aim }), ...(left != null && { left }) }),
+      ...(warm && { warm }),
     }
   })
-  const completed = setsData.filter((row) => row.done)
+  const completed = setsData.filter((row) => row.done && !row.warm)
   const [first] = completed
   const same = first && completed.every((row) => row.kg === first.kg && row.reps === first.reps)
   return {
