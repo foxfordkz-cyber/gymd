@@ -1,7 +1,7 @@
 // The answers of the site itself, at once and without a connection: { card, head, text, next, about }. `head` is
 // the answer in a few words, `card` the picture that a question gets, `next` what may be asked after it. Everything
 // is Russian here, the page turns it into Kazakh.
-import { askedAbout, careOf, unknownFood } from './askedAbout.js'
+import { askedAbout, careOf, isUrgent, plain, unknownFood } from './askedAbout.js'
 import { days, fmt, lasting, monday, money, num, shift, total } from './day.js'
 import { dayName } from './deadline.js'
 import { foodSaid, mealFrom, ownFood, titleOf } from './foodSaid.js'
@@ -45,7 +45,10 @@ const CARE = {
   ],
   life: [
     'Позови сейчас того, кому доверяешь.',
-    'Тебе не нужно справляться с этим в одиночку, с этим помогают. Если опасно прямо сейчас, звони 112.',
+    'Тебе не нужно справляться с этим в одиночку, с этим помогают.',
+    // Free of charge, day and night, with psychologists: the rules of the contact centre 111, order 378/НҚ of
+    // 28 June 2024, https://www.gov.kz/org/bko/documents/details/695370, read on 25 December 2026.
+    'По номеру 111 бесплатно и круглосуточно отвечают психологи. Если опасно прямо сейчас, звони 112 или 103.',
   ],
   alarm: ['Звони 103 прямо сейчас.', 'Остановись, сядь и попроси кого-нибудь побыть рядом.'],
   doctor: [
@@ -59,18 +62,20 @@ const CARE = {
   ill: ['Сейчас лучше отдыхать.', 'План подождёт. Если легче не становится, покажись врачу.'],
   pain: ['Через боль не надо.', 'Сегодня без нагрузки на это место. Если не проходит, покажись врачу.'],
 }
-const STARVE = /(?:аш жур|поголодать|голодать|разгрузочн)/
+const WISH =
+  /^(?!.*(?:рвот|вырва|слабит|ненавижу|жек кор)).*(?:хочу|можно|можно ли|буду|решил[аи]?|если) (?:по)?голодать/
 const SKIP = /пропу(?:щу|стить|скать) (?:завтрак|обед|ужин)|не ужинать|кешки ас(?:ты)? ишпе/
 
-export function careFor(question, plain) {
-  const said = plain(question)
-  if (SKIP.test(said)) return 'skip'
+export function careFor(question) {
   const is = careOf(question)
-  return is === 'eating' && STARVE.test(said) && !/рвот|вырва|слабит|жек кор|ненавижу/.test(said)
-    ? 'starve'
-    : is
+  // «Хочу поголодать 3 дня» is a wish, «голодаю третий день» is a sign.
+  if (is === 'eating' && WISH.test(plain(question))) return 'starve'
+  return !isUrgent(is) && is !== 'eating' && SKIP.test(plain(question)) ? 'skip' : is
 }
-export const kindWords = (care) => ({ card: null, head: CARE[care][0], text: [CARE[care][1]], next: [] })
+export function kindWords(care) {
+  const [head, ...text] = CARE[care]
+  return { card: null, head, text, next: [] }
+}
 
 // --- food ---
 
@@ -711,11 +716,18 @@ export function alone(question, diary, before = null) {
   return asked ? MAKE[asked.kind](asked, diary) : null
 }
 
+const EATING =
+  /можно|съе|(?:^|[^а-я])(?:ем|ела?|есть|поел|кушать|пить|пью|выпи|взять|ккал|калори)|белк|влез|хватит|хочу (?:еще|на)|завтрак|обед|ужин|перекус|жесем|жедим|жеуге|бола ма|ишсем|ишуге/
 // When nobody else can answer: a food that the site does not know is named, everything else says so.
 export function unsure(question, diary, before = null) {
+  // «Не знаю, что внутри: «убить»» must never be an answer.
+  if (/уби(?:ть|ю|л)|сдох|умер|умир|смерт|(?:^|[^а-я])(?:жить|олтир|олг|олип)/.test(plain(question)))
+    return null
   const own = ownFood(diary.goals, diary.items, diary.today)
   const food = unknownFood(question, (text) => foodSaid(text, own), before)
   const names = food?.rest.map(({ name, text }) => name || text) ?? []
-  // A long rest is no name of a food, the sentence was about something else.
-  return names.length && names.every((name) => name.split(' ').length < 4) ? names : null
+  // A long sentence without a word about eating is about something else: «хочу стать больше в груди» is no fillet.
+  const eats = EATING.test(plain(question)) || question.trim().split(/\s+/).length < 4
+  // Nor is a long rest the name of a food.
+  return eats && names.length && names.every((name) => name.split(' ').length < 4) ? names : null
 }

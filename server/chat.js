@@ -3,7 +3,8 @@
 // conversation is stored here: the phone keeps it and sends the last turns with every question.
 import Anthropic from '@anthropic-ai/sdk'
 import { dayNames, weekday } from '../src/schedule.js'
-import { careOf, needsCare, noDeficit, plain } from '../src/askedAbout.js'
+import { careOf, dangerOf, needsCare, noDeficit, plain } from '../src/askedAbout.js'
+import { kindWords } from '../src/alone.js'
 import { shift } from '../src/day.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
@@ -100,6 +101,7 @@ function unfinished(usage, received, error, input) {
 }
 
 const line = (value) => `data: ${JSON.stringify(value)}\n\n`
+const STREAM = { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no' }
 
 export async function handleChat(request, env, session, apiKey, ctx) {
   const db = env.DB
@@ -108,6 +110,18 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   const question = text(body.text, 600, false)
   const image = body.image ? jpeg(body.image) : null
   requireValue(question || image, 'Напиши вопрос.')
+  // Danger to life: the words of the site, at once. The page does the same, this is for whoever asks without it.
+  const danger = dangerOf(question)
+  if (danger) {
+    const { head, text: lines } = kindWords(danger)
+    const answer = [
+      { care: danger },
+      { head },
+      ...lines.map((words) => ({ text: words })),
+      { done: true },
+    ]
+    return new Response(answer.map(line).join(''), { headers: STREAM })
+  }
   const today = dateKey(body.date)
   // The phone may already live in the next day, but not in another week.
   requireValue(
@@ -199,7 +213,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
     .finally(() => writer.close().catch(() => {}))
   ctx?.waitUntil?.(work)
   return new Response(pipe.readable, {
-    headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no' },
+    headers: STREAM,
   })
 }
 

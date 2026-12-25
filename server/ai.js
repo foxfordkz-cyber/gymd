@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { assemble, explanation } from './normCoach.js'
+import { kindWords } from '../src/alone.js'
+import { dangerOf } from '../src/askedAbout.js'
 import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
@@ -595,6 +597,12 @@ export async function handleAI(request, env, user, apiKey) {
       delete payload.text
       payload.facts = facts
     } else if (mode === 'coach') {
+      // Pages from before the talk still ask here.
+      const danger = dangerOf(input)
+      if (danger) {
+        const { head, text: lines } = kindWords(danger)
+        return json({ mode: 'local', answer: [head, ...lines].join('\n') })
+      }
       payload.diary = await diary(env.DB, user.id, date)
       if (!key || payload.diary.minor) return json(localCoach(payload.diary))
       delete payload.diary.minor
