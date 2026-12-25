@@ -82,6 +82,7 @@ test('records and sets keep their words whole at 320 px', async ({ page }) => {
   await tab(page, 'Прогресс')
   const rows = page.locator('.records li')
   await expect(rows).toHaveCount(6)
+  await box(rows.last())
   const room = await rows.evaluateAll((all) =>
     all.map((li) => {
       const text = document.createRange()

@@ -1,9 +1,11 @@
 import { findExercise, groupOf, groups, inSeconds, isTimed, muscleNames, tires } from './catalog.js'
 import { days, lasting, monday, shift } from './day.js'
+import { passed } from './feel.js'
 import {
   completedSets,
   lastWorkout,
   remembered,
+  rowsOf,
   sameExercise,
   strengthNames,
   strengthProgress,
@@ -43,7 +45,7 @@ export function warmup(kg, bar = 20) {
 // What is still open on a day: `left` of the plan, the exercise in the middle of its sets and the next one.
 export function openWork(entries, queue) {
   const left = queue.filter((name) => !entries.some((e) => sameExercise(e.name, name)))
-  const open = entries.find((e) => e.setsData?.some((s) => !s.done))
+  const open = entries.find((e) => e.setsData?.some((s) => !passed(s)))
   const started = entries.some((e) => !e.setsData || completedSets(e).length > 0)
   return { left, open, next: open?.name ?? left[0], started }
 }
@@ -220,7 +222,7 @@ export const daySummary = remembered((items, date) => {
     sets += done.length
     if (!inSeconds(row)) volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
     const { sessions, seconds } = strengthProgress(
-      items.filter((x) => x.date <= date),
+      rowsOf(items, row.name).filter((x) => x.date <= date),
       row.name,
       !inSeconds(row),
     )

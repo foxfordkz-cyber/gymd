@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ErrorMsg } from './Tools'
-import { back, front } from './outline.js'
+import { PlaceMap } from './later'
 import { AFTER, MORNING, PLACES, SKIP } from './wellbeing'
 import './feeling.css'
 
@@ -78,15 +78,13 @@ const POSES = {
 const SUN = { strong: [50, 14, 9], soso: [51, 38, 9], empty: [55, 58, 8] }
 const COAT = '#d9303c'
 
-const Figure = ({ pose }) => {
+// Stands with the feet at the height 58. The drawings of a set put the same person on a hill.
+export const Somebody = ({ pose }) => {
   const { head, neck, hip, legs, arms } = POSES[pose]
   const [x, y] = head
   const limb = ([a, b, c, d], [i, j]) => `M${i} ${j}L${a} ${b}L${c} ${d}`
-  const sun = SUN[pose]
   return (
-    <svg className="felt-figure" viewBox="0 0 64 64" aria-hidden="true">
-      {sun && <circle cx={sun[0]} cy={sun[1]} r={sun[2]} fill="#f7b04a" />}
-      <path d="M0 58h64v6H0z" fill="#dc9a5e" />
+    <>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {legs.map((leg, i) => (
           <path key={i} d={limb(leg, hip)} stroke={i ? '#17181b' : '#2c2f35'} strokeWidth="5" />
@@ -98,6 +96,16 @@ const Figure = ({ pose }) => {
       </g>
       <circle cx={x} cy={y} r="6" fill="#f0c39c" />
       <path d={`M${x - 6} ${y}c0-5 2-7 6-7s6 2 6 6z`} fill="#17181b" />
+    </>
+  )
+}
+const Figure = ({ pose }) => {
+  const sun = SUN[pose]
+  return (
+    <svg className="felt-figure" viewBox="0 0 64 64" aria-hidden="true">
+      {sun && <circle cx={sun[0]} cy={sun[1]} r={sun[2]} fill="#f7b04a" />}
+      <path d="M0 58h64v6H0z" fill="#dc9a5e" />
+      <Somebody pose={pose} />
     </svg>
   )
 }
@@ -119,62 +127,6 @@ const Choice = ({ of, chosen, busy, choose, label }) => (
   </div>
 )
 
-// Where the places are on the front and the back of the body map.
-const DOTS = {
-  neck: [[362, 292]],
-  shoulder: [
-    [246, 345],
-    [478, 345],
-  ],
-  elbow: [
-    [178, 535],
-    [546, 535],
-  ],
-  wrist: [
-    [118, 700],
-    [606, 700],
-  ],
-  back: [[866, 590]],
-  hip: [
-    [268, 690],
-    [456, 690],
-  ],
-  knee: [
-    [294, 985],
-    [430, 985],
-  ],
-  ankle: [
-    [288, 1235],
-    [436, 1235],
-  ],
-}
-// The back view stands nearer than in the outline.
-const NEARER = -220
-export const PlaceMap = ({ place }) => (
-  <svg className="place-map" viewBox="60 110 1070 1240" aria-hidden="true">
-    {[front, back].map((parts, i) => (
-      <g key={i} transform={i ? `translate(${NEARER})` : undefined}>
-        {parts.map(([muscle, outlines]) =>
-          outlines.map((d, j) => (
-            <path key={muscle + j} d={d} className={muscle === 'hair' ? 'hair' : undefined} />
-          )),
-        )}
-      </g>
-    ))}
-    {Object.entries(DOTS).flatMap(([id, list]) =>
-      list.map(([x, y]) => (
-        <circle
-          key={x + ' ' + y}
-          cx={x}
-          cy={y}
-          r={place === id ? 62 : 26}
-          className={place === id ? 'hurts' : 'spot'}
-        />
-      )),
-    )}
-  </svg>
-)
-
 function useAnswer(answer) {
   const [busy, lock] = useState(false)
   const [error, err] = useState('')
@@ -193,22 +145,25 @@ function useAnswer(answer) {
   return { busy, error, choose }
 }
 
-// Under the sum of a training. Nobody has to answer: «Готово» closes the page as before.
-export function AfterTraining({ felt, answer, children }) {
+// Under the sum of a training. Nobody has to answer: «Готово» closes the page as before. Marks of the sets
+// have answered already (`marked`): their answer is chosen, a tap changes it or takes it away.
+export function AfterTraining({ felt, marked, answer, children }) {
   const { busy, error, choose } = useAnswer(answer)
   const [open, show] = useState(false)
   const pain = PLACES[felt?.pain] && felt.pain
   const asked = open || !!pain
+  const byMarks = !felt?.after && marked
   return (
     <section className="feeling" aria-labelledby="after-title">
       <h4 id="after-title">Как прошла тренировка?</h4>
       <Choice
         of={AFTER}
         label="Как прошла тренировка?"
-        chosen={felt?.after}
+        chosen={felt?.after ?? marked}
         busy={busy}
-        choose={(after) => choose({ after })}
+        choose={(after) => choose({ after: after ?? (marked ? SKIP : null) })}
       />
+      {byMarks && <small>Выбрано по отметкам подходов</small>}
       {!asked && (
         <button className="secondary full" onClick={() => show(true)}>
           Что-то болит
