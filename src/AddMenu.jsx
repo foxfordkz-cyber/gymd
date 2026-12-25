@@ -2,7 +2,8 @@ import React from 'react'
 import { findExercise } from './catalog'
 import Figure from './Figure'
 import { Basket, DayPlate } from './Plate'
-import { Dial, Glass, Moon, TapeBody } from './Scenes'
+import { Dial, Glass, Moon } from './Scenes'
+import { TapeBody } from './later'
 
 const bench = findExercise('Жим лёжа')
 const lunch = ['Рис', 'Курица', 'Помидор', 'Огурец'].map((name) => ({ name }))

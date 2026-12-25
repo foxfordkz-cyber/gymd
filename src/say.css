@@ -13,6 +13,7 @@
 }
 .say textarea {
   min-height: 48px;
+  max-height: 152px;
   resize: none;
 }
 .say-read {
@@ -61,6 +62,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-top: 8px;
+}
+.say-keys button {
+  padding-inline: 12px;
 }
 .food-first .usual {
   padding-block: 12px 4px;
