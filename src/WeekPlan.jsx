@@ -37,6 +37,7 @@ import {
   balance,
   dayList,
   dayNames,
+  isPutOff,
   plannedDays,
   routines,
   shortDays,
@@ -173,10 +174,10 @@ export function WeekMaker({ goals, save }) {
 }
 
 // `done` is a training on a day without a plan.
-function DayRow({ index, day, done, date, today, trained, since, open }) {
+function DayRow({ index, day, done, date, today, trained, off, since, open }) {
   // A day before the plan was made has nothing to answer for.
   const early = day && date < today && date < since
-  const missed = day && !trained && date < today && !early
+  const missed = day && !trained && !off && date < today && !early
   const { name, lifts: all = [] } = day ?? done ?? {}
   const lifts = exercises(all)
   // Football is its own name and not "1 упражнение".
@@ -204,6 +205,7 @@ function DayRow({ index, day, done, date, today, trained, since, open }) {
         {day && !day.lifts.length && <small>Без упражнений</small>}
         {partsLine(all) && <small>{partsLine(all)}</small>}
         {missed && <small>Не отмечено</small>}
+        {off && !trained && <small>Отложено</small>}
         {early && <small>Первый раз {fmt(shift(date, 7), { day: 'numeric', month: 'long' })}</small>}
       </span>
       {trained ? (
@@ -280,6 +282,7 @@ export function WeekPage({ goals, items, today, openDay, make, bring, editHabit,
                 date={date}
                 today={today}
                 trained={trained.has(date)}
+                off={!!goals.week[i] && isPutOff(goals, date)}
                 open={openDay}
               />
             ))}

@@ -109,8 +109,8 @@ export function tired(names, items, date) {
 }
 
 // What is trained today. `offer` is what the page of the day proposes on a day without a plan.
-export function training({ queue, entries, schedule, offer }) {
-  const work = openWork(entries, queue)
+export function training({ queue, put, entries, schedule, offer }) {
+  const work = openWork(entries, queue, put)
   if (work.next) return { kind: 'today', ...work }
   if (entries.length) return { kind: 'done', ahead: schedule?.next ?? null }
   // A training that was missed can be made up today, the question about the next one is answered first.

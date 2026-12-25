@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Check, ChevronDown, Pause, Play, SkipBack, SkipForward, Timer, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Pause, Play, SkipBack, SkipForward, Timer } from 'lucide-react'
 import Moves from './Moves'
 import { prepareSound, useAwake } from './Rest'
 import Stretch, { drawingOf, howOf } from './Stretch'
@@ -197,7 +197,8 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
 }
 
 // What is ahead: the hill of the treadmill or the drawn stretches, and one button that starts them.
-export default function Guide({ part, date, save, drop }) {
+// `children` are the ways to put it off.
+export default function Guide({ part, date, save, children }) {
   const steps = stepsOf(part)
   const guide = useGuide(part.name, date, steps)
   const [big, grow] = useState(guide.on),
@@ -276,12 +277,7 @@ export default function Guide({ part, date, save, drop }) {
           <Check />
           Сделано
         </button>
-        {drop && (
-          <button type="button" className="danger" disabled={busy} onClick={drop}>
-            <Trash2 />
-            Убрать из тренировки
-          </button>
-        )}
+        {children}
       </div>
       {guide.on && big && (
         <GuideScreen

@@ -218,7 +218,8 @@ export const isOffer = (name) => name.startsWith('offer_')
 // --- the diary ---
 
 // Reads what one tool needs. `goals` are those that the site shows: without a norm that is not safe.
-export function reader(db, owner, { goals, today }) {
+// What was put off stays with the person, Claude reads the plan as it stands.
+export function reader(db, owner, { goals: { putOff, ...goals }, today }) {
   const known = new Map()
   return {
     goals,

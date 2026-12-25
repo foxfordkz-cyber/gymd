@@ -9,6 +9,7 @@ import { guessAfter, setMark } from './feel.js'
 import { daySummary, groupNames, plural } from './gym'
 import { label } from './Lift'
 import { partOfEntry } from './parts'
+import PutOffList from './PutOffList'
 import { MarkedSets } from './SetFeel'
 import { drawDay, sharePicture } from './share'
 import { needConnection } from './api'
@@ -30,8 +31,9 @@ export const dayName = ({ rows }) => {
   return groupNames(all, 3) || all[0]?.name || 'Тренировка'
 }
 
-// `feel` saves an answer about this training, `children` is what the coach says to it.
-export default function Finish({ items, date, close, felt, feel, children }) {
+// `feel` saves an answer about this training, `children` is what the coach says to it, `later` tells what was
+// put off.
+export default function Finish({ items, date, close, felt, feel, later, children }) {
   const day = useMemo(() => daySummary(items, date), [items, date])
   const workouts = useMemo(
     () => items.filter((e) => e.type === 'workouts' && e.date === date),
@@ -92,6 +94,7 @@ export default function Finish({ items, date, close, felt, feel, children }) {
           ))}
         </ul>
       )}
+      <PutOffList {...later} />
       <MarkedSets rows={workouts.filter((e) => e.setsData?.some(setMark))} />
       {feel && (
         <AfterTraining felt={felt} marked={guessAfter(workouts)} answer={feel}>

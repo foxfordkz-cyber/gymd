@@ -1,4 +1,5 @@
 import { changeGoals } from '../src/goalChanges.js'
+import { withDay } from '../src/putOff.js'
 
 // A signed-in diary without a server. Every answer of the API comes from here, the records are
 // made up and the clock stands still on a Wednesday.
@@ -108,6 +109,11 @@ export async function signIn(
       const { decision, foodDay, previous, ...patch } = body
       own = changeGoals(own, { ...own, ...patch }, body, entries, await now())
       return json({ goals: own })
+    }
+    if (path === 'putoff') {
+      const { date, ...put } = route.request().postDataJSON()
+      own = { ...own, putOff: withDay(own.putOff, date, put, await now()) }
+      return json({ entry: { id: 'putoff-' + date, type: 'putoff', date, ...put } })
     }
     if (path !== 'history') return route.fulfill({ status: 404, json: { error: 'Неизвестный запрос.' } })
     const [from, to, owner] = ['from', 'to', 'owner'].map((key) => url.searchParams.get(key))

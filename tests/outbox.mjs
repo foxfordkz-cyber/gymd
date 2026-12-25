@@ -309,6 +309,33 @@ test('answers without a network are put together and sent once, the stored ones 
   assert.equal(p.files.size, 0)
 })
 
+test('what was put off without a network survives a reload and arrives once, the last choice of the day', async () => {
+  const p = phone(),
+    box = p.tab()
+  const tap = (day) => box.write({ date, type: 'putoff', ...day }, undefined, false, undefined)
+  await tap({ later: ['Присед'] })
+  await tap({ off: ['Присед'], later: ['Планка'] })
+  await tap({ later: ['Планка'] })
+  // A new page reads one row with the last word, and it is no record of the day.
+  const again = p.tab()
+  assert.deepEqual(
+    again.read().map((r) => r.body),
+    [{ date, type: 'putoff', later: ['Планка'] }],
+  )
+  assert.deepEqual(overlay([], again.read()), [])
+  p.online = true
+  p.send = (path, body) => {
+    if (p.calls.length === 1) throw Error('lost')
+    return { entry: { id: 'putoff-' + date, type: path, ...body } }
+  }
+  await again.flush()
+  await Promise.all([again.flush(), p.tab().flush()])
+  // The lost answer repeats the same request, and the whole state of a day may arrive twice.
+  const call = ['putoff', { date, later: ['Планка'] }, 'PUT']
+  assert.deepEqual(p.calls, [call, call])
+  assert.equal(p.files.size, 0)
+})
+
 const food = (name, kcal) => ({
   date,
   type: 'meals',

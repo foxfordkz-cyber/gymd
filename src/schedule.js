@@ -272,9 +272,11 @@ export function weekPatch(goals, week, today) {
   return { week, weekSince: moved ? today : (goals.weekSince ?? today), perWeek: chosen.length }
 }
 
+// A training that was put off as a whole is neither missed nor done: nobody asks for it on this day.
+export const isPutOff = (goals, date) => !!goals.putOff?.[date]?.all
 // The training of a date: the week that the plan has come to, and over it a lighter one while the person rests.
 export const plannedOn = (goals, date) => {
-  if (!goals.week || date < (goals.weekSince ?? '')) return null
+  if (!goals.week || date < (goals.weekSince ?? '') || isPutOff(goals, date)) return null
   const day = goals.week[weekday(date)]
   return eased(goals.ease, date, goals.course ? overDay(goals.course, date, day) : day)
 }

@@ -24,7 +24,7 @@ import {
   turnOf,
   volumeOf,
 } from './planSteps.js'
-import { dayList, owed, plannedDays, plannedOn, weekday } from './schedule.js'
+import { dayList, isPutOff, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { foodDay } from './weight.js'
 import { DOCTOR, PLACES, allEasy, easeOn, mustRest, painNow, soreNow, tiredNow } from './wellbeing.js'
 
@@ -173,7 +173,11 @@ export function readLong(items, goals, end, today, rest) {
       training.planned += due.length
       training.made += due.length - left.length
       for (const date of left) training.missed[weekday(date)]++
-    } else if (goals.perWeek && !easedIn(goals, week[0] ?? end, week.at(-1) ?? end)) {
+    } else if (
+      goals.perWeek &&
+      !week.some((date) => isPutOff(goals, date)) &&
+      !easedIn(goals, week[0] ?? end, week.at(-1) ?? end)
+    ) {
       training.planned += goals.perWeek
       training.made += Math.min(goals.perWeek, week.filter((date) => trained.has(date)).length)
     }

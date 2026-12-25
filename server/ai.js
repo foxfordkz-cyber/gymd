@@ -118,7 +118,8 @@ function workoutHistory({ date, data, created }) {
 function shortGoals(saved, today) {
   const { week, weekSince, habits, about, foodDays, review, weightSince, packs, reminders, ...rest } =
     saved
-  const { ease, course, ...goals } = rest
+  // What was put off is nobody's business but the person's.
+  const { ease, course, putOff, ...goals } = rest
   const now = easeOn(ease, today)
   return {
     ...goals,

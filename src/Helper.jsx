@@ -530,8 +530,8 @@ function Ahead({ ahead: { date, day }, items, today }) {
 
 function Today({ items, goals, today, day, hands }) {
   const look = useOutfit()
-  const { queue, name, entries, schedule, offer, aim } = day
-  const is = training({ queue, entries, schedule, offer })
+  const { queue, put, name, entries, schedule, offer, aim } = day
+  const is = training({ queue, put, entries, schedule, offer })
   if (is.kind === 'today') {
     const { next, open, left, started } = is
     const part = aim(next)?.part

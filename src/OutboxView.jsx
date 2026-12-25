@@ -14,7 +14,8 @@ export function Pending({ entry }) {
 }
 
 function describe(e) {
-  const title = e.name || { water: 'Вода', feeling: 'Самочувствие' }[e.type] || labels[e.type]
+  const title =
+    e.name || { water: 'Вода', feeling: 'Самочувствие', putoff: 'Отложенное' }[e.type] || labels[e.type]
   const timed = inSeconds(e)
   const amount = (reps) => (reps == null ? '—' : timed ? lasting(reps) : reps)
   // Without a weight there is nothing to multiply.

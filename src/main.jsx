@@ -104,7 +104,7 @@ import Language from './Language'
 import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
-import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
+import { Again, AsideKeys, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
@@ -143,6 +143,7 @@ import {
 } from './day'
 import { passed } from './feel.js'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
+import { among, lineUp, openWork, setAside, withWaiting } from './putOff.js'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
@@ -252,8 +253,16 @@ function Measures({ list, visible, own, goals, edit }) {
 
 // The line at the top of the day: what was trained, what is planned or what has rested longest.
 // A day of rest is marked, it has its own picture.
-function headline({ workouts, queue, name, schedule, history, date, own }) {
+function headline({ workouts, queue, name, schedule, history, date, own, off }) {
   if (workouts.length) return [groupNames(workouts) || workouts[0].name]
+  if (off)
+    return [
+      'Тренировка отложена',
+      date === iso() &&
+        schedule?.next &&
+        `Дальше ${onDay(schedule.next.date, iso())} «${schedule.next.day.name}»`,
+      true,
+    ]
   if (queue.length)
     return [
       name || groupNames(queue.map((name) => ({ name }))) || queue[0],
@@ -340,9 +349,11 @@ function Dashboard({ session, exit }) {
   const start = () => open('pickExercise')
   // Not later than now: "Не сейчас" for the first setup, kept on this device.
   const [later, postpone] = useState(() => !me.demo && recall('later-' + user.id, false))
+  // What was put behind the others comes back until all its sets are done.
   const finished = (name) => {
     const row = list('workouts').find((e) => sameExercise(e.name, name))
-    return row && (!row.setsData || row.setsData.some(passed))
+    const enough = among(put.later, name) ? 'every' : 'some'
+    return row && (!row.setsData || row.setsData[enough](passed))
   }
   // The next planned exercise after `name`, or the first one that is still untouched.
   const following = (name) => {
@@ -352,16 +363,19 @@ function Dashboard({ session, exit }) {
     )
   }
   const own = owner === user.id,
-    close = () => {
+    mayLeave = () => {
       if (['lift', 'planDay'].includes(modal?.kind) && guard.current) {
         if (
           guard.current === 'saving' ||
           !window.confirm(t('Есть несохранённые изменения. Закрыть без сохранения?'))
         )
-          return
+          return false
         guard.current = null
       }
-      show((active) => (active === modal ? null : active))
+      return true
+    },
+    close = () => {
+      if (mayLeave()) show((active) => (active === modal ? null : active))
     },
     open = (kind) => show({ kind }),
     edit = (type, initial, photoFirst) => show({ kind: 'edit', type, initial, photoFirst })
@@ -377,6 +391,7 @@ function Dashboard({ session, exit }) {
   const reload = () => refresh((x) => x + 1)
   // Show a saved entry at once. A sheet opened before the refresh ends must not start from old data.
   const place = (entry, gone) => {
+    if (entry.type === 'putoff') return keepDay(entry)
     const change = (d) =>
       !d || !d.mark.endsWith('/' + user.id)
         ? d
@@ -419,6 +434,19 @@ function Dashboard({ session, exit }) {
   // Products, habits and the week of another device appear without opening the page anew. A form that
   // is open keeps what it was opened with, unless its save has just been refused.
   const saves = useRef(0)
+  const keepDay = ({ id, type, date, pending, ...day }) => {
+    saves.current++
+    setGoals((old) => ({ ...old, putOff: { ...old.putOff, [date]: day } }))
+  }
+  // The tap is seen at once, the answer comes later. Without a network it waits with the other records.
+  const putDay = (date, day) => {
+    const entry = { ...day, date }
+    keepDay(entry)
+    api('putoff', entry, 'PUT').catch((e) => {
+      err(e.message)
+      freshGoals(true).catch(() => {})
+    })
+  }
   async function freshGoals(refused) {
     const started = saves.current
     const fresh = await api('me')
@@ -547,8 +575,9 @@ function Dashboard({ session, exit }) {
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
+  const chosen = useMemo(() => withWaiting(savedGoals, rows), [savedGoals, rows])
   const goals = useCourse(
-    visibleGoals(savedGoals, own ? lastKg : null, now),
+    visibleGoals(chosen, own ? lastKg : null, now),
     history,
     own && whole,
     now,
@@ -571,7 +600,12 @@ function Dashboard({ session, exit }) {
   )
   const picked = own && plan?.date === date ? plan : null
   const planned = date >= now ? schedule?.day : null
-  const queue = picked?.names ?? (planned ? namesOf(planned) : [])
+  // Without a network the goals are not here after a reload, then the plan on this device knows it.
+  const put = (own && (goals.putOff?.[date] ?? picked?.put)) || {}
+  const base = picked?.names ?? (planned ? namesOf(planned) : [])
+  const moved = date >= now ? (put.more ?? []).filter((n) => !among(base, n)) : []
+  const all = [...base, ...moved]
+  const queue = lineUp(all, put)
   const queueName = picked ? picked.name : planned?.name
   // A tap on a reminder: a new window has it in its address, an open one gets a message.
   const [called, call] = useState(tapped)
@@ -622,7 +656,7 @@ function Dashboard({ session, exit }) {
   }
   const train = (day) => {
     pick(now)
-    enqueue({ date: now, names: namesOf(day), name: day.name, lifts: day.lifts })
+    chooseDay({ date: now, names: namesOf(day), name: day.name, lifts: day.lifts })
     guard.current = null
     close()
     go('day')
@@ -695,7 +729,41 @@ function Dashboard({ session, exit }) {
     }
   }
   const drop = (name) =>
-    enqueue({ ...picked, date, names: queue.filter((n) => n !== name), name: queueName })
+    enqueue({ ...picked, date, names: all.filter((n) => n !== name), name: queueName })
+  // A training that is chosen anew has nothing put off.
+  function chooseDay(next) {
+    enqueue(next)
+    if (goals.putOff?.[next.date]) putDay(next.date, {})
+  }
+  // `where` is 'later', 'off' or null for back again, without a name it is the whole training.
+  function aside(name, where) {
+    const next = setAside(put, name, where, { names: all, entries: list('workouts') })
+    // The plan stays on this device too, so that a page opened without a network goes on with it.
+    const lifts = picked?.lifts ?? planned?.lifts
+    enqueue(base.length ? { ...picked, date, names: all, name: queueName, lifts, put: next } : null)
+    putDay(date, next)
+    // Taken back here, it is not waiting on another day any more.
+    const back = where ? [] : name ? [name] : (put.off ?? [])
+    for (const [on, day] of Object.entries(goals.putOff ?? {})) {
+      const more = day.more?.filter((n) => !among(back, n))
+      if (on > date && more && more.length < day.more.length) putDay(on, { ...day, more })
+    }
+    return openWork(list('workouts'), lineUp(all, next), next)
+  }
+  // An exercise of today on another day, or away from it again.
+  function moveTo(name, on) {
+    const day = goals.putOff?.[on] ?? {}
+    const more = (day.more ?? []).filter((n) => !sameExercise(n, name))
+    putDay(on, { ...day, more: among(day.more, name) ? more : [...more, name] })
+  }
+  // On the screen of an exercise the next one opens at once, after the last one the end of the training.
+  function goOn(name, where) {
+    if (!mayLeave()) return
+    const { open: record, next, started } = aside(name, where)
+    if (record) editWorkout(record)
+    else if (next) launch(next)
+    else show(started ? { kind: 'finish' } : null)
+  }
   async function savePart(entry) {
     const { name, initial, part } = modal
     const next = !initial && hasGuide(part) && queue.includes(name) && following(name)
@@ -962,19 +1030,27 @@ function Dashboard({ session, exit }) {
     types,
   }
   const workouts = list('workouts')
+  const work = openWork(workouts, queue, put)
+  const asideKeys = modal?.name && among(work.todo, modal.name) && (
+    <AsideKeys
+      later={work.todo[1] && (() => goOn(modal.name, 'later'))}
+      off={() => goOn(modal.name, 'off')}
+    />
+  )
   const moves = workouts.filter((e) => !partOf(e))
   const goal = (own && goals.perWeek) || 3
   const doneWeek = weekTraining(history, date).length
   const inRow = streak(history, iso())
   const [title, under, restful] = ready
     ? headline({
-        workouts: moves.length ? moves : queue.length ? [] : workouts,
+        workouts: put.all && !work.started ? [] : moves.length ? moves : queue.length ? [] : workouts,
         queue,
         name: queueName,
         schedule,
         history,
         date,
         own,
+        off: put.all,
       })
     : []
   const kcal = total(list('meals'), 'kcal')
@@ -994,18 +1070,23 @@ function Dashboard({ session, exit }) {
     start: launch,
     add: start,
     resting: !!schedule && !planned,
-    restore: picked && planned && !picked.names.length ? () => enqueue(null) : null,
+    restore: put.all
+      ? () => aside(null, null)
+      : picked && planned && !picked.names.length
+        ? () => enqueue(null)
+        : null,
     replan: planned && date > now ? () => show({ kind: 'planDay', index: weekday(date) }) : null,
     edit: editWorkout,
     finish: () => open('finish'),
-    drop,
+    put,
+    aside,
     partOf,
     mark: markPart,
     busy,
   }
   // What the empty day proposes: a missed training of the plan or, without a plan, the last one.
   function proposal() {
-    if (!own || date !== now || picked) return null
+    if (!own || date !== now || picked || put.all) return null
     if (schedule?.missed) {
       const { day, date: was } = schedule.missed
       return {
@@ -1014,10 +1095,10 @@ function Dashboard({ session, exit }) {
         names: day.lifts.map((l) => l.name),
         action: 'Сделать сегодня',
         start: () => {
-          enqueue({ date, names: namesOf(day), name: day.name, lifts: day.lifts })
+          chooseDay({ date, names: namesOf(day), name: day.name, lifts: day.lifts })
           launch(namesOf(day)[0], day.lifts)
         },
-        skip: () => enqueue({ date, names: [] }),
+        skip: () => aside(null, 'off'),
       }
     }
     const last = !schedule && nextWorkout(history, date)
@@ -1027,7 +1108,7 @@ function Dashboard({ session, exit }) {
         names: last.names,
         action: 'Повторить тренировку',
         start: () => {
-          enqueue({ date, names: last.names })
+          chooseDay({ date, names: last.names })
           begin(last.names[0])
         },
       }
@@ -1082,7 +1163,7 @@ function Dashboard({ session, exit }) {
     if (!me.demo) remember('later-' + user.id, true)
   }
   const chooseSet = (list) => {
-    enqueue({ date, names: list })
+    chooseDay({ date, names: list })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   // On the day of a training its main button comes first, the card of the week stands below it.
@@ -1545,7 +1626,7 @@ function Dashboard({ session, exit }) {
           <RestBar
             rest={rest}
             open={() => {
-              const row = workouts.find((e) => e.setsData?.some((s) => !passed(s))) ?? workouts.at(-1)
+              const row = work.open ?? workouts.at(-1)
               if (row) {
                 rest.resize(true)
                 editWorkout(row)
@@ -1690,6 +1771,7 @@ function Dashboard({ session, exit }) {
               rest={rest}
               following={following(modal.name)}
               last={queue.length > 0 && !following(modal.name)}
+              aside={asideKeys}
               careful={mustRest(history, goals.ease, date)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
@@ -1701,36 +1783,15 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'part' && own && !modal.initial && hasGuide(modal.part) && (
-            <Guide
-              part={modal.part}
-              date={date}
-              save={savePart}
-              drop={
-                queue.includes(modal.name)
-                  ? () => {
-                      drop(modal.name)
-                      close()
-                    }
-                  : null
-              }
-            />
+            <Guide part={modal.part} date={date} save={savePart}>
+              {asideKeys}
+            </Guide>
           )}
           {modal.kind === 'part' && own && (modal.initial || !hasGuide(modal.part)) && (
             <>
-              <PartForm
-                part={modal.part}
-                initial={modal.initial}
-                date={date}
-                save={savePart}
-                drop={
-                  modal.initial || !queue.includes(modal.name)
-                    ? null
-                    : () => {
-                        drop(modal.name)
-                        close()
-                      }
-                }
-              />
+              <PartForm part={modal.part} initial={modal.initial} date={date} save={savePart}>
+                {!modal.initial && asideKeys}
+              </PartForm>
               {modal.initial?.id && (
                 <button className="danger" disabled={busy} onClick={remove}>
                   <Trash2 />
@@ -1758,6 +1819,7 @@ function Dashboard({ session, exit }) {
               close={close}
               felt={feelingOn(items, date)}
               feel={asks && feel}
+              later={{ put, todo: work.todo, goals, now, aside, moveTo, start: launch }}
             >
               {relief}
             </Finish>
@@ -1892,7 +1954,7 @@ function Dashboard({ session, exit }) {
                 ...{ eat: loaded, muscles: loaded, vitamins: loaded, training: loaded },
                 ...{ week: !!coach, summer: whole },
               }}
-              day={{ queue, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
+              day={{ queue, put, name: queueName, entries: workouts, schedule, offer: proposal(), aim }}
               hands={{
                 ...{
                   write,

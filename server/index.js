@@ -17,6 +17,7 @@ import {
   checkedPacks,
   entryData,
   feelingData,
+  putOffData,
   readBody,
 } from './shared.js'
 import { digest, network, random, throttle, toHex } from './limits.js'
@@ -27,8 +28,10 @@ import { wasInReps } from '../src/catalog.js'
 import { petRoute } from './pet.js'
 import { withMarks } from '../src/feel.js'
 import { exportData } from './export.js'
-import { checkedGoals, safeAccountGoals } from './weight.js'
+import { checkedGoals, currentDay, safeAccountGoals } from './weight.js'
+import { shift } from '../src/day.js'
 import { stale } from '../src/goalLists.js'
+import { withDay } from '../src/putOff.js'
 
 const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
@@ -527,6 +530,16 @@ async function saveFeeling(db, user, body) {
   return json({ entry: feelingEntry(row) })
 }
 
+// It lies in the goals, so it is as private as they are, and whoever reads the plan knows it.
+async function savePutOff(db, user, body) {
+  const { date, day } = putOffData(body)
+  const today = currentDay()
+  requireValue(date <= shift(today, 14), 'Проверьте дату.')
+  // A profile that is busy is no refusal: the phone sends it once more.
+  await updateGoals(db, user, (old) => ({ ...old, putOff: withDay(old.putOff, date, day, today) }), 503)
+  return json({ entry: { id: 'putoff-' + date, type: 'putoff', date, ...day } })
+}
+
 // What json_patch needs to turn one record into the other: null takes a value out.
 function changed(old, next) {
   const patch = {}
@@ -760,6 +773,8 @@ async function route(request, env, url, headers, ctx) {
       return saveWater(db, user, await readBody(request))
     case 'PUT feeling':
       return saveFeeling(db, user, await readBody(request))
+    case 'PUT putoff':
+      return savePutOff(db, user, await readBody(request))
     case 'GET pet':
     case 'POST pet':
     case 'PUT pet':
