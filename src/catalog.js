@@ -864,7 +864,7 @@ export function emptyHanded(name) {
 // they hold (`sec`), so this date only has to lie after the day when the countdown was deployed.
 const COUNTDOWN_SINCE = Date.parse('2027-01-01T00:00:00+05:00')
 export const wasInReps = (name, created) =>
-  findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
+  findExercise(name)?.timed === true && !findExercise(name).still && created < COUNTDOWN_SINCE
 
 // The exercises of calisthenics.js were unknown when plans began to say `sec`. A set of theirs that was
 // written down without a mark followed the plan, as the sets of any unknown exercise do.
@@ -876,7 +876,8 @@ export const isTimed = (name) => !!findExercise(name)?.timed
 // because a plan may count any exercise in seconds. `byPlan` is explained at `underPlan`.
 export const inSeconds = (row) => row.sec ?? row.byPlan ?? (isTimed(row.name) && !row.inReps)
 // The same for an exercise of a plan. Plans mark seconds with `sec`. A plan without the mark is counted
-// in repetitions, as it was when it was saved. Only planks always were seconds.
+// in repetitions, as it was when it was saved. Only planks always were seconds, and poses that nobody
+// does in repetitions (`still`): plans lost the mark while the site did not know «Поза ворона».
 export const plannedInSeconds = (lift) => inSeconds({ inReps: wasInReps(lift.name, 0), ...lift })
 // Between the first plans in seconds and the countdown the sets of an exercise that only the plan holds
 // for a time («Поза ворона 3 × 10 сек») were saved without `sec`. They follow the plan that they were
