@@ -415,6 +415,20 @@ const plainPhrases = phrases.map(({ russian, words }) => ({
   russian,
   words: words.map(({ stem, of }) => ({ stem: inPlainLetters(stem), of })),
 }))
+// A long word with one letter wrong or missing: «қарақмық» is «қарақұмық». `apart` counts the letters.
+const long = plainPhrases.filter(({ words: [{ stem }], russian }) => russian && stem.length > 6)
+export function mistypedInKazakh(word, apart) {
+  const plain = inPlainLetters(word)
+  if (plain.length < 6) return null
+  for (const { words } of long) {
+    if (words.length > 1 || words[0].stem[0] !== plain[0]) continue
+    const { stem } = words[0]
+    for (let size = stem.length - 1; size <= Math.min(plain.length, stem.length + 1); size++)
+      if (LOOSE.test(plain.slice(size)) && apart(plain.slice(0, size), stem, 1) <= 1)
+        return stem + plain.slice(size)
+  }
+  return null
+}
 const isPlainWord = (word, { stem, of }) =>
   word.startsWith(stem) &&
   LOOSE.test(word.slice(stem.length)) &&

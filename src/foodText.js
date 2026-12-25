@@ -7,7 +7,8 @@ import { believable } from './foodLimits.js'
 import { NO_MISTAKE, isOrdinary } from './plainWords.js'
 import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
-import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
+import { isRefused, isTelling, storyOf } from './foodStory.js'
+import { inPlainLetters, isAdded, isNot, kazakhFoodAt, mistypedInKazakh } from './kazakhFoods.js'
 import {
   ASK,
   ATE,
@@ -117,6 +118,10 @@ const shortOne = (word) =>
       ? sound(word) === sound(stem) && word[0] === stem[0]
       : word.replace(/м$/, '') === stem,
   )
+const mistyped = (word) => {
+  const right = mistypedInKazakh(word, apart)
+  return right && foodAt([right], 0, true)
+}
 function nearest(word) {
   if (NO_MISTAKE.test(inPlainLetters(word))) return null
   if (word.length < 5) {
@@ -156,7 +161,7 @@ function nearest(word) {
 }
 
 const TOKEN =
-  /(?<mix>[23]\s?в\s?1(?!\d)|7\s?-?\s?(?:up|ап)(?![a-zа-я]))|(?<half>(?:1\/[2-8]|2\/3|3\/4)(?![\d/])|[½¼¾⅓⅔])|(?:(?<low>\d+(?:[.,]\d+)?)\s?(?:[-–—−]|\.{2,3}|…)\s?)?(?<number>\d+(?:[.,]\d+)?)(?<percent>\s?%)?|(?<times>[*×✕])|(?<tbsp>(?:ст\.?\s?л(?:ож[а-я]*)?|столов[а-я]*\s+лож[а-я]*|ас\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<tsp>(?:ч\.?\s?л(?:ож[а-я]*)?|чайн[а-я]*\s+лож[а-я]*|ш[аә]й\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<scoop>мерн[а-я]*\s+лож[а-я]*)|(?<short>(?:гр?|кг|мл|л|шт)\.(?=\s*[а-яәғқңөұүһі\d(]))|(?<word>по-[а-я]+ски(?![а-я])|[a-zа-яәғқңөұүһі]+)|(?<open>[«“„"])|(?<close>[»”])|(?<sign>[,;.\n+!?()&/])/gu
+  /(?<mix>[23]\s?в\s?1(?!\d)|7\s?-?\s?(?:up|ап)(?![a-zа-я]))|(?<half>(?:1\/[2-8]|2\/3|3\/4)(?![\d/])|[½¼¾⅓⅔])|(?:(?<low>\d+(?:[.,]\d+)?)\s?(?:[-–—−]|\.{2,3}|…)\s?)?(?<number>\d+(?:[.,]\d+)?)(?<percent>\s?%)?|(?<times>[*×✕])|(?<tbsp>(?:ст\.?\s?л(?:ож[а-я]*)?|столов[а-я]*\s+лож[а-я]*|ас\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<tsp>(?:ч\.?\s?л(?:ож[а-я]*)?|чайн[а-я]*\s+лож[а-я]*|ш[аә]й\s+[қк]асы[қкғг][а-яі]*)\.?(?![а-яәғқңөұүһі]))|(?<scoop>мерн[а-я]*\s+лож[а-я]*)|(?<short>(?:гр?|кг|мл|л|шт)\.(?=\s*[а-яәғқңөұүһі\d(]))|(?<word>по-[а-я]+ски(?![а-я])|[a-zа-яәғқңөұүһі]+)|(?<open>[«“„"])|(?<close>[»”])|(?<sign>[,;.:\n+!?()&/])/gu
 const HALVES = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 }
 const partOf = (text) => HALVES[text] ?? Number(text[0]) / Number(text[2])
 
@@ -330,6 +335,12 @@ function joinNumbers(tokens) {
   return out
 }
 
+// «В 8 вечера» is 20. Lunch is at one or two, nobody writes 13.
+const hourIn = (text) => {
+  const hour = Number(/\d+/.exec(text)[0])
+  if (/утра|ночи/.test(text)) return hour
+  return hour < 12 && (/вечера|дня/.test(text) || hour < 4) ? hour + 12 : hour
+}
 const GREETING =
   /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
 const TIME =
@@ -398,6 +409,7 @@ const pick = ({ number, said, digits, range }) => ({ number, said, digits, range
 function things(tokens, kazakh) {
   const out = []
   const words = tokens.map((token) => (token.quoted ? '' : (token.word ?? '')))
+  const plainWords = words.map(inPlainLetters)
   for (let i = 0; i < tokens.length;) {
     const token = tokens[i]
     const { from, to, word } = token
@@ -458,11 +470,13 @@ function things(tokens, kazakh) {
           isAside(plain) ||
           PLAIN.test(plain) ||
           isOrdinary(plain) ||
-          plain.length < 2)
+          plain.length < 2 ||
+          isTelling(plainWords, i))
       )
         add({ kind: 'skip' })
       else {
-        const near = !OTHER.test(plain) && !CHANGED.test(plain) && similar(word)
+        const near =
+          !OTHER.test(plain) && !CHANGED.test(plain) && (similar(word) ?? (kazakh && mistyped(word)))
         if (near) add({ kind: 'food', ...calledSo(near) })
         else add({ kind: 'name', other: OTHER.test(plain), changed: CHANGED.test(plain) })
       }
@@ -702,6 +716,9 @@ function readChunk(things, mentions, rest, before) {
         ahead = []
         return
       }
+      // «Курица 200 г абвгд 150 г»: two weights are two foods, the second one is not known.
+      if (last?.amount?.from > last?.from && !role && next?.kind === 'amount' && isWeight(next))
+        return begin({ ...thing, food: null, other: true })
       // «С подливой» is something else on the plate, «добрый день» after a food is its name.
       if (last && !(role && last.role !== role)) last.names.push(thing)
       else loose.push(thing)
@@ -1177,7 +1194,10 @@ function ownFor(mention, own) {
 // question without such a word asks about what is not said to be eaten: «фри?», but not «я съел бургер?».
 function askedIn(tokens) {
   const sentences = [[]]
-  for (const token of tokens) {
+  const plain = tokens.map(plainOf)
+  for (const [i, token] of tokens.entries()) {
+    // «Не хочу суп» is no wish.
+    if (isRefused(plain, i)) continue
     sentences.at(-1).push(token)
     if (/^[.?!;\n]$/.test(token.sign ?? '')) sentences.push([])
   }
@@ -1229,7 +1249,12 @@ export function readFood(text, mine = {}) {
   // The places of the letters stay, so what is left can be shown as it was written.
   const blank = (part) => ' '.repeat(part.length)
   // «Кофе 3 в 1» is no time of the day.
-  const time = (part, at, all) => (/\d$/.test(all.slice(0, at)) ? part : blank(part))
+  const clock = []
+  const time = (part, at, all) => {
+    if (/\d$/.test(all.slice(0, at))) return part
+    clock.push({ at, hour: hourIn(part) })
+    return blank(part)
+  }
   const { tokens: raw, kazakh } = tokensOf(line.replace(GREETING, blank).replace(TIME, time))
   const own = ownList(mine)
   const marked = [...raw]
@@ -1260,7 +1285,18 @@ export function readFood(text, mine = {}) {
   flush()
   const questions = askedIn(raw)
   const isAsked = ({ from }) => questions.some(([start, end]) => start <= from && from < end)
-  const { mentions, rest } = mentionsOf(amounts(pieces))
+  const read = mentionsOf(amounts(pieces))
+  // Whether it was eaten, when and at which meal.
+  const placeOf = (loose) => Math.min(...loose.map((thing) => thing.from))
+  const places = [...read.mentions.map((mention) => mention.from), ...read.rest.map(placeOf)]
+  const story = storyOf(raw, places, clock)
+  const isDenied = ({ from, main }) => story.denied.has(from) || (!!main && story.denied.has(main.from))
+  const mentions = read.mentions.filter((mention) => !isDenied(mention))
+  const rest = read.rest.filter((loose) => !isDenied({ from: placeOf(loose) }))
+  const whenOf = (at) => {
+    const [meal, day] = [story.mealAt(at), story.dayAt(at)]
+    return { ...(meal && { meal }), ...(day && { day }) }
+  }
   for (const mention of mentions) {
     const { food, amount, percent } = mention
     const { number, measure, digits } = amount ?? {}
@@ -1317,7 +1353,11 @@ export function readFood(text, mine = {}) {
   for (const mention of inOrder) {
     const { main, names, role, item } = mention
     if (madeOf(mention).some((part) => isMadeOf(mention, part))) continue
-    const ask = isAsked(mention) && { asked: true }
+    const ask = {
+      ...(isAsked(mention) && { asked: true }),
+      ...(story.bought.has(mention.from) && { bought: true }),
+      ...whenOf(mention.from),
+    }
     if (item) {
       const { grams, note } = ownGrams(item, mention)
       // An own meal put together from foods comes back as these foods.
@@ -1380,18 +1420,39 @@ export function readFood(text, mine = {}) {
     mention.row = row
     put(row, mention)
   }
-  const { kept: plate, unsure } = believable(together(rows))
-  const ask = unsure.map((row) => {
-    const mention = wordsOf.get(row)
-    const text = mention ? spanOf(mention).text : titleOf(row)
-    return { why: 'amount', text, row: { ...row, grams: null, note: null } }
-  })
+  const textOf = (row) => (wordsOf.has(row) ? spanOf(wordsOf.get(row)).text : titleOf(row))
+  const all = together(rows)
+  const { kept: plate, unsure } = believable(all.filter((row) => !row.bought))
+  const ask = [
+    ...unsure.map((row) => ({
+      ...{ why: 'amount', text: textOf(row), row: { ...row, grams: null, note: null } },
+    })),
+    ...all
+      .filter((row) => row.bought)
+      .map(({ bought, ...row }) => ({ why: 'bought', text: textOf(row), row })),
+    ...story.usual.map(({ meal, from, to }) => ({
+      ...{ why: 'usual', text: line.slice(from, to).trim(), ...(meal && { meal }) },
+    })),
+  ]
+  const day = [...all, ...left.map(({ from }) => whenOf(from))].find((one) => one.day)?.day
+  const skipped = [
+    ...read.mentions.filter(isDenied).map(spanOf),
+    ...read.rest.filter((loose) => isDenied({ from: placeOf(loose) })).map(span),
+  ]
+    .sort((a, b) => a.from - b.from)
+    .map(({ text }) => ({ text }))
+    .filter(
+      ({ text }) => !text.split(' ').every((word) => isOrdinary(inPlainLetters(word.toLowerCase()))),
+    )
   const answer = {
     rows: plate.slice(0, MOST),
     rest: [
       ...left
         .sort((a, b) => a.from - b.from)
-        .map(({ from, ...words }) => ({ ...words, ...(isAsked({ from }) && { asked: true }) })),
+        .map(({ from, ...words }) => ({
+          ...{ ...words, ...whenOf(from) },
+          ...(isAsked({ from }) && { asked: true }),
+        })),
       ...plate.slice(MOST).map((row) => {
         const name = titleOf(row)
         return { text: name, name, grams: row.grams, ...(row.asked && { asked: true }) }
@@ -1402,7 +1463,12 @@ export function readFood(text, mine = {}) {
     rows: answer.rows.filter((row) => !!row.asked === asked),
     rest: answer.rest.filter((row) => !!row.asked === asked),
   })
-  return { ...answer, eaten: half(false), asked: half(true), ...(ask.length && { ask }) }
+  return {
+    ...{ ...answer, eaten: half(false), asked: half(true) },
+    ...(ask.length && { ask }),
+    ...(skipped.length && { skipped }),
+    ...(day && { day }),
+  }
 }
 
 const dishPart = (dish, id) => {
@@ -1423,7 +1489,7 @@ function together(rows) {
         !other.food &&
         !other.said &&
         other.id === row.id &&
-        other.asked === row.asked,
+        ['asked', 'bought', 'meal', 'day'].every((key) => other[key] === row[key]),
     )
     if (same) Object.assign(same, { grams: round(same.grams + row.grams), note: null })
     else out.push(row)
