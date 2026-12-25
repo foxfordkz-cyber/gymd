@@ -61,17 +61,23 @@ test('every line of a home plan opens its own exercise, without a barbell and in
 })
 
 test('the plan decides about seconds first, the catalogue only where it says nothing', () => {
-  for (const { name, timed } of calisthenics) {
+  for (const { name, timed, still } of calisthenics) {
     assert.equal(plannedInSeconds({ name, sec: true }), true, name)
-    // A plan that was saved without the mark meant repetitions.
-    assert.equal(plannedInSeconds({ name }), false, name)
+    // A plan that was saved without the mark meant repetitions, but nobody does a pose in repetitions.
+    assert.equal(plannedInSeconds({ name }), !!still, name)
     assert.equal(inSeconds({ name, sec: false }), false, name)
     assert.equal(nextInSeconds([], today, name), !!timed, name)
     if (timed) assert.equal(weighed(name), false, name)
   }
-  // Sets of the pose from before the countdown stay what they were.
-  assert.equal(wasInReps('Поза ворона', Date.parse('2026-12-20')), true)
-  assert.equal(inSeconds({ name: 'Поза ворона', inReps: true }), false)
+  // Sets from before the countdown stay what they were. Sets of a pose always were seconds.
+  assert.equal(wasInReps('Супермен', Date.parse('2026-12-20')), true)
+  assert.equal(inSeconds({ name: 'Супермен', inReps: true }), false)
+  const poses = calisthenics.filter((item) => item.still).map(({ id }) => id)
+  assert.deepEqual(poses.sort(), ['balance', 'crow', 'handstand', 'neckhold'])
+  for (const name of ['Поза ворона', 'Стойка на руках у стены', 'Стойка на руках грудью к стене']) {
+    assert.equal(wasInReps(name, Date.parse('2026-12-20')), false, name)
+    assert.equal(inSeconds({ name }), true, name)
+  }
 })
 
 test('the neck, the grip and the balance are no training of the back, the biceps or the legs', () => {
