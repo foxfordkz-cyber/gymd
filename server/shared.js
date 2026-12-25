@@ -5,6 +5,7 @@ import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, packKey, validPack } from '../src/barcode.js'
+import { MOST_DISHES } from '../src/ownDishes.js'
 import { KINDS, TIMES } from '../src/reminders.js'
 import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
@@ -101,6 +102,23 @@ function foods(rows) {
     requireValue(food.protein + food.fat + food.carbs <= 100.5, 'Проверьте БЖУ на 100 г продукта.')
     return food
   })
+}
+
+// «Мои блюда»: a portion under one name, with its foods when the table knows them.
+function ownDishes(rows) {
+  requireValue(Array.isArray(rows) && rows.length <= MOST_DISHES, 'Можно сохранить до 40 блюд.')
+  const list = rows.map((row) => ({
+    name: text(row?.name, 120),
+    grams: number(row.grams, 10000, { optional: true, positive: true }),
+    ...macros(row),
+    ...(row.price == null ? {} : { price: number(row.price, 10_000_000) }),
+    ...(row.parts == null ? {} : { parts: mealParts(row.parts) }),
+  }))
+  requireValue(
+    new Set(list.map(({ name }) => name.toLowerCase())).size === list.length,
+    'Названия блюд повторяются.',
+  )
+  return list
 }
 
 export function checkedPack(row) {
@@ -251,6 +269,8 @@ export function goals(v) {
     // Money for food a week, in tenge.
     budget: number(v.budget, 10_000_000, { optional: true, positive: true }),
     foods: foods(v.foods),
+    // Only when there are some: goals without dishes keep their shape.
+    ...(v.dishes?.length ? { dishes: ownDishes(v.dishes) } : {}),
     packs: packs(v.packs),
     water: number(v.water, 20000, { optional: true, positive: true, integer: true }),
     steps: number(v.steps, 200000, { optional: true, positive: true, integer: true }),

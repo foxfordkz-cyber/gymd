@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { validPack } from './barcode.js'
 import { readFood } from './foodText.js'
 import { estimateDraft, mealRequest, mealTotals, number, usualMeals } from './nutrition.js'
+import { dishCalled } from './ownDishes.js'
 import { MOST, firstGrams, fromPlate, keyOf, pieceOf, titleOf } from './plateFoods.js'
 import { MEASURES } from './foodWords.js'
 import { num } from './day.js'
@@ -34,6 +35,7 @@ export function labelOf(values, { said, code } = {}) {
 export function noteOf({ id, note, grams, food }) {
   if (!note) return ''
   if (note.whole) return 'Вместе ' + num(note.whole) + '\u00a0г'
+  if (note.portion) return 'Твоя порция, ' + num(grams) + '\u00a0г'
   if (note.last) return 'Как в прошлый раз, ' + num(grams) + '\u00a0г'
   if (note.unknown) return 'Сколько весит одна штука, не знаю. Беру ' + num(grams) + '\u00a0г'
   if (note.usual) return 'Вес не указан, беру ' + num(grams) + '\u00a0г'
@@ -66,16 +68,17 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
   const next = () => 'said-' + ++count.current
   const packs = day?.packs
   const foods = day?.goals?.foods
+  const dishes = day?.goals?.dishes
   const mine = useMemo(
     () => ({
       packs: packs ?? [],
       foods: foods ?? [],
-      meals: usualMeals(recent, date, meal, 60).map(({ meal: row }) => ({
-        ...row,
-        asPlate: fromPlate(row),
-      })),
+      dishes: dishes ?? [],
+      meals: usualMeals(recent, date, meal, 60)
+        .filter(({ meal: { name } }) => !dishCalled(dishes, name))
+        .map(({ meal: row }) => ({ ...row, asPlate: fromPlate(row) })),
     }),
-    [packs, foods, recent, date, meal],
+    [packs, foods, dishes, recent, date, meal],
   )
   const without = (list, gone) => list.filter((row) => row !== gone)
 

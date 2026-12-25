@@ -5,6 +5,7 @@ import { energy } from './nutrition.js'
 import { dishShares, onPlate } from './micro.js'
 import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
+import { perGram } from './ownDishes.js'
 import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
 import {
   BESIDE,
@@ -872,8 +873,8 @@ const percentIn = (text) => {
   return found && Number(found[1].replace(',', '.'))
 }
 
-// { packs, foods, meals } as one list. The numbers are for 100 g.
-function ownList({ packs = [], foods = [], meals = [] }) {
+// { packs, foods, dishes, meals } as one list. The numbers are for 100 g.
+function ownList({ packs = [], foods = [], dishes = [], meals = [] }) {
   const per =
     (row, grams = 100) =>
     (key) =>
@@ -903,6 +904,17 @@ function ownList({ packs = [], foods = [], meals = [] }) {
         ...values(per({ ...food, kcal: energy(food.protein, food.fat, food.carbs) })),
       },
     })),
+    // A dish stays one row under its own name.
+    ...dishes
+      .filter((dish) => dish.grams > 0)
+      .map((dish) => ({
+        kind: 'meal',
+        name: dish.name,
+        calls: [dish.name],
+        portion: dish.grams,
+        dish,
+        food: { name: dish.name, ...values(per(dish, dish.grams)) },
+      })),
     ...meals
       .filter((meal) => meal.grams > 0)
       .map((meal) => ({
@@ -962,7 +974,7 @@ function findOwn(tokens, own) {
 
 function ownGrams(item, { amount }) {
   const portion = item.portion ?? item.piece ?? 100
-  if (!amount) return { grams: round(portion), note: { last: true } }
+  if (!amount) return { grams: round(portion), note: item.dish ? { portion: true } : { last: true } }
   const { number, measure } = amount
   if (measure === 'g' || measure === 'ml') return { grams: round(number) }
   if (measure === 'kg' || measure === 'l') return { grams: round(number * 1000) }
@@ -1080,12 +1092,13 @@ export function readFood(text, mine = {}) {
           put({ id: part.id, grams: round((part.grams * grams) / item.portion), note: { last: true } })
       else
         put({
-          id: closest(item),
+          id: item.dish ? null : closest(item),
           grams,
           note,
           food: item.food,
           own: true,
           ...(item.label && { label: item.label }),
+          ...(item.dish?.parts && { parts: perGram(item.dish) }),
         })
       continue
     }

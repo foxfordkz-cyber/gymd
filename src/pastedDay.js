@@ -502,7 +502,7 @@ function piecesOf(text) {
 
 // --- the foods of a table ---
 
-const empty = () => ({ rows: [], sum: null, goal: null, water: 0, lost: [] })
+const empty = () => ({ rows: [], sum: null, goal: null, water: 0, lost: [], bare: [] })
 const pair = (text, unit) => {
   const [, a, b] = RegExp(`${range(unit)}\\s*(?:${unit})?`, 'i').exec(text) ?? []
   return a === undefined ? null : [value(a), value(b ?? a)]
@@ -633,6 +633,8 @@ function addFood(out, { name: said, portion, read, meal, heading }) {
   }
   if (kcal === null && !some) {
     out.lost.push(name)
+    // It may be a dish of the person, whose numbers the site knows.
+    out.bare.push({ name, grams: grams > 0 ? grams : null, meal: meal ?? heading ?? null })
     return
   }
   if (some) [protein, fat, carbs] = [protein ?? 0, fat ?? 0, carbs ?? 0]
@@ -1001,6 +1003,7 @@ function collect(text) {
     goal: parts.find(({ goal }) => goal)?.goal ?? null,
     water: parts.reduce((sum, { water }) => sum + water, 0),
     lost: parts.flatMap(({ lost }) => lost),
+    bare: parts.flatMap(({ bare }) => bare),
   }
 }
 
@@ -1025,7 +1028,7 @@ export function readPasted(text, { today, hour }) {
   return { ...day, rest }
 }
 function readDay(clean, { today, hour }, only) {
-  const { table, all, rows, sums, goal, water, lost } = collect(clean)
+  const { table, all, rows, sums, goal, water, lost, bare: empty } = collect(clean)
   if (!rows.length || rows.length > 60) return null
   if (!table) {
     const strong = only || rows.length > 1 || (rows[0].protein !== null && rows[0].grams !== null)
@@ -1049,6 +1052,7 @@ function readDay(clean, { today, hour }, only) {
     goal: real && real[0] >= 800 && real[1] <= 8000 ? real : null,
     water,
     lost: lost.slice(0, 5),
+    ...(empty.length && { bare: empty.slice(0, 5) }),
     clocks: clocksIn(clean),
   }
 }

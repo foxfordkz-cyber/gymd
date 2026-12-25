@@ -3,14 +3,18 @@
 import { readFood } from './foodText.js'
 import { onPlate } from './micro.js'
 import { usualMeals } from './nutrition.js'
+import { dishCalled } from './ownDishes.js'
 import { rowOf } from './plateFoods.js'
 
 const MACROS = ['kcal', 'protein', 'fat', 'carbs']
 
-// What the person has: products with a price, scanned packs and meals eaten more than once.
+// What the person has: products with a price, scanned packs, own dishes and meals eaten more than once.
 export function ownFood(goals = {}, items = [], today) {
-  const meals = usualMeals(items, today, '', 60).map(({ meal }) => meal)
-  return { packs: goals.packs ?? [], foods: goals.foods ?? [], meals }
+  const dishes = goals.dishes ?? []
+  const meals = usualMeals(items, today, '', 60)
+    .map(({ meal }) => meal)
+    .filter(({ name }) => !dishCalled(dishes, name))
+  return { packs: goals.packs ?? [], foods: goals.foods ?? [], dishes, meals }
 }
 
 // Ways to say it that the reader of whole sentences does not know.
@@ -26,7 +30,7 @@ export function foodSaid(text, mine = {}) {
   const { rows, rest } = readFood(line, mine)
   const known = []
   const unknown = rest.map(({ text }) => ({ text }))
-  for (const { id, grams, note, said, vague, food, own } of rows)
+  for (const { id, grams, note, said, vague, food, own, parts } of rows)
     if (vague) unknown.push({ text: [said.head, said.words].filter(Boolean).join(' ') })
     else
       known.push({
@@ -34,7 +38,7 @@ export function foodSaid(text, mine = {}) {
         ...(note?.usual && { usual: true }),
         ...(note?.unknown && { guess: true }),
         ...(own && { food, own }),
-        ...(own && id != null && { parts: [{ id, grams: 1 }] }),
+        ...(own && (parts || id != null) && { parts: parts ?? [{ id, grams: 1 }] }),
       })
   return { rows: known, rest: unknown }
 }

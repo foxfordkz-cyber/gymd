@@ -405,6 +405,17 @@
   border: 1px solid var(--line);
   border-radius: 50%;
 }
+/* «Мои блюда»: this dish, and the whole meal beside it. */
+.ge-mine {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ge-mine button {
+  min-height: 48px;
+  padding: 8px 12px;
+  line-height: 1.25;
+}
 .ge-save {
   position: sticky;
   bottom: calc(-1 * max(20px, env(safe-area-inset-bottom)));

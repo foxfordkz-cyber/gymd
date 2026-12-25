@@ -487,6 +487,12 @@ async function usualTool(_, diary) {
   const often = usualMeals(items, diary.today, mealNow(diary.hour), 8)
   return {
     lines: [
+      ...(diary.goals.dishes ?? [])
+        .slice(0, 15)
+        .map(
+          (dish) =>
+            `своё блюдо: ${quote(dish.name)}, порция ${dish.grams ? n(dish.grams) + ' г, ' : ''}${macros(dish)}`,
+        ),
       often.length ? 'обычно ест: ' : 'повторяющихся блюд пока нет',
       ...often.map(
         ({ meal, count }) =>
