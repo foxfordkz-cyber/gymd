@@ -62,13 +62,14 @@ test('a pasted superset goes in turn with one rest, warm-up sets are no sets', a
   await page.getByRole('button', { name: /^Начать/ }).click()
   await heading(page, 'Жим лёжа')
   await expect(dialog(page)).toContainText('сил осталось ещё на 2 повтора')
-  await expect(dialog(page)).toContainText('Суперсет: Жим лёжа, Подтягивания')
+  await expect(dialog(page)).toContainText('Суперсет: по очереди с «Подтягивания»')
   await fits(page)
 
   // Two warm-up sets, lighter than the work, and no rest after them.
-  const warm = dialog(page).getByRole('button', { name: 'Разминочный подход готов' })
-  await warm.click()
-  await warm.click()
+  for (const n of [1, 2])
+    await dialog(page)
+      .getByRole('button', { name: `Разминка ${n} готова` })
+      .click()
   await expect(rest(page)).toHaveCount(0)
   await dialog(page).getByRole('button', { name: 'Подход 1 готов' }).click()
 

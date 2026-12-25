@@ -393,7 +393,7 @@ test('a warm-up set of the plan stands above the sets and is saved as one, witho
   const read = await mount(t, () => Lift(props))
   const page = () => renderToStaticMarkup(read()).replace(/<[^>]+>/g, ' ')
   assert.match(page(), /сил осталось ещё на 2 повтора/)
-  assert.match(page(), /Разминочный подход готов/)
+  assert.match(page(), /Разминка 1 готова/)
   const tap = () =>
     React.act(async () => {
       await find(read(), (p) => p.className === 'done').props.onClick()

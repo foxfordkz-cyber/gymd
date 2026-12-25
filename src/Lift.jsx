@@ -199,6 +199,7 @@ export function Lift({
       sameExercise(e.name, name),
   )
   // "RIR 1-2" of a plan in plain words. The same number twice is said once.
+  const others = pair.filter((m) => !sameExercise(m.name, name)).map((m) => `«${m.name}»`)
   const spare = [...new Set((inReps && askedLeft(aim)) || [])]
   const later = inReps && nextInSeconds(items, date, name, aim)
   const info = strengthSummary(rows.map(quietly(timed)))
@@ -566,23 +567,19 @@ export function Lift({
           Как делать
         </button>
       )}
-      {(aim?.volume || aim?.note) && (
-        <p className="tip lift-plan">
-          {aim.volume && <b>{aim.volume}</b>}
-          {aim.note}
-        </p>
-      )}
-      {spare.length > 0 && (
-        <p className="tip lift-plan">
-          {spare.at(-1)
-            ? `Заканчивай подход, когда сил осталось ещё на ${spare.join('–')} ${plural(spare.at(-1), 'повтор', 'повтора', 'повторов')}.`
-            : 'Делай повторы, пока получается.'}
-        </p>
-      )}
-      {pair.length > 0 && (
-        <p className="tip lift-plan">
-          Суперсет: {pair.map((m) => m.name).join(', ')}. Подходы по очереди, отдых один на всех.
-        </p>
+      {(aim?.volume || aim?.note || others.length > 0) && (
+        <div className="tip lift-plan">
+          {aim?.volume && <b>{aim.volume}</b>}
+          {others.length > 0 && <p>Суперсет: по очереди с {others.join(', ')}.</p>}
+          {aim?.note && <p>{aim.note}</p>}
+          {spare.length > 0 && (
+            <p>
+              {spare.at(-1)
+                ? `Заканчивай подход, когда сил осталось ещё на ${spare.join('–')} ${plural(spare.at(-1), 'повтор', 'повтора', 'повторов')}.`
+                : 'Делай повторы, пока получается.'}
+            </p>
+          )}
+        </div>
       )}
       <fieldset disabled={busy}>
         {light ? (
@@ -873,7 +870,9 @@ export function Lift({
           current >= 0 && (
             <button className="done" disabled={busy} onClick={() => toggle(current)}>
               <Check />
-              {rows[current].warm ? 'Разминочный подход готов' : <>Подход {place(current) + 1} готов</>}
+              {rows[current].warm
+                ? `Разминка ${current + 1} готова`
+                : `Подход ${place(current) + 1} готов`}
             </button>
           )
         )}
@@ -898,7 +897,9 @@ export function Lift({
         <Hold
           hold={hold}
           label={
-            rows[hold.row].warm ? 'Разминочный подход' : `Подход ${place(hold.row) + 1} из ${working}`
+            rows[hold.row].warm
+              ? `Разминка ${hold.row + 1} из ${warms}`
+              : `Подход ${place(hold.row) + 1} из ${working}`
           }
           end={stop}
           again={() => start(hold.row, hold.total)}

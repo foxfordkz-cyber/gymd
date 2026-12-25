@@ -179,6 +179,14 @@ test('the request for a plan names a form that comes back complete', () => {
   assert.deepEqual([press.name, press.pair, fly.pair], ['Жим лёжа', 1, undefined])
 })
 
+test('the examples of the Kazakh request are read too', () => {
+  const [press, pull] = lifts(
+    'Дүйсенбі: Үстіңгі дене\nA1. Жатып жим 4x8, қорда 2, 2 қыздыру тәсілі\nA2. Жоғарғы блокты тарту 3x10\n',
+  )
+  assert.deepEqual([press.pair, askedLeft(press), askedWarm(press)], [1, [2, 2], 2])
+  assert.deepEqual([pull.pair, pull.sets, pull.reps], [1, 3, 10])
+})
+
 test('a plan with a superset goes through the server as it is', () => {
   const plan = readWeek(PLANS['letters with numbers'][0])
   const { week } = weekFrom({}, plan, false, today, () => 'id')
