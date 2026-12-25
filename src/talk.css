@@ -1,0 +1,549 @@
+/* The conversation with the helper: the question on the right, its answer as a bubble of paper with one picture. */
+.talk-bar {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+/* The field stands between the week and the training. The button that starts it stays over the menu. */
+.talk-bar + .columns .hero {
+  padding-top: 0;
+}
+.talk-bar > div {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 52px;
+  padding: 2px;
+  border-radius: 26px;
+  background: var(--card);
+}
+.talk-bar > div:focus-within {
+  outline: 2px solid var(--ink);
+}
+.talk-bar textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 144px;
+  padding: 12px 8px 12px 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  resize: none;
+  outline: none;
+  field-sizing: content;
+}
+.talk-bar .icon + textarea {
+  padding-left: 4px;
+}
+.talk-bar .primary {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 24px;
+}
+/* An empty field asks for words, not for a tap on its arrow. */
+.talk-bar .primary:disabled {
+  color: var(--mute);
+  background: var(--soft);
+  opacity: 1;
+}
+.talk-bar .icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.talk-shot {
+  position: relative;
+  justify-self: start;
+}
+.talk-shot img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.talk-shot button {
+  position: absolute;
+  top: 0;
+  right: -48px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+/* The field keeps to the lower edge of the sheet, whatever stands above it. */
+.inner:has(.talk-bar.dock) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  scroll-padding: 12px 0 96px;
+}
+.inner:has(.talk-bar.dock) > .modal-heading {
+  flex: none;
+}
+.helper:has(.talk-bar.dock) {
+  flex: 1 0 auto;
+  align-content: start;
+  grid-template-rows: auto 1fr;
+}
+.talk-bar.dock {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  align-self: end;
+  grid-row: 9;
+  margin: 0 -4px;
+  padding: 8px 4px max(12px, env(safe-area-inset-bottom));
+  background: var(--floor);
+}
+.talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.talk-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+}
+/* Room below a new answer, so its question can stand at the upper edge while it grows. */
+.talk-turn:last-child {
+  min-height: min(620px, calc(100dvh - 176px));
+}
+.talk-me {
+  justify-self: end;
+  max-width: 88%;
+  padding: 10px 16px;
+  border-radius: 20px 20px 4px;
+  color: #fff;
+  background: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.talk-me img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin: 2px 0 8px;
+  border-radius: 12px;
+}
+.talk-me > svg {
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+.talk-it {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px 20px 20px 4px;
+  background: var(--tone);
+  overflow-wrap: anywhere;
+  --stage: var(--tone);
+  --mv-halo: var(--tone);
+}
+.talk-it small {
+  color: #33363c;
+}
+.talk-it > svg {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin: 0 auto;
+}
+.talk-it > .day-plate {
+  max-width: 220px;
+}
+.talk-it > .peaks,
+.talk-it > .talk-stairs {
+  max-width: none;
+}
+.talk-it > .road {
+  position: static;
+  max-width: none;
+}
+.talk-it > .body-map {
+  height: 220px;
+}
+.talk-it button {
+  overflow-wrap: normal;
+}
+/* On a card of the day these lie in the background. */
+.talk-it .scales,
+.talk-night .city {
+  position: static;
+}
+.talk-it > .scales {
+  width: 96px;
+  height: 96px;
+}
+.talk-sent {
+  color: var(--mute);
+}
+/* The plate fills up: the black arc on its rim is what was asked about. */
+.talk-plate {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  margin: -4px auto;
+}
+/* Room for the button on a small phone. */
+@media (max-height: 700px) {
+  .talk-plate {
+    max-width: 176px;
+  }
+}
+.talk-plate > .day-plate {
+  max-width: none;
+}
+.talk-plate > svg + svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .talk-it {
+    animation: talk-in 260ms var(--ease) backwards;
+  }
+  .talk-more {
+    animation: talk-fill 700ms var(--ease) 160ms backwards;
+  }
+  .talk-stairs .stair {
+    animation: talk-in 300ms var(--ease) backwards;
+    animation-delay: calc(var(--order) * 40ms);
+  }
+  .talk-waits i {
+    animation: talk-dot 1.2s ease-in-out infinite;
+  }
+  .talk-waits i + i {
+    animation-delay: 160ms;
+  }
+  .talk-waits i + i + i {
+    animation-delay: 320ms;
+  }
+}
+@keyframes talk-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes talk-fill {
+  from {
+    stroke-dasharray: 0 var(--all);
+  }
+}
+@keyframes talk-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+.talk-foods {
+  display: grid;
+  gap: 4px;
+}
+.talk-foods li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+}
+.talk-foods li > div:not(.talk-grams) {
+  flex: 1;
+  min-width: 0;
+}
+.talk-foods b {
+  display: block;
+  font-weight: 600;
+  line-height: 20px;
+}
+.talk-foods small {
+  display: block;
+  line-height: 18px;
+}
+.talk-foods .food-pic {
+  width: 40px;
+  height: 40px;
+}
+.talk-grams {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-radius: 22px;
+  background: var(--card);
+}
+.talk-grams:not(:has(button)) {
+  background: none;
+}
+.talk-grams span {
+  min-width: 46px;
+  text-align: center;
+  font-weight: 600;
+}
+.talk-grams button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.talk-grams button:disabled {
+  opacity: 0.35;
+}
+.talk-grams svg {
+  width: 18px;
+  height: 18px;
+}
+.talk-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.talk-keys button {
+  flex: 1 1 auto;
+}
+.talk-keys .secondary {
+  background: var(--card);
+}
+.talk-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 48px;
+  font-weight: 600;
+}
+.talk-done > svg {
+  flex: none;
+  color: var(--red);
+}
+.talk-done .text-btn {
+  margin-left: auto;
+}
+.talk-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.talk-next button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  background: var(--card);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+}
+.talk-claude {
+  justify-self: start;
+  font-weight: 500;
+  color: var(--mute);
+}
+.talk-waits i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* Seven small plates, two dishes, seven nights. */
+.talk-week,
+.talk-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.talk-week svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0;
+}
+.talk-week span,
+.talk-days span {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+}
+.talk-week small,
+.talk-days small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}
+.talk-week [aria-current] span {
+  font-weight: 700;
+}
+.talk-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+.talk-pair.one {
+  grid-template-columns: minmax(0, 200px);
+  justify-content: center;
+}
+.talk-pair b {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.talk-pair strong {
+  display: block;
+  font: 800 30px/32px var(--plate);
+}
+.talk-pair strong small {
+  font:
+    400 14px/18px 'Onest Variable',
+    system-ui,
+    sans-serif;
+}
+.talk-pair > li > small {
+  display: block;
+  line-height: 18px;
+}
+.talk-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.talk-ends span:nth-child(2) {
+  text-align: center;
+}
+.talk-ends span:nth-child(3) {
+  text-align: right;
+}
+.talk-ends small,
+.talk-ends b {
+  display: block;
+}
+.talk-stairs text {
+  font-family: var(--plate);
+}
+.talk-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.talk-sets li {
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--card);
+  font-weight: 600;
+}
+.talk-night {
+  padding: 12px 10px;
+  border-radius: 14px;
+  color: #fff;
+  background: #1b2a57;
+}
+.talk-night .city {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.talk-it .talk-night small {
+  color: #dbe6ff;
+}
+.talk-cheap i {
+  display: block;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 5px;
+  background: var(--red);
+}
+.talk-cheap li > span {
+  font-weight: 600;
+}
+.talk-goal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.talk-goal > svg,
+.talk-goal > .glasses {
+  flex: none;
+  width: 96px;
+  height: auto;
+}
+.talk-goal small,
+.talk-goal s,
+.talk-goal strong {
+  display: block;
+}
+.talk-goal strong {
+  font: 800 34px/36px var(--plate);
+}
+.talk-goal s {
+  color: #41444b;
+}
+.talk-way {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk-way li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.talk-way small {
+  flex: 0 0 64px;
+}
+.talk-way s {
+  color: #41444b;
+}
+.helper-back {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--card);
+  text-align: left;
+}
+.helper-back span {
+  flex: 1;
+  min-width: 0;
+}
+.helper-back b,
+.helper-back small {
+  display: block;
+}
+.helper-back small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 379px) {
+  .talk-it {
+    padding: 14px 12px;
+  }
+  .talk-foods .food-pic {
+    width: 32px;
+    height: 32px;
+  }
+  .talk-grams span {
+    min-width: 42px;
+    font-size: 15px;
+  }
+  .talk-grams button {
+    width: 40px;
+  }
+}

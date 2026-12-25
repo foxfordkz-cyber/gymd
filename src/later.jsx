@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { remember } from './day'
 
 // The day and the sets of a training are in the first file of the site. The other screens arrive in a few
 // more files, as soon as the day is drawn and the phone has nothing to do. `parts` is empty until then.
@@ -39,6 +40,8 @@ export const sheets = {
 export const fetchFood = () => food.get().catch(() => {})
 // Who needs rest has a card about it on top of the day. It is drawn together with the day.
 export const fetchRest = () => results.get().catch(() => {})
+// The helper is on its way while the question is being written.
+export const fetchHelper = () => Promise.all([more.get(), results.get()]).catch(() => {})
 // The others follow one by one. A screen that is opened without its file asks for it again.
 let started = false
 export async function fetchLater() {
@@ -144,10 +147,18 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const ClaudeCost = screen(more, 'ClaudeCost', true)
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)
 export const titleOf = (...question) => more.parts?.titleOf(...question)
+
+// After the sign-out nothing of the talk with the helper stays on the phone. Without its file there is no
+// open talk, only the stored one.
+export function forgetTalk(id) {
+  more.parts?.forgetTalk(id)
+  remember('talk-' + id, null)
+}
 
 // The rules of the coach. Undefined while they are on their way, null when nobody needs them.
 export function useCoachRules(wanted) {

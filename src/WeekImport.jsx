@@ -8,6 +8,7 @@ import { findExercise } from './catalog'
 import { num } from './day'
 import { outfit } from './gear.js'
 import { visibleGoals } from './norms'
+import { SENT_WITH_PLAN } from './sentToClaude'
 import { Outfit } from './outfit'
 import { latestWeight } from './weight'
 import { plural } from './gym'
@@ -277,12 +278,7 @@ export default function WeekImport({ goals, items, today, api, configured, initi
       lock('')
     }
   }
-  const sent = (
-    <p>
-      В Claude отправятся текст, твои цели и сводка за 14 дней, включая вес, сон, самочувствие, еду и
-      личные задачи. Чужие дневники не используются.
-    </p>
-  )
+  const sent = <p>{SENT_WITH_PLAN}</p>
   if (found)
     return (
       <Preview
