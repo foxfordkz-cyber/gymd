@@ -103,7 +103,7 @@ export default function HealthSheet({ goals, today = iso(), save }) {
           Удалить ответ
         </button>
       )}
-      <div className="remind-line">
+      <label className="remind-line">
         <span>
           <b id="fasting">Держу Оразу</b>
           <small>Без советов про еду, воду и кофе днём</small>
@@ -116,7 +116,7 @@ export default function HealthSheet({ goals, today = iso(), save }) {
           disabled={busy}
           onChange={turn}
         />
-      </div>
+      </label>
       {on && (
         <label>
           Последний день

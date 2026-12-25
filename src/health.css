@@ -35,6 +35,10 @@
   color: #fff;
   background: var(--ink);
 }
+.health .remind-line > span {
+  flex: 1;
+  min-width: 0;
+}
 .strength {
   display: grid;
   gap: 8px;

@@ -390,14 +390,17 @@ for (const lang of ['ru', 'kk'])
     const sheet = page.getByRole('dialog')
     await button(sheet, row).click()
     const turn = sheet.getByRole('switch', { name: fast })
-    await turn.click()
+    // A tap on the words turns it too.
+    await sheet.getByText(fast, { exact: true }).click()
     await expect(turn).toBeChecked()
     await expect(sheet.locator('input[type="date"]')).toBeVisible()
     const low = await sheet.locator('.health').evaluate((box) => {
       const inner = box.closest('.inner')
       const all = [...box.querySelectorAll('button, input')]
-      const small = all.filter((el) => el.getBoundingClientRect().height < 44)
-      return [inner.scrollWidth - inner.clientWidth, small.map((el) => el.textContent)]
+      // The whole row of a switch answers to a finger.
+      const target = (el) => (el.type === 'checkbox' ? el.closest('label') : el)
+      const small = all.filter((el) => target(el).getBoundingClientRect().height < 44)
+      return [inner.scrollWidth - inner.clientWidth, small.map((el) => el.outerHTML)]
     })
     expect(low).toEqual([0, []])
     if (lang === 'kk') expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
