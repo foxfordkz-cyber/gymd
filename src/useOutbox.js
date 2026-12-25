@@ -133,6 +133,25 @@ export function useOutbox(session, { place, reload, restore, rememberPack }) {
     },
     [session, box, owner, rows.length],
   )
+  // `list` holds { entry, prior, gone }. They stand on the phone at once and travel behind the screen.
+  async function several(list) {
+    if (box && navigator.locks && activeAccount() === owner) {
+      const entries = await box.several(list)
+      box
+        .flush()
+        .catch(() => {})
+        .then(() => actions.current.reload())
+      return entries
+    }
+    const entries = []
+    for (const { entry, prior, gone } of list) {
+      const path = prior ? 'entries/' + prior.id : 'entries'
+      const body = gone ? { previous: prior } : { ...entry, ...(prior && { previous: prior }) }
+      const result = await api(path, body, gone ? 'DELETE' : prior ? 'PUT' : 'POST')
+      entries.push(result.entry ?? null)
+    }
+    return entries
+  }
   const logout = async () => {
     if (!box) return true
     if (activeAccount() === null || !navigator.locks) {
@@ -142,5 +161,5 @@ export function useOutbox(session, { place, reload, restore, rememberPack }) {
     }
     return box.logout((count) => signOut(owner, count))
   }
-  return { api, box, rows, problem, online, logout }
+  return { api, several, box, rows, problem, online, logout }
 }
