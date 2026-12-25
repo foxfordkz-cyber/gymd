@@ -73,7 +73,7 @@ test('the plan decides about seconds first, the catalogue only where it says not
   assert.equal(wasInReps('Супермен', Date.parse('2026-12-20')), true)
   assert.equal(inSeconds({ name: 'Супермен', inReps: true }), false)
   const poses = calisthenics.filter((item) => item.still).map(({ id }) => id)
-  assert.deepEqual(poses.sort(), ['balance', 'crow', 'handstand', 'lsit', 'neckhold'])
+  assert.deepEqual(poses.sort(), ['balance', 'crow', 'handstand', 'neckhold'])
   for (const name of ['Поза ворона', 'Стойка на руках у стены', 'Стойка на руках грудью к стене']) {
     assert.equal(wasInReps(name, Date.parse('2026-12-20')), false, name)
     assert.equal(inSeconds({ name }), true, name)

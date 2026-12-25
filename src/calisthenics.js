@@ -3,7 +3,8 @@
 const BODY = { load: 'body' }
 // A position that is held and counted in seconds: sets and seconds.
 const held = (sets, seconds) => ({ ...BODY, timed: true, aim: [sets, seconds] })
-// Nobody does these in repetitions. A plan or a set of theirs that does not say it means seconds.
+// Nobody does these in repetitions, unlike an L-sit, which some lift their legs into. A plan or a set of
+// theirs that does not say it means seconds.
 const still = (sets, seconds) => ({ ...held(sets, seconds), still: true })
 
 // What a name says about the hands. Iron wins: «с гантелями или без веса» stays with the gym.
@@ -152,7 +153,7 @@ export default [
       /^(?!.*(жим|подъем|подним|подтяг|вис|турник|перекл|стойк|стен|пресс|планк|push|pull|hang|raise)).*((^|[^а-я])угол(о?к|ка|ком)(?![а-я])|\bl.?sit\b)/,
     main: ['abs'],
     help: ['quadriceps', 'triceps', 'deltoids'],
-    ...still(3, 10),
+    ...held(3, 10),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Руки прямые, плечи опущены',
