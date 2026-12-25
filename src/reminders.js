@@ -63,7 +63,8 @@ export const anyOn = (saved) => KINDS.some((kind) => saved?.[kind]?.on === true)
 // A run of the Worker may come late, and a message that failed is tried again on the next one.
 const LATE = 45
 export const TRIES = 3
-// One person hears from Gymd twice a day at most, at least three hours apart. What comes too early
+// Whoever hears from a pet hears from Gymd twice a day at most, at least three hours apart. For others
+// server/reminders.js leaves the messages of the day out. What comes too early
 // after the last message waits its turn, but not longer than an hour and a half: by then it is late.
 export const MOST = 2
 const APART = 3 * 60

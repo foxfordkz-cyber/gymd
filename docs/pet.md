@@ -6,7 +6,7 @@ Nothing in it is medical advice. What the pet feels is a picture of the own norm
 
 ## What it feels
 
-Every person is measured only against the own norm, so gaining and losing weight are equally right. A body weight is never used. The last one is read only to see whether a saved norm is safe, as on the other screens. A norm that is too low to be safe never fills the bowl.
+Every person is measured only against the own norm, so gaining and losing weight are equally right. A body weight is never used. The last one is read only to see whether a saved norm is safe, as on the other screens. A norm that is too low to be safe never fills the bowl, and neither does a day below 1200 kcal, or 1500 for a man, whatever share of the norm it is.
 
 | Need | Full | Falls |
 | --- | --- | --- |
@@ -36,13 +36,14 @@ A **day together** is a day on which everybody wrote something: food, a training
 Whether something was written today, and the four needs of the pet in three steps. A need of two people is one step, and one more for every half that is fine (three or more of its five steps).
 
 - One look leaves at least three of the six possible values of the other half open, whatever somebody writes into the own diary to find out. Watching day after day leaves at least two. `tests/pet.mjs` tries all of them.
+- Somebody whose food is not judged looks like somebody who eats by the norm, whatever the own half of the other person is.
 - With a perfect own half a need that is not full still tells that something is missing in the other half. That can not be hidden as long as both halves count.
 - Dishes, "both have trained" and the common road appear only with the access to `meals`, `workouts` and `steps` that the other person has given.
 - The face and the wish come from the own half. Well-being and pain are never read.
 
 ## Eating too little
 
-- It is never lightness, and the pet is never glad about it.
+- It is never lightness, and the pet is never glad about it. Too little is below 60 % of the own norm, and also below the least that the site offers to anybody who loses weight ([numbers](numbers.md)): 1200 kcal, 1500 for a man. Such a day fills half a bowl at most.
 - Three finished days in a row below 60 %: for a week after the last such day food is not judged, and the own screen shows one calm sentence (`calm`). The other person sees nothing of it.
 - `foodless` takes food out of the pet for one person, on the own phone only.
 
@@ -58,4 +59,5 @@ The contract with the owner and the research behind it gave the needs, the limit
 - sleep is empty at 50 % of the goal, water takes away half at most, three meals fill the bowl of somebody without a norm;
 - the border between a half that is fine and one that is not, and 60 % for a big meal;
 - the days for the scarf, the takiya, the blanket and the bell;
+- half a bowl for a day below 1200 or 1500 kcal, and 5 % below the norm where the norm itself is that low;
 - five strokes, or two games and a stroke, lift the mood by one step for a day.

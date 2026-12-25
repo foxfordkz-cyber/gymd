@@ -804,6 +804,42 @@ test('a phone that wants only the messages of the pet keeps the clock running', 
   assert.equal(clock.alarm, at('19:45'), 'it goes on as long as the phone wants to hear from the pet')
 })
 
+test('without a pet that speaks every reminder keeps its own time', async (t) => {
+  const { db, person, run } = fixture(t)
+  const me = person()
+  await me.join('owner')
+  const three = Object.fromEntries(
+    ['training', 'food', 'weight'].map((kind) => [kind, { on: true, at: REMINDERS[kind].at }]),
+  )
+  await me.phone('one')
+  const kinds = async () => (await me.call('reminder')).reminders.map(({ kind }) => kind).join()
+  // Nobody has a pet, somebody has the switch on without one, somebody has a pet that is silent.
+  const silent = { on: false, at: '18:00' }
+  for (const [date, reminders] of [
+    ['2026-12-31', three],
+    ['2027-01-07', { ...petOn, ...three }],
+    ['2027-01-14', { ...three, pet: silent }],
+  ]) {
+    if (reminders.pet === silent) await pet(me)
+    await me.call('goals', 'PUT', { week, reminders })
+    for (const [time, kind] of [
+      ['08:00', 'weight'],
+      ['18:00', 'training'],
+      ['20:00', 'food'],
+    ]) {
+      assert.equal(await run(time, date), 1, date + ' ' + time)
+      assert.equal(await kinds(), kind)
+    }
+    db.exec('UPDATE sessions SET expires=expires+14*86400000')
+  }
+  const together = Object.fromEntries(
+    Object.keys(three).map((kind) => [kind, { on: true, at: '18:00' }]),
+  )
+  await me.call('goals', 'PUT', { week, reminders: { ...together, pet: silent } })
+  assert.equal(await run('18:00', '2027-01-21'), 1)
+  assert.equal(await kinds(), 'training,food,weight')
+})
+
 test('one person with two phones hears twice a day, not twice on each', async (t) => {
   const { person, run, service } = fixture(t)
   const me = person()
