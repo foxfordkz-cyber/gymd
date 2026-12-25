@@ -160,7 +160,8 @@ test('the rules open without an account, a new person ticks twice, who was here 
     await route.fulfill({ response, json: me.user ? { ...me, agreed: null } : me })
   })
   await page.getByRole('button', { name: 'Войти', exact: true }).first().click()
-  await login(page, 'anya', password)
+  // A reload before the answer would drop the sign-in.
+  await Promise.all([page.waitForResponse('**/api/login'), login(page, 'anya', password)])
   await page.reload()
   await expect(dialog(page).getByText('Теперь у сайта есть правила.')).toBeVisible()
   await close(page)

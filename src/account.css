@@ -36,6 +36,10 @@
   border: 2px solid var(--blue);
   border-radius: 16px;
 }
+/* A long text beside it must not make the box smaller. */
+.check input {
+  flex: none;
+}
 /* The login stands under the name, not in the narrow column of the face. */
 .question .reader {
   row-gap: 0;
