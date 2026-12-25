@@ -5,7 +5,8 @@
 // What the next training makes of the marks. Sources and chosen numbers: docs/coach.md.
 //   all sets easy          one step more. ACSM 2009: more is due when the work goes beyond the plan.
 //   right                  as without marks: one more after two equal trainings.
-//   a hard set             the same again. Helms 2016: few repetitions left in reserve, the load is enough.
+//   half of the sets hard  the same again. Helms 2016: few repetitions left in reserve, the load is enough.
+//                          One hard set, above all the last one, is what a good training looks like.
 //   did not work out       as many sets, fewer repetitions. Refalo 2023: going to failure brings no more
 //                          muscle. If the first set went well, a longer rest too: Grgic 2018.
 //   twice in a row         an easier step. Greig 2020: the plan follows what the person can do.
@@ -26,7 +27,7 @@ const MOST = 10000
 
 // The mark of a set, or null. A mark that cannot be true counts as none.
 export function setMark(set) {
-  if (!set?.feel || !Object.hasOwn(FEEL, set.feel)) return null
+  if (typeof set?.feel !== 'string' || !Object.hasOwn(FEEL, set.feel)) return null
   if (set.feel !== 'failed') return set.done === true && set.aim == null ? set.feel : null
   const { aim, reps, done } = set
   if (!Number.isInteger(aim) || aim < 1 || aim > MOST) return null
@@ -49,9 +50,11 @@ export const withMarks = (sets, before) =>
 // One tap on a mark. `plan` is what the set was meant to be. A second tap on the same mark takes it back,
 // and with it what «Не вышло» changed: `kept` holds that number as long as the screen is open.
 export function tapMark({ kept, ...set }, feel, plan, timed) {
-  const own = set.feel === 'failed' && kept ? { ...set, reps: kept, done: true } : set
+  // As many typed as were planned: the mark is no longer true, see `typeOut`.
+  const now = setMark({ ...set, reps: set.reps || null })
+  const own = now === 'failed' && kept ? { ...set, reps: kept, done: true } : set
   const plain = { ...own, feel: null, aim: null }
-  if (feel === set.feel) return plain
+  if (feel === now) return plain
   if (feel !== 'failed') return { ...plain, done: true, reps: plain.done ? own.reps : set.aim, feel }
   // A number that is not the one of the plan was typed: that is what came out, the aim was higher.
   const typed = own.reps > 0 && own.reps !== plan
@@ -69,6 +72,15 @@ export function stepMark(set, way, timed) {
 const oneLess = (n, timed) => (timed ? (n > 5 ? stretch(n, -1) : 0) : Math.max(0, n - 1))
 const some = (reps) => (reps > 0 ? { reps, done: true } : { reps: null, done: false })
 
+// What is typed into a set that did not work out is what came out. The mark stays, the number in `kept`
+// does not come back. Nothing, or 0, is nothing done. The row holds the text of its fields.
+export function typeOut(row, changes) {
+  const next = { ...row, ...changes }
+  if (row.feel !== 'failed' || next.reps === row.reps) return next
+  const nothing = /^[\s0:]*$/.test(next.reps)
+  return { ...next, ...(nothing && { reps: '' }), done: !nothing, kept: null }
+}
+
 // "8 из 12"
 export const outOf = ({ reps, aim }) => `${reps ?? 0} из ${aim}`
 
@@ -84,7 +96,8 @@ export function lighterKg(name, kg) {
 export function askedBy(last = [], before = []) {
   const stopped = (sets) => sets.some((set) => setMark(set) === 'failed')
   if (stopped(last)) return stopped(before) ? 'easier' : 'less'
-  if (last.some((set) => setMark(set) === 'hard')) return 'same'
+  const hard = last.filter((set) => setMark(set) === 'hard').length
+  if (hard && hard >= last.filter(passed).length / 2) return 'same'
   return last.length && last.every((set) => setMark(set) === 'easy') ? 'more' : null
 }
 
@@ -95,6 +108,9 @@ function possible(sets, set, timed) {
   const done = sets.filter((s) => s.done && s.reps > 0).map((s) => s.reps)
   return Math.max(1, Math.min(...done, timed ? Math.floor(part / 5) * 5 : Math.floor(part)))
 }
+
+// When the weight goes down the repetitions do not shrink below this, or below a plan of fewer.
+export const LEAST_REPS = 5
 
 // The numbers of the next training by the marks of the last one, or null when they decide nothing.
 // `rows` are { prior } and what would be suggested without marks, one for every set.
@@ -128,7 +144,8 @@ export function byMarks(rows, { name, last, before, timed, careful }) {
         ? pick(prior)
         : { kg: Math.min(prior.kg, kg), reps: Math.min(prior.reps, low) }
     if (!base || by === 'less') return base
-    if (base.kg > 0) return { ...base, kg: lighterKg(name, base.kg) }
+    const least = Math.min(LEAST_REPS, now ? set.aim : prior.reps)
+    if (base.kg > 0) return { kg: lighterKg(name, base.kg), reps: Math.max(base.reps, least) }
     return {
       ...base,
       reps: timed ? stretch(stretch(base.reps, -1), -1) : Math.max(1, base.reps - 2),
@@ -155,20 +172,20 @@ export function whyMarks({ by, tired, loaded }, timed) {
 
 const marksOf = (rows) => rows.flatMap((row) => (row.setsData ?? []).map(setMark)).filter(Boolean)
 
-// How the training went by its marks: what more than half of the marked sets say, otherwise "right". `rows`
-// are all exercises of the day. Null when fewer than half of the sets have a mark: they do not speak for
-// the others.
+// How the training went by its marks: "hard" when half of all sets were hard or did not work out, "easy"
+// when more than half were easy, otherwise "right". `rows` are all exercises of the day. Null when fewer
+// than half of the sets have a mark: they do not speak for the others.
 export function guessAfter(rows) {
   const marks = marksOf(rows)
   const all = rows.flatMap((row) => (row.setsData ?? []).filter(passed)).length
   if (!marks.length || marks.length < all / 2) return null
-  const more = (list) => marks.filter((mark) => list.includes(mark)).length > marks.length / 2
-  return more(['easy']) ? 'easy' : more(['hard', 'failed']) ? 'hard' : 'right'
+  const share = (...list) => marks.filter((mark) => list.includes(mark)).length / all
+  return share('easy') > 0.5 ? 'easy' : share('hard', 'failed') >= 0.5 ? 'hard' : 'right'
 }
 
 // For the coach and the helper: how hard an exercise was in its last trainings up to `today`.
-// `easy`, `right`, `hard` and `failed` are shares of the marked sets from 0 to 1, `marked` says how many
-// there are. `failedInRow` counts the last trainings in a row where something did not work out, `last` is the
+// `easy`, `right`, `hard` and `failed` are shares of all `sets` from 0 to 1, `marked` says how many have a
+// mark. `failedInRow` counts the last trainings in a row where something did not work out, `last` is the
 // lowest such set of the latest one: { date, did, aim, kg }. Null when the exercise was never trained.
 export function effort(items, name, today, trainings = 3) {
   const key = exercise(name)
@@ -182,7 +199,8 @@ export function effort(items, name, today, trainings = 3) {
   if (!all.length) return null
   const seen = all.slice(0, trainings)
   const marks = seen.flatMap(([, sets]) => sets.map(setMark)).filter(Boolean)
-  const share = (mark) => (marks.length ? marks.filter((m) => m === mark).length / marks.length : 0)
+  const sets = seen.reduce((sum, [, sets]) => sum + sets.length, 0)
+  const share = (mark) => marks.filter((m) => m === mark).length / sets
   const stopped = ([, sets]) => sets.filter((set) => setMark(set) === 'failed')
   const good = all.findIndex((day) => !stopped(day).length)
   const failedInRow = good < 0 ? all.length : good
@@ -191,7 +209,7 @@ export function effort(items, name, today, trainings = 3) {
     : []
   return {
     trainings: seen.length,
-    sets: seen.reduce((sum, [, sets]) => sum + sets.length, 0),
+    sets,
     marked: marks.length,
     ...{ easy: share('easy'), right: share('right'), hard: share('hard'), failed: share('failed') },
     failedInRow,
