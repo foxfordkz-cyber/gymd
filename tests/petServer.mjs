@@ -263,7 +263,11 @@ test('no number, dish or weight of the other parent is in any answer', async (t)
   ]
   for (const answer of answers) {
     // His own bowls hold his own dishes, everything else is searched.
-    const text = JSON.stringify(answer, (_, value) => (value?.mine === true ? 'his own' : value))
+    // The three known ids are random and may hold any number by chance.
+    const ids = new RegExp([answer.pet.id, me.id, friend.id].join('|'), 'g')
+    const text = JSON.stringify(answer, (_, value) =>
+      value?.mine === true ? 'his own' : value,
+    ).replace(ids, 'id')
     for (const word of LEAK) assert.ok(!text.includes(word), word)
     // Her own numbers, their sums, parts of the norm, and what everything looks like without a comma.
     const day = dayOf(goals, today, change)

@@ -814,7 +814,9 @@ test('two people keep a pet in the real database, one leaves and each has a copy
   expect(shared.today.bowls.map(({ name, fed, mine }) => [name, fed, mine])).toEqual([
     ['Суп', true, false],
   ])
-  expect(JSON.stringify(shared)).not.toMatch(/kcal|protein|carbs|1234|"steps"|"kg"/)
+  // Without the random ids, they may hold these digits by chance.
+  const said = JSON.stringify(shared).replace(/[0-9a-f-]{36}/g, 'id')
+  expect(said).not.toMatch(/kcal|protein|carbs|1234|"steps"|"kg"/)
 
   await one('PUT', 'pet', { kind: 'capy', rest: 3, foodless: true, ...now })
   const resting = (await one('GET', look)).pet
