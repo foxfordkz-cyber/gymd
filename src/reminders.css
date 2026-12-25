@@ -39,6 +39,9 @@
   height: 52px;
   margin: 0;
 }
+.remind-pic > .lucide {
+  padding: 10px;
+}
 .remind-line [role='switch'] {
   flex: none;
   appearance: none;
@@ -73,7 +76,7 @@
 /* The time and the words that will stand on the locked screen. */
 .remind-more {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 116px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   margin-top: 12px;
@@ -86,6 +89,18 @@
 .remind-more b {
   color: var(--ink);
   font-weight: 600;
+}
+.remind-daily {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.remind-daily input {
+  flex: none;
+}
+.remind-more:has(.remind-daily) p {
+  grid-column: 1 / -1;
 }
 @media (prefers-reduced-motion: reduce) {
   .remind-line [role='switch'],
