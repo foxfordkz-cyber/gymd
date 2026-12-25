@@ -481,11 +481,17 @@ test('the neck, the wrists and the trunk do not climb as if the whole body was l
   const last = (...about) => weeks(...about).at(-1).kg
   for (const feel of [undefined, 'right', 'easy']) {
     assert.equal(last('Подъём головы лёжа', 2.5, feel), 2.5)
-    // One step only after sets of about twenty: 5 kg become 15 at most in 24 trainings, not 22.5.
+    // One step only from the top of a wide range, two repetitions earlier when every set was easy.
     const sets = weeks('Скручивания', 5, feel)
-    for (const [i, { kg }] of sets.entries())
-      if (i && kg > sets[i - 1].kg) assert.ok(kg - sets[i - 1].kg === 2.5 && sets[i - 1].reps >= 18)
-    assert.ok(sets.at(-1).kg <= 15, String(sets.at(-1).kg))
+    for (const [i, { kg }] of sets.entries()) {
+      const old = sets[i - 1] ?? sets[i]
+      if (kg === old.kg) continue
+      assert.equal(kg - old.kg, 2.5)
+      const { high } = rangeOf(old.kg, kg, 15)
+      assert.ok(high >= 17 && old.reps >= high - (feel === 'easy' ? 2 : 0), `${old.kg}×${old.reps}`)
+    }
+    // The review found 22.5 kg after eight weeks.
+    assert.ok(sets.at(-1).kg <= (feel === 'easy' ? 17.5 : 15), String(sets.at(-1).kg))
   }
   // A name of the person for the neck is no exercise of the site and gets no weight either.
   assert.equal(last('Сгибание шеи с диском', 5), 5)
