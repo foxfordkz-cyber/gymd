@@ -1156,6 +1156,12 @@
 .light .lift-grid {
   grid-template-columns: 20px minmax(0, 1fr) 76px 44px;
 }
+.lift-form {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: -8px 0 8px;
+}
 .lift-weight {
   display: flex;
   justify-content: center;
