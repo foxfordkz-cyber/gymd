@@ -701,13 +701,13 @@ function readList(lines, state) {
     // «Завтрак: гречка 150 г — 165 ккал, яйцо — 85 ккал»: the meal goes first, then one food after another.
     let rest = text
     let heading = state.meal
-    const [start, before] = /^([^:–—]{2,24}?)\s*[:–—]\s*/.exec(text) ?? []
+    const [start, before] = /^([^:–—]{2,40}?)\s*[:–—]\s*/.exec(text) ?? []
     const first = before && onlyMeal(before)
     if (first) {
       heading = first
       rest = text.slice(start.length)
     }
-    const unit = RegExp(`((?:${KCAL})${END}(?:\\s*\\([^)]*\\))?)\\s*[,;+]\\s*`, 'gi')
+    const unit = RegExp(`((?:${KCAL})${END}\\s*\\)?(?:\\s*\\([^)]*\\))?)\\s*[,;+]\\s*`, 'gi')
     for (const part of joined(rest.replace(unit, `$1${MARK}`).split(MARK))) {
       const name = headOf(part)
       const left = low(part.slice(name.length))

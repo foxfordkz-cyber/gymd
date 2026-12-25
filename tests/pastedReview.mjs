@@ -42,3 +42,18 @@ test('a dish with its parts below it counts once', () => {
   // Sugar below a coffee is not in the calories of the coffee.
   assert.equal(read('- Кофе — 5 ккал\n   - сахар 10 г — 40 ккал\n- Сыр — 90 ккал').rows.length, 3)
 })
+
+test('foods in one line with their calories in brackets are all read', () => {
+  const text = `**Второй завтрак (~180 ккал):** банан 120 г (107 ккал), йогурт 100 г (73 ккал)
+**Обед (~640 ккал):** плов 300 г (540 ккал), салат 150 г (45 ккал), лепёшка 20 г (55 ккал)`
+  assert.deepEqual(
+    read(text).rows.map(({ meal, name, grams, kcal }) => [meal, name, grams, kcal]),
+    [
+      ['Перекус', 'Банан', 120, 107],
+      ['Перекус', 'Йогурт', 100, 73],
+      ['Обед', 'Плов', 300, 540],
+      ['Обед', 'Салат', 150, 45],
+      ['Обед', 'Лепёшка', 20, 55],
+    ],
+  )
+})
