@@ -198,6 +198,8 @@ export default function CourseSetup({ goals, found, today, save, back, children 
           </p>
         )}
         {stepsLine(course, 1) && <p>На первой неделе {stepsLine(course, 1)}.</p>}
+        {/* An unusual text may be read wrongly, and only the person knows what it said. */}
+        <p>Сверь недели со своим текстом, прежде чем ставить план.</p>
         {more && (
           <details className="fold course-all">
             <summary>Все недели</summary>

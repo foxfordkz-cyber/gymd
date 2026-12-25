@@ -123,6 +123,9 @@ for (const lang of ['ru', 'kk'])
     await expect(dialog(page).getByRole('heading', { name: say('План на 4 недели') })).toBeVisible()
     // The way of the weeks is what the eye meets first, however long the text was.
     await expect(dialog(page).locator('.course-way')).toBeInViewport({ ratio: 1 })
+    // A text may be read wrongly: the person is asked to look, before the tap and without scrolling.
+    const check = dialog(page).getByText(say('Сверь недели со своим текстом, прежде чем ставить план.'))
+    await expect(check).toBeInViewport({ ratio: 1 })
     await expect(dialog(page).locator('.course-min')).toHaveText(
       [14, 18, 21, 24].map((n) => say(n + ' мин')),
     )
