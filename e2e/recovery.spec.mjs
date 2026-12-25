@@ -357,7 +357,15 @@ for (const lang of ['ru', 'kk'])
   }) => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
-    for (const person of [people.same, people.hungry, people.sleepless, people.shoulder]) {
+    // The same place hurts for the second week, then the line about the doctor is the longest.
+    const again = {
+      ...people.shoulder,
+      who: 'Набор, плечо болит снова',
+      weeks: people.shoulder.weeks.map((week, n, all) =>
+        n === all.length - 2 ? { ...week, felt: { 5: { after: 'hard', pain: 'shoulder' } } } : week,
+      ),
+    }
+    for (const person of [people.same, people.hungry, people.sleepless, people.shoulder, again]) {
       await page.evaluate(() => localStorage.clear()).catch(() => {})
       await open(page, person)
       await page.locator('.story-card').click()
