@@ -4,7 +4,7 @@
 import { monday } from './day.js'
 import { restsLegs } from './easier.js'
 import { trained } from './gym.js'
-import { young } from './norms.js'
+import { LEAST, young } from './norms.js'
 import { owed, plannedDays, plannedOn } from './schedule.js'
 
 export const PETS = ['cat', 'capy']
@@ -34,6 +34,11 @@ const FINE = 3
 const START = 0.9
 // Below this share of the calories nobody is praised for little fat.
 const LITTLE = 0.6
+// Below 1200 kcal, or 1500 for a man, nobody loses weight without a doctor (docs/numbers.md), whatever
+// share of the own norm it is. A norm that stands close to it leaves 5 % for the kitchen scales.
+const floorOf = ({ about, kcal }) => Math.min(LEAST[about?.sex] ?? LEAST.f, 0.95 * kcal)
+// The most that such a day puts into the bowl: not enough for a half that is fine.
+const SCANT = 0.5
 // What counts without an own goal, the same as on the other screens (tests/pet.mjs compares them).
 export const USUAL = { steps: 8000, sleep: 7, youngSleep: 8, water: 2000 }
 
@@ -125,10 +130,12 @@ function readDay({ goals, days, since = '' }, date) {
   const water = day?.water > 0 ? of(day.water, goals.water || USUAL.water) : null
   const sleep = of(day?.sleep, sleepGoal)
 
+  const scant = kcal != null && day.kcal < floorOf(goals)
   // Without a norm, for example under 18, three meals fill the bowl.
-  const food = kcal != null ? fed(kcal) : eaten && !(goals.kcal > 0) ? part(day.meals / 3) : null
+  const bowl = () => (eaten && !(goals.kcal > 0) ? part(day.meals / 3) : null)
+  const food = kcal == null ? bowl() : scant ? Math.min(fed(kcal), SCANT) : fed(kcal)
   // Little fat in little food is no merit, and hardly any fat is none either.
-  const light = fat == null || fat < 0.5 || kcal < LITTLE ? null : lightness(fat)
+  const light = fat == null || fat < 0.5 || kcal < LITTLE || scant ? null : lightness(fat)
   const week = daysFrom(monday(date), 7).filter((d) => d <= date && d >= since)
   const did = new Set(week.filter((d) => days[d]?.trained))
   const training = () => {
@@ -142,7 +149,7 @@ function readDay({ goals, days, since = '' }, date) {
   }
   return {
     written,
-    ...{ kcal, fat, protein, water, steps: walked },
+    ...{ kcal, fat, protein, water, steps: walked, scant },
     trained: did.has(date),
     // A training of this week that is still open, today's or an earlier one.
     open: !did.has(date) && owed(goals, did, week).left.length > 0,
@@ -317,7 +324,8 @@ function moodOf(me, { needs, mine, tired }, care) {
     .find(Boolean)
   if (low) return low
   // It is not glad about somebody who eats too little, and it does not pretend to know.
-  const eats = me.foodless || (mine.food != null && !me.starved(me.date))
+  const scant = [0, -1].some((ago) => (ago || me.hour >= EVENING) && me.read(shift(me.date, ago)).scant)
+  const eats = me.foodless || (mine.food != null && !me.starved(me.date) && !scant)
   const known = NEEDS.map((need) => needs[need]).filter((n) => n != null)
   const missing = known.reduce((sum, n) => sum + 3 - n, 0)
   const full = NEEDS.every((need) => mine[need] == null || mine[need] > FINE)
@@ -332,7 +340,7 @@ function wishOf(me, { needs, mine, mood }) {
   const silent = me.foodless || me.starved(date)
   const short = (share, enough) => share == null || share < enough
   const doable = {
-    eat: short(today.kcal, 0.85),
+    eat: short(today.kcal, 0.85) || today.scant,
     lighter: true,
     train: today.open && !late,
     protein: short(today.protein, 0.9),

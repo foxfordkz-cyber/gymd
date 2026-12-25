@@ -6,7 +6,7 @@ Nothing in it is medical advice. What the pet feels is a picture of the own norm
 
 ## What it feels
 
-Every person is measured only against the own norm, so gaining and losing weight are equally right. A body weight is never used. The last one is read only to see whether a saved norm is safe, as on the other screens. A norm that is too low to be safe never fills the bowl.
+Every person is measured only against the own norm, so gaining and losing weight are equally right. A body weight is never used. The last one is read only to see whether a saved norm is safe, as on the other screens. A norm that is too low to be safe never fills the bowl, and neither does a day below 1200 kcal, or 1500 for a man, whatever share of the norm it is.
 
 | Need | Full | Falls |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ Whether something was written today, and the four needs of the pet in three step
 
 ## Eating too little
 
-- It is never lightness, and the pet is never glad about it.
+- It is never lightness, and the pet is never glad about it. Too little is below 60 % of the own norm, and also below the least that the site offers to anybody who loses weight ([numbers](numbers.md)): 1200 kcal, 1500 for a man. Such a day fills half a bowl at most.
 - Three finished days in a row below 60 %: for a week after the last such day food is not judged, and the own screen shows one calm sentence (`calm`). The other person sees nothing of it.
 - `foodless` takes food out of the pet for one person, on the own phone only.
 
@@ -58,4 +58,5 @@ The contract with the owner and the research behind it gave the needs, the limit
 - sleep is empty at 50 % of the goal, water takes away half at most, three meals fill the bowl of somebody without a norm;
 - the border between a half that is fine and one that is not, and 60 % for a big meal;
 - the days for the scarf, the takiya, the blanket and the bell;
+- half a bowl for a day below 1200 or 1500 kcal, and 5 % below the norm where the norm itself is that low;
 - five strokes, or two games and a stroke, lift the mood by one step for a day.
