@@ -1,5 +1,5 @@
 import React from 'react'
-import { art } from './foodArt'
+import { Drawn } from './foodArt'
 import './scenes.css'
 
 // The drawn moments of the day: water, a road, a night, a plate. Everything here is a picture of a
@@ -369,7 +369,7 @@ export function NormPlate({ goals }) {
                 strokeLinejoin="round"
               />
               <svg x={x - size / 2} y={y - size / 2} width={size} height={size} viewBox="0 0 64 64">
-                {art[of]}
+                <Drawn of={of} />
               </svg>
             </g>
           )

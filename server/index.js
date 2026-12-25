@@ -796,6 +796,9 @@ export { Clock } from './clock.js'
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    // «Поделиться» belongs to the service worker of the phone. Without one the thing is not read here.
+    if (url.pathname === '/share' && request.method === 'POST')
+      return new Response(null, { status: 303, headers: { Location: '/?shared=lost' } })
     if (!url.pathname.startsWith('/api/')) {
       const file = await env.ASSETS.fetch(request)
       if (file.status !== 404) return file
