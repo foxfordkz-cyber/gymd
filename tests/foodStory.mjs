@@ -63,6 +63,13 @@ test('what was only bought is asked about, with its weight', () => {
   }
 })
 
+test('bought food is shown in the words of the person', () => {
+  assert.deepEqual(
+    asks('купила творог 200 г и хлеб', 'bought').map(({ text }) => text),
+    ['творог 200 г', 'хлеб'],
+  )
+})
+
 test('a day with several meals keeps their names', () => {
   for (const [line, meals] of [
     ['утром каша, в обед борщ и хлеб, вечером рыба 200 г', ['Завтрак', 'Обед', 'Обед', 'Ужин']],

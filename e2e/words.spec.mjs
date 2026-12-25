@@ -398,7 +398,7 @@ test('a sentence about a whole day is written meal by meal', async ({ page }) =>
   await page.route('**/api/entries', (route) => {
     if (!lost || route.request().postDataJSON().meal !== 'Обед') return route.fallback()
     lost = false
-    return route.fulfill({ status: 500, json: { error: 'Попробуй ещё раз.' } })
+    return route.fulfill({ status: 400, json: { error: 'Проверь запись.' } })
   })
   await field.fill('утром каша 200 г, в обед борщ 300 г')
   await card.getByRole('button', { name: 'Поправить' }).click()

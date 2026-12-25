@@ -101,7 +101,7 @@ test('what stands beside a dish is a food of its own, only a filling belongs to 
   assert.deepEqual(lost, [])
   // What the table does not know is named, whatever it stands beside.
   for (const dish of dishes)
-    for (const word of ['холодцом', 'солянкой', 'чурчхелой'])
+    for (const word of ['холодцом', 'паштетом', 'чурчхелой'])
       assert.equal(readFood(`${dish} с ${word}`).rest.length, 1, `${dish} с ${word}`)
   assert.deepEqual(
     wrongOf([
@@ -164,8 +164,8 @@ test('ordinary words of a shop, a café and a canteen are known', () => {
   const { read, search, right } = known()
   const missing = (list) =>
     ordinary.filter(([word]) => !list.some((one) => (one[0] ?? one) === word || one === word))
-  // Nobody weighed these two for a table that can be named.
-  const open = ['солянка', 'селёдка под шубой']
+  // Every one of them has a source in tools/portionSources.mjs.
+  const open = []
   assert.deepEqual(
     missing(read).map(([word]) => word),
     open,
@@ -296,7 +296,7 @@ test('a rest keeps the words, their weight and never becomes a food', () => {
   }))
     assert.deepEqual(Object.keys(read(word)[0]), [String(id)])
   // A word that only looks like a food stays a word.
-  const unknown = 'солянка,корейка,паштет,хинкали,игра,марта,абракадабра,qwerty'.split(',')
+  const unknown = 'чурчхела,корейка,паштет,манник,игра,марта,абракадабра,qwerty'.split(',')
   for (const word of unknown) assert.deepEqual(read(word), [{}, [word]])
   for (const nothing of ['', '   ', '...', '40 г', undefined, null, 'Добрый день!'])
     assert.deepEqual(readFood(nothing).rows, [], String(nothing))
@@ -320,8 +320,8 @@ test('no food is dropped without a word', () => {
     'белый гриб,красная икра,зелёная стручковая фасоль,чёрный шоколад,сладкий пирог,свежий ананас,домашний торт'
   for (const word of list.split(','))
     for (const line of [word, word + ' 100 г', 'творог, ' + word, 'творог с ' + word]) {
-      const { rows, rest } = readFood(line)
-      const others = rows.filter(({ id }) => id !== 172182)
+      const { rows, rest, ask = [] } = readFood(line)
+      const others = [...rows, ...ask].filter(({ id }) => id !== 172182)
       const named = rows.some(({ said }) => said?.words)
       assert.ok(others.length + rest.length || named, line)
     }

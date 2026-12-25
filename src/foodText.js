@@ -31,7 +31,9 @@ import {
   LIQUIDS,
   MEATS,
   MEASURES,
+  LAVASH,
   NEXT,
+  NO_USUAL,
   NOT_INSIDE,
   NOT_THAT,
   NUMBERS,
@@ -364,7 +366,9 @@ function describes(tokens, at, food, last, kazakh) {
   ) {
     const head = /[ыі]$/.test(owned.word) && foodAt(words, at + 1, kazakh)
     if (head?.many === 1 && !head.kind)
-      return SALADS.has(food.food) && head.as === 'Салат' ? { ...food, many: 2 } : told(head.food, food)
+      return SALADS.has(food.food) && head.as === 'Салат'
+        ? { ...food, many: 2, salad: true }
+        : told(head.food, food)
   }
   // «Филе трески» and «стейк лосося» name the fish.
   if (CUTS.test(word) && food?.many === 1 && MEATS.has(foodAt(words, at + 1, kazakh)?.food))
@@ -383,7 +387,7 @@ function describes(tokens, at, food, last, kazakh) {
     const own = food ?? similar(word)
     // «Капустный салат» is cabbage.
     if (/^салат/.test(noun.word) && SALADS.has(own?.food))
-      return { ...own, kind: 'food', many: next - at + 1 }
+      return { ...own, kind: 'food', many: next - at + 1, salad: true }
     return told(foodAt(words, next, kazakh)?.food, own)
   }
   if (last && (last.kind === 'food' || last.other) && !BREADS.has(food?.food)) return { kind: 'name' }
@@ -842,8 +846,11 @@ function weigh(id, measure, mention) {
 
 const isPlural = (word = '') => /[ыи]$/.test(word)
 
+// Cream is a part of a soup and a food of its own beside dumplings.
 const isFilling = ({ added, main, id }) =>
-  added && FILLED.has(main?.id) && FILLINGS.has(id) && !(id === 170440 && NOT_INSIDE.has(main.id))
+  added &&
+  ((FILLED.has(main?.id) && FILLINGS.has(id) && !(id === 170440 && NOT_INSIDE.has(main.id))) ||
+    (id === 170857 && SOUPS.has(main?.id)))
 const SANDWICH = /^(?:бутер|сэндвич)/
 
 // «Стейк из лосося» is salmon and «салат из огурцов и помидоров» is cucumbers and tomatoes. Any other dish
@@ -918,11 +925,22 @@ function shareAmount(mention) {
   }
 }
 
+// How much it was is only known when the person says it: half a boat of khachapuri or all of it, and nobody wrote
+// down what a sheet of lavash weighs. Such a food is asked about.
+const isUnsure = ({ id, as, amount }) =>
+  (!amount && NO_USUAL.has(id)) ||
+  (as === LAVASH &&
+    amount?.number <= 15 &&
+    !(amount.measure && !/^(?:piece|loaf|whole|pack)$/.test(amount.measure)))
+
+// «Сәбіз салаты» is a salad and not one carrot. A salad of cabbage is as big as the others.
+const SALAD = 169975
+
 // { grams, note } of a food. The note says which weight was taken when the person gave none.
 function gramsOf(id, mention) {
   const { amount, added, main } = mention
   const size = SIZES[id]?.[mention.size]
-  const usual = size ?? firstGrams(id)
+  const usual = size ?? (mention.salad ? firstGrams(SALAD) : firstGrams(id))
   if (!amount) {
     if (added && id === 172217) {
       // A splash in tea, half a glass for porridge, a glass for protein powder and beside biscuits.
@@ -935,7 +953,7 @@ function gramsOf(id, mention) {
     // One sausage lies on a slice of bread, not a plate of them.
     const onBread =
       added &&
-      BREADS.has(main?.id) &&
+      (BREADS.has(main?.id) || mention.toast) &&
       (WEIGHTS[id]?.bread ?? (portions[id]?.piece < usual && portions[id].piece))
     const piece =
       onBread || (mention.one && !isPlural(mention.words.at(-1)) && weigh(id, 'piece', mention))
@@ -1401,7 +1419,9 @@ export function readFood(text, mine = {}) {
     // The recipe of a dish has its kefir and its oil already, and water weighs nothing here.
     if (role === 'on' && main && (dish || mention.id === 0)) continue
     if (mention.added && main?.food === 0) continue
-    const { grams, note } = gramsOf(mention.id, mention)
+    // «Яйцо на тосте с авокадо»: the avocado lies on the toast.
+    mention.toast = mentions.some((one) => one.role === 'on' && one.main === main && BREADS.has(one.id))
+    const { grams, note } = isUnsure(mention) ? { grams: null } : gramsOf(mention.id, mention)
     const said = nameOf(line, names)
     const { percent } = mention
     const fat = percent != null && Math.abs(onPlate(mention.id).fat - percent) > 1 ? percent + '%' : null
@@ -1429,7 +1449,10 @@ export function readFood(text, mine = {}) {
     })),
     ...all
       .filter((row) => row.bought)
-      .map(({ bought, ...row }) => ({ why: 'bought', text: textOf(row), row })),
+      .map((one) => {
+        const { bought, ...row } = one
+        return { why: 'bought', text: textOf(one), row }
+      }),
     ...story.usual.map(({ meal, from, to }) => ({
       ...{ why: 'usual', text: line.slice(from, to).trim(), ...(meal && { meal }) },
     })),
@@ -1486,6 +1509,8 @@ function together(rows) {
       (other) =>
         !row.food &&
         !row.said &&
+        row.grams != null &&
+        other.grams != null &&
         !other.food &&
         !other.said &&
         other.id === row.id &&

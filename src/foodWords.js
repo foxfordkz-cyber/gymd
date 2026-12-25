@@ -15,6 +15,8 @@ const [oats, buckwheat, rice, pasta, lentils, millet, semolina] = FORMS
 // The food, then its words without endings. Two words are one name in either order, `=` is a whole word and
 // not a beginning. `strict` is a short word that no typing mistake becomes: «игра» is not «икра». `as` is the name on the plate when the word says less than the table: "каша" may be any
 // porridge and is counted as oats. `one`: said alone it is one piece, not a portion.
+// The name says which bread it is: a sheet of it is no loaf.
+export const LAVASH = 'Лаваш'
 export const FOODS = [
   [0, 'вод=вода|=воды|=воду|=водой|=водичка|=водички|=водичку'],
   [172182, 'творог|творож=творожок|=творожка|=творожку|=творожком'],
@@ -87,7 +89,7 @@ export const FOODS = [
   [172684, 'ржан хлеб|черн хлеб|бородинск хлеб|бородинск|ржан хлебушек|ржан'],
   [172688, 'цельнозернов хлеб|цельнозерн хлеб|цельнозернов|отрубн хлеб'],
   [174924, 'хлеб|хлебушек|=хлебушка|бел хлеб|батон|багет|тост|тостик|пшеничн хлеб'],
-  [174924, 'лаваш', { as: 'Лаваш' }],
+  [174924, 'лаваш', { as: LAVASH }],
   [174924, 'бутерброд|бутербродик|бутер', { as: 'Хлеб' }],
   [169761, '=мука|=муки|=муку|=мукой|=тесто|=теста'],
   [170440, 'картофел|=картофель|картошк|=картошек|картошечк|картофелин|картош|картох|картофан|=картоха'],
@@ -405,6 +407,52 @@ export const FOODS = [
   ['golubcy', 'голубц|=голубец|=голубчики|ленив голубц'],
   ['befstroganov', 'бефстроганов|=беф =строганов|=бефстроганоф'],
   ['rybkotleta', 'рыбн котлет|рыбн котлетк|котлет рыбн|котлет =из рыб', { one: true }],
+  // The dishes of src/moreDishes.js.
+  ['solyanka', 'солянк|=суп солянк'],
+  ['harcho', '=харчо|=суп =харчо'],
+  [
+    'gribsup',
+    'грибн =суп|грибн =супа|грибн =супом|грибн супчик|=суп грибн|=суп =из гриб|=суп =с гриб|грибн =крем =суп|=крем =суп грибн',
+  ],
+  [
+    'chechsup',
+    'чечевичн =суп|чечевичн =супа|=суп чечевичн|=суп =из чечевиц|=суп =с чечевиц|чечевичн похлебк',
+  ],
+  ['kespe', '=суп лапш|домашн лапш|лапш домашн|=суп =с лапш|=кеспе'],
+  ['molsup', 'молочн =суп|молочн =супа|=суп молочн'],
+  ['bulon', 'бульон|курин бульон|бульончик'],
+  ['miso', '=мисо =суп|=мисо =супа|=суп =мисо|=мисо'],
+  ['grek', 'греческ салат|салат греческ'],
+  [
+    'shuba',
+    'сельд =под шуб|селедк =под шуб|селед =под шуб|=шуба|=шубы|=шубу|=шубой|салат =шуба|салат =шубу',
+    { strict: true },
+  ],
+  [
+    'krab',
+    'крабов салат|салат крабов|салат =с крабов палочк|салат =из крабов =палочек|салат =с крабов =палочками',
+  ],
+  ['mimoza', 'салат мимоз|=мимоза|=мимозу|=мимозы', { strict: true }],
+  ['frukt', 'фруктов салат|салат фруктов|салат =из фрукт'],
+  ['hinkali', 'хинкал|=хинкали|хинкалин'],
+  ['dolma', '=долма|=долмы|=долму|=долмой|=долмер'],
+  ['hachapuri', 'хачапур|=хачапури|хачапур по-аджарски|=хачапури по-аджарски', { one: true }],
+  [
+    'vok',
+    '=вок|=вок =с куриц|=вок куриц|=wok|=удон|=удон =с куриц|лапш =удон|лапш =вок',
+    { strict: true },
+  ],
+  ['filadelfia', 'филадельфи|ролл филадельфи|=роллы филадельфи'],
+  ['tushenka', 'тушенк|тушеночк'],
+  ['otbivnaya', 'отбивн|=отбивнушка|шницел|куриц =в панировк', { one: true }],
+  ['funchoza', 'фунчоз|фунчез|финчоз|салат фунчоз'],
+  ['talkan', 'талкан|=талқан'],
+  [
+    'perepel',
+    'перепелин яйц|перепелин =яиц|перепелин яичк|яйц перепелин|=яиц перепелин|перепелк яйц',
+    { one: true },
+  ],
+  [174648, 'хлопь|=хлопья|=хлопьев|=хлопьями', { as: 'Хлопья' }],
 ]
 
 // Food that is never read as a similar word ("печенье" is no liver). What of it the lexicon does not know has no
@@ -414,17 +462,10 @@ export const OTHER =
 
 // Two words that are another food than the second one alone.
 export const NOT_THAT = [
-  [/^(?:орех|миндал|фисташ)/, /^паст/],
-  // A Greek salad is no lettuce and herring under a fur coat no herring.
-  [/^греческ/, /^салат/],
-  [/^салат/, /^(?:греческ|мимоз)/],
-  [/^(?:сельд|селед)/, /^под$/],
-  [/^перепел/, /^я(?:йц|иц|ич)/],
   [/^фарширован/, /^пер[еч]?ц/],
   [/^пер[еч]?ц/, /^фарширован/],
+  [/^(?:орех|миндал|фисташ)/, /^паст/],
   [/^(?:вялен|сушен)/, /^рыб/],
-  [/^жеміс/, /^салат/],
-  [/^жасымы/, /^(?:сорпа|көже|суп)/],
 ]
 
 // Adjectives made of foods: «куриный», «рыбный», «рисовый», «медовый», but not "говядиной" or "сметаной".
@@ -572,6 +613,10 @@ export const MEASURES = {
 // has eight slices. A fried egg is an egg of 50 g with its oil, 93 % of the recipe in src/micro.js. A cup of ice
 // cream has 80 g on the label. A bag of coffee "3 in 1" has 16 g.
 export const WEIGHTS = {
+  // A boat of Adjarian khachapuri, https://khinkali.club/cpfc. One person usually eats half of it.
+  hachapuri: { piece: 450, whole: 450 },
+  // A slice of cooked sausage (USDA 172968 has none, the one of pork bologna, NDB 7010, weighs 28 g).
+  172968: { slice: 28 },
   glazunya: { egg: 53.8 },
   pizza: { slice: 107, whole: 853 },
   167575: { piece: 80, cup: 80, can: 80 },
@@ -636,6 +681,8 @@ export const SPOONS = new Map([
   ...like(32, [168928]),
   ...like(25, [169756, 170685, 169702, 172420]),
   ...like(15, [
+    // Two level spoons of flour (USDA 169761: a cup of 125 g) make a heaped one.
+    'talkan',
     'borsch',
     'sorpa',
     'kozhe',
@@ -652,7 +699,9 @@ export const SPOON = 30
 
 // Soups: "суп лагман" and "борщ суп" are one bowl.
 export const SOUPS = new Set(
-  'borsch sorpa kozhe okroshka lagman chicksoup shchi rassolnik goroh uha'.split(' '),
+  'borsch sorpa kozhe okroshka lagman chicksoup shchi rassolnik goroh uha solyanka harcho gribsup chechsup kespe molsup bulon miso'.split(
+    ' ',
+  ),
 )
 // Parts of a chicken: "курица гриль ножка" is the leg.
 export const CHICKEN = new Set([173617, 172388, 171477])
@@ -672,8 +721,11 @@ export const FATTY = new Map([
   [171304, []],
 ])
 
+// Nobody knows how much of it was eaten when the person does not say: half a boat of khachapuri or all of it.
+export const NO_USUAL = new Set(['hachapuri'])
+
 // Small things that people count and neither USDA nor the recipes weigh one by one.
-export const UNWEIGHED = new Set([173941, 168165, 170162, 172430, 170562, 170556])
+export const UNWEIGHED = new Set(['hinkali', 173941, 168165, 170162, 172430, 170562, 170556])
 
 // The filling belongs to these dishes: "самса с мясом" is one food. Only what is really put inside counts as a
 // filling. A drink, fries, a sauce or a sweet beside the dish is a food of its own and is never lost.
@@ -685,6 +737,8 @@ export const FILLED = new Set([
     ' ',
   ),
   ...'gulyash zharkoe golubcy'.split(' '),
+  ...'solyanka harcho gribsup chechsup kespe bulon miso grek shuba krab mimoza hinkali dolma'.split(' '),
+  ...'hachapuri vok filadelfia otbivnaya funchoza'.split(' '),
   ...[170778, 170306, 170295, 172796, 174987, 174934, 175012],
 ])
 export const FILLINGS = new Set([
@@ -714,7 +768,18 @@ export const FILLINGS = new Set([
 export const NOT_INSIDE = new Set(['burger', 'doner', 'hotdog', 'gulyash', 'besh', 'plov', 'tsezar'])
 
 // Beside these milk is a glass, not a splash.
-export const GLASS = new Set([173180, 174971, 172725, 172736, 174956, 174987, 172796, 174934, 172765])
+export const GLASS = new Set([
+  'talkan',
+  173180,
+  174971,
+  172725,
+  172736,
+  174956,
+  174987,
+  172796,
+  174934,
+  172765,
+])
 // Drinks for which "0,5" is half a litre. DRINKS are those that milk and sugar are added to.
 export const DRINKS = new Set([173227, 171890, 171891, 171277, 'kapuchino', 'latte'])
 export const LIQUIDS = new Set([
