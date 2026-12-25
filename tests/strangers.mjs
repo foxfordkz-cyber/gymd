@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { outbox } from '../src/outbox.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
 const { default: worker } = await import('../server/index.js')
@@ -213,6 +214,72 @@ test('conflicting weight edits, moved dates and stale deletes from a second devi
   await guest.call(path, 'DELETE', { previous: deviceA }, 409)
   await guest.call(path, 'DELETE', { previous: moved })
   assert.equal((await guest.call('day?date=2026-12-22')).entries.length, 0)
+})
+
+test('a weight that was added after the measurements can be deleted and changed', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  // The server keeps the values in the order in which they came: the waist first.
+  await guest.record('weight', { waist: 80 })
+  const both = await guest.record('weight', { kg: 70 })
+  const path = 'entries/' + both.id
+  const next = (await guest.call(path, 'PUT', { ...both, kg: 71, previous: both })).entry
+  await guest.call(path, 'DELETE', { previous: both }, 409)
+  // A copy without the waist or with one more value is an old one too.
+  const { waist: _, ...less } = next
+  await guest.call(path, 'DELETE', { previous: less }, 409)
+  await guest.call(path, 'DELETE', { previous: { ...next, chest: 100 } }, 409)
+  await guest.call(path, 'DELETE', { previous: next })
+  assert.deepEqual(await guest.today(), [])
+})
+
+test('a weight that was changed on two phones waits on the second one until the person decides', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const base = await guest.record('weight', { kg: 70 })
+  let kept = null,
+    online = false,
+    refused = true
+  const box = outbox({
+    owner: guest.id,
+    storage: () => ({
+      getItem: () => kept,
+      setItem: (key, value) => (kept = value),
+      removeItem: () => (kept = null),
+    }),
+    lock: (key, fn) => navigator.locks.request(key, fn),
+    online: () => online,
+    // What the page does with an answer: every status but 200 is an error with its text.
+    send: (path, body, method = body ? 'POST' : 'GET') => {
+      const status = path.startsWith('entries/') && body.kg === 72 && refused ? 409 : 200
+      return guest.call(path, method, body, status).then((answer) => {
+        if (status !== 200) throw Object.assign(Error(answer.error), { status })
+        return answer
+      })
+    },
+    change: () => {},
+    saved: () => {},
+  })
+  await box.write({ ...base, kg: 72 }, base)
+  await box.write({ type: 'sleep', date: day, hours: 8 })
+  const other = (await guest.call('entries/' + base.id, 'PUT', { ...base, kg: 71, previous: base }))
+    .entry
+  online = true
+  await box.flush()
+  // The number of the other phone stands, the typed one is still here with the reason, nothing is lost.
+  assert.deepEqual(
+    (await guest.today()).map((e) => e.kg),
+    [71],
+  )
+  const [weight, sleep] = box.read()
+  assert.deepEqual([weight.body.kg, weight.error.status, sleep.body.hours], [72, 409, 8])
+  assert.match(weight.error.message, /Запись изменилась/)
+  // «Заменить версию на сервере»
+  refused = false
+  await box.decide(weight.version, 'replace', other)
+  assert.deepEqual(box.read(), [])
+  const now = await guest.today()
+  assert.deepEqual([now.find((e) => e.kg)?.kg, now.find((e) => e.hours)?.hours], [72, 8])
 })
 
 test('stale sleep updates and stale goals patches for packs or scalars return 409', async (t) => {
