@@ -1,8 +1,11 @@
 import { days, shift } from './day.js'
+import { canUndo, latestWeight } from './lastWeight.js'
 import { trainingDays } from './gym.js'
 import { strengthNames, strengthProgress } from './lifting.js'
 import { findExercise } from './catalog.js'
 import { daysAt, energyPerWeekKg, formula, nutrients, visibleGoals, weekly } from './norms.js'
+
+export { canUndo, latestWeight }
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
 export function median(values) {
@@ -29,6 +32,59 @@ function slope(rows) {
   return median(rates)
 }
 
+// Kilograms a week that are too many: 0.7 % of the body when losing, 0.5 % when gaining, unless the plan
+// itself is close to it.
+export const quick = (aim, kg, plan) =>
+  aim === 'gain' ? Math.max(kg * 0.005, 2 * plan) : Math.max(kg * 0.007, -1.5 * plan)
+
+// A fall that is no water. A slope has a range (Sen 1968): the answer is yes only when even the slow end
+// of it is over the limit. The numbers were chosen on made-up diaries, docs/coach.md.
+const SURE = 1.64
+const UNWANTED = 0.005
+function surely(rows, limit) {
+  const points = rows.filter((r) => r.kg)
+  const n = points.length
+  if (n < 8 || points.at(-1).i - points[0].i < 13) return null
+  const rates = points
+    .flatMap((a, k) => points.slice(k + 1).map((b) => (7 * (b.kg - a.kg)) / (b.i - a.i)))
+    .sort((a, b) => a - b)
+  const reach = SURE * Math.sqrt((n * (n - 1) * (2 * n + 5)) / 18)
+  const slow = rates[Math.min(rates.length - 1, Math.ceil((rates.length + reach) / 2))]
+  return slow < -limit ? median(rates) : null
+}
+
+// The same for a cycle: only equal days of two months tell a loss from its water.
+function monthly(rows, limit) {
+  const rates = rows.flatMap((b) => {
+    const a = b.kg && rows.find((r) => r.kg && Math.abs(b.i - r.i - 28) < 2)
+    return a ? (7 * (b.kg - a.kg)) / (b.i - a.i) : []
+  })
+  if (rates.length < 8) return null
+  const rate = mean(rates)
+  const spread = Math.sqrt(mean(rates.map((r) => (r - rate) ** 2)))
+  // Neighbouring days are alike, so they count for half.
+  return rate + (SURE * spread) / Math.sqrt(rates.length / 2) < -limit ? rate : null
+}
+
+// How fast the weight falls when that is too fast for sure, in kg a week, else null. After a goal to lose
+// the body gives water first: its first week does not count for 1 % of the body a week, its first two not
+// for the limit of the plan. Two weeks at 2 % are too much from the first day. A cycle moves the water every
+// month, so before two months can be compared both limits are higher.
+function falls(rows, { about, pace, weightSince: since }, kg) {
+  const last = rows.slice(-14).filter((r) => r.kg)
+  const steep = last.length >= 6 ? slope(last) : null
+  const loss = about?.aim === 'lose'
+  const cycle = about?.cycle === true
+  const [steepest, most] = cycle ? [0.025, 0.015] : [0.02, 0.01]
+  const after = (n, from = -28) =>
+    rows.slice(from).filter((r) => !loss || !since || r.date < since || r.date >= shift(since, n))
+  // Who does not want to lose at all is told earlier: the reason may be an illness.
+  const limit = loss ? quick('lose', kg, weekly(kg, 'lose', pace || undefined)) : kg * UNWANTED
+  const rapid = steep < -kg * steepest ? steep : surely(after(7), kg * most)
+  const fast = rapid ?? (cycle ? monthly(after(7, -56), limit) : surely(after(14), limit))
+  return { rapid: rapid != null, fast }
+}
+
 // Compare like days, four weeks apart. With sparse, disjoint weigh-ins
 // compare corresponding weeks instead of extrapolating from a few pairs.
 function cycleRate(weeks) {
@@ -36,10 +92,15 @@ function cycleRate(weeks) {
   const pairs = []
   for (let i = 0; i < 28; i++) {
     const a = rows[i].kg,
-      b = rows[i + 28].kg
+      b = rows[i + 28]?.kg
     if (a && b) pairs.push((b - a) / 4)
   }
-  if (pairs.length < 12) return median(weeks.slice(4).map((w, i) => (w.kg - weeks[i].kg) / 4))
+  if (pairs.length < 12)
+    return median(
+      weeks
+        .slice(4)
+        .flatMap((w, i) => (w.weighIns > 1 && weeks[i].weighIns > 1 ? (w.kg - weeks[i].kg) / 4 : [])),
+    )
   const trim = Math.floor(pairs.length / 10)
   return mean(pairs.sort((a, b) => a - b).slice(trim, -trim))
 }
@@ -96,12 +157,17 @@ function lifts(items, end) {
   return median(changes)
 }
 
-export function latestWeight(items, today) {
-  return items.reduce(
-    (last, r) =>
-      r.type === 'weight' && r.kg && r.date <= today && (!last || r.date >= last.date) ? r : last,
-    null,
-  )
+// How the waist has changed in six weeks, from two measurements at least two weeks apart.
+export function waistOf(items, end) {
+  const rows = items
+    .filter((e) => e.type === 'weight' && e.waist && e.date <= end && e.date > shift(end, -42))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const last = rows.at(-1)
+  const days = (from) => Math.round((Date.parse(last.date) - Date.parse(from)) / 864e5)
+  const first = last && rows.find((e) => days(e.date) >= 14)
+  return first && last.date > shift(end, -14)
+    ? { change: Math.round((last.waist - first.waist) * 10) / 10, days: days(first.date) }
+    : null
 }
 
 // The weight that the chosen pace gives today, counted from the first weight after the goal was set.
@@ -114,6 +180,9 @@ export function onPlan(start, goals, today) {
   const kg = start.kg * (1 + rate) ** (gone / 7)
   return Math.round(10 * (rate < 0 ? Math.max(weight, kg) : Math.min(weight, kg))) / 10
 }
+
+// With a cycle the last two weeks are compared with the same days four weeks before.
+const SIX = 6
 
 export function assessment(items, saved, today) {
   const last = latestWeight(items, today)
@@ -136,22 +205,24 @@ export function assessment(items, saved, today) {
   }
   const rows = days(shift(end, -56), 56 + Math.max(0, elapsed % 7)).map((date, i) => {
     const entries = grouped.get(date) ?? []
+    const meals = entries.filter((e) => e.type === 'meals')
+    const mark = goals.foodDays?.[date]
     return {
       date,
       i,
       trained: trained.has(date),
       kg: entries.findLast((e) => e.type === 'weight' && e.kg)?.kg,
-      kcal: foodDay(
-        entries.filter((e) => e.type === 'meals'),
-        goals.foodDays?.[date],
-        baseline.rest ?? Infinity,
-      ),
+      kcal: foodDay(meals, mark, baseline.rest ?? Infinity),
+      // The same without the lowest sum: here a day with very little food counts too.
+      ate: foodDay(meals, mark, 0),
     }
   })
   const weeks = Array.from({ length: 8 }, (_, i) => week(rows.slice(i * 7, i * 7 + 7)))
-  const recent = rows.slice(-14)
-  const rapid = recent.filter((r) => r.kg).length >= 6 && slope(recent) < -kg * 0.01
-  const result = { last, n, weeks, end, rapid, spend: n.keep, confidence: 'низкая' }
+  const { rapid, fast } = falls(rows, goals, kg)
+  // The part of the norm that was eaten in the last two weeks, 1 while the diary does not tell it.
+  const fed = rows.slice(-14).flatMap((r) => r.ate ?? [])
+  const eats = goals.kcal > 0 && fed.length >= 8 ? mean(fed) / goals.kcal : 1
+  const result = { last, n, weeks, end, rapid, fast, eats, spend: n.keep, confidence: 'низкая' }
   if (n.reason) return result
   // Stop at a gap. Do not connect two stretches separated by illness or a holiday.
   const usable = []
@@ -160,7 +231,14 @@ export function assessment(items, saved, today) {
     usable.unshift(w)
   }
   const cycle = goals.about.cycle === true
-  const required = cycle ? 8 : 2
+  const required = cycle ? SIX : 2
+  // The same days of two months: a bad week between them does not matter.
+  if (cycle && usable.length < SIX) {
+    const six = weeks.slice(-SIX)
+    const weighed = [0, 1, 4, 5].every((i) => six[i].weighIns >= 3)
+    if (weighed && six.filter((w) => w.foodDays >= 4).length >= 4)
+      usable.splice(0, usable.length, ...six)
+  }
   result.required = required
   // The norm stands at the minimum and the pace would need less. The weight of a morning moves the
   // minimum by a few kcal, so a small distance is the same thing.
@@ -187,7 +265,8 @@ export function assessment(items, saved, today) {
     Math.min(1, (eaten.length / 28) ** 1.5) *
     Math.min(1, window.filter((r) => r.kg).length / (4 * usable.length))
   const spend = Math.round(Math.max(n.rest, baseline.keep + (observed - baseline.keep) * trust))
-  const rate = paired ? trend : slope(window.slice(elapsed >= 21 ? -21 : -14))
+  // The first week of a loss is mostly water.
+  const rate = paired ? trend : slope(window.slice(elapsed >= (loss ? 28 : 21) ? -21 : -14))
   const strength = lifts(items, end)
   const losingStrength = n.aim === 'lose' && rate < 0 && strength != null && strength < -0.03
   const stalled = n.aim === 'gain' && rate > 0 && strength != null && strength <= 0
@@ -226,7 +305,7 @@ export function assessment(items, saved, today) {
       gap <= (marked ? 150 : 60) &&
       Math.abs(trend) <= (marked ? 0.12 : 0.06) &&
       Math.abs(intake - kcal) <= 150
-    result.limited = gap <= 60 && target <= kcal
+    result.limited = gap <= 60 && target < kcal
     if (result.limited) {
       // Project the same ten-gram pace shown on the card.
       result.feasible = Math.min(0, Math.round((100 * (kcal - spend)) / energyPerWeekKg) / 100)
@@ -241,6 +320,8 @@ export function assessment(items, saved, today) {
   // A small miss, or a possible early water gain, needs more evidence.
   if (active.length < 4 && Math.abs(delta) > 0.6) return result
   if (active.length < 4 && !loss && !reached && rate > 0 && rate < 2 * desired) return result
+  // The water of the first weeks is no reason for more food.
+  if (active.length < 4 && loss && !reached && delta > 0) return result
   const next = Math.max(n.least, goals.kcal - 150, Math.min(goals.kcal + 150, target))
   // Intake may differ from the saved norm. Don't suggest a step in the wrong direction.
   if (
@@ -250,9 +331,20 @@ export function assessment(items, saved, today) {
     ((result.checkFood || result.limited) && next < goals.kcal) ||
     (n.thin && next < Math.max(spend, n.keep, goals.kcal)) ||
     (losingStrength && next < goals.kcal) ||
+    (fast != null && next < goals.kcal) ||
     (stalled && next > goals.kcal)
   )
     return result
+  // The norm was not eaten, so another one would change nothing: first this one.
+  if (!reached && (next > goals.kcal ? eats < 0.9 : eats > 1.1)) {
+    result.unmet = eats < 1 ? 'less' : 'more'
+    return result
+  }
+  // The waist gets smaller while the scales stand: the fat goes, less food is not needed.
+  if (loss && next < goals.kcal && waistOf(items, shift(today, -1))?.change <= -2) {
+    result.unmet = 'waist'
+    return result
+  }
   const reason = reached
     ? 'Вес у цели, пора перейти к поддержанию.'
     : loss
@@ -276,8 +368,6 @@ function undone(items, goals, today) {
   const { before, ...rest } = review
   return { ...before, review: { ...rest, accepted: false } }
 }
-export const canUndo = ({ kcal, review }, today) =>
-  !!review?.accepted && !!review.before && review.to === kcal && today < shift(review.decided, 7)
 
 export function decide(items, goals, today, decision) {
   if (decision.undo === true) return undone(items, goals, today)

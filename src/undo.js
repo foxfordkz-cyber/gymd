@@ -1,7 +1,7 @@
 // How a step of the coach is taken back with one tap. What stood there before is remembered on this
 // phone, a norm and a lighter week remember it on the server themselves.
 import { shift } from './day.js'
-import { canUndo } from './weight.js'
+import { canUndo } from './lastWeight.js'
 import { easeOn } from './wellbeing.js'
 
 const kept = ['name', 'sets', 'reps', 'sec', 'kg', 'volume', 'note', 'part', 'minutes']

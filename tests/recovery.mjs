@@ -35,7 +35,7 @@ test('gain without enough food: the food, with the number before and after', () 
   assert.equal(a.topic, 'food')
   assert.match(a.verdict, /^Вес не растёт: еды в среднем на 4\d\d ккал меньше нормы\.$/)
   assert.equal(a.step.kind, 'habit')
-  assert.match(a.step.habit.name, /^Ещё порция: Гречка с курицей, /)
+  assert.match(a.step.habit.name, /^Ещё порция: Овсянка с яйцами, /)
   const { of, from, to, goal } = a.step.turn
   assert.equal(of, 'kcal')
   assert.ok(from < goal * 0.9 && to > goal * 0.9 && to <= goal * 1.1, `${from} ${to} ${goal}`)
@@ -81,7 +81,10 @@ test('a loss that works: praised for the strength, nothing to change, no growth 
 })
 
 test('a loss that is too fast: food up to the norm', () => {
-  const a = answer(people.fast)
+  // 1200 kcal are so little that a doctor should know, tests/coachWeight.mjs follows that week by week.
+  const least = answer(people.fast)
+  assert.deepEqual([least.topic, least.calm, least.signs], ['little', true, []])
+  const a = answer(line(people.fast, { food: [1400, 90] }))
   assert.equal(a.topic, 'fast')
   assert.match(a.verdict, /^Вес уходит слишком быстро/)
   assert.deepEqual([a.step.kind, a.step.turn.of], ['habit', 'kcal'])

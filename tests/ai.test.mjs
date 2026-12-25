@@ -696,6 +696,8 @@ test('Coach gets the own answers about well-being in words and looks for one rea
   say('alice', '2026-12-20', { after: 'hard', pain: 'shoulder' })
   say('alice', '2026-12-21', { morning: 'empty' })
   say('alice', '2026-12-22', { morning: 'skip' })
+  // Why a week was missed stays between the diary and the card.
+  say('alice', '2026-12-14', { missed: 'ill' })
   say('bob', '2026-12-22', { pain: 'knee' })
   const ease = (more) =>
     db

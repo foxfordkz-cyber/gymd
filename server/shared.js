@@ -319,6 +319,8 @@ const FEELINGS = {
   // A skipped question is an answer too: another phone must not ask again.
   morning: [...Object.keys(MORNING), SKIP],
   pain: Object.keys(PLACES),
+  // Why the trainings of a week were missed, on the first day of that week.
+  missed: ['ill', 'trip', 'busy'],
 }
 // Only the answers of this request. `null` takes one back.
 export function feelingData(v) {

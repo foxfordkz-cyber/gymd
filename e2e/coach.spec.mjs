@@ -6,7 +6,7 @@ import { tab } from './menu.mjs'
 test.use({ serviceWorkers: 'block' })
 const card = (page) => page.getByRole('region', { name: 'Что дальше' })
 const his = { own: he, entries: diary(he, steady) }
-const fast = [66, 65, 64, 63, 62].map((kg) => ({ ...her, kg, food: [7, 1200, 90] }))
+const falls = (kcal) => [66, 65, 64, 63, 62].map((kg) => ({ ...her, kg, food: [7, kcal, 90] }))
 // What the page sent to be saved. The answer is what a server would keep.
 async function saves(page, own) {
   const sent = []
@@ -89,18 +89,24 @@ test('on Monday one line on the day opens the week, its page before the last has
   // The dish with protein opens as a filled form, nothing is saved by itself.
   await story.getByRole('button', { name: 'Записать в дневник' }).click()
   await expect(story).toHaveCount(0)
-  await expect(page.getByRole('dialog').getByLabel('Блюдо')).toHaveValue('Гречка с курицей')
+  await expect(page.getByRole('dialog').getByLabel('Блюдо')).toHaveValue('Творог 5%')
 })
 
 test('a loss that is too fast is never praised, all of it fits a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await signIn(page, { own: she, entries: diary(she, fast) })
-  await tab(page, 'Тело')
-  await expect(card(page).locator('.coach-verdict')).toHaveText(/^Вес уходит слишком быстро/)
-  await expect(page.locator('.summer')).toContainText('по такому темпу прогноз не строю')
-  await expect(page.locator('.summer')).not.toContainText('К 1 июня')
-  expect(await inside(page, '.coach')).toEqual([0])
-  expect(await inside(page, '.summer')).toEqual([0])
+  for (const [kcal, said] of [
+    [1400, /^Вес уходит слишком быстро/],
+    // So little food for weeks: one calm sentence, no numbers.
+    [1200, /^Еды уже несколько недель намного меньше нормы: покажи дневник врачу[^\d]+$/],
+  ]) {
+    await signIn(page, { own: she, entries: diary(she, falls(kcal)) })
+    await tab(page, 'Тело')
+    await expect(card(page).locator('.coach-verdict')).toHaveText(said)
+    await expect(page.locator('.summer')).toContainText('по такому темпу прогноз не строю')
+    await expect(page.locator('.summer')).not.toContainText('К 1 июня')
+    expect(await inside(page, '.coach')).toEqual([0])
+    expect(await inside(page, '.summer')).toEqual([0])
+  }
 })
 
 test('the way to summer shows the plan, the weight and an honest range', async ({ page }) => {
@@ -114,7 +120,8 @@ test('the way to summer shows the plan, the weight and an honest range', async (
 })
 
 test('one training of three: the step opens the day of the next one', async ({ page }) => {
-  await signIn(page, { own: he, entries: diary(he, last(steady, { train: [1] })) })
+  const two = steady.map((week, n) => (n > 2 ? { ...week, train: [1] } : week))
+  await signIn(page, { own: he, entries: diary(he, two) })
   await tab(page, 'Тело')
   await expect(card(page).locator('.coach-verdict')).toHaveText(/^Отмечено 1 из 3\sтренировок/)
   await expect(card(page).locator('.coach-sign').first()).toContainText('1 из 3')
@@ -132,3 +139,36 @@ test('an empty diary is asked for a goal and judged in nothing', async ({ page }
   await card(page).getByRole('button', { name: 'Выбрать цель' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
+
+for (const [lang, width] of [
+  ['ru', 320],
+  ['kk', 320],
+  ['ru', 390],
+])
+  test(`a missed week: one question, one tap, no reproach at ${width} px: ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.addInitScript((lang) => localStorage.setItem('gymd-lang', JSON.stringify(lang)), lang)
+    const [progress, body, question, ill, step] =
+      lang === 'ru'
+        ? ['Прогресс', 'Тело', 'Что помешало?', 'Болезнь', /догонять ничего не нужно/]
+        : ['Прогресс', 'Дене', 'Не кедергі болды?', 'Ауру', /қуып жетудің қажеті жоқ/]
+    await signIn(page, { own: he, entries: diary(he, last(steady, { train: [] })), feelings: [] })
+    const sent = []
+    page.on('request', (r) => r.url().endsWith('/api/feeling') && sent.push(r.postDataJSON()))
+    await page.getByRole('navigation').getByRole('button', { name: progress }).click()
+    await page.getByRole('group', { name: progress }).getByRole('button', { name: body }).click()
+    const reasons = page.locator('.coach').getByRole('group', { name: question })
+    await expect(reasons.getByRole('button')).toHaveCount(3)
+    for (const button of await reasons.getByRole('button').all()) {
+      const { height, width, x } = await button.boundingBox()
+      expect(Math.min(height, width)).toBeGreaterThanOrEqual(44)
+      const picture = await button.locator('svg').boundingBox()
+      expect(picture.x + picture.width).toBeLessThanOrEqual(x + width)
+    }
+    expect(await inside(page, '.coach')).toEqual([0])
+    await reasons.getByRole('button', { name: ill, exact: true }).click()
+    await expect(reasons).toHaveCount(0)
+    await expect(page.locator('.coach .coach-verdict')).toHaveText(step)
+    expect(sent).toEqual([{ date: '2026-12-14', missed: 'ill' }])
+    expect(await inside(page, '.coach')).toEqual([0])
+  })

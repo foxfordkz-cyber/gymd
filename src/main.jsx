@@ -96,7 +96,7 @@ import FirstSteps from './FirstSteps'
 import Language from './Language'
 import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
-import { latestWeight } from './weight'
+import { latestWeight } from './lastWeight'
 import { Again, Library, LiftPicker, Muscles, Programs, Session } from './Training'
 import Install from './Install'
 import { Lift } from './Lift'
@@ -893,6 +893,7 @@ function Dashboard({ session, exit }) {
       edit,
       record,
       habits,
+      feel: (patch) => feel(patch),
       aim: () => setAim(),
     },
   })

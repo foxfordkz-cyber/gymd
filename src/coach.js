@@ -1,9 +1,11 @@
 // The coach. It looks at the last full week and the four weeks before it and says one thing to do.
 // Everything comes from the diary, no model is asked. The rules and their sources: docs/coach.md.
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
+import { afterBreak, breakOf, fairTraining } from './breaks.js'
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
 import { days, monday, num, shift } from './day.js'
 import { spares } from './easier.js'
+import { TELL, eatMore, farBelow } from './enough.js'
 import { effort } from './feel.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
@@ -18,6 +20,7 @@ import {
   GYM,
   addSet,
   change,
+  fewKcal,
   habitStep,
   hits,
   hoursOf,
@@ -38,7 +41,7 @@ import {
 import { TREND, movedAway, slopeOf } from './scales.js'
 import { MAX_LIFTS, dayNames, onDay, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { mustRest, soreNow } from './wellbeing.js'
-import { assessment, foodDay, onPlan } from './weight.js'
+import { assessment, foodDay, onPlan, quick, waistOf } from './weight.js'
 import { toldOn, weekStory } from './weekStory.js'
 
 export { sets }
@@ -101,17 +104,6 @@ const plannedSets = (week) =>
       exercises(day?.lifts ?? []).map(({ name, sets, reps }) => ({ name, sets, reps, kg: 0 })),
     ),
   ).count
-
-function waistOf(items, end) {
-  const rows = items.filter(
-    (e) => e.type === 'weight' && e.waist && e.date <= end && e.date > shift(end, -42),
-  )
-  const last = rows.at(-1)
-  const first = last && rows.find((e) => between(e.date, last.date) >= 14)
-  return first && last.date > shift(end, -14)
-    ? { change: Math.round((last.waist - first.waist) * 10) / 10, days: between(first.date, last.date) }
-    : null
-}
 
 // The best result of an exercise in the last two weeks against the four weeks before.
 function strengthOf(items, end) {
@@ -190,8 +182,11 @@ export function readWeek(items, goals, start, today) {
     have: own.have,
     week,
     old: !since || between(since, next) >= 21,
+    // The body still gives or takes water after a change of the food.
+    wet: !!since && between(since, next) < 42,
     waist: waistOf(known, end),
   }
+  food.slow = aim === 'gain' && rate != null && rate < weight.plan * 0.5
 
   const walked = (story?.steps?.week ?? []).filter(({ day, count }) => over(day) && count)
   const steps = {
@@ -213,7 +208,8 @@ export function readWeek(items, goals, start, today) {
     young,
     a,
     live,
-    rapid: !young && (a.rapid || live.rapid),
+    // Kilograms a week when the weight falls too fast for sure, else null.
+    fast: young ? null : (a.fast ?? live.fast),
     training,
     load,
     usual,
@@ -223,7 +219,9 @@ export function readWeek(items, goals, start, today) {
     steps,
     sleep,
     need: sleepNeed(young),
-    long: readLong(known, goals, end, today, n.rest),
+    long: fairTraining(readLong(known, goals, end, today, n.rest), { items: known, goals, end, today }),
+    // Food far below the norm, week after week. The norm itself may be hidden or missing.
+    little: young ? null : farBelow(known, goals, n.least, end),
     // The body asks for rest, and the week was one of the lighter ones.
     resting: mustRest(items, goals.ease, today),
     eased: easedIn(goals, start, end),
@@ -243,6 +241,7 @@ function readTraining(items, goals, story, trained, start, over) {
   const weeks = [0, 1, 2, 3, 4]
     .map(at)
     .filter((week) => week.some((d) => trained.has(d)) && week.some((d) => plannedOn(goals, d)))
+    .filter((week) => [null, 'busy'].includes(breakOf(items, goals, week[0])))
   const missed = weeks.map((week) => owed(goals, trained, week).left.map(weekday))
   const often = left
     .map((date) => ({
@@ -442,10 +441,12 @@ function raiseStep({ goals, items, start, end, load }) {
 
 function mealStep(facts, energy) {
   const { meal, usual } = proteinMeal(facts)
-  const gives = [
-    energy && num(Math.round(meal.kcal)) + '\u00a0ккал',
-    num(Math.round(meal.protein)) + '\u00a0г белка',
-  ].filter(Boolean)
+  // The calories are enough, only the protein is missing: this comes instead of something, not on top.
+  const instead = !energy && !fewKcal(facts.food)
+  const gives = [energy && kcals(meal.kcal), num(Math.round(meal.protein)) + '\u00a0г белка'].filter(
+    Boolean,
+  )
+  const what = quoted(meal.name) + (meal.grams ? `, ${num(meal.grams)}\u00a0г` : '')
   const same = meal.name.trim().toLowerCase()
   return {
     kind: 'meal',
@@ -454,7 +455,12 @@ function mealStep(facts, energy) {
       (e) =>
         e.type === 'meals' && e.date === facts.today && (e.name ?? '').trim().toLowerCase() === same,
     ),
-    text: `${usual ? 'Повтори' : 'Добавь'} ${quoted(meal.name)}${meal.grams ? `, ${num(meal.grams)}\u00a0г` : ''}: это ${gives.join(' и ')}.`,
+    ...(instead && { instead }),
+    text: !instead
+      ? `${usual ? 'Повтори' : 'Добавь'} ${what}: это ${gives.join(' и ')}.`
+      : meal.grams
+        ? `Съешь ${what}, вместо части гарнира или сладкого: это ${gives[0]}.`
+        : `Съешь ${what} вместо части гарнира или сладкого: это ${gives[0]}.`,
     button: 'Записать в дневник',
   }
 }
@@ -611,13 +617,8 @@ export function leastWorked(facts) {
 const large = (text) => text[0].toUpperCase() + text.slice(1)
 const withText = (step, more) => step && { ...step, text: step.text + ' ' + more }
 
-// Kilograms a week that are too many: 0.7 % of the body when losing, 0.5 % when gaining, unless the
-// plan itself is close to it.
-const quick = (aim, kg, plan) =>
-  aim === 'lose' ? Math.max(kg * 0.007, -1.5 * plan) : Math.max(kg * 0.005, 2 * plan)
-
 function problems(facts) {
-  const { aim, young, training, load, weight, food, steps, sleep, strength, goals, a, live, rapid } =
+  const { aim, young, training, load, weight, food, steps, sleep, strength, goals, a, live, fast } =
     facts
   const { long, resting, eased } = facts
   const { rate, plan, kg } = weight
@@ -639,13 +640,15 @@ function problems(facts) {
   }
 
   // Safety goes first, whatever the goal is.
-  if (rapid || (aim === 'lose' && rate != null && rate < -quick(aim, kg, plan))) {
-    const speed = rate != null && rate < 0 ? `, ${grams(rate)} в неделю` : ''
+  if (fast != null) {
+    const speed = `, ${grams(fast)} в неделю`
     if (aim === 'lose')
       add('fast', `Вес уходит слишком быстро${speed}, вместе с ним теряются мышцы и силы.`, [
         long && short && portionStep(facts, 'kcal'),
         short && mealStep(facts, true),
         raised && normStep(facts),
+        // Without food in the diary nobody sees why: every second week that is asked for.
+        food.days < FOOD_DAYS && (Date.parse(facts.start) / 864e5) % 2 < 1 && foodStep(facts),
         paceStep(facts),
         mealStep(facts, true),
       ])
@@ -656,6 +659,9 @@ function problems(facts) {
         mealStep(facts, true),
       )
   }
+  // An illness or a trip is no fault, and the coach asks before it judges.
+  const missed = planned && marks && made <= planned / 2 && afterBreak(facts, trainStep(facts))
+  if (missed) list.push(missed)
   // With six weeks of diary the reasons go in a fixed order.
   const why = whyStill(facts, {
     move: () => moveStep(facts),
@@ -672,7 +678,7 @@ function problems(facts) {
       `${dayNames[often.day]} не складывается: тренировка выпала в ${often.times} неделях из ${often.weeks}.`,
       [moveStep(facts), trainStep(facts)],
     )
-  if (planned && marks && made <= planned / 2)
+  if (planned && marks && made <= planned / 2 && !missed)
     add(
       'training',
       `Отмечено ${made} из ${some(planned, 'тренировки', 'тренировок', 'тренировок')}: ` +
@@ -834,14 +840,22 @@ function onTrack(facts) {
   const all = planned && made >= planned
   const trainings = all && 'тренировки по плану'
   const eaten = food.days >= FOOD_DAYS && food.goal > 0
+  // Over the limit, but not for sure: at first it is water. That is said, and nobody is praised for it.
+  const hasty = rate != null && plan && Math.abs(rate) > quick(aim, weight.kg, plan) && rate * plan > 0
   const moves =
     rate == null
       ? null
-      : aim === 'gain'
-        ? rate >= plan * 0.25 && `вес растёт спокойно, ${grams(rate)} в неделю`
-        : aim === 'lose'
-          ? rate <= plan * 0.25 && `вес снижается спокойно, ${grams(rate)} в неделю`
-          : Math.abs(rate) < 0.15 && 'вес держится'
+      : hasty
+        ? aim === 'lose'
+          ? weight.wet
+            ? 'вес уходит быстрее плана, пока это больше вода'
+            : 'вес уходит быстрее плана, смотрим ещё неделю'
+          : 'вес растёт быстрее плана, пока это больше вода'
+        : aim === 'gain'
+          ? rate >= plan * 0.25 && `вес растёт спокойно, ${grams(rate)} в неделю`
+          : aim === 'lose'
+            ? rate <= plan * 0.25 && `вес снижается спокойно, ${grams(rate)} в неделю`
+            : Math.abs(rate) < 0.15 && 'вес держится'
   const smaller =
     aim === 'lose' && !moves && weight.waist?.change <= -2 && rate != null
       ? `вес стоит, а талия меньше на ${num(-weight.waist.change)}\u00a0см`
@@ -851,7 +865,7 @@ function onTrack(facts) {
     aim === 'lose'
       ? [moves || smaller, trainings, strong, eaten && 'белка хватает']
       : [trainings, eaten && 'белка хватает', moves]
-  const told = good.filter(Boolean)
+  const told = (hasty ? [moves] : good).filter(Boolean)
   // Her trend goes first, what stands behind it follows.
   const line = !told.length
     ? null
@@ -1090,27 +1104,52 @@ function threeSigns(facts, { topic, good }, group) {
     .map(({ known, ...sign }) => sign)
 }
 
+// The check of the norm speaks on the same day, on the page of the goal and here. While it offers another
+// norm, nothing on the food or the weight says something else.
+function agree(answer, facts) {
+  const step = normStep(facts)
+  const same = !answer.good && !['food', 'protein', 'weight'].includes(answer.topic)
+  if (!step || same || answer.step.kind === 'norm') return answer
+  return { topic: 'weight', verdict: facts.live.proposal.reason, step }
+}
+
 // The answer for one week: { start, end, aim, topic, verdict, signs, step }.
 export function coach(items, goals, start, today) {
   const facts = readWeek(items, goals, start, today)
   const { end, aim, young } = facts
   const early = tooEarly(facts)
   const wrong = problems(facts)
-  // A dangerous loss is named even when little else is known. Pain and tiredness come right after it, then
-  // an exercise that did not work out twice.
-  const { group, ...answer } =
-    wrong.find(({ topic }) => topic === 'fast') ??
-    restAnswer(facts) ??
-    tooMuch(facts) ??
-    early ??
-    wrong[0] ??
-    onTrack(facts)
+  const about = (name) => wrong.find(({ topic }) => topic === name)
+  const little = eatMore(facts, {
+    write: () => writeStep(facts),
+    pace: () => paceStep(facts),
+    meal: (now) => mealStep(now, true),
+  })
+  // Too little food and a dangerous loss are named even when nothing else is known. Pain and tiredness
+  // come right after them, then an exercise that did not work out twice. When the word about a doctor has
+  // been said, pain goes before it.
+  const told = little?.calm && facts.little.weeks > TELL
+  const { group, ...answer } = agree(
+    (told && restAnswer(facts)) ||
+      little ||
+      about('fast') ||
+      restAnswer(facts) ||
+      tooMuch(facts) ||
+      (early?.step.kind !== 'about' && about('break')) ||
+      early ||
+      wrong[0] ||
+      onTrack(facts),
+    facts,
+  )
   return {
     start,
     end,
     aim: young ? 'young' : aim,
     ...answer,
-    signs: ['pain', 'tired'].includes(answer.topic) ? [] : threeSigns(facts, answer, group),
+    // Beside too little food nothing else looks good, and pain or a missed week need no numbers.
+    signs: ['pain', 'tired', 'break', 'little'].includes(answer.topic)
+      ? []
+      : threeSigns(facts, answer, group),
   }
 }
 
@@ -1196,13 +1235,15 @@ export function wayToSummer(items, goals, today) {
   const own = between(goals.weightSince ?? today, today) >= 14 && !a.unstable
   const seen = own ? (a.rate ?? slopeOf(rows, goals.weightSince, today, goals.about?.cycle).rate) : null
   const pace = weekly(kg, aim, goals.pace)
-  if (a.rapid || (aim === 'lose' && seen < -quick(aim, kg, pace))) return unknown('fast')
+  if (a.fast != null) return unknown('fast')
   // At the lowest norm the food tells the pace. A goal with a date and no food in the diary is judged by
   // the scales alone, as on its own page.
   const floor = a.limited && (!dated || a.feasible != null)
   if (seen != null && seen / pace < 0.25) return unknown('flat')
   if ((floor || a.checkFood) && !a.eta) return unknown(a.checkFood ? 'flat' : 'least')
-  const speeds = floor ? [a.feasible] : [pace, seen ?? pace]
+  // A pace over the limit does not last, at first it is water.
+  const most = aim === 'lose' ? Math.max(seen, -quick(aim, kg, pace)) : seen
+  const speeds = floor ? [a.feasible] : [pace, seen == null ? pace : most]
   const weeks = between(today, summer) / 7
   const ends = speeds
     .flatMap((speed) => [speed * 0.8, speed * 1.2])

@@ -148,6 +148,18 @@
 .coach-thing > .thumb {
   background: none;
 }
+/* The step is grey already, so its three answers are white. */
+/* Pain, a missed week and too little food come without the signs between them. */
+.coach > .coach-verdict + .coach-step {
+  margin-top: 10px;
+}
+.coach > .coach-step .felt-row button {
+  background: var(--card);
+}
+.coach-step .felt-figure {
+  width: min(72px, 100%);
+  height: auto;
+}
 .coach-done {
   display: flex;
   align-items: center;
