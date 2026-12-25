@@ -103,3 +103,17 @@ test('without a plan by weeks nothing more is read and nothing is said about one
   assert.equal(await inWeek(diary), diary)
   assert.doesNotMatch((await run('plan', {}, diary)).text, /по неделям/)
 })
+
+test('days that hold only the treadmill of the plan count as trainings', async (t) => {
+  const walk = { name: 'Беговая дорожка', sets: 1, reps: 1, part: 'cardio', minutes: 15 }
+  const saved = checked({
+    week: [{ name: 'Дорожка', lifts: [] }, null, { name: 'Дорожка', lifts: [] }, null, null, null, null],
+    ...{ weekSince: first, perWeek: 2 },
+    course: {
+      ...{ since: first, week: 1, weeks: 2 },
+      kinds: [{ name: 'А', days: [0, 2], lines: [{ from: 1, to: 2, lift: walk }] }],
+    },
+  })
+  const { text } = await run('plan', {}, await diaryOf(t, first, { saved }))
+  assert.match(text, /план на неделю, тренировок 2:/)
+})

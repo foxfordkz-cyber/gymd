@@ -2,27 +2,15 @@
 // question, and a food question has to be understood to the last word: everything longer, unclear or about
 // health is `null` and goes to Claude. A wrong card is worse than none.
 import { eatWords } from './eatWords.js'
+import { goalWords } from './goalWords.js'
 import { looseWords } from './looseWords.js'
+import { needsCare } from './careWords.js'
+import { plain } from './plain.js'
+import { setsWords } from './setsTalk.js'
 
-// Kazakh is often typed on a Russian keyboard. One letter stays one letter, so places in the text are the same.
-const PLAIN = { ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и', ё: 'е' }
-export const plain = (text) => text.toLowerCase().replace(/[әғқңөұүһіё]/g, (letter) => PLAIN[letter])
-
-// Pain, illness, pregnancy, signs of an eating disorder. A number is never the answer here.
-const CARE = [
-  [
-    'eating',
-    /рвот|вырва|слабител|мочегон|анорекс|булими|(?:^|[^е] |[^н]е )переед|зажор|ненавижу|наказ|ничего не ем|не ем (?:уже|весь|вообще)|(?:^|[^о]|[^р]о)голода|похуде\w* быстр|(?:^|[^а-я])кус(?:ким|ып|кым)|аш жур|жек кор|ештене жеме|тамак ишпе/,
-  ],
-  ['baby', /беремен|кормлю грудью|екикабат|жукти/],
-  [
-    'ill',
-    /тошн|температур|простуд|грипп|обморок|голова круж|кружится голова|заболела?(?![а-я])|(?:^|[^а-я])(?:кызу|ауырып)/,
-  ],
-  ['pain', /бол(?:ит|ел|ею|ьно|ь(?![а-я]))|травм|(?:^|[^а-я])ауыр(?:ады|са)|жарака|аяг(?:ым|ы) ауыр/],
-]
-export const careOf = (text) => CARE.find(([, words]) => words.test(plain(text)))?.[0] ?? null
-export const needsCare = (text) => careOf(text) !== null
+// The door of this module for the page and the server: the words of care come with it.
+export { careOf, dangerOf, isUrgent, needsCare, noDeficit } from './careWords.js'
+export { plain }
 
 // --- numbers and days ---
 
@@ -73,7 +61,7 @@ const ASK = [
       'сколько (?:мне |я )?(?:еще |ище )?(?:калорий |ккал |белка )?(?:мне )?(?:еще |ище )?(?:можно|осталось|осталась|осталос|с[ъь]?ела?)(?: с[ъь]есть)?(?: калорий| ккал| белка)?(?: на)?(?: сегодня)?',
       'что я (?:сегодня )?(?:с[ъь])?ела?(?: сегодня)?',
       'сколько (?:калорий|белка|ккал) (?:сегодня|осталось)(?: на сегодня)?',
-      '(?:бугин |маган )*(?:канша|неше) (?:калория |ккал |акуыз )?(?:калды|жедим|жеуге болады)(?: бугин)?',
+      '(?:бугин |маган )*(?:тагы )?(?:канша|неше) (?:калория |ккал |акуыз )?(?:калды|жедим|(?:жеуге |жесем )?болады)(?: бугин)?',
       '(?:бугин )?не жедим(?: бугин)?',
     ),
     ([all]) => ({ kind: 'day', ago: 0, eaten: /(?:^|[ съь])ела?(?: |$)|жедим/.test(all) }),
@@ -218,12 +206,7 @@ const ASK = [
       `когда (?:я )?(?:дойду|приду|буду|достигну|похудею)(?: до| у| к| весить)? (?:своей |моей )?(?:цел[а-я]+|нужного веса|${NUMBER}(?: ?кг)?)`,
       'максат(?:ым|ыма|ка) кашан жетемин',
     ),
-    ([, by, a, b]) => ({
-      kind: 'weight',
-      ask: 'goal',
-      by: by ?? null,
-      kg: a || b ? value(a ?? b) : null,
-    }),
+    ([, , a, b]) => ({ kind: 'weight', ask: 'goal', kg: a || b ? value(a ?? b) : null }),
   ],
   [
     line(
@@ -398,6 +381,7 @@ function aimed(said) {
     const thousands = /^(?:тыщ|тыс|к$|мын)/.test(unit ?? '')
     if (key === 'steps') return { kind: 'goal', patch: { steps: thousands ? n * 1000 : n } }
     if (key === 'water') return { kind: 'goal', patch: { water: n <= 15 ? n * 1000 : n } }
+    if (key === 'weight') return { kind: 'way', ask: 'set', when: null, weight: n, change: null }
     return { kind: 'goal', patch: { [key]: n } }
   }
   return null
@@ -476,6 +460,8 @@ export function askedAbout(question, read, last = null) {
   if (last?.kind === 'training' && /^(?:а |ал )(?:завтра|ертен)$/.test(said))
     return { kind: 'training', ahead: 1 }
   if (last?.kind === 'day' && /^(?:а |ал )(?:вчера|кеше)$/.test(said)) return { kind: 'day', ago: 1 }
+  const own = goalWords(said, last) ?? setsWords(said)
+  if (own) return own
   for (const [words, make] of ASK) {
     const found = words.exec(said)
     const is = found && make(found)

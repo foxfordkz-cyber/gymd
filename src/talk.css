@@ -489,6 +489,25 @@
 .talk-goal s {
   color: #41444b;
 }
+.talk-way {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk-way li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.talk-way small {
+  flex: 0 0 64px;
+}
+.talk-way s {
+  color: #41444b;
+}
 .helper-back {
   display: flex;
   align-items: center;

@@ -8,20 +8,26 @@ import { AFTER, MORNING, PLACES } from '../src/wellbeing.js'
 import { LONGEST, days, lasting, monday, shift, total } from '../src/day.js'
 import { foodCalled, mealFrom, numbersOf, ownFood, titleOf } from '../src/foodSaid.js'
 import { changeGoals } from '../src/goalChanges.js'
+import { inWords } from '../src/deadline.js'
+import { FEEL, outOf, passed, setMark } from '../src/feel.js'
+import { standing } from '../src/standing.js'
+import { wish } from '../src/goalTalk.js'
 import { trainingDays } from '../src/gym.js'
 import { completedSets, lastWorkout, sameExercise, strengthProgress } from '../src/lifting.js'
-import { compared, mayEat, reasonOf, verdictOf, weekOf } from '../src/mayEat.js'
+import { compared, mayEat, reasonOf, restOfWeek, verdictOf, weekOf } from '../src/mayEat.js'
 import { suggest } from '../src/nextMeal.js'
-import { minimumWeight, young } from '../src/norms.js'
+import { young } from '../src/norms.js'
 import { mealNow, usualMeals } from '../src/nutrition.js'
-import { PARTS, makePart, partNamed } from '../src/parts.js'
+import { PARTS, makePart, partNamed, withMinutes } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
+import { nutrients, sources } from '../src/micro.js'
 import { lacks, muscles } from '../src/questions.js'
-import { agenda, amount, dayNames, plannedOn, weekPatch, weekday } from '../src/schedule.js'
+import { agenda, amount, dayNames, planChange, plannedOn, weekPatch, weekday } from '../src/schedule.js'
 import { longest, paceLine } from '../src/guideSteps.js'
 import { weightWay } from '../src/weightWay.js'
 import { broughtOn, courseLine, isBrought } from './courseWeek.js'
-import { DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
+import { numbersIn } from './numbers.js'
+import { dateKey, DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
 const MEALS = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
 const n = (value) => String(Math.round(value * 10) / 10).replace('.', ',')
@@ -34,8 +40,14 @@ const quote = (name) =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80)}»`
+// The number in a name that Claude has made up is no number of the diary: Known does not count what stands in «».
+const named = (name) => (numbersIn(name).length ? quote(name) : name)
 const macros = (sum) => `${whole(sum.kcal)} ккал, ${n(sum.protein)} г белка`
 const WAITS = 'Карточка на экране, она ждёт касания. Пока ничего не изменено.'
+// One answer has one card.
+export const NOT_SHOWN =
+  'Эта карточка не показана: на экране другая. Скажи, что это можно записать следующим сообщением.'
+export const INSTEAD = 'Прежняя карточка убрана, на экране только эта.'
 
 // --- the inputs ---
 
@@ -104,12 +116,18 @@ export const TOOLS = [
   ),
   tool(
     'idea',
-    'Что съесть сейчас: готовые тарелки в граммах под остаток дня. Карточка с тарелкой появляется сама.',
+    'Что съесть сейчас: готовые тарелки в граммах под остаток дня. Еду, которая ещё не записана, не учитывает. Карточка с тарелкой появляется сама.',
     {
       meal: { ...str, enum: MEALS },
     },
   ),
   tool('week', 'Семь дней еды: калории по дням, среднее, норма, сколько осталось до воскресенья.'),
+  tool(
+    'need',
+    'Сколько витамина, минерала или клетчатки нужно взрослым в день и в каких продуктах его много. Только таблица для здоровых людей, не доза и не лечение.',
+    { nutrient: { ...str, enum: nutrients.map(({ name }) => name) } },
+    ['nutrient'],
+  ),
   tool('usual', 'Что человек обычно ест и какие продукты покупает.'),
   tool('money', 'Траты на еду с понедельника, бюджет, цена белка в своих продуктах.'),
   tool(
@@ -119,7 +137,10 @@ export const TOOLS = [
       exercise: { ...str, description: 'Название упражнения по-русски' },
     },
   ),
-  tool('weight', 'Вес, темп, цель, прогноз даты, замеры, здоровая граница.'),
+  tool(
+    'weight',
+    'Вес, темп, цель, к какой дате она выйдет (вопросы «успею ли», «план до мая»), замеры, здоровая граница.',
+  ),
   tool(
     'habits',
     'Сон, вода или шаги за семь дней и цель.',
@@ -128,17 +149,21 @@ export const TOOLS = [
   ),
   tool(
     'coach',
-    'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, чего не хватает в еде.',
+    'Вывод тренера о неделе и один шаг, самочувствие за семь дней и что болит, слабые мышцы, каких витаминов и минералов не хватает в еде.',
   ),
   tool(
     'offer_food',
     'Предлагает записать еду. Только если человек просит записать.',
-    { foods: list(food), meal: { ...str, enum: MEALS }, date: str },
+    {
+      foods: list(food),
+      meal: { ...str, enum: MEALS },
+      date: { ...str, description: 'ГГГГ-ММ-ДД, до семи дней назад, без даты сегодня' },
+    },
     ['foods'],
   ),
   tool(
     'offer_note',
-    'Предлагает записать воду в мл, вес в кг, сон в часах или шаги.',
+    'Предлагает записать за сегодня воду в мл (сколько добавить), вес в кг, сон прошлой ночи в часах или шаги (сколько всего за день). За другой день не записывает.',
     { kind: { ...str, enum: ['water', 'weight', 'sleep', 'steps'] }, value: number },
     ['kind', 'value'],
   ),
@@ -150,12 +175,22 @@ export const TOOLS = [
   ),
   tool(
     'offer_week',
-    'Предлагает новый состав дней плана. Каждый день целиком, пустой lifts и rest=true для отдыха. whole=true: это вся неделя, остальные дни станут отдыхом. Без whole остальные дни не меняются.',
+    'Предлагает новый состав дней плана. Каждый день целиком, пустой lifts и rest=true для отдыха. whole=true: это вся неделя, остальные дни станут отдыхом. Без whole остальные дни не меняются. Перечисли все упражнения дня, вес и заметки прежних сохранятся сами.',
     {
       days: list(
-        object({ weekday: number, name: str, rest: { type: 'boolean' }, lifts: list(lift) }, [
-          'weekday',
-        ]),
+        object(
+          {
+            weekday: { ...number, description: 'Понедельник 0, воскресенье 6' },
+            name: str,
+            rest: { type: 'boolean' },
+            order: {
+              type: 'boolean',
+              description: 'true, только если человек просит другой порядок упражнений',
+            },
+            lifts: list(lift),
+          },
+          ['weekday'],
+        ),
       ),
       whole: { type: 'boolean' },
     },
@@ -163,6 +198,11 @@ export const TOOLS = [
   ),
   tool('offer_goal', 'Предлагает новую цель. Передавай только то, что меняется.', {
     weight: { ...number, description: 'кг' },
+    until: {
+      ...str,
+      description:
+        'К какому дню вес, ГГГГ-ММ-ДД. Без года ближайший такой день. Пустая строка убирает дату',
+    },
     pace: { ...number, description: 'процент веса в неделю' },
     kcal: number,
     protein: number,
@@ -263,11 +303,11 @@ const rowLine = (row) => {
   const from = row.guess ? ', твоя оценка' : row.own ? ', из своих продуктов' : ''
   const weight = row.usual ? ', вес обычной порции' : ''
   const { kcal, protein, fat, carbs } = numbersOf(row)
-  return `${titleOf(row)}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
+  return `${named(titleOf(row))}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
 }
 const notFound = (unknown) =>
   unknown.length
-    ? [`нет в таблице: ${unknown.join(', ')}. Повтори вызов с guess или спроси, что это.`]
+    ? [`нет в таблице: ${unknown.map(named).join(', ')}. Повтори вызов с guess или спроси, что это.`]
     : []
 
 const mineOf = async (diary) => ownFood(diary.goals, await diary.items(60, ['meals']), diary.today)
@@ -363,6 +403,35 @@ async function compareTool({ foods }, diary) {
   }
 }
 
+// The table of the site, the same for everybody of an age: nothing about the person and no dose.
+const AGES = [19, 31, 51, 71]
+function needTool({ nutrient }) {
+  const one = nutrients.find(({ name }) => name === nutrient)
+  requireValue(one, 'Такого вещества в таблице нет.')
+  const amounts = ([, ...adult]) => {
+    const from = adult.flatMap((amount, i) => (amount === adult[i - 1] ? [] : [i]))
+    if (from.length === 1) return `${n(adult[0])} ${one.unit}`
+    return from
+      .map((i, k) => {
+        const next = AGES[from[k + 1]]
+        return `${next ? `${AGES[i]}–${next - 1} лет` : `с ${AGES[i]} года`} ${n(adult[i])} ${one.unit}`
+      })
+      .join(', ')
+  }
+  return {
+    lines: [
+      one.f && `${one.name}, женщинам в день: ${amounts(one.f)}`,
+      one.m && `${one.name}, мужчинам в день: ${amounts(one.m)}`,
+      one.most && `${one.name}, верхняя граница в день: ${amounts(one.most)}`,
+      one.f &&
+        `много в обычной порции: ${sources(one, { most: one.most?.[1] })
+          .map(({ name, grams, amount }) => `${named(name)} ${n(grams)} г: ${n(amount)} ${one.unit}`)
+          .join(', ')}`,
+      'это для здоровых взрослых. Добавки, анализы и беременность: к врачу.',
+    ],
+  }
+}
+
 async function ideaTool({ meal }, diary) {
   const { goals, today, hour } = diary
   const items = await diary.items(62, FOOD)
@@ -399,16 +468,6 @@ async function weekTool(_, diary) {
   const { goals, today } = diary
   const items = await diary.items(14, FOOD)
   const week = weekOf(items, today, goals.kcal)
-  const start = monday(today)
-  const since = days(start, 7).filter((date) => date <= today)
-  const eaten = total(
-    items.filter((e) => e.type === 'meals' && since.includes(e.date)),
-    'kcal',
-  )
-  const written = since.filter((date) => items.some((e) => e.type === 'meals' && e.date === date)).length
-  const gap = since.length - written
-  // Days without a record count as ordinary ones, otherwise they would look like food that is left.
-  const left = goals.kcal ? goals.kcal * (7 - gap) - eaten : null
   return {
     card: { kind: 'week' },
     lines: [
@@ -418,10 +477,9 @@ async function weekTool(_, diary) {
           `${date}: ${kcal == null ? 'нет записей' : kcal + ' ккал'}${date === today ? ', день ещё идёт' : ''}`,
       ),
       week.mean != null && `в среднем ${week.mean} ккал за ${week.known} из 6 прошлых дней`,
-      left != null &&
-        (left > 0
-          ? `до конца недели осталось: ${whole(left)} ккал, это ${whole(left / (8 - since.length))} ккал в день`
-          : `на этой неделе выше нормы на ${whole(-left)} ккал`),
+      // Never a sum that somebody could divide: a heavy week is not paid back.
+      goals.kcal &&
+        `до воскресенья можно около ${whole(restOfWeek(goals, items, today))} ккал в день, навёрстывать не нужно`,
     ],
   }
 }
@@ -476,7 +534,7 @@ async function moneyTool(_, diary) {
 }
 
 const liftLine = (lift) =>
-  [`${lift.name} ${amount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
+  [`${named(lift.name)} ${amount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
     .filter(Boolean)
     .join(', ')
 const dayLine = (day) =>
@@ -491,6 +549,12 @@ async function planTool({ exercise }, diary) {
     const rows = items.filter((e) => e.type === 'workouts' && sameExercise(e.name, name))
     const set = ({ kg, reps }) =>
       loaded ? `${n(kg)} кг × ${seconds ? lasting(reps) : reps}` : seconds ? lasting(reps) : reps
+    // «8 (тяжело)», «5 из 8 (не вышло)»
+    const marked = (one) => {
+      const mark = setMark(one)
+      const did = mark === 'failed' ? (one.kg > 0 ? `${n(one.kg)} кг × ` : '') + outOf(one) : set(one)
+      return mark ? `${did} (${small(FEEL[mark])})` : did
+    }
     const best = sessions.reduce((a, b) => (a && a.value >= b.value ? a : b), null)
     return {
       card: rows.length ? { kind: 'training', name } : null,
@@ -501,7 +565,7 @@ async function planTool({ exercise }, diary) {
               .slice(-8)
               .map(
                 (row) =>
-                  `${row.date}: ${completedSets(row).map(set).join(', ') || 'подходы не отмечены'}`,
+                  `${row.date}: ${(row.setsData?.some(setMark) ? row.setsData.filter(passed).map(marked) : completedSets(row).map(set)).join(', ') || 'подходы не отмечены'}`,
               ),
             best && `лучший подход: ${set(best.best)}, ${best.date}`,
             sessions.length > 1 && `впервые в этом окне: ${set(sessions[0].best)}, ${sessions[0].date}`,
@@ -538,7 +602,7 @@ async function planTool({ exercise }, diary) {
         `следующая тренировка: ${ahead.date === shift(today, 1) ? 'завтра' : small(dayNames[weekday(ahead.date)])}, ${quote(ahead.day.name)}`,
       now.missed &&
         `на этой неделе не сделана: ${small(dayNames[weekday(now.missed.date)])}, ${quote(now.missed.day.name)}`,
-      'план на неделю:',
+      `план на неделю, тренировок ${goals.week.filter((day, i) => day && (day.lifts.length || broughtOn(goals, i).length)).length}:`,
       ...goals.week.flatMap((day, i) => (day ? [`${small(dayNames[i])}: ${dayLine(day)}`] : [])),
       brought.length > 0 && 'из плана по неделям на этой неделе, эти числа меняются сами:',
       ...brought,
@@ -546,6 +610,29 @@ async function planTool({ exercise }, diary) {
       last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
     ],
   }
+}
+
+// The date of the goal and where the person stands on the way to it.
+const STANDS = {
+  none: 'пока рано судить, взвешиваний мало',
+  on: 'идёт по плану',
+  near: 'рядом с планом, неделя ничего не решает',
+  behind: 'три недели медленнее плана',
+  ahead: 'три недели быстрее плана',
+  floor: 'при наименьшей норме выйдет позже даты, это нормально',
+  there: 'цель достигнута',
+  today: 'сегодня день цели',
+  over: 'дата прошла',
+  out: 'вес отошёл от цели',
+}
+function dateLines(items, goals, today, a) {
+  const at = goals.until && standing(items, goals, today, a)
+  if (!at) return [goals.weight && 'даты у цели нет']
+  return [
+    `дата цели: ${goals.until}`,
+    `место на пути: ${STANDS[at.state]}`,
+    at.offer && `можно предложить дату ${at.offer.until}`,
+  ]
 }
 
 async function weightTool(_, diary) {
@@ -568,6 +655,7 @@ async function weightTool(_, diary) {
       goals.weight
         ? `цель: ${n(goals.weight)} кг, до неё ${n(Math.abs(goals.weight - last.kg))} кг`
         : 'цели веса нет',
+      ...dateLines(items, goals, today, is),
       apart > 6 &&
         `за ${apart} ${apart % 10 === 1 && apart % 100 !== 11 ? 'день' : [2, 3, 4].includes(apart % 10) && !(apart % 100 > 11 && apart % 100 < 15) ? 'дня' : 'дней'}: ${signed(last.kg - month.kg)} кг`,
       is.rate != null
@@ -648,8 +736,9 @@ async function coachTool(_, diary) {
         }),
       `тренировок: ${done} из ${goals.perWeek ?? 3}`,
       weak.rows?.length > 0 &&
-        `меньше всего подходов: ${weak.rows.map((row) => `${small(row.name)} ${row.count} из ${row.need}`).join(', ')}`,
-      few?.low?.length > 0 && `не хватает: ${few.low.map(({ n: x }) => small(x.name)).join(', ')}`,
+        `меньше всего подходов: ${weak.rows.map((row) => `${small(row.name)} ${n(row.count)} из ${row.need}${row.short ? '' : ' (этого хватает)'}`).join(', ')}`,
+      few?.low?.length > 0 &&
+        `не хватает: ${few.low.map(({ n: x }) => small(x.name[0]) + x.name.slice(1)).join(', ')}`,
       few?.foods?.length > 0 &&
         `с ними помогут: ${few.foods
           .slice(0, 3)
@@ -703,16 +792,32 @@ async function offerNote({ kind, value }) {
 }
 
 const isDay = (d) => Number.isInteger(d) && d >= 0 && d <= 6
-// The week as the server would save it, or an error in words.
-function weekCard(diary, week, changed) {
+// The week as the server would save it, or an error in words. Every day that will be another one is named, also a
+// training that disappears.
+function weekCard(diary, week) {
   const { goals, today } = diary
   requireValue(week.some(Boolean), 'В плане не останется ни одной тренировки.')
+  const { changed, was } = planChange(goals.week, week)
+  if (!changed.length) return { lines: ['так уже стоит в плане, менять нечего'] }
+  const gone = changed.filter((i) => was[i] && !week[i])
+  const lost = changed.flatMap((i) => {
+    const left = week[i]?.lifts.map((lift) => small(lift.name))
+    const names = left
+      ? (goals.week?.[i]?.lifts ?? []).filter((lift) => !left.includes(small(lift.name)))
+      : []
+    return names.length
+      ? [`${small(dayNames[i])}: ${names.map((lift) => named(lift.name)).join(', ')}`]
+      : []
+  })
   const patch = weekPatch(goals, week, today)
   checked({ ...goals, ...patch })
   return {
-    card: { kind: 'plan', week, changed },
+    card: { kind: 'plan', week, changed, was },
     lines: [
       ...changed.map((i) => `${small(dayNames[i])}: ${week[i] ? dayLine(week[i]) : 'отдых'}`),
+      gone.length > 0 &&
+        `исчезнут тренировки, скажи об этом: ${gone.map((i) => `${small(dayNames[i])}, ${quote(was[i])}`).join('; ')}`,
+      lost.length > 0 && `исчезнут упражнения, скажи об этом: ${lost.join('; ')}`,
       WAITS,
     ],
   }
@@ -724,26 +829,46 @@ async function offerMove({ from, to }, diary) {
   requireValue(week[from], `${dayNames[from]} свободен, переносить нечего.`)
   // The two days change places, so nothing gets lost.
   ;[week[from], week[to]] = [week[to] ?? null, week[from]]
-  return weekCard(diary, week, [to, from])
+  return weekCard(diary, week)
 }
 
-function liftOf({ name, sets, reps, seconds, minutes }) {
+// What Claude does not name stays: the weight, the note and the words for the amount belong to the person.
+function liftOf({ name, sets, reps, seconds, minutes }, old) {
   requireValue(typeof name === 'string' && name.trim() && name.length <= 120, 'Назови упражнение.')
   const said = name.trim()
+  if (old?.part)
+    return within(minutes, 1, 300) && minutes !== old.minutes
+      ? withMinutes(old, Math.round(minutes))
+      : old
   const kind = Object.keys(PARTS).find((key) => small(PARTS[key]) === small(said))
   const part = partNamed(said)
   if (kind || part)
     return makePart(kind ?? part.part, said, {
       minutes: within(minutes, 1, 300) ? Math.round(minutes) : (part?.minutes ?? 10),
     })
-  const known = findExercise(said)
-  const timed = seconds === true || plannedInSeconds({ name: said })
-  return {
-    name: known?.name ?? said,
-    sets: Math.min(20, Math.max(1, Math.round(sets) || 3)),
-    reps: Math.min(timed ? LONGEST : 1000, Math.max(1, Math.round(reps) || (timed ? 30 : 10))),
-    ...(seconds === true && { sec: true }),
+  const timed = old?.sec || seconds === true || plannedInSeconds({ name: said })
+  const amount = {
+    sets: Math.min(20, Math.max(1, Math.round(sets) || (old?.sets ?? 3))),
+    reps: Math.min(
+      timed ? LONGEST : 1000,
+      Math.max(1, Math.round(reps) || (old?.reps ?? (timed ? 30 : 10))),
+    ),
   }
+  // The plan has names of its own: «Отжимания с колен» must not come back as push-ups.
+  if (!old)
+    return { name: findExercise(said)?.name ?? said, ...amount, ...(seconds === true && { sec: true }) }
+  const { volume, ...rest } = old
+  const same = amount.sets === old.sets && amount.reps === old.reps
+  return { ...rest, ...amount, ...(same && volume && { volume }) }
+}
+// The exercises of a day that stay keep the order they had, also when Claude lists them in another one.
+function inOrder(lifts, before) {
+  const nameOf = (lift) => small(lift.name)
+  const now = new Map(lifts.map((lift) => [nameOf(lift), lift]))
+  if (now.size < lifts.length) return lifts
+  const kept = before.filter((lift) => now.has(nameOf(lift))).map((lift) => now.get(nameOf(lift)))
+  const stays = new Set(kept)
+  return lifts.map((lift) => (stays.has(lift) ? kept.shift() : lift))
 }
 
 async function offerWeek({ days: list, whole: all }, diary) {
@@ -752,22 +877,31 @@ async function offerWeek({ days: list, whole: all }, diary) {
     list.every((day) => isDay(day?.weekday)),
     'Понедельник 0, воскресенье 6.',
   )
-  const week = all === true ? Array(7).fill(null) : [...(diary.goals.week ?? Array(7).fill(null))]
-  for (const { weekday: at, name, rest, lifts = [] } of list) {
+  const old = diary.goals.week ?? Array(7).fill(null)
+  const week = all === true ? Array(7).fill(null) : [...old]
+  const everywhere = old.flatMap((day) => day?.lifts ?? [])
+  for (const { weekday: at, name, rest, order, lifts = [] } of list) {
     requireValue(Array.isArray(lifts) && lifts.length <= 20, 'В тренировке до 20 упражнений.')
+    const before = old[at]?.lifts ?? []
+    const own = ({ name: said }) =>
+      [...before, ...everywhere].find((lift) => small(lift.name) === small(String(said ?? '').trim()))
+    // What the plan by weeks brings by itself is not written into the day once more.
+    const made = lifts
+      .map((lift) => liftOf(lift, own(lift)))
+      .filter((lift) => before.some((l) => l.name === lift.name) || !isBrought(diary.goals, at, lift))
     week[at] =
       rest === true
         ? null
         : {
-            name: (name?.trim() || 'Тренировка').slice(0, 40),
-            lifts: lifts.map(liftOf).filter((lift) => !isBrought(diary.goals, at, lift)),
+            ...old[at],
+            name: (name?.trim() || (old[at]?.name ?? 'Тренировка')).slice(0, 40),
+            lifts: order === true ? made : inOrder(made, before),
           }
   }
-  return weekCard(diary, week, [...new Set(list.map((day) => day.weekday))].sort())
+  return weekCard(diary, week)
 }
 
 const GOAL = {
-  weight: ['вес', 'кг', 30, 300],
   pace: ['темп', '% в неделю', 0.1, 0.7],
   kcal: ['калории', 'ккал', 500, 8000],
   protein: ['белок', 'г', 20, 400],
@@ -777,7 +911,68 @@ const GOAL = {
   perWeek: ['тренировок в неделю', '', 1, 7],
   budget: ['бюджет', 'тг в неделю', 100, 10000000],
 }
+const REFUSED = {
+  young: 'до 18 лет цель веса не ставится',
+  kg: 'вес ещё не записан',
+  about: 'для цели нужны рост, возраст и пол',
+  light: 'Цель ниже ИМТ 18,5.',
+  number: 'такое число не подходит',
+  near: 'до этого дня меньше недели',
+  far: 'дата дальше трёх лет',
+}
+// A weight and its date go together: the pace and the food follow from them, as on the page of the goal.
+async function offerAim(input, diary) {
+  const { weight, until } = input
+  const { goals, today } = diary
+  if (until) dateKey(until)
+  const goal = weight ?? goals.weight
+  requireValue(goal > 0, 'Сначала назови вес.')
+  const items = await diary.items(62, ['weight', 'meals', 'workouts'])
+  const day = until === '' ? null : (until ?? (goals.until > today ? goals.until : null))
+  const is = wish(goals, items, today, { weight: goal, until: day })
+  if (is.why)
+    return {
+      lines: [
+        `нельзя поставить: ${REFUSED[is.why]}`,
+        is.healthy && `нижняя граница здорового веса: ${n(is.healthy)} кг`,
+      ],
+    }
+  const { patch, way } = is
+  const said = way && inWords(is.kg, way.aim, way.ok ? way.pace : patch?.pace)
+  const refused = way &&
+    !way.ok && [
+      `к ${day} нельзя: ${way.low ? `норма стала бы ниже ${whole(is.least)} ккал` : 'слишком быстро'}`,
+      way.weight && `к ${day} возможно ${n(way.weight)} кг`,
+      way.date && `${n(goal)} кг возможно к ${way.date}, эта цель на карточке`,
+    ]
+  if (!patch || !Object.keys(patch).length) return { lines: [...(refused || []), 'предложить нечего'] }
+  try {
+    changeGoals(goals, checked({ ...goals, ...patch }), patch, items, today)
+  } catch (error) {
+    return { lines: [`нельзя поставить: ${error.message}`] }
+  }
+  return {
+    card: { kind: 'goal', patch },
+    lines: [
+      ...(refused || []),
+      `цель: ${n(goal)} кг${is.until ? ` к ${is.until}` : ', без даты'}, сейчас ${n(is.kg)} кг`,
+      said && `темп: около ${said.grams} г в неделю, ${said.mood}`,
+      patch.kcal && `норма станет ${whole(patch.kcal)} ккал`,
+      Object.keys(GOAL).some((key) => input[key] != null) && 'другие цели на этой карточке не меняются',
+      WAITS,
+    ],
+  }
+}
+
 async function offerGoal(input, diary) {
+  // Said in the talk: pregnant, breastfeeding or under 18.
+  if (diary.noGoal && ['weight', 'until', 'pace', 'kcal'].some((key) => input[key] != null))
+    return {
+      lines: [
+        'нельзя поставить: до 18 лет, при беременности и кормлении о весе и норме говорят с врачом',
+      ],
+    }
+  if (input.weight != null || input.until != null) return offerAim(input, diary)
   const { goals, today } = diary
   const keys = Object.keys(GOAL).filter((key) => input[key] != null)
   requireValue(keys.length, 'Назови, что изменить.')
@@ -793,13 +988,9 @@ async function offerGoal(input, diary) {
     // The rules of the site decide, the same as at saving.
     changeGoals(goals, checked({ ...goals, ...patch }), patch, items, today)
   } catch (error) {
-    const least = goals.about?.height ? minimumWeight(goals.about.height) : null
     return {
       lines: [
         `нельзя поставить: ${error.message}`,
-        least &&
-          keys.includes('weight') &&
-          `нижняя граница здорового веса: ${n(Math.ceil(least * 10) / 10)} кг`,
         goals.kcal && keys.includes('kcal') && `сейчас норма: ${whole(goals.kcal)} ккал`,
       ],
     }
@@ -823,6 +1014,7 @@ const RUN = {
   compare: compareTool,
   idea: ideaTool,
   week: weekTool,
+  need: needTool,
   usual: usualTool,
   money: moneyTool,
   plan: planTool,

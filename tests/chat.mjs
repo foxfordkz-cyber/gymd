@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleChat, CAPS } from '../server/chat.js'
+import { TOOLS } from '../server/chatTools.js'
 import { DAY_LIMIT, costOf, costs } from '../server/spend.js'
 import { base } from './made-up/base.mjs'
 import { encode, events, wrong } from './made-up/claude.mjs'
@@ -27,7 +28,8 @@ function setup(t, { she = {}, key = 'test-only' } = {}) {
         { type: 'error', error: { type: 'invalid_request_error', message: bad } },
         { status: 400 },
       )
-    const next = script.shift() ?? [{ text: 'Ответ.' }]
+    const planned = script.shift() ?? [{ text: 'Ответ.' }]
+    const next = typeof planned === 'function' ? planned(body) : planned
     if (next.status)
       return Response.json(
         { type: 'error', error: { type: next.error, message: next.message ?? 'secret details' } },
@@ -129,6 +131,20 @@ test('a plan by weeks is told as the week that the person is in', async (t) => {
   const [{ content }] = sent[1].messages.at(-1).content
   assert.match(content, /план по неделям: неделя 1 из 4/)
   assert.match(content, /понедельник: Беговая дорожка 11 мин/)
+})
+
+test('a plan by weeks that cannot be read gives the booking back', async (t) => {
+  const row = { from: 1, to: 4, lift: { name: 'Бег', sets: 1, reps: 1, part: 'cardio', minutes: 15 } }
+  const course = {
+    ...{ since: '2026-12-07', week: 1, weeks: 4 },
+    kinds: [{ name: 'А', days: [0], lines: [row] }],
+  }
+  const { ask, db, sent, rows } = setup(t, { she: { goals: { course } } })
+  db.exec('DROP TABLE feelings')
+  await assert.rejects(ask('что там с дорожкой'))
+  assert.equal(sent.length, 0)
+  // What stays booked would be missing from the day of the person.
+  assert.equal(rows()[0]?.cost ?? 0, 0)
 })
 
 test('several tools of one round are answered in one message, a wrong input comes back as words', async (t) => {
@@ -365,7 +381,8 @@ test('tokens and money are written for the person and the day, the owner sees su
 test('a day has a limit in questions and in money, the rest of the site goes on', async (t) => {
   const { ask, db, sent } = setup(t)
   const limited = { status: 429 }
-  db.prepare('INSERT INTO ai_costs VALUES (?,?,1,1,1,1,?)').run('she', today, DAY_LIMIT)
+  // 120 000 tokens for $2.50 a million are the whole day.
+  db.prepare('INSERT INTO ai_costs VALUES (?,?,1,120000,0,0,?)').run('she', today, DAY_LIMIT)
   await assert.rejects(ask('ещё вопрос'), {
     ...limited,
     message: /На сегодня вопросы к Claude закончились/,
@@ -375,6 +392,105 @@ test('a day has a limit in questions and in money, the rest of the site goes on'
   db.prepare("UPDATE ai_usage SET count=? WHERE bucket LIKE 'chat:user:he:d:%'").run(CAPS.perDay)
   await assert.rejects(ask('и ещё', {}, 'he'), limited)
   assert.equal(sent.length, 1)
+})
+
+test('questions at the same time cannot pass the limit of the day together', async (t) => {
+  const { ask, script, rows, sent, db } = setup(t)
+  // Every answer costs as much as it can: nothing in the cache and the longest text.
+  const most = ({ max_tokens }) => ({
+    blocks: [{ text: 'Ответ.' }],
+    with: { usage: { input_tokens: 0, cache_creation_input_tokens: 8000, output_tokens: max_tokens } },
+  })
+  script.push(...Array(8).fill(most))
+  const all = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => ask('расскажи о Марсе ' + i)))
+  const refused = all.filter(({ status }) => status === 'rejected')
+  assert.ok(refused.length > 0 && refused.length < 8, 'refused ' + refused.length)
+  for (const { reason } of refused) assert.match(reason.message, /Прошлые ответы ещё пишутся/)
+  assert.equal(sent.length, 8 - refused.length)
+  const [row] = rows()
+  assert.equal(row.asked, sent.length)
+  assert.ok(row.cost <= DAY_LIMIT, String(row.cost))
+  // What was asked for is what may come back.
+  for (const { max_tokens } of sent) assert.ok([6000, 1500].includes(max_tokens))
+  // The last cents still pay for a short answer.
+  db.prepare('UPDATE ai_costs SET cost=?').run(DAY_LIMIT - 50_000)
+  await ask('и ещё один')
+  assert.equal(sent.at(-1).max_tokens, 1500)
+})
+
+test('ten ordinary questions at once do not use up the day', async (t) => {
+  const { ask, sent, rows } = setup(t)
+  const all = await Promise.allSettled(
+    Array.from({ length: 10 }, (_, i) => ask('расскажи о Марсе ' + i)),
+  )
+  const refused = all.filter(({ status }) => status === 'rejected')
+  for (const { reason } of refused) assert.match(reason.message, /Прошлые ответы ещё пишутся/)
+  assert.ok(sent.length >= 4, String(sent.length))
+  assert.ok(rows()[0].cost < DAY_LIMIT / 5)
+  // What was told to wait is answered afterwards.
+  const before = sent.length
+  await ask('и ещё раз')
+  assert.equal(sent.length, before + 1)
+})
+
+test('the booking is given back: what stays is what Claude has counted', async (t) => {
+  const { ask, script, rows } = setup(t)
+  await ask('привет')
+  const { cost } = rows()[0]
+  assert.ok(cost < 5000, String(cost))
+  // Refused before the first word: nobody pays.
+  script.push({ status: 400, error: 'invalid_request_error' })
+  await ask('ещё раз')
+  assert.equal(rows()[0].cost, cost)
+  assert.equal(rows()[0].asked, 1)
+})
+
+test('an unfinished answer counts by what has arrived', async (t) => {
+  const { ask, script, rows } = setup(t)
+  const words = 'Длинный ответ о погоде на Марсе. '.repeat(40)
+  const list = events([{ text: words }], { usage: USAGE })
+  // Claude counts at the end, and the end never came.
+  script.push({ events: list.filter(({ type }) => !['message_delta', 'message_stop'].includes(type)) })
+  await ask('расскажи о Марсе')
+  const [row] = rows()
+  assert.ok(row.output >= words.length / 2, `${row.output} of ${words.length}`)
+  assert.ok(row.cost >= 2100 + words.length * 5)
+})
+
+test('without the table of the costs there is no talk, and the site says what to do', async (t) => {
+  const { ask, db, sent } = setup(t)
+  db.exec('DROP TABLE ai_costs')
+  await assert.rejects(ask('привет'), { status: 503, message: /администратору нужно обновить базу/ })
+  assert.equal(sent.length, 0)
+})
+
+test('a closed page stops the request at once, also while Claude is silent', async (t) => {
+  const { DB, person } = base(t)
+  t.mock.method(Date, 'now', () => Date.parse(today + 'T13:00:00Z'))
+  person('she', people.she)
+  let stopped
+  const asked = new Promise((started) =>
+    t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+      started()
+      return new Promise((_, fail) => {
+        stopped = new Promise((done) =>
+          signal.addEventListener('abort', () => {
+            done(true)
+            fail(new DOMException('Aborted', 'AbortError'))
+          }),
+        )
+      })
+    }),
+  )
+  const request = new Request('https://example.test/api/chat', {
+    method: 'POST',
+    body: JSON.stringify({ text: 'расскажи о Марсе', date: today, hour }),
+  })
+  const session = { user: { id: 'she' }, goals: people.she.goals }
+  const response = await handleChat(request, { DB }, session, async () => 'test-only')
+  await asked
+  await response.body.cancel()
+  assert.equal(await Promise.race([stopped, new Promise((late) => setTimeout(late, 1500))]), true)
 })
 
 test('without a key, below 18 and with a wrong date nothing goes to Claude', async (t) => {
@@ -402,6 +518,109 @@ test('errors of Claude become plain words and tell nothing else', async (t) => {
   assert.doesNotMatch(JSON.stringify(broken.got), /secret/)
   script.push({ blocks: [{ text: '' }], with: { stop: 'refusal' } })
   assert.equal((await ask('четыре')).head, 'На это ответить не могу.')
+})
+
+test('a refusal in the middle of an answer takes back what was said', async (t) => {
+  const { ask, script } = setup(t)
+  script.push({ blocks: [{ text: 'Это гормоны.\nКурс начинают с' }], with: { stop: 'refusal' } })
+  const { got } = await ask('расскажи про стероиды')
+  assert.deepEqual(got.slice(1), [
+    { head: 'Это гормоны.' },
+    { clear: true },
+    { head: 'На это ответить не могу.' },
+    { done: true },
+  ])
+})
+
+test('an answer without room ends at a whole sentence, an empty one says so', async (t) => {
+  const { ask, script } = setup(t)
+  const with_ = { stop: 'max_tokens' }
+  script.push({ blocks: [{ text: 'Дыши ровно.\nЭто успокаивает. Потом сядь и' }], with: with_ })
+  const cut = await ask('как успокоиться')
+  assert.deepEqual([cut.head, cut.text], ['Дыши ровно.', 'Это успокаивает.'])
+  script.push({ blocks: [{ tool: 'offer_week', raw: '{"days": [{"weekday": 1, "na' }], with: with_ })
+  const long = await ask('составь план')
+  assert.match(long.head, /слишком длинным/)
+  assert.deepEqual(long.cards, [])
+  script.push({ blocks: [{ think: 'signature' }] })
+  assert.equal((await ask('почему небо голубое')).head, 'Ответ не получился. Спроси иначе.')
+})
+
+test('an overload before the first word and a broken input of a tool are tried once more', async (t) => {
+  const { ask, script, sent } = setup(t)
+  const busy = { status: 529, error: 'overloaded_error' }
+  const event = {
+    events: [
+      ...events([]).slice(0, 2),
+      { type: 'error', error: { type: 'overloaded_error', message: 'secret details' } },
+    ],
+  }
+  for (const first of [busy, event, [{ tool: 'compare', raw: '{"foods": [{"name": "плов"]}' }]]) {
+    sent.length = 0
+    script.push(first, [{ text: 'Вот ответ.' }])
+    assert.equal((await ask('что скажешь')).head, 'Вот ответ.')
+    assert.deepEqual(sent[0], sent[1])
+  }
+  // The second time is the last.
+  sent.length = 0
+  script.push(busy, busy, [{ text: 'Поздно.' }])
+  assert.equal((await ask('что скажешь')).error, 'Claude занят. Попробуйте позже.')
+  assert.equal(sent.length, 2)
+  // A key that is refused or a limit is no accident.
+  script.length = 0
+  for (const status of [401, 429, 400]) {
+    sent.length = 0
+    script.push({ status, error: 'some_error' })
+    assert.ok((await ask('что скажешь')).error)
+    assert.equal(sent.length, 1)
+  }
+})
+
+test('the phone hears something while Claude thinks or writes a long plan, but not for ever', async (t) => {
+  const { ask, script } = setup(t)
+  const beats = []
+  const stopped = []
+  t.mock.method(globalThis, 'clearInterval', (id) => stopped.push(id))
+  t.mock.method(globalThis, 'setInterval', (beat, pause) => {
+    beats.push([beat, pause])
+    return 'beat'
+  })
+  const lifts = Array.from({ length: 8 }, () => ({ name: 'Отжимания', sets: 3, reps: 10 }))
+  script.push([{ tool: 'offer_week', input: { days: [{ weekday: 1, name: 'Верх', lifts }] } }])
+  // Claude is quiet for ten minutes.
+  const before = globalThis.fetch
+  const quiet = t.mock.method(globalThis, 'fetch', async (...input) => {
+    if (!stopped.length) for (let i = 0; i < 120; i++) beats[0][0]()
+    return before(...input)
+  })
+  const { got, cards } = await ask('составь план')
+  quiet.mock.restore()
+  assert.equal(beats.length, 1)
+  assert.ok(beats[0][1] <= 10000)
+  assert.equal(got.filter((event) => event.wait).length, 18)
+  assert.ok(stopped.includes('beat'))
+  assert.equal(cards[0].kind, 'plan')
+  assert.deepEqual(cards[0].changed, [1])
+})
+
+test('buttons and words before a tool are forgotten', async (t) => {
+  const { ask, script } = setup(t)
+  script.push(
+    [{ text: 'Сейчас посмотрю.\n> Старая кнопка\n' }, { tool: 'day', input: {} }],
+    [{ text: 'Хорошо.\n> Новая кнопка' }],
+  )
+  const answer = await ask('как дела')
+  assert.deepEqual(answer.next, ['Новая кнопка'])
+  assert.equal(answer.head, 'Хорошо.')
+})
+
+test('every number of a tool that Claude cannot guess is described', () => {
+  const tool = (name) => TOOLS.find((one) => one.name === name)
+  const { weekday } = tool('offer_week').input_schema.properties.days.items.properties
+  assert.match(weekday.description, /Понедельник 0, воскресенье 6/)
+  assert.match(tool('offer_move').description, /Понедельник 0, воскресенье 6/)
+  assert.match(tool('offer_food').input_schema.properties.date.description, /ГГГГ-ММ-ДД/)
+  assert.match(tool('offer_note').description, /за сегодня/)
 })
 
 test('a model that keeps asking for tools is stopped after four rounds', async (t) => {

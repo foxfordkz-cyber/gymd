@@ -249,6 +249,22 @@ export function farFrom(busy) {
 
 // The part of the goals that a new week changes. Moving trainings to other weekdays starts the
 // count again, otherwise a day added today would look like one missed on Monday.
+// Every weekday that another plan would change, and what stands there now. A training that disappears counts too.
+const daySaid = (day) =>
+  day
+    ? JSON.stringify([
+        day.name,
+        ...day.lifts.map((l) => [l.name, l.sets, l.reps, !!l.sec, l.minutes ?? 0]),
+      ])
+    : ''
+export function planChange(old, week) {
+  const now = old ?? []
+  return {
+    changed: week.flatMap((day, i) => (daySaid(day) === daySaid(now[i]) ? [] : [i])),
+    was: week.map((_, i) => now[i]?.name ?? null),
+  }
+}
+
 export function weekPatch(goals, week, today) {
   const chosen = taken(week)
   const moved = chosen.join() !== plannedDays(goals).join()

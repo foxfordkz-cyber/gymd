@@ -2,7 +2,7 @@
 // is closed. What the site knows is answered at once, everything else goes to Claude and arrives in pieces. The
 // server keeps nothing: the last turns travel with every question.
 import { alone, careFor, dayWith, kindWords, unsure, writeCard } from './alone.js'
-import { plain } from './askedAbout.js'
+import { careOf, isUrgent, noDeficit } from './askedAbout.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
 import { lang } from './lang.js'
@@ -98,7 +98,8 @@ export function memoryOf(turns) {
   // What does not fit any more is told in one line each, the newest first.
   let earlier = ''
   for (const { me, it } of all.slice(0, -SENT).reverse()) {
-    const line = `${me.slice(0, 90)}: ${it.slice(0, 140)}`
+    // The first «: » is the border between the two.
+    const line = `${me.slice(0, 90).replaceAll(': ', ', ')}: ${it.slice(0, 140)}`
     if (earlier.length + line.length > EARLIER - 2) break
     earlier = line + (earlier && '\n') + earlier
   }
@@ -218,12 +219,21 @@ export function conversation(id, demo) {
         turns.findIndex(({ id }) => id === turn.id),
       ),
     )
+    // A whole talk is longer than what is sent of it, and these two must not be forgotten.
+    const said = turns.map(({ me }) => me)
+    const care = [
+      ...(said.some((me) => careOf(me) === 'eating') ? ['eating'] : []),
+      ...(said.some(noDeficit) ? ['baby'] : []),
+    ]
     const body = {
       ...{ text: turn.me, date: diary.today, hour: diary.hour, talk, lang },
       ...(earlier && { earlier }),
+      ...(care.length && { care }),
       ...(turn.image && { image: turn.image }),
     }
     const on = {
+      // The site has answered on the server, in its own words: the page puts them into the language.
+      care: () => patch(turn.id, { by: null }),
       card: ({ card }) => {
         const own = withDay(card, diary)
         patch(turn.id, { card: own, about: aboutOf(own) })
@@ -266,6 +276,15 @@ export function conversation(id, demo) {
     stop?.abort()
   }
 
+  // Who has said in this talk that they are pregnant or under 18 gets no goal of the weight and no norm.
+  const within = (me, own) => {
+    const patch = own?.card?.kind === 'goal' ? own.card.patch : {}
+    const wished = own?.about?.kind === 'way' || 'pace' in patch || 'kcal' in patch
+    return wished && [me, ...turns.map((turn) => turn.me)].some(noDeficit)
+      ? { ...kindWords('baby'), text: ['Сейчас важно есть досыта. О весе лучше поговорить с врачом.'] }
+      : own
+  }
+
   // `place` is how the question is answered now: { diary, claude, online, minor, account }.
   function ask(question, place, { image = null, chip = false, again = null, force = false } = {}) {
     const me = question.trim() || 'Это можно?'
@@ -275,8 +294,10 @@ export function conversation(id, demo) {
       turns = []
     }
     const last = before(again)
-    const care = image ? null : careFor(me, plain)
-    const own = image || care || force ? null : (pasted(me) ?? alone(me, place.diary, last))
+    const words = careFor(me)
+    // A picture is a question about food, danger to life comes before it.
+    const care = image && !isUrgent(words) ? null : words
+    const own = image || care || force ? null : (pasted(me) ?? within(me, alone(me, place.diary, last)))
     const reach = place.claude && !place.minor
     const turn = {
       ...{ id: crypto.randomUUID(), me, chip, photo: !!image, image, care },
@@ -292,6 +313,7 @@ export function conversation(id, demo) {
       },
     }
     if (own) Object.assign(turn, own)
+    else if (isUrgent(care)) Object.assign(turn, kindWords(care))
     else if (me.length > LONGEST) Object.assign(turn, LONG)
     else if (reach && place.online) Object.assign(turn, { busy: true, by: 'claude' })
     else if (care) Object.assign(turn, kindWords(care))

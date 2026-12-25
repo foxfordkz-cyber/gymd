@@ -93,7 +93,8 @@ import { StoryCard, StoryRow } from './StoryCards'
 import { useCoach } from './useCoach'
 import { toldOn } from './weekStory'
 import Together from './Together'
-import { formula, normForWeek, visibleGoals } from './norms'
+import { formula, normForWeek, visibleGoals, young } from './norms'
+import { SENT_WITH_QUESTION } from './sentToClaude'
 import FirstSteps from './FirstSteps'
 import Language from './Language'
 import { prepare, t } from './lang'
@@ -1165,7 +1166,11 @@ function Dashboard({ session, exit }) {
         {!queue.length && morning}
         {!queue.length && story}
         {ready && own && page === 'day' && (
-          <AskBar wake={fetchHelper} send={(text) => show({ kind: 'coach', first: { text } })} />
+          <AskBar
+            wake={fetchHelper}
+            note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
+            send={(text) => show({ kind: 'coach', first: { text } })}
+          />
         )}
         {ready && page === 'day' && (
           <div className="columns">
