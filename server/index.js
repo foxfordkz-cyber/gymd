@@ -207,7 +207,7 @@ function newPassword(value) {
   return value
 }
 
-// Keep the current session, sign out every other device.
+// Rotate the current session and sign out every other device so no pre-change cookie survives.
 async function changePassword(request, db, session) {
   const body = await readBody(request)
   const password = newPassword(body.password)
@@ -222,19 +222,40 @@ async function changePassword(request, db, session) {
   )
   const salt = random()
   const hash = await passwordHash(password, salt)
-  // Every step checks the stored password, so a reset that finished first wins.
+  const nextToken = random()
+  const nextHash = await digest(nextToken)
+  const now = Date.now()
+  // Every step checks the stored password, so a reset or logout that finished first wins.
   const changed = 'EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)'
   const [updated] = await db.batch([
     db
-      .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=? AND password_hash=? RETURNING id')
-      .bind(salt, hash, id, row.password_hash),
+      .prepare(
+        `UPDATE users SET salt=?,password_hash=?
+         WHERE id=? AND password_hash=?
+           AND EXISTS (SELECT 1 FROM sessions WHERE hash=? AND owner=? AND expires>?)
+         RETURNING id`,
+      )
+      .bind(salt, hash, id, row.password_hash, session.hash, id, now),
+    db
+      .prepare(`INSERT INTO sessions (hash, owner, expires) SELECT ?,?,? WHERE ${changed}`)
+      .bind(nextHash, id, now + SESSION_MS, id, hash),
+    db
+      .prepare(`UPDATE devices SET session=? WHERE session=? AND ${changed}`)
+      .bind(nextHash, session.hash, id, hash),
     db
       .prepare(`DELETE FROM sessions WHERE owner=? AND hash<>? AND ${changed}`)
-      .bind(id, session.hash, id, hash),
+      .bind(id, nextHash, id, hash),
     db.prepare(`DELETE FROM invites WHERE hash LIKE ? AND ${changed}`).bind(`reset:${id}:%`, id, hash),
   ])
-  requireValue(updated.results.length, 'Пароль уже изменился. Войдите заново.', 409)
-  return json({ ok: true })
+  if (!updated.results.length) {
+    const alive = await db
+      .prepare('SELECT 1 FROM sessions WHERE hash=? AND owner=? AND expires>?')
+      .bind(session.hash, id, now)
+      .first()
+    requireValue(alive, 'Войдите в аккаунт.', 401)
+    throw new UserError('Пароль уже изменился. Войдите заново.', 409)
+  }
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(nextToken) })
 }
 
 // Reset codes share the invites table. The prefix keeps them apart: an invite is
@@ -689,7 +710,7 @@ async function route(request, env, url, headers, ctx) {
   if (expected !== null && session?.user.id !== expected)
     throw new UserError('Войди в свой аккаунт ещё раз.', 401)
   // A reminder is asked for by the phone and not by a person, so it keeps nobody signed in.
-  if (session && !['POST logout', 'GET reminder'].includes(routeKey))
+  if (session && !['POST logout', 'GET reminder', 'PUT password'].includes(routeKey))
     await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
