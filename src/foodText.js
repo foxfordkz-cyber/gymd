@@ -346,6 +346,8 @@ const hourIn = (text) => {
 }
 const GREETING =
   /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
+// «50/50» is no weight.
+const EVEN = /(?<!\d)50\s*\/\s*50(?!\d)/g
 const TIME =
   /(?:^|[\s(,])(?:(?:в|сағат|сагат)\s+\d{1,2}(?:[:.-]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?[дт][ае])?|\d{1,2}:\d\d|\d{1,2}-[дт][ае]|\d{1,2}\s+(?:час(?:а|ов)?\s+)?(?:утра|вечера|дня|ночи))(?=[\s,.:;)]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
 
@@ -1275,7 +1277,9 @@ export function readFood(text, mine = {}) {
     clock.push({ at, hour: hourIn(part) })
     return blank(part)
   }
-  const { tokens: raw, kazakh } = tokensOf(line.replace(GREETING, blank).replace(TIME, time))
+  const { tokens: raw, kazakh } = tokensOf(
+    line.replace(GREETING, blank).replace(EVEN, blank).replace(TIME, time),
+  )
   const own = ownList(mine)
   const marked = [...raw]
   for (const { item, at } of findOwn(raw, own)) {

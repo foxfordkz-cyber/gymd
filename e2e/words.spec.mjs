@@ -392,13 +392,11 @@ test('a sentence about a whole day is written meal by meal', async ({ page }) =>
     [today, 'Обед', 'Борщ'],
     [today, 'Ужин', 'Рыба'],
   ])
-  // The plate of the sheet keeps the meals apart too, also when one of them fails to be saved at first.
+  // The plate of the sheet keeps the meals apart too. A meal that the server could not take waits on the phone.
   saved.length = 0
-  let lost = true
   await page.route('**/api/entries', (route) => {
-    if (!lost || route.request().postDataJSON().meal !== 'Обед') return route.fallback()
-    lost = false
-    return route.fulfill({ status: 400, json: { error: 'Проверь запись.' } })
+    if (route.request().postDataJSON().meal !== 'Обед') return route.fallback()
+    return route.fulfill({ status: 500, json: { error: 'Не получилось сохранить.' } })
   })
   await field.fill('утром каша 200 г, в обед борщ 300 г')
   await card.getByRole('button', { name: 'Поправить' }).click()
@@ -406,15 +404,9 @@ test('a sentence about a whole day is written meal by meal', async ({ page }) =>
   await expect(rowsOf(page, 'Обед')).toHaveCount(1)
   expect(await extra(page)).toBeLessThanOrEqual(0)
   await press(page, 'Добавить')
-  await expect(dialog(page).getByRole('alert')).toBeVisible()
-  // Breakfast is saved and gone from the plate, lunch waits there.
-  await expect(rowsOf(page)).toContainText('Борщ')
-  await press(page, 'Добавить')
   await expect(dialog(page)).toHaveCount(0)
-  expect(told(saved)).toEqual([
-    [today, 'Завтрак', 'Каша'],
-    [today, 'Обед', 'Борщ'],
-  ])
+  await expect(page.locator('.outbox summary')).toContainText('Ждут отправки · 1')
+  expect(told(saved)).toEqual([[today, 'Завтрак', 'Каша']])
 })
 
 test('food of yesterday is written for yesterday after a question', async ({ page }) => {

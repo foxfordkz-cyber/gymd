@@ -63,6 +63,35 @@ test('what was only bought is asked about, with its weight', () => {
   }
 })
 
+test('a wish, food of tomorrow and food that is gone are not eaten', () => {
+  for (const [line, eaten, skipped] of [
+    ['съел бы бургер', [], ['бургер']],
+    ['я бы съела пиццу, но съела салат', ['Салат'], ['пиццу']],
+    ['дома нет хлеба', [], ['хлеба']],
+    ['нет, ел суп', ['Суп'], []],
+    ['кофе, сахара нет', ['Кофе'], ['сахара']],
+    // «Нан жоқ» is read like «без хлеба».
+    ['нан жоқ, сорпа іштім', ['Сорпа'], []],
+    ['приготовил плов на завтра', [], ['плов']],
+    ['ертең палау жеймін', [], ['палау']],
+    ['надо купить молоко', [], ['молоко']],
+    ['закончился хлеб', [], ['хлеб']],
+    ['ужин суп', ['Суп'], []],
+  ]) {
+    const { rows, skipped: not = [] } = readFood(line)
+    assert.deepEqual([names(rows), not.map(({ text }) => text)], [eaten, skipped], line)
+  }
+})
+
+test('something more beside the usual meal is entered, the meal is asked about', () => {
+  for (const line of ['обед как обычно и компот', 'түскі ас әдеттегідей және компот']) {
+    const { rows, ask } = readFood(line)
+    assert.deepEqual([names(rows), rows[0].meal], [['Компот'], 'Обед'], line)
+    assert.deepEqual([ask[0].why, ask[0].meal], ['usual', 'Обед'], line)
+  }
+  assert.equal(readFood('завтрак как обычно кофе и яйца').ask, undefined)
+})
+
 test('bought food is shown in the words of the person', () => {
   assert.deepEqual(
     asks('купила творог 200 г и хлеб', 'bought').map(({ text }) => text),

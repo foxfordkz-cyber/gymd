@@ -14,6 +14,9 @@ const KAZAKH_NOT =
   /^(?:же|и[шч]|ал|кос|сал|тати)(?:м[еа]|п[еа])(?:д[иы][мк]|йм[иы][нз]|ген(?:мин)?|ган(?:мын)?)$/
 const DONE_IN_KAZAKH = /^(?:жеген|и[шч]кен|алган|коскан|салган|таткан)$/
 const NONE = /^(?:жок(?:пын|пыз)?|емес(?:пин|пиз)?)$/
+// Food of tomorrow, on the list of the shop or gone: «плов на завтра», «надо купить молоко», «закончился хлеб».
+const NOT_YET =
+  /^(?:завтра|послезавтра|ертен|бурсигуни|(?:до)?купить|за?кончил(?:ся|ась|ось|ись)|мечтаю|алу)$/
 // A part of the sentence that begins with one of these stands against the part before it.
 const BUT = /^(?:а|но|зато|только|лишь|кроме|тек|бирак)$/
 const AND = /^(?:и|или|ни|жане|мен|пен|бен|да|плюс)$/
@@ -26,9 +29,11 @@ export const isRefused = (words, i) =>
 export const isTelling = (words, i) =>
   isRefused(words, i) ||
   (NONE.test(words[i]) && DONE_IN_KAZAKH.test(words[i - 1] ?? '')) ||
-  [KAZAKH_NOT, BOUGHT, TOOK, TELLING, USUAL_IN_KAZAKH, EATEN].some((some) => some.test(words[i]))
+  [KAZAKH_NOT, BOUGHT, TOOK, NOT_YET, TELLING, USUAL_IN_KAZAKH, EATEN].some((some) =>
+    some.test(words[i]),
+  )
 const TELLING =
-  /^(?:нету?|не|ни|же|что|позавчера|алдынгуни|все|ем|едим|пью|пьем|кроме|вместо|орн(?:ына|ынан)|тек|лишь|ничего|ештене|зато|сатып|всегда|обычно)$/
+  /^(?:нету?|не|ни|надо|нужно|керек|же|что|позавчера|алдынгуни|все|ем|едим|пью|пьем|кроме|вместо|орн(?:ына|ынан)|тек|лишь|ничего|ештене|зато|сатып|всегда|обычно)$/
 
 const BOUGHT = /^(?:купил[аи]?|закупил[аи]?|накупил[аи]?|прикупил[аи]?|докупил[аи]?|покупал[аи]?)$/
 const TOOK = /^(?:взял[аи]?|алд[ыи][мк]|алып)$/
@@ -113,6 +118,10 @@ export function storyOf(tokens, foods, clock = []) {
       if (/^(?:ничего|ничто|никакой|ештене)$/.test(word)) one.nothing = true
       if (word === 'кроме' && !nothing)
         for (const at of within(end(i), end(one.last + 1))) denied.add(at)
+      // «Съел бы бургер» is a wish.
+      const wish = word === 'бы' && [words[i - 1], words[i + 1]].some((own) => EATEN.test(own ?? ''))
+      const later = NOT_YET.test(word) && !wordsOf(one).some(([own]) => EATEN.test(own))
+      if (wish || later) for (const at of within(end(one.first), end(one.last + 1))) denied.add(at)
       // «Не суп, а борщ».
       const instead = parts[n + 1]?.against && words[parts[n + 1].first] === 'а'
       if (word === 'не' && instead) for (const at of within(end(i), end(i + 2))) denied.add(at)
@@ -136,14 +145,18 @@ export function storyOf(tokens, foods, clock = []) {
         for (const at of ADDED.test(verb) || word === 'нет' ? before.slice(-1) : before) denied.add(at)
         continue
       }
-      if (/^нету?$/.test(word)) continue
-      const later = done.find(([, at]) => at > i)
-      for (const at of within(end(i), later ? end(later[1]) : end(one.last + 1))) denied.add(at)
+      // «Дома нет хлеба».
+      if (/^нету?$/.test(word)) {
+        for (const at of within(end(i), end(i + 2))) denied.add(at)
+        continue
+      }
+      const eaten = done.find(([, at]) => at > i)
+      for (const at of within(end(i), eaten ? end(eaten[1]) : end(one.last + 1))) denied.add(at)
       // «Не ел хлеб, молоко, только борщ»: the list goes on until «только».
       const rest = parts.slice(n + 1).filter(({ sentence: own }) => own === one.sentence)
       const turn = rest.findIndex(({ against }) => against)
       const list = rest.slice(0, Math.max(turn, 0))
-      if (!later && !list.some((other) => wordsOf(other).some(([own]) => EATEN.test(own))))
+      if (!eaten && !list.some((other) => wordsOf(other).some(([own]) => EATEN.test(own))))
         for (const other of list)
           for (const at of within(end(other.first), end(other.last + 1))) denied.add(at)
     }
@@ -187,12 +200,14 @@ export function storyOf(tokens, foods, clock = []) {
     if (!as && !same && !mine && !USUAL_IN_KAZAKH.test(word)) return
     const last = i + (same ? 2 : as || mine ? 1 : 0)
     const one = parts.find(({ first, last: until }) => first <= i && i <= until)
-    // «Кофе как обычно» names its food.
-    if (within(end(one.first), end(one.last + 1)).length) return
+    // «Кофе как обычно» names its food, «обед как обычно и компот» has the usual lunch and a drink more.
+    const more = JOINT.test(words[last + 1] ?? '') && !within(end(one.first), end(last + 1)).length
+    if (!more && within(end(one.first), end(one.last + 1)).length) return
     usual.push({
       at: end(one.first),
       from: tokens[one.first].from,
-      to: tokens[Math.max(last, one.last)].to,
+      to: tokens[more ? last : Math.max(last, one.last)].to,
+      more,
     })
   })
 
@@ -230,7 +245,7 @@ export function storyOf(tokens, foods, clock = []) {
   marks.sort((a, b) => a.at - b.at)
   const joined = []
   // «Завтрак как обычно, в обед суп»: that breakfast has no foods here.
-  const asUsual = ({ at }) => usual.some(({ from, to }) => at >= from && at < to)
+  const asUsual = ({ at }) => usual.some(({ from, to, more }) => !more && at >= from && at < to)
   for (const mark of marks.filter((one) => !asUsual(one))) {
     const last = joined.at(-1)
     const food = last && within(last.at, mark.at).length
