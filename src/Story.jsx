@@ -1,30 +1,29 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Pause, Play, RotateCcw, Share2, X } from 'lucide-react'
+import { Pause, Play, RotateCcw, Share2, X } from 'lucide-react'
 import Body from './Body'
 import { CoachPage } from './Coach.jsx'
 import { dayTone } from './Finish'
 import KiloDial from './KiloDial'
 import Moves, { moveOf, onTreadmill } from './Moves'
-import { PartThumb } from './Part'
 import { SmallPlate } from './Plate'
 import { Dial, Medal, NightCity, Peaks, Road, Stars } from './Scenes'
 import { hours } from './Shape'
 import { Coins, Receipt } from './Shelf'
 import { stepGoal } from './Steps'
+import { Face } from './StoryCards'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { needConnection } from './api'
 import { findExercise } from './catalog'
-import { fmt, money, num, recall, remember, shift } from './day'
+import { fmt, money, num, recall, remember } from './day'
 import { dayName } from './deadline'
 import { Food } from './foodArt'
 import { picturesOf } from './foodPictures'
 import { inWords, plural } from './gym'
-import { completedSets } from './lifting'
 import { partOfEntry } from './parts'
 import { onDay } from './schedule'
 import { drawDay, sharePicture } from './share'
-import { CAR, inShort, shortSpan, span, toldOn, toldWeeks, weekStory } from './weekStory'
+import { CAR, inShort, span, weekStory } from './weekStory'
 import './story.css'
 
 const dayOf = (date, weekday = 'short') => fmt(date, { weekday })
@@ -64,18 +63,6 @@ const Days = ({ of }) => (
     ))}
   </div>
 )
-
-// What stands for a training: the exercise with the most sets. Without exercises it is the longest part.
-const Face = ({ rows }) => {
-  const weight = (row) => completedSets(row).length * 1000 + (row.minutes ?? 0)
-  const row = rows.reduce((a, b) => (weight(b) > weight(a) ? b : a))
-  const kind = partOfEntry(row)
-  return kind ? (
-    <PartThumb kind={kind} name={row.name} />
-  ) : (
-    <Thumb item={findExercise(row.name)} name={row.name} />
-  )
-}
 
 function Cover({ story }) {
   const plate = (date) => story.food?.days.find((day) => day.date === date)
@@ -527,85 +514,5 @@ export default function Story({ items, goals, start, today, seen, coach, close }
       <button className="story-tap back" aria-label="Назад" disabled={!at} {...tap(-1)} />
       {at < last && <button className="story-tap" aria-label="Дальше" {...tap(1)} />}
     </dialog>
-  )
-}
-
-// A week as a circle: an arc for every training of the goal, the best thing of the week inside.
-const Circle = ({ story }) => {
-  const done = story.training?.days.length ?? 0
-  const all = Math.max(story.training?.goal ?? 3, done)
-  const step = 360 / all
-  const best = story.training?.records.at(-1)
-  const dish = story.food?.often?.name ?? story.food?.days.at(-1)?.meals[0].name
-  return (
-    <span className="week-circle" aria-hidden="true">
-      <svg viewBox="0 0 80 80">
-        {Array.from({ length: all }, (_, i) => (
-          <circle
-            key={i}
-            className={i < done ? 'done' : undefined}
-            cx="40"
-            cy="40"
-            r="37"
-            pathLength="360"
-            strokeDasharray={`${Math.max(4, step - 12)} 360`}
-            transform={`rotate(${i * step - 84} 40 40)`}
-          />
-        ))}
-      </svg>
-      {best ? (
-        <Thumb item={findExercise(best.name)} name={best.name} />
-      ) : story.training ? (
-        <Face rows={story.training.rows} />
-      ) : (
-        <i>{dish && <Food of={picturesOf(dish)[0]} />}</i>
-      )}
-    </span>
-  )
-}
-
-// `whole` tells that all records are here. Until then the weeks only hold their place.
-export function StoryRow({ items, goals, today, whole, open }) {
-  const weeks = useMemo(() => toldWeeks(items, goals, today), [items, goals, today])
-  if (!weeks.length) return null
-  return (
-    <section className="story-row" aria-label="Итоги недель">
-      <ul>
-        {weeks.map((story) => (
-          <li key={story.start}>
-            <button
-              disabled={!whole}
-              onClick={() => open(story.start)}
-              aria-label={'Итоги недели ' + span(story.start)}
-            >
-              <Circle story={story} />
-              <small aria-hidden="true">{story.live ? 'Сейчас' : shortSpan(story.start)}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-// On Sunday evening, Monday and Tuesday the page of the day offers the week until it was opened.
-export function StoryCard({ items, goals, today, seen, whole, open, coach }) {
-  const start = toldOn(today, new Date().getHours())
-  const fresh = start && !recall(seen, []).includes(start)
-  const story = useMemo(
-    () => (fresh ? weekStory(items, goals, start, today) : null),
-    [items, goals, start, today, fresh],
-  )
-  if (!story) return null
-  return (
-    <button className="card story-card" disabled={!whole} onClick={() => open(start)}>
-      <Circle story={story} />
-      <span>
-        <b>Итоги недели</b>
-        <small>{whole && inShort(story)}</small>
-        {coach?.answer.start === start && <span className="story-next">{coach.answer.verdict}</span>}
-      </span>
-      <ChevronRight />
-    </button>
   )
 }

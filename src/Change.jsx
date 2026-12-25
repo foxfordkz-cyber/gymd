@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { ArrowRight, HeartPulse, Undo2 } from 'lucide-react'
-import { PlaceMap } from './Feeling'
+import { PlaceMap } from './PlaceMap'
 import { FoodPic } from './Plate'
 import { Moon } from './Scenes'
 import Thumb from './Thumb'

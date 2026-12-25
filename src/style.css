@@ -499,7 +499,7 @@ main > h1 {
   margin-left: 8px;
 }
 
-/* The places of the pet on the day. All its other styles come with its drawing, see src/petLater.jsx. */
+/* The places of the pet on the day. All its other styles come with its drawing, see src/later/pet.js. */
 .pet-card {
   min-height: 128px;
 }

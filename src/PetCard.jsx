@@ -5,7 +5,7 @@ import PetArt from './petArt'
 import PetRoom, { seasonOf, timeOf } from './PetRoom'
 import { drawn } from './PetWorld'
 import { answerTo, useActs } from './petActs'
-import { PetPlace } from './petLater'
+import { PetPlace } from './petPlace'
 import { newsOf, useFresh, usePet } from './petStore'
 import { HABITS, THINGS, knows, lineOf, says, sleepOf } from './petWords'
 
