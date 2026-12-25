@@ -310,3 +310,25 @@ test('the size and the count of eggs give the weight without the shell, in both 
   assert.deepEqual(grams('2 яйца С0, творог 100 г и банан'), [124, 100, 118])
   assert.equal(noteOf(readFood('3 яйца С1').rows[0]), '3\u00a0яйца, считаю по 53\u00a0г')
 })
+
+test('a number after «с» is a count of the next food, not the size of the egg', () => {
+  const grams = (text) => readFood(text).rows.map((row) => row.grams)
+  for (const [text, want] of [
+    ['омлет из 2 яиц с 2 помидорами', [125, 246]],
+    ['2 яйца с 3 ложками майонеза', [100, 41.4]],
+    ['яичница из 3 яиц с 2 сосисками', [162.2, 104]],
+    ['яйцо с 1 ломтиком хлеба', [50, 29]],
+    ['2 яйца, рис с 3 котлетами', [100, 150, 225]],
+    ['омлет с2 помидорами', [150, 246]],
+    ['омлет с 0 сахара', [150]],
+    ['яйца с 2 тостами', [50, 58]],
+    // Said as a size it still is one.
+    ['2 яйца с 1', [106]],
+    ['яйца с 1 3 шт', [159]],
+    ['яйца с 2, хлеб', [44, 29]],
+    ['3 яйца с1 творог 100 г', [159, 100]],
+  ])
+    assert.deepEqual(grams(text), want, text)
+  // Eggs are counted like any other food after «с».
+  assert.deepEqual(grams('салат с 2 яйцами'), grams('салат с двумя яйцами'))
+})
