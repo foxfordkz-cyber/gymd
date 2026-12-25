@@ -336,6 +336,9 @@
 .ease-line small {
   display: block;
 }
+.ease-line + .columns {
+  margin-top: 12px;
+}
 /* On the page of the day they stand between the weekdays and the columns. */
 .week ~ :is(.feeling, .felt-line, .rest-offer, .ease-line) {
   width: auto;

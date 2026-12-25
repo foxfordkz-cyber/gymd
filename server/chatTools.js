@@ -23,7 +23,9 @@ import { proteinPrice, receipt } from '../src/products.js'
 import { nutrients, sources } from '../src/micro.js'
 import { lacks, muscles } from '../src/questions.js'
 import { agenda, amount, dayNames, planChange, plannedOn, weekPatch, weekday } from '../src/schedule.js'
+import { longest, paceLine } from '../src/guideSteps.js'
 import { weightWay } from '../src/weightWay.js'
+import { broughtOn, courseLine, isBrought } from './courseWeek.js'
 import { numbersIn } from './numbers.js'
 import { dateKey, DAY, UserError, entryData, goals as checked, requireValue } from './shared.js'
 
@@ -531,8 +533,12 @@ async function moneyTool(_, diary) {
   }
 }
 
+const liftLine = (lift) =>
+  [`${named(lift.name)} ${amount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
+    .filter(Boolean)
+    .join(', ')
 const dayLine = (day) =>
-  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map((l) => `${named(l.name)} ${amount(l)}`.trim()).join(', ') : ''}`
+  `${quote(day.name)}${day.lifts.length ? ': ' + day.lifts.map(liftLine).join(', ') : ''}`
 
 async function planTool({ exercise }, diary) {
   const { goals, today } = diary
@@ -581,9 +587,14 @@ async function planTool({ exercise }, diary) {
       ],
     }
   const ahead = now.next
+  const brought = goals.week.flatMap((day, i) => {
+    const lifts = day ? broughtOn(goals, i) : []
+    return lifts.length ? [`${small(dayNames[i])}: ${lifts.map(liftLine).join(', ')}`] : []
+  })
   return {
     card: { kind: 'training' },
     lines: [
+      courseLine(goals, today),
       now.day
         ? `сегодня: ${dayLine(now.day)}${trained.has(today) ? ', уже сделана' : ''}`
         : 'сегодня: отдых',
@@ -591,8 +602,10 @@ async function planTool({ exercise }, diary) {
         `следующая тренировка: ${ahead.date === shift(today, 1) ? 'завтра' : small(dayNames[weekday(ahead.date)])}, ${quote(ahead.day.name)}`,
       now.missed &&
         `на этой неделе не сделана: ${small(dayNames[weekday(now.missed.date)])}, ${quote(now.missed.day.name)}`,
-      `план на неделю, тренировок ${goals.week.filter((day) => day?.lifts.length).length}:`,
+      `план на неделю, тренировок ${goals.week.filter((day, i) => day && (day.lifts.length || broughtOn(goals, i).length)).length}:`,
       ...goals.week.flatMap((day, i) => (day ? [`${small(dayNames[i])}: ${dayLine(day)}`] : [])),
+      brought.length > 0 && 'из плана по неделям на этой неделе, эти числа меняются сами:',
+      ...brought,
       `на этой неделе сделано: ${week.filter((date) => trained.has(date)).length}`,
       last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
     ],
@@ -872,7 +885,10 @@ async function offerWeek({ days: list, whole: all }, diary) {
     const before = old[at]?.lifts ?? []
     const own = ({ name: said }) =>
       [...before, ...everywhere].find((lift) => small(lift.name) === small(String(said ?? '').trim()))
-    const made = lifts.map((lift) => liftOf(lift, own(lift)))
+    // What the plan by weeks brings by itself is not written into the day once more.
+    const made = lifts
+      .map((lift) => liftOf(lift, own(lift)))
+      .filter((lift) => before.some((l) => l.name === lift.name) || !isBrought(diary.goals, at, lift))
     week[at] =
       rest === true
         ? null

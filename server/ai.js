@@ -122,7 +122,7 @@ function workoutHistory({ date, data, created }) {
 function shortGoals(saved, today) {
   const { week, weekSince, habits, about, foodDays, review, weightSince, packs, reminders, ...rest } =
     saved
-  const { ease, ...goals } = rest
+  const { ease, course, ...goals } = rest
   const now = easeOn(ease, today)
   return {
     ...goals,

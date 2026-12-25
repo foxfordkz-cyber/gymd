@@ -559,6 +559,8 @@ test('a training survives an offline reload and two tabs reconnect without dupli
   await page.locator('.session-line').filter({ hasText: 'Жим в подвале' }).click()
   await tick(page, 3)
   await expect(dialog(page).getByLabel('Снять отметку · подход 3')).toBeVisible()
+  // The mark stands before the set is written. Until then the screen has a second button that closes it.
+  await expect(dialog(page).getByRole('button', { name: 'Сохранить и закрыть' })).toHaveCount(0)
   await close(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   expect(await waiting(page).evaluate((el) => el.offsetHeight)).toBe(44)
