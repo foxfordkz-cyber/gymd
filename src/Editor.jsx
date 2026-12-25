@@ -425,7 +425,11 @@ export default function Editor({
 }) {
   const isMeal = type === 'meals'
   const [mode, setMode] = useState(() =>
-    isMeal && (plate || fromPlate(initial)) ? 'plate' : photoFirst && !initial ? 'photo' : 'manual',
+    isMeal && (plate || fromPlate(initial))
+      ? 'plate'
+      : photoFirst && !initial && !minor
+        ? 'photo'
+        : 'manual',
   )
   const [items, putItems] = useState(() => (isMeal && fromPlate(initial) ? initial.parts : []))
   // The name of the plate follows the foods until the person writes another one.

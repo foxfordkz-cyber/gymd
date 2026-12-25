@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
@@ -6,6 +6,7 @@ import Language from './Language'
 import { Consent } from './later'
 import { request, sandbox } from './api'
 import { finishSignOut } from './offlineSession'
+import { sharedWaits } from './shared.js'
 
 export const Logo = () => (
   <div className="logo">
@@ -26,6 +27,11 @@ export default function Auth({ enter, warning, farewell }) {
     [notice, tell] = useState(farewell),
     [busy, set] = useState(false),
     form = useRef(null)
+  // Something was shared from another app. It stays on this phone until the sign-in.
+  const [waits, wait] = useState(false)
+  useEffect(() => {
+    sharedWaits().then(wait)
+  }, [])
   const register = mode === 'register',
     reset = mode === 'reset'
   function change(next) {
@@ -83,6 +89,7 @@ export default function Auth({ enter, warning, farewell }) {
                 ? 'Код для сброса создаёт администратор. Он действует одни сутки.'
                 : 'Записывай подходы, питание, сон и вес.'}
           </p>
+          {waits && <p role="status">Отправленное из другого приложения откроется после входа.</p>}
           <div className="tabs">
             {[
               ['login', 'Войти'],

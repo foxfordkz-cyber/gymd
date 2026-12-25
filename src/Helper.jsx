@@ -3,6 +3,8 @@ import { ArrowRight, Check, KeyRound, ListPlus, MessagesSquare, Trash2 } from 'l
 import Body from './Body'
 import AskBar from './AskBar'
 import Conversation, { useTalk } from './Conversation'
+import { AskTable } from './Pasted'
+import { readPasted } from './pastedDay.js'
 import { CoachPage, Summer, WorkMap } from './Coach.jsx'
 import { preparePhoto } from './Editor'
 import Figure from './Figure'
@@ -699,7 +701,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
   const [waits, wait] = useState(null)
   const place = {
     diary: { goals, items, today, hour: new Date().getHours() },
-    ...{ claude, online, id, day, coach },
+    ...{ claude, online, id, day, coach, whole: ready.summer },
     ...{ minor: young(goals.about), account: id },
   }
   const ask = (text, more) => {
@@ -708,10 +710,14 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
     else wait({ text, more })
     if (asked !== 'talk') pick('talk')
   }
+  // What another app has shared: a day of food goes to its card, everything else waits in the field.
+  const [given, give] = useState(null)
   useEffect(() => {
     if (!first || first.asked) return
     first.asked = true
-    ask(first.text)
+    const { text, shared, photo, ate } = first
+    if (shared && (photo || !readPasted(text, place.diary))) give({ text, photo })
+    else ask(text, { ate })
   }, [first])
   useEffect(() => {
     if (!waits || !ready.eat) return
@@ -746,6 +752,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
   const bar = (
     <AskBar
       dock
+      given={given}
       send={(text, image) => ask(text, { image })}
       busy={turns.at(-1)?.busy}
       stop={talk.stop}
@@ -815,6 +822,7 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
             Подключить Claude
           </button>
         )}
+        <AskTable />
         <button className="text-btn" onClick={() => hands.open('plan')}>
           <ListPlus />
           Вставить список дел

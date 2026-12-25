@@ -4,7 +4,7 @@ import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
-const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть', exact: true }).click()
 
 async function agree(page) {
   await page.getByLabel('Мне 18 лет или больше').check()
@@ -872,12 +872,14 @@ test('a person deletes the own diary, and nothing of it answers any more', async
   await page.getByRole('button', { name: 'Профиль и доступ' }).click()
   await dialog(page).getByRole('button', { name: 'Удалить дневник' }).click()
   await expect(dialog(page).getByRole('button', { name: 'Скачать мои данные' })).toBeVisible()
-  const gone = dialog(page).getByRole('button', { name: 'Удалить навсегда' })
-  await dialog(page).locator('[type=password]').fill('not the right password')
-  await gone.click()
+  const remove = async (secret) => {
+    await dialog(page).locator('[type=password]').fill(secret)
+    await dialog(page).getByRole('button', { name: 'Удалить дневник' }).click()
+    await dialog(page).getByRole('button', { name: 'Да, удалить навсегда' }).click()
+  }
+  await remove('not the right password')
   await expect(dialog(page).getByRole('alert')).toBeVisible()
-  await dialog(page).locator('[type=password]').fill(password)
-  await gone.click()
+  await remove(password)
   await expect(page.getByText('Дневник удалён.')).toBeVisible()
   expect(await stored(page)).toEqual([])
   await login(page, 'leaving', password)
