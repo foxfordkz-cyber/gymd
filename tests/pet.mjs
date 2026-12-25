@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { SLEEP, STEPS, YOUNG_SLEEP } from '../src/coach.js'
 import { shift } from '../src/day.js'
+import { norm } from '../src/norms.js'
 import {
   NEEDS,
   STAGES,
@@ -200,6 +201,47 @@ test('eating little is never rewarded', () => {
   assert.equal(alone(after, thursday, 19).wish.kind, 'eat')
   // Fewer calories never give a fuller bowl than the norm does.
   for (let share = 0; share < 0.85; share += 0.05) assert.ok(fed(share) < 1)
+})
+
+test('nobody has a glad pet with less than the least that the site offers', () => {
+  // 158 cm and 55 kg, three trainings: 78 % of her norm are 1131 kcal, less than 1200.
+  const body = { sex: 'f', age: 21, height: 158, kg: 55, aim: 'lose', pace: 0.5, trainings: 3 }
+  const small = { ...she, ...norm(body), about: { ...she.about, height: 158 } }
+  assert.equal(small.kcal, 1450)
+  const always = (goals, kcal, care) =>
+    Array.from({ length: 14 }, (_, n) => shift(thursday, n - 14)).map((_, n, dates) => {
+      const share = kcal / goals.kcal
+      const days = Object.fromEntries(
+        dates.slice(0, n + 1).map((d) => [d, dayOf(goals, d, { kcal: share, fat: share })]),
+      )
+      const parents = [{ id: 'she', me: true, goals, days }]
+      return petOf({ parents, date: dates[n], hour: 22, born: dates[0], care })
+    })
+  for (const care of [{}, { stroke: 5 }])
+    for (const pet of always(small, 1131, care).slice(3)) {
+      assert.notEqual(pet.mood, 'glad')
+      assert.ok(pet.mine.food < 3)
+      assert.equal(pet.mine.light, null, 'little fat in little food is no merit')
+      assert.deepEqual(pet.wish, { need: 'food', kind: 'eat', mine: true })
+    }
+  // One such day among good ones is not praised either, and it is over after a good one.
+  const days = Object.fromEntries(
+    [-3, -2, -1, 0, 1, 2].map((n) => {
+      const date = shift(thursday, n)
+      return [date, dayOf(small, date, n ? {} : { kcal: 0.78, fat: 0.78 })]
+    }),
+  )
+  const mood = (n) =>
+    petOf({
+      ...{ parents: [{ id: 'she', me: true, goals: small, days }], hour: 22 },
+      ...{ date: shift(thursday, n), born: shift(thursday, -3), care: { stroke: 5 } },
+    }).mood
+  assert.deepEqual([-1, 0, 1, 2].map(mood), ['glad', 'calm', 'calm', 'glad'])
+  // From the least on, and by a norm that is the least itself, all is well. For a man it is 1500.
+  assert.equal(always(small, 1235).at(-1).mood, 'glad')
+  assert.equal(always({ ...small, kcal: 1200 }, 1150).at(-1).mood, 'glad')
+  assert.notEqual(always({ ...he, kcal: 1800 }, 1450).at(-1).mood, 'glad')
+  assert.equal(always({ ...he, kcal: 1800 }, 1550).at(-1).mood, 'glad')
 })
 
 // Somebody eats next to nothing for ten days, writes nothing about food for ten days, or a tea of no
@@ -467,6 +509,48 @@ test('one look at a need leaves at least three steps of the other half possible,
     for (const [seen, halves] of found) assert.ok(halves.size >= (day ? 2 : 3), `${seen} ${[...halves]}`)
     courses = next
   }
+})
+
+test('a low own half does not tell that the food of the other one is not judged', () => {
+  const dates = Array.from({ length: 14 }, (_, n) => shift(thursday, n - 14))
+  const diary = (goals, change) =>
+    Object.fromEntries(
+      dates.flatMap((date, n) => (change(n) ? [[date, dayOf(goals, date, change(n))]] : [])),
+    )
+  // With and without a plan: without one the protein is all that `power` has.
+  for (const goals of [she, { ...she, week: null }])
+    for (const own of [{}, { kcal: 0.62, fat: 2, protein: 0.1, train: false }]) {
+      const seen = (change, more) =>
+        dates.map((date) =>
+          NEEDS.map((need) => {
+            const he_ = { id: 'he', me: true, goals: he, days: diary(he, () => own) }
+            const she_ = { id: 'she', goals, days: diary(goals, change), ...more }
+            const until = (one) => ({
+              ...one,
+              days: Object.fromEntries(Object.entries(one.days).filter(([day]) => day <= date)),
+            })
+            const parents = [until(he_), until(she_)]
+            return petOf({ parents, date, hour: 22, born: dates[0] }).needs[need]
+          }).join(''),
+        )
+      const usual = seen(() => ({}))
+      const little = { kcal: 0.5, fat: 0.5, protein: 0.5 }
+      assert.deepEqual(
+        seen(() => ({ kcal: 1.5, fat: 2 }), { foodless: true }),
+        usual,
+      )
+      assert.deepEqual(
+        seen(() => little, { foodless: true }),
+        usual,
+      )
+      // From the third evening on nothing is judged for a week.
+      const hungry = seen((n) => (n >= 3 && n < 6 ? little : {}))
+      assert.notDeepEqual(hungry.slice(3, 5), usual.slice(3, 5))
+      assert.deepEqual(hungry.slice(6, 13), usual.slice(6, 13))
+      // Somebody who writes nothing any more is not waited for, with or without food in the pet.
+      const gone = (n) => (n < 7 ? {} : null)
+      assert.deepEqual(seen(gone, { foodless: true }), seen(gone))
+    }
 })
 
 test('nothing but the three steps and the word of today crosses over', () => {
