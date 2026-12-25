@@ -832,7 +832,9 @@ test('without a pet that speaks every reminder keeps its own time', async (t) =>
     }
     db.exec('UPDATE sessions SET expires=expires+14*86400000')
   }
-  const together = Object.fromEntries(Object.keys(three).map((kind) => [kind, { on: true, at: '18:00' }]))
+  const together = Object.fromEntries(
+    Object.keys(three).map((kind) => [kind, { on: true, at: '18:00' }]),
+  )
   await me.call('goals', 'PUT', { week, reminders: { ...together, pet: silent } })
   assert.equal(await run('18:00', '2027-01-21'), 1)
   assert.equal(await kinds(), 'training,food,weight')
