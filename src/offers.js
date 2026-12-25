@@ -465,25 +465,26 @@ const EASIER = {
   vup: 'Скручивания',
 }
 function easier(goals, lift, { did, aim, kg }) {
+  // Never below what came out. A plan that is as easy as that already only has to be tried, otherwise the
+  // same two trainings would make it smaller with every tap.
   const reps = Math.max(1, Math.min(lift.reps, did || Math.floor((aim * 2) / 3)))
   const less = quoted(lift.name)
-  if (kg > 0) {
-    const next = { reps, kg: lighterKg(lift.name, kg) || undefined }
-    // The plan is as easy as that already, it only has to be tried.
-    if (lift.kg < kg) return null
-    return [next, `${less}: вес на шаг меньше, подходов столько же.`]
-  }
-  const name = EASIER[findExercise(lift.name)?.id]
+  const lighter = kg > 0 && lighterKg(lift.name, kg)
+  if (lighter)
+    return lift.kg < kg
+      ? null
+      : [{ reps, kg: lighter }, `${less}: вес на шаг меньше, подходов столько же.`]
+  if (lift.reps <= did) return null
+  const name = !kg && EASIER[findExercise(lift.name)?.id]
   const light = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
   if (name && !light && !inPlan(goals, name))
     return [
       { name, note: undefined },
       `Вместо ${less} вариант легче: ${quoted(name)}, подходов столько же.`,
     ]
-  const fewer = Math.max(1, reps - (plannedInSeconds(lift) ? 10 : 2))
-  return fewer < lift.reps
+  return reps < lift.reps
     ? [
-        { reps: fewer },
+        { reps },
         `${less}: ${plannedInSeconds(lift) ? 'время короче' : 'повторений меньше'}, подходов столько же.`,
       ]
     : null
