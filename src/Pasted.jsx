@@ -1,9 +1,9 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, Plus, Undo2 } from 'lucide-react'
 import { fmt, num, shift, total } from './day'
 import { plural } from './gym'
 import { lang } from './lang.js'
-import { contradicts, meals, offered, recordOf } from './pastedMeals.js'
+import { contradicts, fromTable, meals, offered, recordOf } from './pastedMeals.js'
 import { FoodPic } from './Plate'
 import { MorePlate } from './TalkCards'
 import { ErrorMsg } from './Tools'
@@ -132,33 +132,65 @@ function Row({ food, at, fixed, choose, move }) {
 
 // --- what the text says besides the foods ---
 
-function Notes({ day, foods, goal }) {
+const dishes = (n) => plural(n, 'блюдо', 'блюда', 'блюд')
+
+// What will not be in the diary as the text has it. It stands over the foods: the button is always under the
+// finger, whoever taps it at once has read this before.
+function Warnings({ day, foods, other }) {
   const read = sumOf(foods)
-  const { sum, goal: said, water, lost } = day
+  const { sum, water, lost } = day
+  const bare = foods.filter((food) => goes(food) && food.protein === null && food.kcal >= 10)
+  // To find a name in the table takes about a millisecond, and every tap on the card draws it anew.
+  const inTable = useMemo(() => day.rows.map((row) => row.protein === null && !!fromTable(row)), [day])
+  const known = bare.filter(({ i }) => inTable[i]).length
+  const without = `${bare.length} ${dishes(bare.length)}`
+  const lines = [
+    sum !== null && Math.abs(sum - read) > Math.max(30, sum * 0.05) && (
+      <p key="sum">
+        В таблице итого {whole(sum)} ккал, а по строкам выходит {whole(read)}.
+      </p>
+    ),
+    lost.length > 0 && (
+      <p key="lost">
+        Без калорий, поэтому не записано: <span translate="no">{lost.join(', ')}</span>
+      </p>
+    ),
+    bare.length > 0 && (
+      <p key="bare">
+        {known === bare.length
+          ? `В тексте без белков, жиров и углеводов: ${without}. Gymd взял их из своей таблицы.`
+          : known
+            ? `В тексте без белков, жиров и углеводов: ${without}. Из таблицы Gymd взято для ${known}, у остальных будут нули.`
+            : `В тексте без белков, жиров и углеводов: ${without}. Там будут нули.`}
+      </p>
+    ),
+    water > 0 && <p key="water">Вода в таблице не записана: {whole(water)} мл.</p>,
+    other ? (
+      <div key="other">
+        <p>В тексте есть и другой день.</p>
+        {other}
+      </div>
+    ) : (
+      day.many &&
+      !day.rest?.length && (
+        <p key="many">В тексте несколько дней. Здесь один, остальные скопируй и вставь отдельно.</p>
+      )
+    ),
+  ].filter(Boolean)
+  return lines.length > 0 && <div className="pasted-notes">{lines}</div>
+}
+// The goal of the other chat changes nothing, so it stays below.
+function OtherGoal({ said, goal }) {
   const [low, high] = said ?? []
   return (
-    <>
-      {sum !== null && Math.abs(sum - read) > Math.max(30, sum * 0.05) && (
-        <small>
-          В таблице итого {whole(sum)} ккал, а по строкам выходит {whole(read)}.
-        </small>
-      )}
-      {said && goal > 0 && (goal < low * 0.97 || goal > high * 1.03) && (
-        <small>
-          В тексте цель {low === high ? whole(low) : `${whole(low)}–${whole(high)}`} ккал, в Gymd{' '}
-          {whole(goal)}. Цель не изменилась.
-        </small>
-      )}
-      {day.many && (
-        <small>В тексте несколько дней. Здесь один, остальные скопируй и вставь отдельно.</small>
-      )}
-      {water > 0 && <small>Вода в таблице не записана: {whole(water)} мл.</small>}
-      {lost.length > 0 && (
-        <small>
-          Без калорий, поэтому не записано: <span translate="no">{lost.join(', ')}</span>
-        </small>
-      )}
-    </>
+    said &&
+    goal > 0 &&
+    (goal < low * 0.97 || goal > high * 1.03) && (
+      <small>
+        В тексте цель {low === high ? whole(low) : `${whole(low)}–${whole(high)}`} ккал, в Gymd{' '}
+        {whole(goal)}. Цель не изменилась.
+      </small>
+    )
   )
 }
 
@@ -266,16 +298,45 @@ export default function Pasted({ turn, talk, place, hands }) {
       talk.change(turn.id, { saved: null, card: open })
     })
 
+  // Every day of the text has a card of its own, so each is written and taken back alone.
+  const next = !card.opened && day.rest?.[0]
+  const other = next && (
+    <button
+      className={saved ? 'primary full' : 'secondary full'}
+      onClick={() => {
+        put({ opened: true })
+        talk.day({ ...next, rest: day.rest.slice(1) }, { today, hour })
+      }}
+    >
+      {`${dayName(next.date, today)}: ещё ${next.rows.length} ${dishes(next.rows.length)}`}
+    </button>
+  )
+  // The button names the day when it is not this one.
+  const press = (all) =>
+    date === today
+      ? all
+        ? 'Записать всё'
+        : 'Записать'
+      : date === shift(today, -1)
+        ? all
+          ? 'Записать всё за вчера'
+          : 'Записать за вчера'
+        : all
+          ? `Записать всё за ${fmt(date)}`
+          : `Записать за ${fmt(date)}`
+
   const n = chosen.length
   const fresh = foods.length > n && !saved ? ['новое блюдо', 'новых блюда', 'новых блюд'] : null
   const verdict = n
-    ? `${n} ${plural(n, ...(fresh ?? ['блюдо', 'блюда', 'блюд']))}, ${whole(sumOf(chosen))} ккал`
+    ? `${n} ${fresh ? plural(n, ...fresh) : dishes(n)}, ${whole(sumOf(chosen))} ккал`
     : written.length === foods.length
       ? 'Всё это уже в дневнике'
       : 'Ничего не выбрано'
   return (
     <article className="talk-turn" id={'turn-' + turn.id}>
-      <p className="talk-me">{turn.me}</p>
+      <p className="talk-me" translate={turn.chip ? undefined : 'no'}>
+        {turn.me}
+      </p>
       <div className="helper-body talk-it tone-eat pasted" role="group" aria-label="Ответ">
         <h3 className="helper-verdict">{verdict}</h3>
         {(date !== today || day.date !== today) &&
@@ -290,6 +351,7 @@ export default function Pasted({ turn, talk, place, hands }) {
               ))}
             </div>
           ))}
+        {!saved && <Warnings day={day} foods={foods} other={other} />}
         <MorePlate
           is={{
             goal,
@@ -351,7 +413,7 @@ export default function Pasted({ turn, talk, place, hands }) {
             </ul>
           </details>
         )}
-        {!saved && <Notes day={day} foods={foods} goal={goal} />}
+        {!saved && <OtherGoal said={day.goal} goal={goal} />}
         <ErrorMsg value={error} />
         {!known && <p>Дневник за этот день ещё загружается.</p>}
         {saved ? (
@@ -369,11 +431,12 @@ export default function Pasted({ turn, talk, place, hands }) {
           n > 0 && (
             <div className="talk-keys pasted-save">
               <button className="primary" disabled={busy || !known} onClick={store}>
-                {n > 1 ? 'Записать всё' : 'Записать'}
+                {press(n > 1)}
               </button>
             </div>
           )
         )}
+        {saved && other}
       </div>
     </article>
   )

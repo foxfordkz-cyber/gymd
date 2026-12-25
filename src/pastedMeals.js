@@ -261,19 +261,22 @@ export function contradicts({ name, kcal, protein, fat, carbs }) {
 }
 
 const round = (n) => Math.round(n * 10) / 10
+const clearly = (name) => foodCalled(name.replace(/\([^)]*\)|\d+ ?(?:шт|г)(?![а-я])/g, '').trim())
+// Protein, fat and carbohydrates for a row whose text has none: those of the same food in the table of the site.
+// Null when the site does not know the food, the record has zeros then.
+export function fromTable({ name, kcal }, clear = clearly(name)) {
+  const like = clear?.id != null && onPlate(clear.id)
+  return like?.kcal > 0 ? macros.map((key) => (like[key] * kcal) / like.kcal) : null
+}
 // The numbers are those of the text. A food that the table of the site clearly knows keeps its number there, so
 // the vitamins are counted for this weight.
 export function recordOf(row, date) {
   const { grams, kcal } = row
   const pieces = grams === null && row.portion && /\d/.test(row.portion) && ` (${row.portion})`
   const name = pieces && row.name.length + pieces.length <= 120 ? row.name + pieces : row.name
-  const clear = foodCalled(row.name.replace(/\([^)]*\)|\d+ ?(?:шт|г)(?![а-я])/g, '').trim())
+  const clear = clearly(row.name)
   let { protein, fat, carbs } = row
-  if (protein === null) {
-    const like = clear?.id != null && onPlate(clear.id)
-    const share = like?.kcal > 0 ? kcal / like.kcal : 0
-    ;[protein, fat, carbs] = macros.map((key) => (like ? like[key] * share : 0))
-  }
+  if (protein === null) [protein, fat, carbs] = fromTable(row, clear) ?? [0, 0, 0]
   const meal = {
     ...{ type: 'meals', date, meal: row.meal, name },
     ...{ grams: grams === null ? null : round(grams), kcal: round(kcal) },

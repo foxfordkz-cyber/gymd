@@ -715,9 +715,9 @@ export default function Helper({ asked, pick, first, id, items, goals, today, re
   useEffect(() => {
     if (!first || first.asked) return
     first.asked = true
-    const { text, shared, photo } = first
+    const { text, shared, photo, ate } = first
     if (shared && (photo || !readPasted(text, place.diary))) give({ text, photo })
-    else ask(text)
+    else ask(text, { ate })
   }, [first])
   useEffect(() => {
     if (!waits || !ready.eat) return

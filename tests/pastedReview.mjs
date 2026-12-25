@@ -124,3 +124,60 @@ test('at the end of a long copied talk the day is still found', () => {
     'Чай 5',
   ])
 })
+
+test('meals and columns that other chats call by another name', () => {
+  const rows = (text) => read(text).rows.map(({ meal, name, grams, kcal }) => [meal, name, grams, kcal])
+  const late = [['Ужин', 'Творог', 150, 180]]
+  assert.deepEqual(rows('Поздний ужин: творог, 150 г — 180 ккал\nЧай — 5 ккал')[0], late[0])
+  assert.deepEqual(
+    rows('Обед:\n- Уха, 300 г — 150 ккал\nПоздний ужин:\n- Творог, 150 г — 180 ккал')[1],
+    late[0],
+  )
+  assert.deepEqual(
+    rows('| Приём | Блюдо | Вес | Ккал |\n|---|---|---|---|\n| Поздний ужин | Творог | 150 г | 180 |'),
+    late,
+  )
+  // A second breakfast stays a snack, and a dinner in the name of a food stays a name.
+  assert.equal(rows('Второй завтрак:\n- Йогурт — 90 ккал\n- Груша — 80 ккал')[0][0], 'Перекус')
+  const kazakh =
+    'Таңғы ас:\n- Жұмыртқа, 100 г — 155 ккал\nЖеңіл тамақ:\n- Алма, 150 г — 78 ккал\nЖеңіл ас:\n- Айран, 200 г — 80 ккал'
+  assert.deepEqual(
+    rows(kazakh).map(([meal]) => meal),
+    ['Завтрак', 'Перекус', 'Перекус'],
+  )
+  const table =
+    '| Тағам | Салмағы | Ккал |\n|---|---|---|\n| Палау | 300 г | 540 |\n| Салат | 120 г | 60 |'
+  assert.deepEqual(
+    rows(table).map(([, , grams]) => grams),
+    [300, 120],
+  )
+})
+
+test('the other days of the text wait behind the card, a plan for tomorrow does not', () => {
+  const old = '- Обед: гуляш, 250 г — 380 ккал\n- Ужин: винегрет, 200 г — 190 ккал'
+  const fresh = '- Завтрак: блины, 150 г — 340 ккал'
+  const rest = (text) => read(text).rest?.map(({ date, rows, many }) => [date, rows.length, !!many])
+  assert.deepEqual(rest(`**Вчера, 24 декабря**\n${old}\n\n**Сегодня, 25 декабря**\n${fresh}`), [
+    ['2026-12-24', 2, false],
+  ])
+  assert.deepEqual(rest(`22 декабря\n${old}\n23 декабря\n${fresh}\n24 декабря\n${fresh}`), [
+    ['2026-12-23', 1, false],
+    ['2026-12-22', 2, false],
+  ])
+  assert.deepEqual(rest(`${old}\n\nПлан на завтра:\n${fresh}`), [])
+  assert.equal(rest(old), undefined)
+})
+
+test('a text about yesterday alone is a card of yesterday', () => {
+  const table =
+    '| Блюдо | Вес | Ккал |\n|---|---|---|\n| Гуляш | 250 г | 380 |\n| Винегрет | 200 г | 190 |'
+  for (const words of [
+    'Вот всё, что ты съел вчера (четверг, 24 декабря):',
+    'Вчерашний день, итог:',
+    'Кеше жеген тамағың:',
+    'Четверг, 24 декабря',
+  ]) {
+    const { date, ahead, rest } = read(`${words}\n\n${table}`)
+    assert.deepEqual([date, ahead, rest], ['2026-12-24', false, undefined], words)
+  }
+})

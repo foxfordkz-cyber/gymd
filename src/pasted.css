@@ -22,6 +22,23 @@
   color: #fff;
   background: var(--ink);
 }
+/* What the diary will not have as the text has it, over the foods and in full letters. */
+.pasted-notes {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--card);
+}
+.pasted-notes p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+.pasted-notes button {
+  margin-top: 8px;
+}
 .pasted-meal {
   padding: 12px;
   border-radius: 16px;
@@ -158,6 +175,9 @@ div.pasted-more small {
   background: var(--card);
   white-space: pre-wrap;
   user-select: all;
+}
+.talk-bar > b {
+  line-height: 22px;
 }
 .talk-bar .talk-paste {
   display: flex;

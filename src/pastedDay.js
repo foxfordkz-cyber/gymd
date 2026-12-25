@@ -176,10 +176,16 @@ const MEALS = [
   ],
   [
     'Завтрак',
-    'завтрак(?:а|е|ом)?|утром|та[ңн]ерте[ңн](?:г[іи])?(?: ас)?|та[ңн][ғг]ы(?: ас)?|breakfast|morning',
+    '(?:(?:ранн|поздн)[а-я]+ )?завтрак(?:а|е|ом)?|утром|та[ңн]ерте[ңн](?:г[іи])?(?: ас)?|та[ңн][ғг]ы(?: ас)?|breakfast|morning',
   ],
-  ['Обед', 'обед(?:а|е|ом)?|днем|ланч(?:а|е|ем)?|lunch|afternoon|т[үу]ск[іи](?: ас)?|т[үу]сте'],
-  ['Ужин', 'ужин(?:а|е|ом)?|вечером|dinner|supper|evening|кешк[іи](?: ас)?|кешке'],
+  [
+    'Обед',
+    '(?:(?:ранн|поздн)[а-я]+ )?обед(?:а|е|ом)?|днем|ланч(?:а|е|ем)?|lunch|afternoon|т[үу]ск[іи](?: ас)?|т[үу]сте',
+  ],
+  [
+    'Ужин',
+    '(?:(?:ранн|поздн|втор)[а-я]+ )?ужин(?:а|е|ом)?|вечером|dinner|supper|evening|кешк[іи](?: ас)?|кешке',
+  ],
 ]
 const TIME_OF_DAY = [
   ['Завтрак', /^(?:утро|та[ңн])$/],
@@ -201,6 +207,20 @@ function mealIn(text) {
     TIME_OF_DAY.find(([, words]) => words.test(only))?.[0] ?? (clock ? mealNow(Number(clock)) : null)
   )
 }
+// Where the meals stand in a sentence: [{ meal, from, to }] in their order.
+export function mealsNamed(text) {
+  const said = low(text)
+  const found = MEALS.flatMap(([meal, words]) =>
+    [...said.matchAll(RegExp(`(^|[^${A}])((?:на |в |for |at )?(?:${words}))${END}`, 'gi'))].map(
+      ({ index, 1: before, 2: name }) => {
+        const from = index + before.length
+        return { meal, from, to: from + name.length }
+      },
+    ),
+  ).sort((a, b) => a.from - b.from)
+  // «Второй завтрак» has a breakfast in it.
+  return found.filter(({ from }, i) => !found.slice(0, i).some((other) => other.to > from))
+}
 // Nothing but the name of a meal: «Завтрак», «1. На обед (13:00)», «Ужин — ~450 ккал».
 function onlyMeal(text) {
   const meal = mealIn(text)
@@ -208,8 +228,9 @@ function onlyMeal(text) {
   let rest = low(text)
     .replace(/\([^)]*\)/g, ' ')
     .replace(RegExp(`${range(KCAL)}\\s*(?:${KCAL})?${END}`, 'gi'), ' ')
-    .replace(word('ас|тама[қк]|при[е]м пищи|meal|time|время|утро|день|вечер|итого|всего'), ' ')
+  // «Жеңіл тамақ» is one name, so the meals go before the single words.
   for (const [, words] of mealWords) rest = rest.replace(words, ' ')
+  rest = rest.replace(word('ас|тама[қк]|при[е]м пищи|meal|time|время|утро|день|вечер|итого|всего'), ' ')
   return letters(rest) === 0 ? meal : null
 }
 
@@ -312,7 +333,7 @@ const HEADS = [
   ],
   [
     'grams',
-    /порци|^вес|масса|кол-?во|количеств|грамм|об[ъ]?ем|amount|portion|weight|serving|quantit|^size|м[өо]лшер|салма[қк]|к[өо]лем|сколько/,
+    /порци|^вес|масса|кол-?во|количеств|грамм|об[ъ]?ем|amount|portion|weight|serving|quantit|^size|м[өо]лшер|салма[қкғг]|к[өо]лем|сколько/,
   ],
   ['meal', /при[е]м|тама[қк]тан|врем|meal|time|when|когда|уа[қк]ыт|мезг[іи]л|кезе[ңн]/],
 ]
@@ -898,6 +919,8 @@ function dayIn(lines, { today, hour }) {
   return hour < 4 ? { date: shift(today, -1), said: false } : { date: today, said: false }
 }
 
+export const dayOf = (text, now) => dayIn([text], now)
+
 const AIM = RegExp(
   `(?:^|[^${A}])(?:цел[ьи]ю?|норм[аыу]|лимит[а-я]*|goal|target|ма[қк]сат[а-яіңғ]*)${END}`,
   'i',
@@ -981,7 +1004,7 @@ function collect(text) {
   }
 }
 
-// { date, said, many, rows, sum, goal, water, lost, clocks, ahead } or null when the text is no list of eaten foods. The
+// { date, said, many, rest, rows, sum, goal, water, lost, clocks, ahead } or null when the text is no list of eaten foods. The
 // meal of a row is null when the text does not tell it.
 export function readPasted(text, { today, hour }) {
   if (!/\d/.test(text) || text.length < 20) return null
@@ -992,7 +1015,14 @@ export function readPasted(text, { today, hour }) {
   const many = days.length > 1
   const past = days.filter(({ date }) => date <= today).sort((a, b) => (a.date < b.date ? 1 : -1))
   const one = many ? (past[0] ?? days[0]) : null
-  return readDay(one?.text ?? all, { today, hour }, one && { date: one.date, said: true, many })
+  const day = readDay(one?.text ?? all, { today, hour }, one && { date: one.date, said: true, many })
+  if (!day || !many) return day
+  // The other days that are over wait behind the card, the latest first.
+  const rest = past
+    .slice(1, 7)
+    .map(({ date, text }) => readDay(text, { today, hour }, { date, said: true }))
+    .filter(Boolean)
+  return { ...day, rest }
 }
 function readDay(clean, { today, hour }, only) {
   const { table, all, rows, sums, goal, water, lost } = collect(clean)

@@ -27,8 +27,8 @@ async function clipboard() {
 // The one place for questions: on the page of the day and at the lower edge of the helper. `photo` makes
 // a chosen picture small, without it there is no camera. `wake` is called when somebody begins to write, and
 // `note` says before the first question where the words go. A day of food from another chat needs no second tap,
-// it is sent as soon as it is pasted. `given` came from another app: it fills the field and waits for the person.
-export default function AskBar({ send, busy, stop, photo, dock, wake, note, given }) {
+// it is sent as soon as it is pasted. `food` are the words over the field on the page of food. `given` came from another app: it fills the field and waits for the person.
+export default function AskBar({ send, busy, stop, photo, dock, wake, note, given, food }) {
   const [near, come] = useState(false)
   const [text, type] = useState('')
   const [image, take] = useState(null)
@@ -136,6 +136,7 @@ export default function AskBar({ send, busy, stop, photo, dock, wake, note, give
           Записать эту еду
         </button>
       )}
+      {food && <b>{food}</b>}
       <ErrorMsg value={error} />
       <div>
         {photo && (
@@ -150,8 +151,8 @@ export default function AskBar({ send, busy, stop, photo, dock, wake, note, give
         )}
         <textarea
           ref={field}
-          aria-label="Спроси своими словами"
-          placeholder={dock ? 'Спроси что угодно' : 'Можно ещё фри?'}
+          aria-label={food ?? 'Спроси своими словами'}
+          placeholder={dock ? 'Спроси что угодно' : food ? '2 яйца и кофе' : 'Можно ещё фри?'}
           rows={1}
           maxLength={20000}
           enterKeyHint="send"
@@ -177,7 +178,11 @@ export default function AskBar({ send, busy, stop, photo, dock, wake, note, give
             <span>Вставить</span>
           </button>
         ) : (
-          <button className="primary" aria-label="Спросить" disabled={!text.trim() && !image}>
+          <button
+            className="primary"
+            aria-label={food ? 'Посчитать' : 'Спросить'}
+            disabled={!text.trim() && !image}
+          >
             <ArrowUp />
           </button>
         )}

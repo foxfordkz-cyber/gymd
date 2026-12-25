@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readPasted } from '../src/pastedDay.js'
-import { alike, contradicts, offered, recordOf } from '../src/pastedMeals.js'
+import { alike, contradicts, offered, fromTable, recordOf } from '../src/pastedMeals.js'
 
 const today = '2026-12-21'
 const HEAD = '| Продукт | Граммы | Ккал | Белки | Жиры | Углеводы |\n|---|---|---|---|---|---|\n'
@@ -171,4 +171,19 @@ test('a text that gives orders is only a name', () => {
   assert.deepEqual(Object.keys(recordOf({ ...foods[0], meal: 'Обед' }, today)).sort(), [
     ...['carbs', 'date', 'fat', 'grams', 'kcal', 'meal', 'name', 'protein', 'type'],
   ])
+})
+
+test('a row without protein, fat and carbohydrates says where they come from', () => {
+  const row = { kcal: 540, grams: 300, protein: null, fat: null, carbs: null, meal: 'Обед', portion: '' }
+  const plov = { ...row, name: 'Плов' }
+  assert.equal(fromTable(plov).length, 3)
+  const { protein, fat, carbs } = recordOf(plov, '2026-12-25')
+  assert.deepEqual(
+    [protein, fat, carbs],
+    fromTable(plov).map((n) => Math.round(n * 10) / 10),
+  )
+  const unknown = { ...row, name: 'Брямзик' }
+  assert.equal(fromTable(unknown), null)
+  const zeros = recordOf(unknown, '2026-12-25')
+  assert.deepEqual([zeros.protein, zeros.fat, zeros.carbs], [0, 0, 0])
 })

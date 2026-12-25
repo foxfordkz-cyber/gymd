@@ -35,8 +35,8 @@ const TEXT = {
 | Барлығы | | | 1500 | | | |`,
 }
 const WORDS = {
-  ru: { paste: 'Вставить', all: 'Записать всё', many: 'В тексте несколько дней.', undo: 'Отменить' },
-  kk: { paste: 'Қою', all: 'Бәрін жазу', many: 'Мәтінде бірнеше күн бар.', undo: null },
+  ru: { paste: 'Вставить', all: 'Записать всё', many: 'В тексте есть и другой день.', undo: 'Отменить' },
+  kk: { paste: 'Қою', all: 'Бәрін жазу', many: 'Мәтінде тағы бір күн бар.', undo: null },
 }
 const sheet = (page) => page.getByRole('dialog')
 const card = (page) => sheet(page).getByRole('article').last()

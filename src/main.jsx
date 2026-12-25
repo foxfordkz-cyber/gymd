@@ -1143,11 +1143,13 @@ function Dashboard({ session, exit }) {
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}
-        {ready && own && page === 'day' && (
+        {ready && own && (page === 'day' || (page === 'food' && date === now)) && (
           <AskBar
+            key={page}
+            food={page === 'food' ? 'Вставь ответ из Gemini или напиши, что было на столе' : undefined}
             wake={fetchHelper}
             note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
-            send={(text) => show({ kind: 'coach', first: { text } })}
+            send={(text) => show({ kind: 'coach', first: { text, ate: page === 'food' } })}
           />
         )}
         {ready && page === 'day' && (
