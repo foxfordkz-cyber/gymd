@@ -120,12 +120,23 @@ test.describe('the pasted card', () => {
         expect(entries.reduce((sum, { kcal }) => sum + kcal, 0)).toBe(1270)
         expect(await shown(page)).toBe(1270)
         await shot('3-written')
-        const own = new RegExp(entries.map(({ name }) => name.slice(-12)).join('|'))
+        // Nobody translates the names that came with the text. Everything around them has to be in one language.
+        const own = [
+          ...entries.map(({ name }) => name.replace(/ \([^)]*\)$/, '')),
+          'Приправа',
+          'Дәмдеуіш',
+        ]
         const left = await page.evaluate(() => [...globalThis.untranslated])
-        expect(left.filter((text) => !own.test(text) && !/Приправа|Дәмдеуіш/.test(text))).toEqual([])
+        expect(left.filter((text) => !own.some((name) => text.includes(name)))).toEqual([])
+        const seen = await page.evaluate(() => document.body.innerText)
+        const other = {
+          ru: /Таңғы|Түскі|Кешкі|Жазыл|күн/,
+          kk: /Завтрак|Обед|Ужин|Перекус|Запис|норма \d+ из|день/,
+        }
+        expect(seen).not.toMatch(other[lang])
       })
 
-  test('taking back works after a portion was changed on another screen', async ({ page }) => {
+  test('taking back leaves the record that was changed on another screen', async ({ page }) => {
     const { entries } = await diary(page, TEXT.ru)
     await page.getByRole('button', { name: 'Вставить', exact: true }).click()
     await card(page).getByRole('button', { name: 'Записать всё' }).click()
@@ -133,7 +144,7 @@ test.describe('the pasted card', () => {
     await sheet(page).getByRole('button', { name: 'Закрыть' }).click()
     await tab(page, 'Еда')
     await page.getByRole('button', { name: 'Изменить Плов' }).click()
-    await sheet(page).getByRole('button', { name: 'Половина исходной порции' }).click()
+    await sheet(page).getByLabel('Вес порции, г').fill('150')
     await sheet(page).getByRole('button', { name: 'Сохранить', exact: true }).click()
     await expect.poll(() => entries.find(({ name }) => name === 'Плов')?.grams).toBe(150)
     // The same text once more: the changed portion is asked about, nothing is written twice.
@@ -142,7 +153,13 @@ test.describe('the pasted card', () => {
     await expect(card(page).getByText('В дневнике уже 150 г')).toBeVisible()
     await expect(card(page).getByRole('button', { name: 'Записать всё' })).toHaveCount(0)
     await sheet(page).getByRole('button', { name: 'Отменить' }).first().click()
-    await expect.poll(() => entries).toEqual([])
+    // What the person has corrected by hand stays, and the open card says that it is there.
+    await expect
+      .poll(() => entries.map(({ name, grams, kcal }) => [name, grams, kcal]))
+      .toEqual([['Плов', 150, 450]])
+    const first = sheet(page).getByRole('article').first()
+    await expect(first.getByText('В дневнике уже 150 г')).toBeVisible()
+    await expect(first.getByRole('heading', { level: 3 })).toHaveText(/2 новых блюда, 370 ккал/)
   })
 })
 
@@ -155,10 +172,11 @@ test('a form from a foreign site opens the card and writes nothing', async ({
   test.skip(browserName !== 'chromium', 'share_target is a part of Chromium')
   const { entries, asked } = await diary(page, '')
   await page.evaluate(() => navigator.serviceWorker.ready)
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await page.route('http://foreign.test/', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<form method="post" action="${baseURL}/share" enctype="multipart/form-data"><textarea name="text"></textarea></form>`,
+      body: `<meta charset="utf-8"><form method="post" action="${baseURL}/share" enctype="multipart/form-data"><textarea name="text"></textarea></form>`,
     }),
   )
   await page.goto('http://foreign.test/')
