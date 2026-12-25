@@ -4,6 +4,7 @@ import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
 import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
+import { FEEL, setMark } from '../src/feel.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { AFTER, MORNING, PLACES, easeOn } from '../src/wellbeing.js'
 import { DAY, UserError, dateKey, readBody, requireValue, text, json } from './shared.js'
@@ -95,10 +96,13 @@ function workoutHistory({ date, data, created }) {
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
   // Position is significant. Never expose unperformed targets as actual loads,
   // even when the entry also has a legacy top-level weight or repetition count.
-  const performed = setsData
-    .slice(0, 20)
-    .map((set) => (set?.done === true ? { kg: set.kg, reps: set.reps } : null))
-  const completed = performed.filter(Boolean).length
+  const performed = setsData.slice(0, 20).map((set) => {
+    const mark = setMark(set)
+    const felt = mark && { feel: FEEL[mark].toLowerCase(), ...(mark === 'failed' && { aim: set.aim }) }
+    // Tried and nothing came out: that is no completed set, but the coach has to know.
+    return set?.done === true || mark ? { kg: set.kg, reps: set.reps ?? 0, ...felt } : null
+  })
+  const completed = setsData.slice(0, 20).filter((set) => set?.done === true).length
   return {
     date,
     name,
@@ -353,6 +357,7 @@ const prompts = {
     'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
     'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. При inSeconds=true reps — секунды, а не повторы. Не умножай ' +
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
+    'feel у подхода — как он дался по словам человека, при «не вышло» aim — сколько было в плане. После «не вышло» нагрузку не повышай, после «тяжело» — если таких подходов половина или больше. Один тяжёлый подход в конце — обычная хорошая тренировка. ' +
     'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
     'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
     'feelings — ответы о самочувствии: after сразу после тренировки, morning на следующее утро, pain место, которое болит. ' +

@@ -5,21 +5,32 @@ import { changeGoals } from './goalChanges.js'
 import { validCode, putPack } from './barcode.js'
 import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
+// What public/start.js has already asked for. An answer is used once and only for the same account.
+function early(path, account) {
+  const asked = globalThis.gymdAsked
+  if (!asked?.[path] || (account && account !== asked.id)) return
+  const answer = asked[path]
+  delete asked[path]
+  return answer
+}
 export async function request(path, body, method = body ? 'POST' : 'GET', account, signal) {
   let response
   if (path === 'ai' && lang === 'kk') body = { ...body, lang }
   try {
     if (!navigator.onLine) throw Error()
-    response = await fetch('/api/' + path, {
-      method,
-      signal,
-      headers: {
-        ...(body && { 'Content-Type': 'application/json' }),
-        ...(account && { 'X-Gymd-Account': account }),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      cache: 'no-store',
-    })
+    const answer = body ? null : await early(path, account)
+    response = answer?.ok
+      ? answer
+      : await fetch('/api/' + path, {
+          method,
+          signal,
+          headers: {
+            ...(body && { 'Content-Type': 'application/json' }),
+            ...(account && { 'X-Gymd-Account': account }),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+          cache: 'no-store',
+        })
   } catch {
     const error = new Error('Нет связи. ' + needConnection)
     error.offline = true
