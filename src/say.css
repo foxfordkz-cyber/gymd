@@ -76,3 +76,19 @@
     margin-bottom: 24px;
   }
 }
+.say-read h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 12px 0 0;
+  font-size: 18px;
+}
+.say-read h3 small {
+  font-size: 14px;
+  color: var(--mute);
+}
+.say-days {
+  display: grid;
+  gap: 8px;
+}

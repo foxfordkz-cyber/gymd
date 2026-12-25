@@ -115,7 +115,7 @@ test('the search knows beginnings of words, other names and Kazakh', () => {
   assert.ok(names('ет').includes('Говядина'))
   assert.ok(!names('ет').includes('Омлет'))
   assert.ok(!names('сыр').some((name) => name.startsWith('Яйцо')))
-  assert.deepEqual(names('хачапури'), [])
+  assert.deepEqual(names('чурчхела'), [])
   assert.deepEqual(names('р'), [])
 })
 

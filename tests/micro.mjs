@@ -100,7 +100,7 @@ test('dry and cooked, one food in two words, and a dish by its macros', () => {
   assert.deepEqual(said('Филе индейки', 150, 220, 45, 3, 0), [['Индейка', 150]])
   assert.deepEqual(said('Филе минтая', 200, 222, 47, 2.4, 0), [['Минтай', 200]])
   // Words that only begin like a food.
-  for (const name of ['Холодец', 'Медовуха', 'Сокол', 'Солянка', ''])
+  for (const name of ['Холодец', 'Медовуха', 'Сокол', 'Корейка', ''])
     assert.equal(partsOf(meal(name, 100, 300, 5, 10, 40)), null, name)
 })
 

@@ -3,6 +3,7 @@ import { dishNames, foodNames, foodsNamed, onPlate, partsOf } from './micro.js'
 import { picturesOf } from './foodPictures.js'
 import { begunInKazakh, inRussian } from './kazakhFoods.js'
 import { plural } from './gym.js'
+import { moreDishes } from './moreDishes.js'
 import { t } from './lang.js'
 
 export const MOST = 12
@@ -93,6 +94,8 @@ const pieces = {
   174289: [15, spoon],
   174266: [16, spoon],
   170459: [16, spoon],
+  filadelfia: [32, ['ролл', 'ролла', 'роллов']],
+  perepel: [9, egg],
   golubcy: [150, ['голубец', 'голубца', 'голубцов']],
   syrok: [45, ['сырок', 'сырка', 'сырков']],
   baursak: [25, ['баурсак', 'баурсака', 'баурсаков']],
@@ -256,6 +259,8 @@ const SMALL = {
   syrniki: 150,
   bliny: 152,
   rolly: 224,
+  filadelfia: 256,
+  perepel: 45,
   pizza: 214,
 }
 const groups = [
@@ -304,6 +309,7 @@ const groups = [
       'rybkotleta',
       'tushkapusta',
       'ragu',
+      ...moreDishes.map(({ id }) => id).filter((id) => !['talkan', 'perepel', 'tushenka'].includes(id)),
       170306,
       170295,
       173297,

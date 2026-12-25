@@ -106,6 +106,38 @@ test('the tap that saves reads an unread sentence first', async ({ page }) => {
   await expect(rowsOf(page)).toHaveCount(1)
 })
 
+test('a weight that nobody eats is asked for and not entered', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  await page.getByRole('navigation').getByRole('button', { name: 'Еда', exact: true }).click()
+  // On the page there is no button that writes it, only the one that opens the plate.
+  await page.getByLabel('Напиши, что ешь').fill('15000 г курицы и 2 яйца')
+  await expect(page.getByText('Сколько это в граммах? 15000 г курицы')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Записать/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Положить на тарелку', exact: true }).click()
+  await expect(rowsOf(page)).toHaveCount(1)
+  const asked = dialog(page).getByRole('region', { name: 'Сколько?' })
+  await expect(asked).toContainText('15000 г курицы')
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await asked.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(asked.getByRole('alert')).toBeVisible()
+  await asked.getByLabel(/граммы$/).fill('150')
+  await asked.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(asked).toHaveCount(0)
+  await expect(
+    rowsOf(page)
+      .last()
+      .getByLabel(/граммы$/),
+  ).toHaveValue('150')
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(saved[0].parts).toEqual([
+    { id: 173424, grams: 100 },
+    { id: 171477, grams: 150 },
+  ])
+})
+
 test('the numbers of the pack are kept, then the same words give the exact product', async ({
   page,
 }) => {
@@ -330,4 +362,148 @@ test('one field and one tap write a sentence, and only what was eaten', async ({
   await expect(dialog(page)).toHaveCount(0)
   await expect(field).toHaveValue('')
   expect(saved).toHaveLength(2)
+})
+
+const yesterday = '2026-12-22'
+const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+const told = (saved) => saved.map(({ date, meal, name }) => [date, meal, name])
+async function food(page, say = (text) => text) {
+  await page
+    .getByRole('navigation')
+    .getByRole('button', { name: say('Еда'), exact: true })
+    .click()
+  const card = page.locator('.say')
+  return { card, field: card.getByLabel(say('Напиши, что ешь')) }
+}
+
+test('a sentence about a whole day is written meal by meal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  const { card, field } = await food(page)
+  await field.fill('утром каша 200 г, в обед борщ 300 г, вечером не ел хлеб, рыба 200 г')
+  await expect(card.getByRole('heading', { level: 3 })).toHaveText(['Завтрак', 'Обед', 'Ужин'])
+  await expect(card).toContainText('Не съедено, не записываю: хлеб')
+  expect(await wide(page)).toBe(0)
+  await card.getByRole('button', { name: /^Записать/ }).click()
+  await expect(field).toHaveValue('')
+  expect(told(saved)).toEqual([
+    [today, 'Завтрак', 'Каша'],
+    [today, 'Обед', 'Борщ'],
+    [today, 'Ужин', 'Рыба'],
+  ])
+  // The plate of the sheet keeps the meals apart too. A meal that the server could not take waits on the phone.
+  saved.length = 0
+  await page.route('**/api/entries', (route) => {
+    if (route.request().postDataJSON().meal !== 'Обед') return route.fallback()
+    return route.fulfill({ status: 500, json: { error: 'Не получилось сохранить.' } })
+  })
+  await field.fill('утром каша 200 г, в обед борщ 300 г')
+  await card.getByRole('button', { name: 'Поправить' }).click()
+  await expect(rowsOf(page, 'Завтрак')).toHaveCount(1)
+  await expect(rowsOf(page, 'Обед')).toHaveCount(1)
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.locator('.outbox summary')).toContainText('Ждут отправки · 1')
+  expect(told(saved)).toEqual([[today, 'Завтрак', 'Каша']])
+})
+
+test('food of yesterday is written for yesterday after a question', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  const { card, field } = await food(page)
+  await field.fill('вчера на ужин плов 300 г')
+  await expect(card).toContainText('На какой день записать?')
+  await expect(card.getByRole('button', { name: /^Записать/ })).toHaveCount(0)
+  expect(await wide(page)).toBe(0)
+  await card.getByRole('button', { name: 'Вчера, 22 декабря', exact: true }).click()
+  await expect(field).toHaveValue('')
+  await field.fill('вчера на ужин плов 300 г')
+  await card.getByRole('button', { name: 'Сегодня, 23 декабря', exact: true }).click()
+  await expect(field).toHaveValue('')
+  // On the plate the same question has to be answered before the meal is saved.
+  await field.fill('вчера на ужин плов 300 г')
+  await card.getByRole('button', { name: 'Поправить' }).click()
+  await press(page, 'Добавить')
+  await expect(dialog(page).getByRole('alert')).toContainText('Выбери, на какой день записать.')
+  await press(page, 'Вчера, 22 декабря')
+  await expect(dialog(page).getByLabel('Приём пищи')).toHaveValue('Ужин')
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(told(saved)).toEqual([
+    [yesterday, 'Ужин', 'Плов'],
+    [today, 'Ужин', 'Плов'],
+    [yesterday, 'Ужин', 'Плов'],
+  ])
+})
+
+test('«как обычно» offers the usual meal, bought food waits for an answer', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const usual = (date) => ({
+    ...{ id: 'usual-' + date, type: 'meals', date, meal: 'Завтрак', name: 'Сырники от мамы' },
+    ...{ grams: 180, kcal: 390, protein: 28, fat: 16, carbs: 33 },
+  })
+  await signIn(page, { entries: ['2026-12-20', '2026-12-21', yesterday].map(usual) })
+  const saved = await savedMeals(page)
+  const { card, field } = await food(page)
+  await field.fill('завтрак как обычно, в обед суп 300 г')
+  await expect(card).toContainText('Что из обычного? завтрак как обычно')
+  await expect(card.getByRole('button', { name: /^Записать/ })).toHaveCount(0)
+  await card.getByRole('button', { name: /^Сырники от мамы/ }).click()
+  expect(await wide(page)).toBe(0)
+  await card.getByRole('button', { name: /^Записать/ }).click()
+  await expect(field).toHaveValue('')
+  expect(told(saved)).toEqual([
+    [today, 'Обед', 'Суп'],
+    [today, 'Завтрак', 'Сырники от мамы'],
+  ])
+  saved.length = 0
+  await field.fill('купила творог 200 г, завтрак как обычно')
+  await card.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await dialog(page)
+    .getByRole('region', { name: 'Что из обычного?' })
+    .getByRole('button')
+    .first()
+    .click()
+  await expect(rowsOf(page)).toHaveCount(1)
+  await press(page, 'Добавить')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(told(saved)).toEqual([[today, 'Завтрак', 'Сырники от мамы']])
+  // Bought food comes to the plate only by a tap.
+  await field.fill('купила творог 200 г')
+  await expect(card).toContainText('Куплено, но не съедено, не записываю: творог 200 г')
+  await card.getByRole('button', { name: 'Положить на тарелку' }).click()
+  const bought = dialog(page).getByRole('region', { name: 'Это съедено?' })
+  await expect(rowsOf(page)).toHaveCount(0)
+  expect(await extra(page)).toBeLessThanOrEqual(0)
+  await bought.getByRole('button', { name: 'Положить на тарелку' }).click()
+  await expect(bought).toHaveCount(0)
+  await expect(rowsOf(page).getByLabel(/граммы$/)).toHaveValue('200')
+})
+
+test('a day in Kazakh is asked about in Kazakh', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.addInitScript(() => localStorage.setItem('gymd-lang', '"kk"'))
+  await signIn(page, { entries: [] })
+  const saved = await savedMeals(page)
+  const { card, field } = await food(page, kk)
+  await field.fill('кеше таңертең ботқа 200 г, кешке палау жедім, нан жеген жоқпын')
+  await expect(card.getByRole('heading', { level: 3 })).toHaveCount(2)
+  await expect(card).toContainText(kk('Не съедено, не записываю:') + ' нан')
+  await expect(card).toContainText(kk('На какой день записать?'))
+  const russian = await card.evaluate((box) => {
+    const copy = box.cloneNode(true)
+    for (const own of copy.querySelectorAll('[translate="no"], textarea')) own.remove()
+    return copy.innerText
+  })
+  expect(russian).not.toMatch(/завтрак|ужин|вчера|сегодня|декабр|записать|съедено/i)
+  expect(await wide(page)).toBe(0)
+  await card.getByRole('button', { name: /^Кеше, / }).click()
+  await expect(field).toHaveValue('')
+  expect(saved.map(({ date, meal }) => [date, meal])).toEqual([
+    [yesterday, 'Завтрак'],
+    [yesterday, 'Ужин'],
+  ])
 })

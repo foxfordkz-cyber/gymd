@@ -4,6 +4,7 @@ import { onPlate } from './micro'
 import { otherForm } from './foodText'
 import { noteOf } from './useWords'
 import { num } from './day'
+import { titleOf } from './plateFoods'
 import './words.css'
 
 const shown = (value) => (typeof value === 'number' ? String(value).replace('.', ',') : (value ?? ''))
@@ -44,13 +45,18 @@ export default function Words({ words }) {
           </button>
         </p>
       )}
+      {last?.skipped.length > 0 && !text.trim() && (
+        <p className="words-skipped">
+          Не съедено, не записываю: <b translate="no">{last.skipped.join(', ')}</b>
+        </p>
+      )}
     </div>
   )
 }
 
 // What a row was counted as, and how to put it right.
 export function RowNotes({ item, words, scanFor, turn }) {
-  const { id, said, own, food, claude, vague, label, asked } = item
+  const { id, said, own, food, claude, vague, label } = item
   const other = !food && otherForm(id)
   const note = noteOf(item)
   const key = item.key
@@ -58,13 +64,12 @@ export function RowNotes({ item, words, scanFor, turn }) {
   if (words.packing && words.packing.target === key)
     return <PackForm key={words.packing.at} words={words} />
   const pack = key && (vague || label)
-  if (!said && !note && !own && !claude && !asked && !(other && key)) return null
+  if (!said && !note && !own && !claude && !(other && key)) return null
   return (
     <div className="row-notes">
       {said && !food && <p>{'Считаю как «' + onPlate(id).name + '»'}</p>}
       {own && <p>Твой продукт</p>}
       {note && <p>{note}</p>}
-      {asked && <p>Об этом ты спрашиваешь. Убери, если не съешь.</p>}
       {claude && <p>{claude}</p>}
       {((other && key) || pack) && (
         <div>
@@ -87,6 +92,135 @@ export function RowNotes({ item, words, scanFor, turn }) {
             </>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+// A food whose weight nobody eats, «курица 100-1500 г»: it waits for the grams and is not on the plate.
+export function HowMuch({ words }) {
+  if (!words.unsure.length) return null
+  return (
+    <section className="words-left" aria-label="Сколько?">
+      <strong>Сколько?</strong>
+      <ul>
+        {words.unsure.map((row) => (
+          <Grams key={row.key} {...{ words, row }} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+function Grams({ words, row }) {
+  const [grams, type] = useState('')
+  const [error, warn] = useState('')
+  function done() {
+    try {
+      words.weighed(row, grams)
+    } catch (e) {
+      warn(e.message)
+    }
+  }
+  return (
+    <li>
+      <b translate="no">{row.text}</b>
+      <button type="button" className="words-drop" aria-label="Убрать" onClick={() => words.drop(row)}>
+        <X />
+      </button>
+      <p>Такой вес похож на опечатку. Напиши граммы.</p>
+      <div className="words-grams">
+        <label>
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={6}
+            aria-label={titleOf(row.row) + ', граммы'}
+            value={grams}
+            onChange={(e) => {
+              type(e.target.value)
+              warn('')
+            }}
+            onKeyDown={onEnter(done)}
+          />
+          г
+        </label>
+        <button type="button" onClick={done}>
+          Положить на тарелку
+        </button>
+      </div>
+      {error && (
+        <p className="ge-error" role="alert">
+          {error}
+        </p>
+      )}
+    </li>
+  )
+}
+
+// Food that was bought or asked about is no meal until the person says so.
+export function Wishes({ words }) {
+  if (!words.wishes.length) return null
+  return (
+    <section className="words-left" aria-label="Это съедено?">
+      <strong>Это съедено?</strong>
+      <ul>
+        {words.wishes.map((row) => (
+          <li key={row.key}>
+            <b translate="no">{row.text}</b>
+            <button
+              type="button"
+              className="words-drop"
+              aria-label="Убрать"
+              onClick={() => words.drop(row)}
+            >
+              <X />
+            </button>
+            <div>
+              <button type="button" onClick={() => words.agree(row)}>
+                Положить на тарелку
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// «Завтрак как обычно»: the meals that are eaten most often at this time.
+export function Usually({ words }) {
+  return words.always.map((one) => (
+    <section key={one.key} className="words-left" aria-label="Что из обычного?">
+      <Always one={one} rows={words.usual(one)} choose={(row) => words.takeUsual(one, row)} />
+      <button type="button" className="secondary" onClick={() => words.drop(one)}>
+        Убрать
+      </button>
+    </section>
+  ))
+}
+export function Always({ one, rows, chosen, choose }) {
+  return (
+    <div className="always">
+      <p>
+        Что из обычного? <b translate="no">{one.text}</b>
+      </p>
+      {rows.length ? (
+        <div>
+          {rows.map((row) => (
+            <button
+              key={row.name}
+              type="button"
+              aria-pressed={chosen === row}
+              onClick={() => choose(row)}
+            >
+              <span translate="no">{row.name}</span>
+              <small>{num(Math.round(row.kcal)) + '\u00a0ккал'}</small>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p>Обычной еды в дневнике пока нет. Напиши продукты.</p>
       )}
     </div>
   )

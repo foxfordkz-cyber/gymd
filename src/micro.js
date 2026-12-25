@@ -3,6 +3,7 @@
 import { shift, total } from './day.js'
 import { keys, table } from './foodTable.js'
 import { inRussian } from './kazakhFoods.js'
+import { moreDishes } from './moreDishes.js'
 import { ageOf } from './norms.js'
 
 const MACROS = ['kcal', 'protein', 'fat', 'carbs']
@@ -107,6 +108,7 @@ export const foodNames = foods.map(({ id, name }) => ({ id, name }))
 // carbohydrates that were measured in markets of Almaty (Albuquerque et al., 2022, Int J Public Health,
 // doi 10.3389/ijph.2022.1604558, table 2).
 const dishes = [
+  ...moreDishes.map(({ words, shares }) => [words.source, shares]),
   ['плов', { 169756: 33, 174031: 14, 170393: 12, 170000: 5, 171025: 6, 0: 30 }],
   [
     'борщ',
@@ -273,6 +275,7 @@ const dishes = [
 
 // Dishes that can be put on a plate as one thing: key in the diary, name, usual serving in grams.
 const served = [
+  ...moreDishes.map(({ id, name, grams }) => [id, name, grams]),
   ['plov', 'Плов', 300],
   ['borsch', 'Борщ', 350],
   ['besh', 'Бешбармак', 350],

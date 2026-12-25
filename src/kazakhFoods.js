@@ -28,6 +28,7 @@ const WORDS = [
   ['сырники', 'сүзбе құймақ'],
   ['блины', 'құймақ'],
   ['суп', 'көже'],
+  ['суп лапша', 'үй|тауық? кеспе көже|сорпа, үй|тауық кеспе'],
   ['лапша', 'кеспе'],
 
   ['индейка', 'күркетауық төс|сан? ет|фарш?, күрке тауық төс|сан? ет|фарш?'],
@@ -56,7 +57,7 @@ const WORDS = [
   ['рыба', 'балық ет?'],
   ['креветки', 'асшаян'],
 
-  ['яйцо', 'тауық|бөдене? жұмыртқа'],
+  ['яйцо', 'тауық? жұмыртқа'],
   ['творог', 'сүзбе'],
   ['греческий йогурт', 'грек йогурт'],
   ['сыр моцарелла', 'моцарелла ірімшік'],
@@ -154,6 +155,17 @@ const WORDS = [
   ['щи', 'қырыққабат|орамжапырақ көже|сорпа'],
   ['уха', 'балық сорпа|көже'],
   ['гороховый суп', 'асбұршақ|бұршақ көже|сорпа'],
+  ['суп из чечевицы', 'жасымық көже|сорпа'],
+  ['грибной суп', 'саңырауқұлақ көже|сорпа'],
+  ['молочный суп', 'сүт|сүтті көже|кеспе'],
+  ['фруктовый салат', 'жеміс салат'],
+  ['мисо суп', 'мисо көже|сорпа'],
+  ['салат мимоза', 'мимоза салат'],
+  ['сельдь под шубой', 'тон астындағы майшабақ'],
+  ['греческий салат', 'грек салат'],
+  ['крабовый салат', 'краб салат'],
+  ['талкан', 'талқан'],
+  ['перепелиные яйца', 'бөдене жұмыртқа'],
   ['тушеная капуста', 'бұқтырылған қырыққабат|орамжапырақ'],
   ['овощное рагу', 'көкөніс рагу'],
   ['рыбная котлета', 'балық котлет'],
@@ -415,6 +427,20 @@ const plainPhrases = phrases.map(({ russian, words }) => ({
   russian,
   words: words.map(({ stem, of }) => ({ stem: inPlainLetters(stem), of })),
 }))
+// A long word with one letter wrong or missing: «қарақмық» is «қарақұмық». `apart` counts the letters.
+const long = plainPhrases.filter(({ words: [{ stem }], russian }) => russian && stem.length > 6)
+export function mistypedInKazakh(word, apart) {
+  const plain = inPlainLetters(word)
+  if (plain.length < 6) return null
+  for (const { words } of long) {
+    if (words.length > 1 || words[0].stem[0] !== plain[0]) continue
+    const { stem } = words[0]
+    for (let size = stem.length - 1; size <= Math.min(plain.length, stem.length + 1); size++)
+      if (LOOSE.test(plain.slice(size)) && apart(plain.slice(0, size), stem, 1) <= 1)
+        return stem + plain.slice(size)
+  }
+  return null
+}
 const isPlainWord = (word, { stem, of }) =>
   word.startsWith(stem) &&
   LOOSE.test(word.slice(stem.length)) &&
@@ -441,6 +467,7 @@ export function kazakhFoodAt(words, at, plain = false) {
     many,
     russian: phrase.russian,
     beside: BESIDE.test(ending),
+    of: /[дтн][ае]н$/.test(ending),
     ...(phrase.russian === '' && NO_FOOD.test(inPlainLetters(word)) && { empty: true }),
   }
 }
