@@ -89,6 +89,8 @@ function like(lift, before) {
     return { ...lift, stages: stages.map((s) => (s === long ? { ...s, up: only.up } : s)) }
   }
   if (lift.stages.length > 1 || only.up || !only.kmh || !main.up || !main.kmh) return lift
+  // A plan that had a speed without an incline before means a flat treadmill by it.
+  if (before.some((l) => l.part === lift.part && l.stages?.some((s) => s.kmh && !s.up))) return lift
   const near = Math.abs(only.kmh.at(-1) - main.kmh.at(-1)) <= 1 && only.kmh.at(-1) <= 7.5
   return near ? { ...lift, stages: [{ ...only, up: main.up }] } : lift
 }
@@ -119,14 +121,14 @@ function heavier(lift, kg) {
 // "Все упражнения по 2 подхода": the words of the plan change together with the number.
 function counted(lift, { sets, reps }) {
   if (lift.part) return lift
-  const now = { ...lift, sets, ...(reps && !lift.sec && { reps }) }
+  const now = { ...lift, ...(sets && { sets }), ...(reps && !lift.sec && { reps }) }
   if (!lift.volume) return now
-  const [, , times, old, rest] =
+  const [, first, times, old, rest] =
     /^(\d{1,2})(?:[-–]\d{1,2})?(\s*(?:×|sets?\s*[x×]|(?:подход\p{L}*\s+)?по|(?:жиын|тәсіл)\p{L}*\s*[x×]?)\s*)(\d{1,3}(?:[-–]\d{1,3})?)(.*)$/su.exec(
       lift.volume,
     ) ?? []
   return times
-    ? { ...now, volume: `${sets}${times}${now.reps === lift.reps ? old : reps}${rest}` }
+    ? { ...now, volume: `${sets ?? first}${times}${now.reps === lift.reps ? old : reps}${rest}` }
     : null
 }
 
@@ -220,10 +222,14 @@ export function linesOf(facts, key, { span, starts, weeks, lose }) {
       if (next) whole[n] = next
       else lose(words)
     }
-    const every = on.findLast((f) => f.every)?.every
+    const { every, weeks: ofEvery } = on.findLast((f) => f.every) ?? {}
     let shown = whole
     if (every) {
-      const changed = whole.map((lift) => counted(lift, every))
+      // "Те же упражнения, но 4×12. Планка 3×50 сек": what has its own sets in that week keeps them.
+      const written = (lift) =>
+        !lift.part && ofEvery && String(now[lifts.indexOf(lift)]?.weeks) === String(ofEvery)
+      const all = exercises(whole).every(written)
+      const changed = whole.map((lift) => (!all && written(lift) ? lift : counted(lift, every)))
       changed.forEach((lift, n) => !lift && lose(`${whole[n].name} ${whole[n].volume}`))
       shown = changed.map((lift, n) => lift ?? whole[n])
     }

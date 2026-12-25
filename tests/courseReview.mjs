@@ -365,3 +365,27 @@ test('a week that is a little harder has an end, also after a year of them', () 
   // The plan asks for more by itself.
   assert.deepEqual(grown(25), [25, 120])
 })
+
+test('a treadmill that had no incline before gets none from the week before', () => {
+  const walk = (text) => linesOf(text)[0].at(-1).lift.stages[0]
+  const first = 'Неделя 1\nДорожка 15 мин, 5 км/ч'
+  const second = '\nНеделя 2\nДорожка 20 мин, 5,5 км/ч, наклон 3%\nНеделя 3\nДорожка 15 мин, 5 км/ч'
+  assert.deepEqual(walk(first + second), { sec: 900, kmh: [5] })
+  // Where every week had one, the incline goes on.
+  assert.deepEqual(walk(first + ', наклон 2%' + second), { sec: 900, kmh: [5], up: [3] })
+})
+
+test('the squats at home are not those with the barbell, and the day says where it is', () => {
+  const { kinds } = readCourse(
+    'Недели 1–2\nПонедельник (зал): приседания 3×10 40 кг\nЧетверг (дома): приседания 3×15\n' +
+      'Недели 3–4\nПонедельник (зал): приседания 4×8 45 кг\nЧетверг (дома): приседания 3×20',
+    today,
+  )
+  assert.deepEqual(
+    kinds.map((kind) => kind.name),
+    ['', 'Дома'],
+  )
+  assert.deepEqual(names(kinds[0], 3), ['Приседания'])
+  assert.deepEqual(names(kinds[1], 3), ['Приседания без веса'])
+  assert.equal(linesIn(kinds[1], 3)[0].reps, 20)
+})

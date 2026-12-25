@@ -18,7 +18,7 @@ import {
 } from './courseWords.js'
 import { inOneRow, intoTheirDays, linesOf } from './courseWeeks.js'
 import { counts, letters, trainingName } from './kazakh.js'
-import { inDiaryWords } from './kazakhPlan.js'
+import { apart as homeApart, inDiaryWords } from './kazakhPlan.js'
 import { exercise } from './lifting.js'
 import { PARTS, exercises, kindOf, makePart, readPart } from './parts.js'
 import { adviceOf, jointsOf, stretchOf } from './stretches.js'
@@ -76,6 +76,8 @@ function parse(raw) {
 }
 // "Неделя 1: Пн: присед 3×10. Чт: тяга 3×10" is a week with two days in one line.
 const DAY_HEAD = /(^|[;.]\s+|,\s+)([^:;.,–—\d][^:;.–—]{0,40}?)\s*(?::|\s[–—-])\s+(?=\S)/gu
+// "1 неделя: пн жим ногами 3×10; чт приседания 3×10": nothing but a space behind the day.
+const DAY_WORD = /(^|[;.]\s+|,\s+)(\p{L}{2,12})\s+(?=\p{L}{3})/gu
 function daysApart(line) {
   const { text, raw, quote } = line
   if (quote || isRow(raw)) return [line]
@@ -94,6 +96,12 @@ function daysApart(line) {
       .filter((w) => w && !daysIn(w).length && !/^(?:и|and|мен|және|в|on)$/i.test(w))
     if (dayLabel(name)?.end === name.length || (daysIn(name).length && !others.length)) heads.push(start)
   }
+  if (!heads.length)
+    for (const { index, 1: before, 2: word } of body.matchAll(DAY_WORD)) {
+      const start = index + before.length
+      const comma = before.startsWith(',') && !/\d/.test(body.slice(heads.at(-1) ?? 0, start))
+      if (!comma && daysIn(word).length === 1) heads.push(start)
+    }
   if (heads.length < 2 || heads[0]) return [line]
   const piece = (words, level) => ({ ...line, raw: words, text: words, level, mark: '' })
   const days = heads.map((start, i) => tidy(body.slice(start, heads[i + 1])).replace(/[\s;,]+$/, ''))
@@ -287,13 +295,16 @@ const EVERY =
 const SOME_SETS =
   /(?:^|\s)(?:по\s+|только\s+|only\s+)*(\d{1,2})\s*(?:[xх×*]\s*(\d{1,3})(?!\d)|(?:подход|сет|sets?|жиын|тасил)\p{L}*(?:\s*(?:по|of|[xх×])\s*(\d{1,3})(?!\d))?)/u
 const OF_ALL =
-  /(?:^|\s)(?:(?:of|for|in|on|во|на|для|в|к)\s+)?(?:everything|(?:all|each|every)\s+(?:exercises?|lifts?)|вс[её][хм]?\s+упражнени\p{L}*|кажд\p{L}*\s+упражнени\p{L}*|барлык\s+жаттыгу\p{L}*|ар\s+жаттыгу\p{L}*)[\s.]*$/u
+  /(?:^|\s)(?:(?:of|for|in|on|во|на|для|в|к)\s+)?(?:everything|(?:all|each|every)\s+(?:exercises?|lifts?)|вс[её][хм]?\s+упражнени\p{L}*|кажд\p{L}*\s+упражнени\p{L}*|барлык\s+жаттыгу\p{L}*|ар\s+жаттыгу\p{L}*|барлыгы|бари|вс[её]|all)[\s.]*$/u
 const EASY =
   /^(?:разгруз\p{L}*|л[её]гк\p{L}*|женил\p{L}*|deload|light|easy)(?:\s+(?:недел|апта|week)\p{L}*)?[\s,:.(–—-]*/u
 const FILLER =
   /(?:^|\s)(?:фаз\p{L}*|этап\p{L}*|phase)\s*\d+|(?:^|\s)(?:only|each|just|только|повтор\p{L}*|раза?|рет\p{L}*|reps?|гана|енди|теперь|now|move|go|increas\p{L}*(?=.*\sto\s)|увелич\p{L}*(?=.*\sдо\s)|переход\p{L}*|жаса\p{L}*|орында\p{L}*|делай\p{L}*|делать|выполня\p{L}*)(?!\p{L})/gu
 // "Недели 5–6: 4×10" speaks of all exercises.
 const ONLY_PAIR = /^\s*(?:по\s+)?[1-9]\s*[xх×*]\s*\d{1,2}[\s.]*$/u
+// "Всё то же, но по 12 повторений"
+const ONLY_REPS =
+  /^\s*(?:(?:по|now|only|теперь|енди)\s+)?(\d{1,2})\s*(?:повтор\p{L}*|раза?|reps?|рет\p{L}*|кайтала\p{L}*)(?:\s+(?:each|в подходе))?[\s.]*$/u
 // The heading of a column with the sets of every exercise.
 const OF_WEEK =
   /силов|упражнени|жаттыгу|(?:^|\s)куш(?!\p{L})|подход|повтор|тасил|кайталау|жиын|sets|reps|strength|exercise|lifting|weights|трениров|объем|зал(?!\p{L})/u
@@ -303,16 +314,34 @@ function everyIn(text) {
   const who = EVERY.exec(line)
   const of = !who && OF_ALL.exec(line)
   const rest = who ? line.slice(who[0].length) : of ? line.slice(0, of.index) : line
+  const [, more] = ONLY_REPS.exec(rest) ?? []
+  if (more) return { reps: Number(more) }
   const found = SOME_SETS.exec(rest)
   if (!found || /\p{L}{3}/u.test(rest.replace(found[0], ' ').replace(FILLER, ' '))) return null
   if (!who && !of && !/подход|сет|set|жиын|тасил/.test(found[0]) && !ONLY_PAIR.test(line)) return null
   const [sets, reps] = [Number(found[1]), Number(found[2] ?? found[3])]
   return sets >= 1 && sets <= 20 ? { sets, ...(reps && { reps }) } : null
 }
+// "60% of the usual weight" beside "2 sets each": the sets are read, the weight is shown as it stands.
+const WEIGHT = /%|процент|(?:^|\s)вес|салма[кг]|weight|(?:^|\s)load|кг|kg/
+const AS_BEFORE = /(?:^|\s)(?:те же|тот же|прежн|не меня|same|сол куй|озгер)/
+function besideWeight(text) {
+  const pieces = text.split(/[,;.]\s+/)
+  const kilos = pieces.filter((piece) => WEIGHT.test(low(piece)))
+  const every = kilos.length && everyIn(pieces.filter((piece) => !kilos.includes(piece)).join(' '))
+  return every ? { every, kilos: kilos.filter((piece) => !AS_BEFORE.test(low(piece))) } : null
+}
+// "75 %", "70–75% от 1ПМ". "Объём снизить на 40%" and "60% of the usual weight" are no part of a maximum.
+const PART = /(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)\s*%/
+const partOfMost = (text) =>
+  !/рабоч|обычн|usual|working|прошл|previous|last|объем|volume|колем|^\s*[-–—−+]/.test(low(text)) &&
+  !CHANGES.test(low(text)) &&
+  PART.exec(text)?.[0]
 const AGAIN =
-  /^(?:(?:вс[её]|дал)\s+)?(?:то же(?:\s+самое)?|так же|такая же|повтор\p{L}*|как(?:\s+и)?|без изменени\p{L}*|(?:the\s+)?same|repeat|no changes?|бари\s+сол\p{L}*|сол\p{L}*\s+жаттыгу\p{L}*|калган\p{L}*\s+(?:бирдей|сол\p{L}*(?:\s+куйинде)?|озгермейди)|остальн\p{L}*\s+(?:так же|то же|без изменений|как было|по-?прежнему|прежн\p{L}*)|(?:the\s+)?rest\s+(?:stays\s+)?(?:the\s+)?same|кайтала\p{L}*|озгерис(?:сиз|\s+жок)|озгермейди)(?!\p{L})/u
+  /^(?:(?:вс[её]|дал)\s+)?(?:то же(?:\s+самое)?|т[еа] же|тот же|так же|такая же|повтор\p{L}*|как(?:\s+и)?|без изменени\p{L}*|(?:the\s+)?same|repeat|no changes?|бари\s+сол\p{L}*|сол\p{L}*\s+жаттыгу\p{L}*|калган\p{L}*\s+(?:бирдей|сол\p{L}*(?:\s+куйинде)?|озгермейди)|остальн\p{L}*\s+(?:так же|то же|без изменений|как было|по-?прежнему|прежн\p{L}*)|(?:the\s+)?rest\s+(?:stays\s+)?(?:the\s+)?same|кайтала\p{L}*|озгерис(?:сиз|\s+жок)|озгермейди)(?!\p{L})/u
 const AGAIN_REST =
   /(?:недел\p{L}*|weeks?|апта\p{L}*|прошл\p{L}*|предыдущ\p{L}*|перв\p{L}*|last|previous|before|алдынгы|откен|самое|что|упражнени\p{L}*|exercises?|the|and|day|день|дня|кун\p{L}*|workout|тренировк\p{L}*)(?!\p{L})/gu
+const PHASE_WORDS = /(?:этап|фаз|блок|phase|stage|block|кезен)\p{L}*/gu
 const ORDINALS = [/перв/, /втор/, /трет/, /четв[её]рт/, /пят/, /шест/, /седьм/, /восьм/]
 // "Same as week 1", "повторить неделю 2", "как третья", "бәрі сол": { week } or null.
 function againIn(text) {
@@ -336,6 +365,9 @@ function againIn(text) {
     /(?:недел\p{L}*|weeks?|апта\p{L}*)\s*(\d{1,2})|(\d{1,2})\s*-?\s*(?:\p{L}{1,3}\s*-?\s*)?(?:недел|week|апта)/u.exec(
       rest,
     ) ?? []
+  const [, phase] = /(?:этап|фаз|блок|phase|stage|block|кезен)\p{L}*\s*(\d)(?!\d)/u.exec(rest) ?? []
+  if (phase && !/\p{L}{3}/u.test(rest.replace(PHASE_WORDS, ' ').replace(AGAIN_REST, ' ')))
+    return { phase: Number(phase) }
   const week = Number(a ?? b) || (/перв\p{L}*\s+недел/u.test(rest) ? 1 : null)
   if (/\p{L}{3}/u.test(rest.replace(AGAIN_REST, ' ')) || (!week && /\d/.test(rest))) return null
   return { week }
@@ -349,6 +381,9 @@ function butIn(text) {
 }
 const ADD = /^(?:\+\s*|(?:добав\p{L}*|плюс|минус|кос\p{L}*|add|plus|minus)\s*:?\s+)/u
 // "Дорожка +2 минуты", "присед + 2,5 кг": how much more, not how much.
+const OF_LOAD =
+  /объем|volume|колем|подход|повтор|тасил|кайтала|жиын|(?:^|\s)(?:sets?|reps?|вес\p{L}*|load)(?!\p{L})|weight|салма[кг]|нагруз|жуктеме/u
+const IF = /(?:^|\s)(?:если|когда|if|when|егер|болса)(?!\p{L})/u
 const PLUS =
   /^[^\d+]*\p{L}{3}[^\d+]*\+\s*\d+(?:[.,]\d+)?\s*(?:мин|min|сек|sec|км|km|%|кг|kg|повтор|rep|раз|рет|подход|set|жиын|тасил)/u
 // "1 жиын артық", "на один подход меньше".
@@ -358,7 +393,7 @@ const MORE_OR_LESS =
 const CHANGE =
   /^(?:по\s+)?(?:\d\S*|од(?:ин|ному|ну)|бир|one|a)\s*(?:подход|сет|set|повтор|rep|кг|kg|раз|мин|min|тасил|жиын|%|км|km)\p{L}*\s*(?:$|[.,]|(?:в|во|к|на|to|for|on|каждую|every)\s)/u
 const CHANGES =
-  /(?:^|\s)(?:увелич|прибав|добав|сниж|сниз|уменьш|убер|убав|increase|reduce|decrease|cut(?!\p{L})|half|половин|вдвое|жарты|add(?!\p{L})|арттыр|азайт|кос(?:у|ып|ыныз)(?!\p{L}))/u
+  /(?:^|\s)(?:увелич|прибав|добав|сниж|сниз|уменьш|убер|убав|increase|reduce|decrease|(?:cut|drop|remove)(?!\p{L})|half|еки есе|половин|вдвое|жарты|add(?!\p{L})|арттыр|азайт|кос(?:у|ып|ыныз)(?!\p{L}))/u
 // "Жим ногами 55 кг": an exercise, a weight and nothing else.
 const HEAVY = /^(\D{3,60}?)[\s:–—-]+(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:кг|kg)\.?$/iu
 const SETS = /\d\s*[xх×*]\s*\d|\d\s+по\s+\d+(?!\s*(?:мин|min))|\d\s*(?:подход|сет|sets?|жиын|тасил)/u
@@ -427,7 +462,14 @@ const onlyDates = (text) => /\d/.test(text) && !/\p{L}{2}|[xх×%]/u.test(low(te
 const REST = /^(?:полн\p{L}*\s+)?(?:отдых|демалыс|rest|off)(?:\s+(?:недел|week|апта)\p{L}*)?[.!]?$/u
 const NO_CARDIO =
   /^(?:отдых\s+от|без|no|skip)\s+(?:бегов\p{L}*\s+)?(?:дорожк|кардио|бега|cardio|treadmill)\p{L}*[.!]?$/u
-const restIn = (text) => (REST.test(low(text)) ? true : NO_CARDIO.test(low(text)) ? 'cardio' : null)
+const NO_TRAINING =
+  /^(?:[^.\d]{0,30}?[\s,:–—-])?(?:тренирово\p{L}* нет|(?:нет|без) тренирово\p{L}*|no (?:training|workouts?|gym)|жаттыгу\p{L}* жок|отпуск|каникулы|vacation)[.!]?$/u
+const restIn = (text) =>
+  REST.test(low(text)) || NO_TRAINING.test(low(text))
+    ? true
+    : NO_CARDIO.test(low(text))
+      ? 'cardio'
+      : null
 // "А: ноги", "Б — спина и плечи", "В (руки)": the letters are headings when the text has at least А and Б.
 const LETTER = /^([а-гa-d])\s*(?:[:)]|\.(?=\s)|\s[–—-](?=\s)|\s*(?=\())\s*/u
 function letterOf(text) {
@@ -464,8 +506,19 @@ function unsaid(lines, lifts, words, days) {
   return lines.flatMap(({ raw, text }) => {
     const cells = isRow(raw) ? cellsOf(raw).filter((c) => !empty(c)) : [text]
     const line = tidy(cells.join(' '))
+    if (!line || said.includes(low(line))) return []
+    // "Понедельник" alone in its line is the heading of a day.
+    const [heading, ...more] =
+      line.length <= 30 && !/отдых|демалыс|rest/.test(low(line)) ? daysIn(line) : []
+    if (
+      heading !== undefined &&
+      !more.length &&
+      low(line).split(/\s+/).length < 3 &&
+      !days.includes(heading)
+    )
+      return [line]
     // A sentence is advice. What asks for something has a number or is a list.
-    if (!line || said.includes(low(line)) || !(/\d/.test(line) || cells.some(namesIn))) return []
+    if (!(/\d/.test(line) || cells.some(namesIn))) return []
     const sets = [
       ...low(line).matchAll(
         /(?:^|[^\d.,])(\d{1,2})\s*[xх×]\s*(\d{1,3})(?![\d.,]*\d|\s*(?:кг|kg|мин|min|км|km))/g,
@@ -483,7 +536,8 @@ function unsaid(lines, lifts, words, days) {
       .map((piece) => tidy(piece.replace(/\d.*$/s, '')))
       .some((piece) => {
         const drawn = jointsOf(piece).length > 0 || stretchOf(piece, '')
-        const item = !drawn && piece.length > 3 && piece.length <= 60 && findExercise(piece)
+        const slope = isWay(line) && /наклон|уклон|incline/.test(low(piece))
+        const item = !drawn && !slope && piece.length > 3 && piece.length <= 60 && findExercise(piece)
         return item && !item.cardio && !ids.has(item.id) && !said.includes(low(piece))
       })
     const times = isWay(line) && !PLUS.test(low(line)) && !turnsIn(line) ? timesOf(line) : []
@@ -526,19 +580,206 @@ const wayOf = (head) => {
   return run ? 'run' : walk ? 'walk' : null
 }
 
+// The sets stand in one list and the exercises in another: "Недели 1–2: 3×10", "Неделя 3: 3×12" here and
+// "1. Жим ногами" there. Every exercise without a number gets the sets of its weeks behind its name, and the
+// plan is read as if it had been written that way. When the two lists are not clear, both stay as they are.
+const SETS_ALONE =
+  /^(\d{1,2})\s*(?:[xх×*]|(?:подход|сет|set|жиын|тасил)\p{L}*\s*(?:по|of|[xх×*])?)\s*(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)(?!\d)\s*(?:(?:повтор|раз|rep|рет|кайтала)\p{L}*\.?)?(?!\p{L}|\s*(?:кг|kg|сек|sec|мин|min|%))/u
+const ABOUT_SETS =
+  /подход|повтор|sets|reps|тасил|кайтала|жиын|силов|прогресс|progress|схем|scheme|нагрузк/
+const HEAD_SETS = /подход|сет|sets|тасил|жиын/
+const HEAD_REPS = /повтор|reps|кайтала|(?:^|\s)рет/
+function setsOfWeek(name, body) {
+  const [all, before] = /^\s*(?:\(([^()\d]*)\))?[\s:.,–—-]*/.exec(body)
+  const line = low(body).slice(all.length)
+  const easy = EASY.exec(line)?.[0] ?? ''
+  const found = SETS_ALONE.exec(line.slice(easy.length))
+  const sets = Number(found?.[1])
+  if (!found || sets < 1 || sets > 10) return null
+  const from = all.length + easy.length
+  const behind = tidy(body.slice(from + found[0].length).replace(/[()]/g, ' '))
+  if (SETS.test(low(behind))) return null
+  const words = [before, body.slice(all.length, from), behind].map((w) => tidy(w ?? '')).filter(Boolean)
+  return { sets, reps: found[2].replace(/\s/g, ''), words, name: tidy(name) }
+}
+// The rows "week, sets" of the whole text: { from, to, sets, reps, words, takes }, `takes` are their lines.
+const BESIDE_SETS =
+  /отдых|rest|демалыс|пауз|замет|коммент|note|фокус|focus|цель|goal|rpe|вес|weight|салма|%/
+function weeksOfSets(lines) {
+  const rows = []
+  for (let i = 0; i < lines.length; i++) {
+    const { raw, text, quote } = lines[i]
+    if (!text || quote) continue
+    if (!isRow(raw)) {
+      const label = weekLabel(text)
+      const row = label && !label.title && setsOfWeek(text.slice(0, label.end), text.slice(label.end))
+      if (row) rows.push({ ...row, from: label.from, to: label.to, takes: [i] })
+      continue
+    }
+    const end = lines.findIndex((l, n) => n > i && !isRow(l.raw))
+    const own = lines.slice(i, end < 0 ? undefined : end)
+    const takes = own.map((_, n) => i + n)
+    const [head, ...body] = own.filter((l) => !/^[\s|:–—-]+$/.test(l.raw)).map((l) => cellsOf(l.raw))
+    const heads = head.map(low)
+    const sets = heads.findIndex((h, n) => n && HEAD_SETS.test(h) && !HEAD_REPS.test(h))
+    const reps = heads.findIndex((h, n) => n && HEAD_REPS.test(h) && !HEAD_SETS.test(h))
+    const two = sets > 0 && reps > 0
+    const others = heads.flatMap((_, n) => (n && !(two ? [sets, reps] : [1]).includes(n) ? [n] : []))
+    const found = body.map((cells) => {
+      const [first] = cells
+      // "Week 8 (deload)", "8 (deload)" or "8"
+      const [number] = /^[\d\s–—-]*/.exec(first)
+      const label = weekLabel(first) ?? weekLabel(number.trim(), true)
+      const end = weekLabel(first)?.end ?? number.length
+      const pair = two ? `${cells[sets]}×${cells[reps]}` : (cells[1] ?? '')
+      const name = weekLabel(first) ? first.slice(0, end) : `${head[0]} ${number}`
+      const row = label && cells.length === heads.length && setsOfWeek(name, pair)
+      const words = [
+        tidy(first.slice(end).replace(/[()]/g, ' ')),
+        ...others.flatMap((n) =>
+          empty(cells[n]) || !BESIDE_SETS.test(heads[n]) ? [] : [`${head[n]} ${cells[n]}`],
+        ),
+      ]
+      return row && { ...row, ...label, takes, words: [...words, ...row.words].filter(Boolean) }
+    })
+    if (/недел|week|апта/.test(heads[0]) && found.every(Boolean)) {
+      // Minutes and speeds beside the sets stay a table of their own.
+      const left = others.filter((n) => !BESIDE_SETS.test(heads[n]))
+      const cut = (cells, name) => {
+        const row = `| ${[name, ...left.map((n) => cells[n])].join(' | ')} |`
+        return { ...own[0], raw: row, text: row }
+      }
+      const weeks = (r) => `${r.from}–${r.to}`.replace(/^(\d+)–\1$/, '$1')
+      if (left.length)
+        found[0].instead = [cut(head, head[0]), ...body.map((c, n) => cut(c, weeks(found[n])))]
+      rows.push(...found)
+    }
+    i += own.length - 1
+  }
+  return rows
+}
+// "Планка 40 сек", "Отжимания 12 раз": the number is its own, only the sets are missing.
+const ONCE =
+  /^(\D{3,60}?)[\s:–—-]*(\d{1,3}(?:[-–—]\d{1,3})?\s*(?:сек|sec|раз|рет|повтор|reps?)\p{L}*)\.?$/iu
+function joinLists(lines) {
+  const as = { lines, said: [], lost: [] }
+  // Two kinds of exercises may have two lists of weeks, each below its own.
+  const runs = []
+  for (const row of weeksOfSets(lines))
+    if (row.from === 1) runs.push([row])
+    else if (!runs.length || row.from <= runs.at(-1).at(-1).to) return as
+    else runs.at(-1).push(row)
+  const last = Math.max(0, ...runs.map((rows) => rows.at(-1).to))
+  const takes = new Set(runs.flatMap((rows) => rows.flatMap((r) => r.takes)))
+  const others = lines.filter((_, n) => !takes.has(n))
+  if (!runs.length || others.some((l) => weekLabel(l.text)?.to > last)) return as
+
+  const isName = ({ text, raw, quote }) =>
+    !quote &&
+    !isRow(raw) &&
+    /^[^\d:]{3,60}$/.test(text) &&
+    !/[.!?]\s*\p{L}|[!?]$/u.test(text) &&
+    !(kindOf(text) || isWay(text) || restIn(text) || againIn(text) || dayLabel(text))
+  const known = lines.map((l) => isName(l) && !!findExercise(l.text))
+  // An unknown name counts as an exercise in a list where at least half are known.
+  const inList = (n) => {
+    if (!lines[n].mark || !isName(lines[n]) || lines[n].text.split(' ').length > 6) return false
+    let [a, b] = [n, n]
+    while (lines[a - 1]?.mark) a--
+    while (lines[b + 1]?.mark) b++
+    const list = known.slice(a, b + 1)
+    return list.filter(Boolean).length * 2 >= list.length
+  }
+  const above = (n) => lines.slice(0, n).findLastIndex((l) => l.text)
+
+  const lost = []
+  const more = []
+  const joined = runs.map((rows, k) => {
+    const alone = runs.length === 1
+    const start = alone || !k ? 0 : Math.max(...runs[k - 1].at(-1).takes) + 1
+    const end = alone || k === runs.length - 1 ? lines.length : Math.max(...rows.at(-1).takes) + 1
+    const own = lines.slice(start, end)
+    const taken = new Set(rows.flatMap((r) => r.takes))
+    const head = above(Math.min(...taken))
+    // "Приседания" and right below it its own weeks.
+    if (rows.length < 2 || (known[head] && !known[above(head)])) return own
+    const title = lines[head]
+    if (title && !known[head] && !/\d/.test(title.text) && ABOUT_SETS.test(low(title.text)))
+      taken.add(head)
+    // A week that the list does not name goes on like the one before it.
+    const amounts = (line, name, reps) => {
+      const text = `${tidy(name)}: ${rows
+        .map(
+          (r, n) => `weeks ${r.from}–${(rows[n + 1]?.from ?? r.to + 1) - 1} ${r.sets}×${reps ?? r.reps}`,
+        )
+        .join(', ')}`
+      count++
+      return [{ ...line, raw: text, text }]
+    }
+    const timed = []
+    let count = 0
+    const once = (line) => {
+      const [, name, reps] = (!line.quote && !isRow(line.raw) && ONCE.exec(line.text)) || []
+      return name && findExercise(name) ? amounts(line, name, reps) : null
+    }
+    const full = (line, name) => {
+      if (!findExercise(name)?.timed) return amounts(line, name)
+      // Sets of repetitions say nothing about the seconds of a plank.
+      timed.push(tidy(name))
+      return []
+    }
+    const now = own.flatMap((line, at) => {
+      const n = start + at
+      const [first] = rows
+      if (first.instead && n === first.takes[0]) return first.instead
+      if (taken.has(n)) return []
+      const single = once(line)
+      if (single) return single
+      if (known[n] || inList(n))
+        return (namesIn(line.text) ?? [line.text]).flatMap((name) => full(line, name))
+      // "Понедельник: жим ногами, тяга блока, планка 3×30 сек"
+      const [, day, rest] = (!isRow(line.raw) && /^([^:]{1,40}):\s+(\S.*)$/.exec(line.text)) || []
+      if (!day || line.quote || kindOf(day) || !(daysIn(day).length || dayLabel(day))) return [line]
+      const pieces = rest.split(/\s*[,;]\s*/).filter(Boolean)
+      const names = pieces.filter((p) => !/\d/.test(p) && p.length <= 60 && findExercise(p))
+      if (names.length * 2 < pieces.length || pieces.some((p) => !/\d/.test(p) && isWay(p)))
+        return [line]
+      return [
+        { ...line, raw: day + ':', text: day + ':' },
+        ...pieces.flatMap((p) => {
+          const under = { ...line, level: line.level + 1, mark: '-', raw: p, text: p }
+          return once(under) ?? (/\d/.test(p) ? [under] : full(under, p))
+        }),
+      ]
+    })
+    if (count < 2) return own
+    lost.push(...timed)
+    more.push(...rows.flatMap((r) => (r.words.length ? [`${r.name}: ${r.words.join(', ')}`] : [])))
+    return now
+  })
+  const number = (words) => /\d/.test(words.slice(words.indexOf(':')))
+  return {
+    lines: joined.flat(),
+    said: more.filter((words) => !number(words)),
+    lost: [...more.filter(number), ...lost],
+  }
+}
+
 export function readCourse(source, today) {
   if (source.length > MAX_TEXT) return null
-  const lines = letters(source)
-    .split(/\r?\n/)
-    .slice(0, MAX_LINES)
-    .map((raw) => (raw.length > MAX_LINE || /\d{7}/.test(raw) ? '' : raw))
-    .map(parse)
-    .flatMap(daysApart)
+  const { lines, said, lost } = joinLists(
+    letters(source)
+      .split(/\r?\n/)
+      .slice(0, MAX_LINES)
+      .map((raw) => (raw.length > MAX_LINE || /\d{7}/.test(raw) ? '' : raw))
+      .map(parse)
+      .flatMap(daysApart),
+  )
   const kinds = new Map()
   const facts = []
   const steps = []
-  const advice = []
-  const skipped = []
+  const advice = said
+  const skipped = lost
   const unread = []
   const labels = []
   const buffers = []
@@ -546,8 +787,6 @@ export function readCourse(source, today) {
   let weekName = ''
   const lose = (text) =>
     skipped.push(weekName && !weekLabel(text) ? `${weekName}: ${tidy(text)}` : tidy(text))
-  // Whether the lines name the exercises of a plan whose sets stood above.
-  let listing = false
   // The level of the heading "Советы" that the line stands below, or null.
   let advising = null
   // The line of the text that is read now.
@@ -584,6 +823,9 @@ export function readCourse(source, today) {
     return { ...label, rest: more }
   }
   const mark = ({ from, to }) => labels.push({ from, to })
+  // "Как на этапе 2" is like the first week of the second phase.
+  const weekOf = ({ week, phase }) =>
+    week ?? (phase ? [...new Set(labels.map((l) => l.from))].sort((a, b) => a - b)[phase - 1] : null)
   // "Пн — Ноги" of the first week is "Ноги" of the second one.
   const calledSo = (name) =>
     name?.length > 2 &&
@@ -630,8 +872,8 @@ export function readCourse(source, today) {
       const called = title || (behind && !findExercise(more) ? bare(more) : '')
       const own = called && !daysIn(called).length ? { title: trainingName(large(called)) } : {}
       return {
-        key: kindFor(label.key, { name: label.key, days: title ? daysIn(title) : [], ...own }),
-        rest: own.title && !title ? '' : more,
+        key: kindFor(label.key, { name: label.key, days: daysIn(called), ...own }),
+        rest: called && !title && (own.title || daysIn(called).length) ? '' : more,
       }
     }
     const split = SPLIT.exec(low(text))
@@ -657,6 +899,7 @@ export function readCourse(source, today) {
     const name = titled && trainingName(large(bare(rest.replace(/^\(([^()]*)\)$/, '$1'))))
     kindFor(key, { days: heading.list, ...(titled && { name }) })
     if (titled && !kinds.get(key).name) kinds.get(key).name = name
+    if (heading.home) kinds.get(key).home = true
     // "Сб — Кардио: дорожка 25 минут", and a week later only "Кардио: 27 минут".
     const [, heard] = /^([^:\d]{3,40}?)\s*:/.exec(rest ?? '') ?? []
     if (heard && !findExercise(heard)) kinds.get(key).heard = tidy(heard)
@@ -699,7 +942,13 @@ export function readCourse(source, today) {
       SETS.test(low(line)) ||
       stagesIn(line) ||
       ((weeks || /недел|week|апта/.test(low(line))) && CHANGES.test(low(line)))
-    if (started && /\d/.test(line) && asks) skipped.push(line)
+    // "Cut the volume in half" below its week changes the training as well, "если тяжело" is advice.
+    const cut = weeks && CHANGES.test(low(line)) && OF_LOAD.test(low(line)) && !IF.test(low(line))
+    // An exercise that found no place is no advice either.
+    const lift = words <= 6 && !/[.!]$/.test(text) && !isWay(line) && !kindOf(line) && findExercise(line)
+    if (cut) lose(line)
+    else if (lift && started) skipped.push(line)
+    else if (started && /\d/.test(line) && asks) skipped.push(line)
     else if (started && (words > 2 || /[.!]$/.test(text))) {
       const known = adviceOf(tidy(text) + (/[.!]$/.test(text) ? '' : '.'))
       // The short words of a known advice may not swallow a number of the sentence.
@@ -738,12 +987,14 @@ export function readCourse(source, today) {
           : ''
       const cardio = !said && /кардио|cardio/.test(line)
       // Fifteen minutes on a treadmill after the training are no cool-down.
+      const belt = !said && !walk && /дорожк|жугиру жол|treadmill/.test(line)
       const long =
-        when === 'cool' && stages && time.sec >= 600 && cardioName(piece) === 'Беговая дорожка'
+        when === 'cool' && (stages || belt) && time.sec >= 600 && cardioName(piece) === 'Беговая дорожка'
       const part = said ?? (cardio || long ? 'cardio' : when)
-      if (!said && !cardio && !walk && !stages && !/разомн|потян|растян/.test(line)) return null
+      if (!said && !cardio && !walk && !stages && !belt && !/разомн|потян|растян/.test(line)) return null
       if (stages) return staged(part, placeless(stages))
-      const name = /растяж|созыл|stretch/.test(line) && part === 'cool' ? 'Растяжка' : undefined
+      const stretch = /растяж|созыл|stretch/.test(line) && part === 'cool'
+      const name = stretch ? 'Растяжка' : belt && part === 'cardio' ? cardioName(piece) : undefined
       return makePart(part, name ?? PARTS[part], { minutes: time.sec / 60, note: walk })
     })
     if (!read.length || !read.every(Boolean)) return false
@@ -854,8 +1105,18 @@ export function readCourse(source, today) {
       if (at.weeks && restIn(text) === 'cardio') return !!facts.push({ ...at, rest: 'cardio' })
       const same = at.weeks && butIn(text)
       if (same) {
-        if (same.again.week) facts.push({ ...at, as: same.again.week })
+        if (weekOf(same.again)) facts.push({ ...at, as: weekOf(same.again) })
         if (!content(same.but, at, { alone })) lose(same.but)
+        return true
+      }
+      const beside = at.weeks && besideWeight(text)
+      if (beside) {
+        facts.push({ ...at, every: beside.every })
+        for (const piece of beside.kilos) {
+          const percent = partOfMost(piece)
+          if (percent) facts.push({ ...at, percent })
+          else lose(piece)
+        }
         return true
       }
       const pieces = apart(text)
@@ -880,7 +1141,9 @@ export function readCourse(source, today) {
       }
       if (PLUS.test(low(text))) return !!lose(text)
       const every =
-        at.weeks && !((subject || section || at.kind) && ONLY_PAIR.test(low(text))) && everyIn(text)
+        at.weeks &&
+        !((subject || section || at.kind) && (ONLY_PAIR.test(low(text)) || ONLY_REPS.test(low(text)))) &&
+        everyIn(text)
       if (every) return !!facts.push({ ...at, every })
       if (EVERY.test(low(text)) && !againIn(text)) return !!lose(text)
       const heavy = at.weeks && HEAVY.exec(text)
@@ -890,7 +1153,7 @@ export function readCourse(source, today) {
       }
       const again = at.weeks && againIn(text)
       if (again) {
-        if (again.week) facts.push({ ...at, as: again.week })
+        if (weekOf(again)) facts.push({ ...at, as: weekOf(again) })
         return true
       }
     }
@@ -1132,7 +1395,8 @@ export function readCourse(source, today) {
           const lift = readLift(counts(words)) ?? readOnce(counts(words))
           if (lift) keep(words, spot)
           else skipped.push(words)
-        } else if (role === 'percent') facts.push({ ...spot, percent: tidy(cell) })
+        } else if (role === 'percent' && partOfMost(cell)) facts.push({ ...spot, percent: tidy(cell) })
+        else if (role === 'percent' && /%/.test(cell)) lose(`${heads[i]} ${cell}`)
         else if (role === 'steps') {
           const count = stepsIn(cell + ' шагов')
           if (count) steps.push({ from: label.from, to: label.to, count })
@@ -1331,7 +1595,6 @@ export function readCourse(source, today) {
     const label = labelOf(text)
     if (label) {
       advising = null
-      listing = false
       if (label.title && /\p{L}{2}/u.test(label.title)) unread.push(tidy(label.title))
       // "Неделя 1–2 — Адаптация" and "Неделя 1 (28 декабря – 3 января)" are only headings.
       const rests = restIn(label.rest)
@@ -1341,20 +1604,24 @@ export function readCourse(source, today) {
         (/\d/.test(label.rest) || !!rests || !!againIn(label.rest) || !!everyIn(label.rest))
       close()
       if (section && !(section.level < level) && !inline) finish()
-      const percent = /(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)\s*%/.exec(label.rest)
+      const percent = !besideWeight(label.rest) && partOfMost(label.rest)
       const paced = /км|km|мин|min/.test(low(label.rest))
       mark(label)
       weekName = tidy(text.slice(0, text.length - label.rest.length))
       weeks = [label.from, label.to]
       weekLevel = level
-      if (!inline || !section) if (!(kind && kindLevel < level)) kind = null
+      // Below "Понедельник" and "Приседания" the weeks are those of the exercise, and the day goes on.
+      const below = kind && (kindLevel < level || (subject && inline))
+      if ((!inline || !section) && !below) kind = null
       // "1-апта: дүйсенбі мен бейсенбі" names the days of the whole plan.
       const first = !inline && label.rest && !kinds.size ? daysIn(label.rest) : []
       const again = first.length || !label.rest ? [] : daysIn(label.rest)
+      const changed = CHANGES.test(low(label.rest)) && OF_LOAD.test(low(label.rest))
       if (first.length) kinds.get(kindFor('all')).days = first
+      else if (!inline && changed) skipped.push(text)
       else if (!inline && label.rest && String(again) !== String(kinds.get('all')?.days))
         unread.push(label.rest.replace(/^\(([^()]*)\)$/, '$1'))
-      if (percent && !paced && !readLift(label.rest)) facts.push({ weeks, kind, percent: percent[0] })
+      if (percent && !paced && !readLift(label.rest)) facts.push({ weeks, kind, percent })
       else if (rests) facts.push({ weeks, kind, rest: rests === true ? (section?.part ?? true) : rests })
       else if (inline) {
         const [, trainings] =
@@ -1474,19 +1741,7 @@ export function readCourse(source, today) {
         continue
       }
     }
-    if (BODY.test(folded)) {
-      // "Силовая прогрессия" gave every week its sets, and "Упражнения:" below it lists the exercises.
-      listing = facts.some((f) => f.every?.reps && f.kind == null)
-      if (listing) weeks = kind = null
-      continue
-    }
-    if (listing && !quote) {
-      if ((line.mark || findExercise(text)) && !/\d/.test(text) && text.length <= 60) {
-        lists.push({ at: place(), names: [tidy(text)], text: tidy(text) })
-        continue
-      }
-      if (content(text, place(), { alone: true })) continue
-    }
+    if (BODY.test(folded)) continue
     // "День 3: присед 4×8" and below it "Дорожка: 20 минут": the treadmill was for every day before.
     const forAll = (f) => f.kind == null && !(f.weeks?.[1] >= weeks[0]) && f.lift?.part === 'cardio'
     if (weeks && kind && inOneLine && isWay(text))
@@ -1588,7 +1843,7 @@ export function readCourse(source, today) {
     delete own.title
   }
   // "А күні: отырып-тұру, аяқпен басу" and a table that has "3×10" for every week.
-  const sums = facts.filter((f) => f.every?.reps && f.kind == null)
+  const sums = facts.filter((f) => f.every?.sets && f.every.reps && f.kind == null)
   const full = labels.every(({ from }) => sums.some((f) => f.weeks[0] <= from && f.weeks[1] >= from))
   for (const { at, names, text } of lists) {
     if (!sums.length || !full) skipped.push(text)
@@ -1667,13 +1922,21 @@ export function readCourse(source, today) {
     used.map((k) => k.key),
   )
   const how = { span, starts, weeks: total, lose: (text) => skipped.push(text) }
-  const rows = list.map(({ key, name, title, days }) => {
+  const rows = list.map(({ key, name, title, days, home }) => {
     const lines = linesOf(own, key, how)
     const names = [...new Set(lines.map((l) => exercise(l.lift.name)))]
     const rank = ({ lift, from }) =>
       (ORDER[lift.part] ?? 1) * 1e6 + names.indexOf(exercise(lift.name)) * 1e3 + from
     lines.sort((a, b) => rank(a) - rank(b))
-    return { name, ...(title && { title }), days: [...days], lines }
+    return { name, ...(title && { title }), ...(home && { home }), days: [...days], lines }
+  })
+  // The squats at home are another exercise than those with the barbell, as in a plan of one week.
+  const places = homeApart(rows.map(({ home, lines }) => ({ home, lifts: lines.map((l) => l.lift) })))
+  rows.forEach((row, i) => {
+    if (!row.home) return
+    delete row.home
+    row.name = (row.name ? 'Дома: ' + row.name : 'Дома').slice(0, 40)
+    row.lines = row.lines.map((line, n) => ({ ...line, lift: places[i].lifts[n] }))
   })
   // The note has room for 500 signs. What does not fit is shown with the other words of the text.
   const { note, left } = joinedNote(advice)
