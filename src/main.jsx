@@ -36,6 +36,7 @@ import './looks'
 
 import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
+import { Below } from './Below'
 import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
 import { Outfit } from './outfit'
@@ -515,7 +516,11 @@ function Dashboard({ session, exit }) {
   // empty one.
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
-  const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
+  // One object as long as nothing changes: what is worked out from the goals and a year is kept with it.
+  const goals = useMemo(
+    () => visibleGoals(savedGoals, own ? lastKg : null, now),
+    [savedGoals, own, lastKg, now],
+  )
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
@@ -857,6 +862,7 @@ function Dashboard({ session, exit }) {
         (!!told ||
           ['body', 'progress'].includes(page) ||
           (page === 'day' && !!toldOn(now, new Date().getHours())))),
+    soon: own && whole,
     items: history,
     goals,
     today: now,
@@ -1267,20 +1273,23 @@ function Dashboard({ session, exit }) {
           />
         )}
         {ready && page === 'body' && (
-          <Shape
-            key={owner}
-            items={history}
-            date={date}
-            own={own}
-            goals={goals}
-            types={types}
-            record={record}
-            drink={drink}
-            open={open}
-            road={
-              stories?.whole && <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
-            }
-          />
+          <Below key={owner}>
+            <Shape
+              items={history}
+              date={date}
+              own={own}
+              goals={goals}
+              types={types}
+              record={record}
+              drink={drink}
+              open={open}
+              road={
+                stories?.whole && (
+                  <Summer items={history} goals={goals} today={now} aim={() => setAim()} />
+                )
+              }
+            />
+          </Below>
         )}
         {ready && page === 'gym' && (
           <>
@@ -1300,17 +1309,19 @@ function Dashboard({ session, exit }) {
                 <Muscles items={history} date={date} chosen={group} choose={choose} />
               </div>
             </div>
-            {own && <Programs choose={chooseSet} iron={withWeights(goals, history, date)} />}
             {own && (
-              <Library
-                items={history}
-                date={date}
-                start={begin}
-                teach={teach}
-                group={group}
-                choose={choose}
-                free={!withWeights(goals, history, date)}
-              />
+              <Below>
+                <Programs choose={chooseSet} iron={withWeights(goals, history, date)} />
+                <Library
+                  items={history}
+                  date={date}
+                  start={begin}
+                  teach={teach}
+                  group={group}
+                  choose={choose}
+                  free={!withWeights(goals, history, date)}
+                />
+              </Below>
             )}
           </>
         )}
@@ -1362,33 +1373,35 @@ function Dashboard({ session, exit }) {
             </div>
             <div className="col">
               <Meals entries={list('meals')} own={own} edit={edit} />
-              {own && date <= now && (
-                <Usual
-                  items={history}
-                  date={date}
-                  today={now}
-                  add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
-                  change={(meal) => edit('meals', meal)}
-                />
-              )}
-              {own && date === iso() && (
-                <Suggest
-                  meals={list('meals')}
-                  history={history}
-                  goals={goals}
-                  put={(meal) => edit('meals', meal)}
-                />
-              )}
-              {own && date <= now && (
-                <FoodMark
-                  key={date}
-                  date={date}
-                  goals={goals}
-                  meals={list('meals')}
-                  save={saveGoals}
-                  rest={formula(goals, lastKg, now).rest}
-                />
-              )}
+              <Below>
+                {own && date <= now && (
+                  <Usual
+                    items={history}
+                    date={date}
+                    today={now}
+                    add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
+                    change={(meal) => edit('meals', meal)}
+                  />
+                )}
+                {own && date === iso() && (
+                  <Suggest
+                    meals={list('meals')}
+                    history={history}
+                    goals={goals}
+                    put={(meal) => edit('meals', meal)}
+                  />
+                )}
+                {own && date <= now && (
+                  <FoodMark
+                    key={date}
+                    date={date}
+                    goals={goals}
+                    meals={list('meals')}
+                    save={saveGoals}
+                    rest={formula(goals, lastKg, now).rest}
+                  />
+                )}
+              </Below>
             </div>
           </div>
         )}

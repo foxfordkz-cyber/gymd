@@ -16,6 +16,17 @@ import { number } from './nutrition'
 import { Dial, Glass, Moon, NormPlate } from './Scenes'
 import { young } from './norms'
 
+// Under a window over the whole screen the page is not laid out. Otherwise the browser styles every line of
+// it again when the window opens, which takes a phone up to a quarter of a second. The page keeps its place.
+function cover(page) {
+  const { style } = page
+  style.height = page.offsetHeight + 'px'
+  style.contentVisibility = 'hidden'
+  return () => {
+    style.height = style.contentVisibility = ''
+  }
+}
+
 // `full` takes the whole phone screen, the rest rise from the bottom edge. `back` leads one step back
 // inside the sheet, the back button of the phone does the same.
 export function Modal({ title, above, full, back, close, children }) {
@@ -23,8 +34,12 @@ export function Modal({ title, above, full, back, close, children }) {
   // Closing before React removes the dialog lets the browser return focus to the opening button.
   useLayoutEffect(() => {
     const dialog = ref.current
+    const uncover = full && innerWidth <= 520 ? cover(document.querySelector('main')) : null
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      uncover?.()
+      dialog.close()
+    }
   }, [])
   return (
     <dialog

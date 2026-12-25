@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useDeferredValue, useState } from 'react'
 import { Activity, ArrowRight, Check, ChevronRight, CircleHelp, Flag, Plus, X } from 'lucide-react'
 import { Body } from './later'
 import Figure from './Figure'
@@ -368,6 +368,8 @@ const plain = (s) => s.trim().toLowerCase().replaceAll('ё', 'е')
 // Every exercise with its technique. Own names from the diary come first.
 export function Library({ items, date, start, teach, group, choose, free, skip = [] }) {
   const [text, change] = useState('')
+  // The first pictures of the first rows fill a phone. The others are drawn right after them.
+  const all = useDeferredValue(true, false)
   const look = useOutfit()
   const known = strengthNames(items.filter((e) => e.date <= date))
   const names = [
@@ -402,7 +404,7 @@ export function Library({ items, date, start, teach, group, choose, free, skip =
     ['Кисти, шея и баланс', rest.filter((n) => findExercise(n)?.light)],
     ['Кардио', rest.filter((n) => findExercise(n)?.cardio)],
   ].filter(([, list]) => list.length)
-  const tile = (name) => {
+  const tile = (name, i) => {
     const item = look(name)
     const seconds = nextInSeconds(items, date, name)
     const prior = targets(items, date, name, 1, !seconds)[0].prior
@@ -411,7 +413,7 @@ export function Library({ items, date, start, teach, group, choose, free, skip =
         <button className="pose-go" onClick={() => start(name)}>
           <span className="pose-stage">
             {item ? (
-              <Figure item={item} still />
+              (all || i < 3) && <Figure item={item} still />
             ) : (
               <i aria-hidden="true">{/\p{L}/u.exec(t(name))?.[0]}</i>
             )}
@@ -480,7 +482,7 @@ export function Library({ items, date, start, teach, group, choose, free, skip =
       {text || group ? (
         <div className="poses">{(text ? shown : [...own, ...rest]).map(tile)}</div>
       ) : (
-        rows.map(([title, list]) => (
+        rows.slice(0, all ? undefined : 3).map(([title, list]) => (
           <section key={title} className="pose-row" aria-label={title}>
             <h3>
               {title}

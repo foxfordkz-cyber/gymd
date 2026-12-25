@@ -961,6 +961,10 @@ dialog.full .inner {
   dialog[open] {
     animation: sheet 0.36s var(--ease);
   }
+  /* It covers the page with its first frame. */
+  dialog.full[open] {
+    animation-name: slide;
+  }
   dialog::backdrop {
     animation: appear 0.24s;
   }
@@ -976,6 +980,11 @@ dialog.full .inner {
   @keyframes sheet {
     from {
       opacity: 0;
+      transform: translateY(40px);
+    }
+  }
+  @keyframes slide {
+    from {
       transform: translateY(40px);
     }
   }

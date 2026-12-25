@@ -3,14 +3,17 @@ import { ChevronDown, SkipForward, Timer } from 'lucide-react'
 import { clock, recall, remember } from './day'
 
 let sound = null
-// Browsers allow sound only after a tap, so the tap on a set prepares it.
+// Browsers allow sound only after a tap, so the tap on a set prepares it. Opening the sound of a phone holds
+// the page for a moment, so the tick is drawn first. Safari counts it to the tap for a second.
 export function prepareSound() {
-  try {
-    sound ??= new AudioContext()
-    sound.resume()
-  } catch {
-    /* The timer works without sound. */
-  }
+  setTimeout(() => {
+    try {
+      sound ??= new AudioContext()
+      sound.resume()
+    } catch {
+      /* The timer works without sound. */
+    }
+  }, 100)
 }
 export function ring() {
   try {

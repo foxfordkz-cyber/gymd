@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { recall, remember } from './day'
 import { useCoachRules } from './later'
 import { mealDraft, mealNow } from './nutrition'
@@ -46,19 +46,44 @@ export const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
 // These cannot wait for the next week.
 const NOW = ['fast', 'pain', 'tired']
 
-// The answer for the last full week. `on` is false while nobody looks at it or records are missing.
-export function useCoach({ on, items, goals, today, id, hands }) {
-  const rules = useCoachRules(on)
+// The last answer stays with the list it was made from.
+const answers = new WeakMap()
+function ask(rules, items, ...rest) {
+  const known = answers.get(items)
+  if (known && rest.every((x, i) => x === known.rest[i])) return known.answer
+  const answer = rules.coach(items, ...rest)
+  answers.set(items, { rest, answer })
+  return answer
+}
+// The first answer over a year takes a phone longer than all the later ones. It is worked out while nobody
+// touches the phone, then the page with it opens at once.
+let ahead = false
+function useAhead(work) {
+  useEffect(() => {
+    if (!work || ahead || !globalThis.requestIdleCallback) return
+    const id = requestIdleCallback(() => {
+      ahead = true
+      work()
+    })
+    return () => cancelIdleCallback(id)
+  })
+}
+
+// The answer for the last full week. `on` is false while nobody looks at it or records are missing, `soon`
+// tells that they are all here.
+export function useCoach({ on, soon, items, goals, today, id, hands }) {
+  const rules = useCoachRules(on || soon)
   const start = rules?.coachWeek(today, new Date().getHours())
   const [kept, keep] = useState(() => (id ? recall('coach-' + id, null) : null))
   const [busy, lock] = useState(false)
   const [error, err] = useState('')
   const fresh = useMemo(
-    () => (on && rules ? rules.coach(items, goals, start, today) : null),
+    () => (on && rules ? ask(rules, items, goals, start, today) : null),
     [on, rules, items, goals, start, today],
   )
+  useAhead(soon && !on && rules && (() => ask(rules, items, goals, start, today)))
   // Not known yet. Null means that there is nothing to say.
-  if (rules === undefined) return undefined
+  if (on && rules === undefined) return undefined
   if (!fresh) return null
   const back = undoable(kept?.undo, goals, today)
   const same =

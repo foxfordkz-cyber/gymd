@@ -5,8 +5,13 @@
   gap: 8px;
   margin-top: 4px;
 }
+/* A row out of sight is not laid out: a window over the page would style each of its lines again. The room
+   at the sides is inside, otherwise the pictures would be cut at the edge. */
 .pose-row {
-  margin-top: 20px;
+  margin: 20px -20px 0;
+  padding-inline: 20px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 252px;
 }
 .pose-row h3 {
   display: flex;
@@ -98,6 +103,10 @@
   height: 18px;
 }
 @media (max-width: 359px) {
+  .pose-row {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
   .pose-row > div {
     margin-inline: -12px;
     padding-inline: 12px;
