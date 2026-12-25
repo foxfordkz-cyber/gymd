@@ -10,7 +10,7 @@
     "test:phone": "playwright test",
     "test:webkit": "playwright test --config=playwright.webkit.config.mjs",
     "start": "wrangler dev",
-    "deploy": "npm run build && node tools/keepLast.mjs && wrangler deploy"
+    "deploy": "node tools/deploy.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
