@@ -804,7 +804,8 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
 })
 
 test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
-  // The receipt begins on Monday, so its sum depends on the day of the week. This one is a Thursday.
+  // The demo bought something one, two and four days ago, and the receipt counts from Monday on. The sums
+  // below belong to a Thursday.
   await page.clock.setFixedTime(new Date('2026-12-24T10:00:00'))
   await page.reload()
   await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()

@@ -9,6 +9,7 @@ import {
   setMark,
   stepMark,
   tapMark,
+  typeOut,
   withMarks,
 } from '../src/feel.js'
 import { fromPlan, strengthProgress, targets } from '../src/lifting.js'
@@ -81,6 +82,55 @@ test('hard: the same again, also after two equal trainings', () => {
   assert.match(rows[0].reason, /тяжело/)
 })
 
+test('one hard set, above all the last one, does not hold back: from half of the sets on it does', () => {
+  const two = (...feels) =>
+    ['2026-12-20', '2026-12-16'].map((date) => bench(date, ...feels.map((feel) => set(60, 8, feel))))
+  const more = Array(4).fill([60, 9])
+  const same = Array(4).fill([60, 8])
+  const right = 'right'
+  assert.deepEqual(numbers(next(two(...Array(4)), 4)), more)
+  assert.deepEqual(numbers(next(two(right, right, right, 'hard'), 4)), more)
+  assert.deepEqual(numbers(next(two(undefined, undefined, undefined, 'hard'), 4)), more)
+  assert.deepEqual(numbers(next(two(right, right, 'hard', 'hard'), 4)), same)
+  // Sets without a mark count as sets, a row that was never begun does not.
+  assert.deepEqual(numbers(next(two(undefined, undefined, 'hard', 'hard'), 4)), same)
+  const open = { kg: null, reps: null, done: false }
+  const [last, before] = two('hard')
+  last.setsData.push(open, open)
+  assert.equal(next([last, before], 1)[0].by, 'same')
+})
+
+test('an honest «Тяжело» on the last set: everybody grows as without marks', () => {
+  // The last completed set of every exercise of three sets or more.
+  const honest = (item) => {
+    const done = item.setsData?.filter((s) => s.done).length
+    if (item.type !== 'workouts' || !(done > 2)) return item
+    const last = item.setsData.findLastIndex((s) => s.done)
+    return { ...item, setsData: item.setsData.map((s, i) => (i === last ? { ...s, feel: 'hard' } : s)) }
+  }
+  let marked = 0
+  let raises = 0
+  for (const [who, person] of Object.entries(people)) {
+    const plain = diaryOf(person)
+    const items = plain.map(honest)
+    marked += items.flatMap((e) => e.setsData ?? []).filter((s) => s.feel).length
+    const names = new Set(plain.filter((e) => e.type === 'workouts').map((e) => e.name))
+    for (const name of names)
+      for (const date of ['2026-11-20', '2026-12-05', '2026-12-21'])
+        assert.deepEqual(targets(items, date, name, 4), targets(plain, date, name, 4), who + ' ' + name)
+    for (const [start, day] of [
+      ['2026-11-30', '2026-12-07'],
+      ['2026-12-07', '2026-12-14'],
+      ['2026-12-14', '2026-12-21'],
+    ]) {
+      const answer = coach(plain, person.goals, start, day)
+      assert.deepEqual(coach(items, person.goals, start, day), answer, who + ' ' + start)
+      if (answer?.step?.raises) raises++
+    }
+  }
+  assert.ok(marked > 50 && raises > 0, JSON.stringify({ marked, raises }))
+})
+
 test('did not work out once: as many sets, fewer repetitions, never more', () => {
   const before = bench('2026-12-16', set(60, 12), set(60, 12), set(60, 12))
   const last = bench('2026-12-20', set(60, 12, 'right'), failed(60, 10, 12), failed(60, 8, 12))
@@ -140,6 +190,33 @@ test('did not work out twice in a row: an easier step', () => {
   // A saved plan without a single set is no training and does not.
   const blank = bench('2026-12-18', { kg: null, reps: null, done: false })
   assert.equal(next([last, blank, first], 2)[0].by, 'easier')
+})
+
+test('a lighter weight does not take the repetitions away too', () => {
+  // Nothing comes out at all, five trainings long: the weight falls, not both.
+  let items = []
+  const asked = []
+  let aims = [[80, 12]]
+  for (const date of ['2026-12-04', '2026-12-08', '2026-12-12', '2026-12-16', '2026-12-20']) {
+    const [[kg, aim]] = aims
+    items = [bench(date, none(kg, aim)), ...items]
+    aims = numbers(next(items, 1))
+    asked.push(aims[0])
+  }
+  assert.deepEqual(asked, [
+    [80, 8],
+    [75, 5],
+    [70, 5],
+    [65, 5],
+    [60, 5],
+  ])
+  // Who plans three heavy ones is not asked for five.
+  const heavy = ['2026-12-20', '2026-12-16'].map((date) => bench(date, failed(100, 1, 3)))
+  assert.deepEqual(numbers(next(heavy, 1)), [[95, 3]])
+  // The offer for the plan does the same.
+  const twice = ['2026-12-18', '2026-12-21'].map((date) => bench(date, none(80, 5)))
+  const [offer] = accept('Жим лёжа', { sets: 3, reps: 5, kg: 80 }, twice)
+  assert.deepEqual([offer.kg, offer.reps], [75, 5])
 })
 
 test('the easier weight is a real one and at least a step below', () => {
@@ -215,6 +292,7 @@ test('the server keeps a mark that makes sense and refuses the others', () => {
   for (const row of [
     { ...plain, feel: 'awful' },
     { ...plain, feel: 7 },
+    { ...plain, feel: ['easy'] },
     { ...plain, done: false, feel: 'hard' },
     { ...plain, feel: 'hard', aim: 12 },
     { ...plain, aim: 12 },
@@ -263,6 +341,7 @@ test('setMark reads only what can be true', () => {
   assert.equal(setMark(failed(60, 8, 12)), 'failed')
   assert.equal(setMark({ ...failed(60, 8, 12), aim: undefined }), null)
   assert.equal(setMark(set(60, 8, 'toString')), null)
+  assert.equal(setMark(set(60, 8, ['easy'])), null)
 })
 
 test('a tap marks a set, another one changes it, the same one takes it back', () => {
@@ -301,6 +380,27 @@ test('a tap marks a set, another one changes it, the same one takes it back', ()
   assert.equal(setMark(tapMark(set(60, 1), 'failed', 1)), 'failed')
 })
 
+test('a number typed into a set that did not work out is what came out', () => {
+  // The fields hold text, an empty one shows a grey 0.
+  const zero = { ...none(60, 12), kg: '60', reps: '', kept: 12 }
+  const five = typeOut(zero, { reps: '5' })
+  assert.deepEqual([five.reps, five.done, five.aim, five.feel], ['5', true, 12, 'failed'])
+  assert.equal(setMark({ ...five, reps: 5 }), 'failed')
+  // Typed is typed: another mark does not bring the old number back.
+  assert.equal(tapMark({ ...five, reps: 5 }, 'hard', 12).reps, 5)
+  // Deleted, or a typed 0, is nothing done again. The mark can be true all the time.
+  for (const reps of ['', '0', ' '])
+    assert.deepEqual([typeOut(five, { reps }).reps, typeOut(five, { reps }).done], ['', false])
+  // As much as was planned did work out, then a tap marks it like any other set.
+  const all = { ...typeOut(five, { reps: '12' }), reps: 12 }
+  assert.equal(setMark(all), null)
+  assert.deepEqual([tapMark(all, 'failed', 12).reps, tapMark(all, 'failed', 12).aim], [11, 12])
+  // Another weight changes the weight, and sets without this mark stay as they were.
+  assert.deepEqual(typeOut(zero, { kg: '55' }), { ...zero, kg: '55' })
+  const plain = { kg: '60', reps: '8', done: true, feel: 'hard' }
+  assert.deepEqual(typeOut(plain, { reps: '' }), { ...plain, reps: '' })
+})
+
 test('a mark of a set that was opened again changes without inventing a number', () => {
   const stored = failed(60, 8, 12)
   assert.deepEqual(tapMark(stored, 'failed', 12), { ...set(60, 8), feel: null, aim: null })
@@ -326,7 +426,13 @@ test('the marks answer how the training went', () => {
   assert.equal(guessAfter(rows(undefined, undefined)), null)
   assert.equal(guessAfter(rows('easy', 'easy', 'right')), 'easy')
   assert.equal(guessAfter(rows('easy', 'right', 'hard')), 'right')
-  assert.equal(guessAfter(rows('easy', 'hard')), 'right')
+  // Half of the sets are enough for "hard", "easy" needs more than half.
+  assert.equal(guessAfter(rows('easy', 'hard')), 'hard')
+  assert.equal(guessAfter(rows('easy', 'right')), 'right')
+  assert.equal(guessAfter(rows('right', 'right', 'right', 'hard')), 'right')
+  // Shares of all sets, not of the marked ones.
+  assert.equal(guessAfter(rows('easy', 'easy', undefined, undefined)), 'right')
+  assert.equal(guessAfter(rows('hard', 'right', undefined, undefined)), 'right')
   assert.equal(guessAfter(rows('right', 'hard', 'hard')), 'hard')
   assert.equal(guessAfter([on(today, 'Жим лёжа', set(60, 8, 'hard'), none(60, 8))]), 'hard')
   // Fewer than half of the sets do not speak for the others, in one exercise or in several.
@@ -354,7 +460,9 @@ test('one marked set does not make a whole training hard or easy', () => {
   const three = (n) =>
     ['2026-12-17', '2026-12-19', '2026-12-21'].flatMap((date) => day(date, ...Array(n).fill('easy')))
   assert.equal(allEasy(three(1), today), false)
-  assert.equal(allEasy(three(4), today), true)
+  // Beside four sets without a mark: half of all sets is not enough for "easy", more than half is.
+  assert.equal(allEasy(three(4), today), false)
+  assert.equal(allEasy(three(5), today), true)
 })
 
 test('the coach takes the answer from the marks when nobody tapped one', () => {
@@ -396,7 +504,8 @@ test('effort: the share of easy, hard and failed sets over the last trainings', 
     failed: stopped,
   } = effort(items, 'жим лежа', today)
   assert.deepEqual([trainings, sets, marked], [3, 7, 6])
-  assert.deepEqual([easy, right, hard, stopped], [2 / 6, 1 / 6, 1 / 6, 2 / 6])
+  // Of all sets: the one without a mark counts too.
+  assert.deepEqual([easy, right, hard, stopped], [2 / 7, 1 / 7, 1 / 7, 2 / 7])
   assert.equal(effort(items, 'Жим лёжа', today).failedInRow, 1)
   assert.deepEqual(effort(items, 'Жим лёжа', today).last, {
     date: '2026-12-18',
