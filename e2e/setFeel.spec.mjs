@@ -52,10 +52,10 @@ const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть
 const line = (page, name) => page.locator('.session-line', { hasText: name })
 
 // A diary that keeps its sets like the server, with the same check. `said` are the answers of the day.
-async function open(page, entries = before) {
+async function open(page, entries = before, own = plan) {
   const items = structuredClone(entries)
   const feelings = []
-  await signIn(page, { entries: items, own: plan, feelings })
+  await signIn(page, { entries: items, own, feelings })
   const said = []
   const slow = { ms: 0 }
   page.on('request', (r) => r.url().endsWith('/api/feeling') && said.push(r.postDataJSON()))
@@ -81,6 +81,30 @@ const begin = async (page) => {
   await page.getByRole('button', { name: /^Начать/ }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()
 }
+// Everything has arrived where it goes: sheets have slid in and the page has drawn twice.
+const settled = (page) =>
+  page.evaluate(async () => {
+    const moving = document
+      .getAnimations()
+      .filter((one) => Number.isFinite(one.effect.getComputedTiming().endTime))
+    await Promise.all(moving.map((one) => one.finished.catch(() => {})))
+    for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
+  })
+// A tap where the button stands. A click of Playwright may scroll to it first and hide what the page does.
+const touch = async (page, button) => {
+  await expect(button).toBeEnabled()
+  await settled(page)
+  const box = await button.boundingBox()
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+// The four hills on the screen, to the pixel.
+const four = (region) =>
+  region.locator('.feel-choice button').evaluateAll((all) =>
+    all.map((button) => {
+      const box = button.getBoundingClientRect()
+      return [box.x, box.y, box.width, box.height].map(Math.round)
+    }),
+  )
 const fits = async (page) => {
   const wide = await page.evaluate(() => {
     const boxes = [
@@ -310,6 +334,116 @@ test('the next training follows the marks and says why, the history shows them',
   await expect(page.locator('.feel-legend').getByRole('listitem')).toHaveCount(3)
 })
 
+// Five sets of squats, so that there are rests before the last set.
+const long = {
+  ...plan,
+  week: plan.week.map((day) => day && { ...day, lifts: day.lifts.map((l) => ({ ...l, sets: 5 })) }),
+}
+
+for (const folded of [false, true])
+  test(`the page stays where it is without marks, the rest ${folded ? 'folded' : 'on the whole screen'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    const { sets } = await open(page, before, long)
+    await begin(page)
+    const place = async () => {
+      await settled(page)
+      return page.evaluate(() => ({
+        scrolled: Math.round(document.querySelector('dialog .inner').scrollTop),
+        dial: Math.round(document.querySelector('.dial').getBoundingClientRect().y),
+      }))
+    }
+    const start = await place()
+    const places = []
+    for (const n of [1, 2, 3]) {
+      await touch(page, ready(page, n))
+      await expect(dialog(page).getByLabel('Снять отметку · подход ' + n)).toBeAttached()
+      // Folded once, the timer stays a bar at the bottom.
+      if (!folded) await touch(page, rest(page).getByRole('button', { name: /^Дальше подход/ }))
+      else if (n === 1) await touch(page, back(page))
+      await expect(rest(page)).toHaveCount(0)
+      await expect(ready(page, n + 1)).toBeEnabled()
+      await expect(row(page, n)).toBeAttached()
+      places.push(await place())
+    }
+    expect(places).toEqual([start, start, start])
+    await expect.poll(() => sets('Приседания').filter((set) => set.done).length).toBe(3)
+  })
+
+test('the four hills stay under the finger when it did not work out', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await open(page)
+  await begin(page)
+  await ready(page, 1).click()
+  const same = async (n) => {
+    await settled(page)
+    const start = await four(row(page, n))
+    expect(start).toHaveLength(4)
+    await touch(page, mark(page, n, 'Не вышло'))
+    await expect(row(page, n).getByRole('group', { name: 'Сколько вышло' })).toBeVisible()
+    await settled(page)
+    expect(await four(row(page, n))).toEqual(start)
+    await touch(page, mark(page, n, 'Тяжело'))
+    await expect(row(page, n).getByRole('group', { name: 'Сколько вышло' })).toHaveCount(0)
+    await settled(page)
+    expect(await four(row(page, n))).toEqual(start)
+  }
+  await same(1)
+  await back(page).click()
+  await ready(page, 2).click()
+  // Under the last set the page comes to the choice by itself and has room for the count already.
+  await ready(page, 3).click()
+  await expect(row(page, 3)).toBeInViewport({ ratio: 1 })
+  await same(3)
+})
+
+test('a number typed after nothing came out is stored with the mark', async ({ page }) => {
+  const { sets } = await open(page)
+  await begin(page)
+  await ready(page, 1).click()
+  await back(page).click()
+  const nothing = async (n) => {
+    await mark(page, n, 'Не вышло').click()
+    const less = row(page, n).getByRole('button', { name: 'Меньше' })
+    for (let i = 0; i < 11; i++) await less.click()
+    await expect.poll(() => sets('Приседания')[n - 1].reps).toBe(null)
+  }
+  await nothing(1)
+  await dialog(page).getByLabel('Повторы · подход 1').fill('5')
+  await expect(row(page, 1).locator('output')).toHaveText('5из 12')
+  await ready(page, 2).click()
+  await expect
+    .poll(() => sets('Приседания')[0])
+    .toEqual({ kg: 60, reps: 5, done: true, feel: 'failed', aim: 12 })
+  // On the last set the big numbers belong to it. Another weight does not invent repetitions.
+  await ready(page, 3).click()
+  await nothing(3)
+  await dialog(page).getByRole('button', { name: 'Больше на 2,5 кг' }).click()
+  await dialog(page).getByRole('button', { name: 'Сохранить и закрыть' }).click()
+  await expect
+    .poll(() => sets('Приседания')[2])
+    .toEqual({ kg: 62.5, reps: null, done: false, feel: 'failed', aim: 12 })
+})
+
+test('a note typed while a mark is on its way is not lost', async ({ page }) => {
+  const { items, slow } = await open(page)
+  await begin(page)
+  await ready(page, 1).click()
+  await back(page).click()
+  await dialog(page).getByText('Заметка и удаление').click()
+  const note = dialog(page).getByLabel('Заметка', { exact: true })
+  slow.ms = 1500
+  await mark(page, 1, 'Тяжело').click()
+  await note.fill('Колено в порядке')
+  // The second mark travels after the first one and takes the note along.
+  await mark(page, 1, 'Легко').click()
+  const now = () => items.find((item) => item.date === today)
+  await expect.poll(() => now().setsData[0].feel).toBe('easy')
+  await expect.poll(() => now().note).toBe('Колено в порядке')
+  await expect(note).toHaveValue('Колено в порядке')
+})
+
 for (const width of [320, 390])
   for (const lang of ['ru', 'kk'])
     test(`the four hills fit ${width} px in ${lang}, every target is big enough`, async ({ page }) => {
@@ -324,16 +458,20 @@ for (const width of [320, 390])
         .locator('.go, button', { hasText: new RegExp('^' + say('Начать')) })
         .first()
         .click()
-      const four = row(page, 1, say)
+      const choice = row(page, 1, say)
       const check = async () => {
-        await four.getByRole('button', { name: say('Не вышло'), exact: true }).click()
-        await expect(four.getByRole('button')).toHaveCount(6)
-        for (const button of await four.getByRole('button').all()) {
+        await settled(page)
+        const start = await four(choice)
+        await choice.getByRole('button', { name: say('Не вышло'), exact: true }).click()
+        await expect(choice.getByRole('button')).toHaveCount(6)
+        await settled(page)
+        expect(await four(choice)).toEqual(start)
+        for (const button of await choice.getByRole('button').all()) {
           const box = await button.boundingBox()
           expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
         }
         // Nothing is cut off inside a button.
-        const cut = await four
+        const cut = await choice
           .getByRole('button')
           .evaluateAll(
             (all) =>
@@ -349,11 +487,11 @@ for (const width of [320, 390])
       // The clock and the next set stay on the screen beside the choice.
       expect(await screen.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(0)
       await screen.locator('.rest-fold').click()
-      await four.getByRole('button', { name: say('Не вышло'), exact: true }).click()
+      await choice.getByRole('button', { name: say('Не вышло'), exact: true }).click()
       await check()
       // The number that came out is not hidden behind the buttons at the bottom.
       const [count, bottom] = await Promise.all(
-        [four.locator('.feel-count'), page.locator('.lift-save')].map((x) => x.boundingBox()),
+        [choice.locator('.feel-count'), page.locator('.lift-save')].map((x) => x.boundingBox()),
       )
       expect(count.y + count.height).toBeLessThanOrEqual(bottom.y)
       expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
