@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { Check, Target } from 'lucide-react'
 import Body from './Body'
 import { Back, Turn, UndoLine } from './Change'
+import { Somebody } from './Feeling'
 import Forecast from './Forecast'
 import { Filling, FoodPic, SmallPlate } from './Plate'
 import { Dial, Moon, NormPlate, Peak, Person } from './Scenes'
@@ -87,9 +88,51 @@ function StepPicture({ step, goals, kg }) {
   if (kind === 'meal') return <FoodPic name={meal.name} />
   if (kind === 'tasks') return <FoodPic name="масло" />
   if (kind === 'weigh') return <Dial kg={kg} goal={goals.weight} />
+  if (kind === 'habit' && meal) return <FoodPic name={meal.name} />
   if (kind === 'habit') return /лечь/i.test(habit.name) ? <Night part={1} /> : <Walk />
   return goals.kcal > 0 ? <NormPlate goals={goals} /> : <Dial kg={kg} />
 }
+
+// Why a week was missed: in bed with a thermometer, with a suitcase, with an armful of books.
+const REASON = {
+  ill: [
+    'empty',
+    <g key="ill">
+      <rect x="52" y="8" width="6" height="24" rx="3" fill="#fff" />
+      <path d="M55 16v13" stroke="#d9303c" strokeWidth="3" strokeLinecap="round" />
+    </g>,
+  ],
+  trip: [
+    'soso',
+    <g key="trip">
+      <path d="M44 46v-5h8v5" fill="none" stroke="#17181b" strokeWidth="2" />
+      <rect x="39" y="45" width="18" height="13" rx="2" fill="#2f62b5" />
+      <path d="M44 45v13M52 45v13" stroke="#f7b04a" strokeWidth="2" />
+    </g>,
+  ],
+  busy: [
+    'right',
+    <g key="busy">
+      <path d="M21 34h22v5H21z" fill="#2f62b5" />
+      <path d="M23 29h19v5H23z" fill="#f7b04a" />
+      <path d="M22 24h18v5H22z" fill="#fff" />
+    </g>,
+  ],
+}
+const Reasons = ({ answers, busy, choose, label }) => (
+  <div className="felt-row" role="group" aria-label={label}>
+    {Object.entries(answers).map(([id, name]) => (
+      <button key={id} disabled={busy} onClick={() => choose(id)}>
+        <svg className="felt-figure" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M0 58h64v6H0z" fill="#dc9a5e" />
+          <Somebody pose={REASON[id][0]} />
+          {REASON[id][1]}
+        </svg>
+        {name}
+      </button>
+    ))}
+  </div>
+)
 
 const Sign = ({ sign, low, ...rest }) => (
   <li className={'coach-sign' + (low && sign.low ? ' low' : '')}>
@@ -127,7 +170,7 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
       )}
       <div className="coach-step">
         <div>
-          {!step.turn && (
+          {!step.turn && !step.answers && (
             <span className="coach-thing">
               <StepPicture step={step} goals={goals} kg={kg} />
             </span>
@@ -135,6 +178,9 @@ function Answer({ coach: { answer, act, busy, error, items, goals }, Title = 'h3
           <p>{step.text}</p>
         </div>
         {step.turn && <Turn turn={step.turn} />}
+        {step.answers && (
+          <Reasons answers={step.answers} busy={busy} choose={act} label="Что помешало?" />
+        )}
         {!step.button ? null : step.over || step.done ? (
           <div className="coach-over">
             <p className="coach-done" role="status">

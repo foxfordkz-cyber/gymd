@@ -246,7 +246,7 @@ test('another portion of food: a habit is added and removed with one tap', async
   await back(changed(page)).click()
   await expect(changed(page)).toHaveCount(0)
   expect(sent.map((x) => x.habits.length)).toEqual([1, 0])
-  expect(sent[0].habits[0].name).toMatch(/^Ещё порция: Гречка с курицей/)
+  expect(sent[0].habits[0].name).toMatch(/^Ещё порция: Овсянка с яйцами/)
 })
 
 test('a new norm goes back to the old one from the card and from the page of the goal', async ({

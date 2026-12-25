@@ -862,6 +862,7 @@ function Dashboard({ session, exit }) {
       edit,
       record,
       habits,
+      feel: (patch) => feel(patch),
       aim: () => setAim(),
     },
   })

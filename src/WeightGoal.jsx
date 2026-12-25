@@ -142,7 +142,9 @@ function Cycle({ about, save }) {
         />
         Учитывать цикл
       </label>
-      {about.cycle && <small>Сравниваем два периода по 28 дней. Настройку видишь только ты.</small>}
+      {about.cycle && (
+        <small>Сравниваем одинаковые дни с разницей в 28 дней. Настройку видишь только ты.</small>
+      )}
       <ErrorMsg value={error} />
     </div>
   )
@@ -180,7 +182,7 @@ function Review({ goals, a, save, today }) {
         <div className="tip">
           <b>Пока мало данных</b>
           <p>Каждую неделю отмечай питание хотя бы за 5 дней и вес хотя бы за 3 дня.</p>
-          <small>За {a.required === 8 ? '8 недель' : '2 недели'} не хватает записей</small>
+          <small>За {a.required > 2 ? '6 недель' : '2 недели'} не хватает записей</small>
           {needFood > 0 && <p>Дней питания · {needFood}</p>}
           {needWeight > 0 && <p>Взвешиваний · {needWeight}</p>}
         </div>

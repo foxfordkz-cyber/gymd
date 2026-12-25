@@ -796,6 +796,9 @@ test('answers about well-being are one row a day and nobody else ever reads them
   assert.deepEqual((await b.call('feeling', 'PUT', other)).entry, {
     ...{ id: 'feeling-2025-01-01', type: 'feeling', date: '2025-01-01' },
   })
+  // Why a week was missed stands on its first day.
+  const week = { date: '2024-12-30', missed: 'trip' }
+  assert.equal((await b.call('feeling', 'PUT', week)).entry.missed, 'trip')
   // They are no entry, so a page from before does not meet a type that it does not know.
   assert.deepEqual((await b.call(range)).entries, [])
 
@@ -823,6 +826,7 @@ test('answers about well-being are one row a day and nobody else ever reads them
       { morning: 1 },
       { pain: 'heart' },
       { pain: ['neck'] },
+      { missed: 'lazy' },
       { after: 'toString' },
     ],
     { date: '2025-02-30', after: 'easy' },

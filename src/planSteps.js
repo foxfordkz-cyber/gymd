@@ -110,16 +110,82 @@ export const habitStep = (goals, mark, name, text) =>
     button: 'Поставить в дела',
   }
 
-// A meal the person already eats. Who loses weight gets the most protein for the calories.
-export function proteinMeal({ items, goals, aim, today }) {
+// One portion that can be eaten on top of the day. A plate of 350 g is a whole lunch already. The sizes
+// are our own choice, docs/coach.md.
+const MOST = { kcal: 450, grams: 350 }
+const LEAN = { kcal: 300, grams: 350, protein: 30 }
+const tenth = (n) => Math.round(n * 10) / 10
+// The dish in a smaller portion, or null when it has no weight and is too large as a whole.
+function cut(meal, most) {
+  const share = Math.min(
+    1,
+    most.kcal / meal.kcal,
+    most.grams / (meal.grams || most.grams),
+    (most.protein ?? Infinity) / meal.protein,
+  )
+  if (share > 0.95) return meal
+  if (!meal.grams) return share < 0.7 ? null : meal
+  const grams = Math.max(10, Math.floor((meal.grams * share) / 10) * 10)
+  const part = grams / meal.grams
+  return {
+    ...meal,
+    grams,
+    kcal: Math.round(meal.kcal * part),
+    ...Object.fromEntries(
+      ['protein', 'fat', 'carbs'].map((key) => [key, tenth((meal[key] ?? 0) * part)]),
+    ),
+    ...(meal.price == null ? {} : { price: Math.round(meal.price * part) }),
+    ...(meal.parts && { parts: meal.parts.map((p) => ({ ...p, grams: tenth(p.grams * part) })) }),
+  }
+}
+
+// Are the calories short too? Otherwise only the protein is, and more of everything helps nobody. The
+// scales may know it better than the diary: `slow` is a gain at less than half of the plan.
+export const fewKcal = (food) =>
+  !!food?.slow || (food?.norm > 0 && food.kcal != null && food.kcal < food.norm * 0.9)
+
+// A dish the person already eats, in a portion that can be eaten. While the calories are short, the one
+// that gives the most protein, otherwise the leanest one. `without` are the names that are taken already.
+export function proteinMeal({ items, goals, today, food, without = [] }) {
   const dense = (meal) => (meal.protein * 4) / meal.kcal
-  const lean = aim === 'lose'
+  const lean = !fewKcal(food)
   const known = usualMeals(items, today, null, 60)
     .map(({ meal }) => meal)
-    .filter((meal) => meal.protein >= 20 && meal.kcal > 0 && (!lean || dense(meal) >= 0.3))
+    .filter((meal) => meal.protein > 0 && meal.kcal > 0 && !without.includes(meal.name))
+    .filter((meal) => !lean || dense(meal) >= 0.3)
+    .map((meal) => cut(meal, lean ? LEAN : MOST))
+    .filter((meal) => meal?.protein >= (lean ? 18 : 15))
     .sort((a, b) => (lean ? dense(b) - dense(a) : b.protein - a.protein))
   if (known.length) return { meal: known[0], usual: true }
-  const food = [...(goals.foods ?? []), ...basics].find((f) => f.protein >= 10 && f.fat < 10)
-  const { grams, kcal, protein, fat, carbs } = portion(food, 30)
-  return { meal: { name: food.name, grams, kcal, protein, fat, carbs }, usual: false }
+  const shelf = [...(goals.foods ?? []), ...basics].filter((f) => !without.includes(f.name))
+  const product = shelf.find((f) => f.protein >= 10 && f.fat < 10)
+  const { grams, kcal, protein, fat, carbs } = portion(product, 30)
+  return { meal: { name: product.name, grams, kcal, protein, fat, carbs }, usual: false }
+}
+
+// The same portion every day. The words before the name are those of offers.js.
+const PORTION = 'Ещё порция: '
+const PORTIONS = 2
+export function dailyPortion(facts, gap, more = '') {
+  const habits = facts.goals.habits ?? []
+  const mine = habits.filter((h) => h.name.startsWith(PORTION))
+  if (habits.length >= 20 || mine.length >= PORTIONS) return null
+  const without = usualMeals(facts.items, facts.today, null, 60)
+    .map(({ meal }) => meal.name)
+    .filter((name) => mine.some((h) => h.name.startsWith(PORTION + name)))
+  const { meal } = proteinMeal({ ...facts, without })
+  const part = meal.grams ? Math.min(1.5, Math.max(0.5, Math.round((gap / meal.kcal) * 2) / 2)) : 1
+  const size = meal.grams ? num(Math.round((meal.grams * part) / 10) * 10) + '\u00a0г' : ''
+  const what = [quoted(meal.name), size].filter(Boolean).join(', ')
+  return {
+    kind: 'habit',
+    habit: {
+      name: (PORTION + [meal.name, size].filter(Boolean).join(', ')).slice(0, 120),
+      days: everyDay,
+    },
+    meal,
+    part,
+    text: `Добавь каждый день ${what}${more}.`,
+    button: 'Поставить в дела',
+  }
 }

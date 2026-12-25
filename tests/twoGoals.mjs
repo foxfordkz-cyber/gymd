@@ -106,7 +106,8 @@ for (const [name, p] of [
     assert.ok(t.late < -170 && t.late > -310)
     assert.ok(t.lateSteps < 80)
     for (const w of t.runs) {
-      if (p.about.cycle) assert.ok(w.slice(0, 7).every((v) => v.step === 0))
+      // Six weeks hold the same days of two months twice, before that nothing is offered.
+      if (p.about.cycle) assert.ok(w.slice(0, 5).every((v) => v.step === 0))
       assert.ok(w.every((v) => !v.a.checkFood))
       const floor = w.slice(10).find((v) => v.a.limited && !v.a.rapid)
       assert.ok(floor)

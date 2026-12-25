@@ -62,8 +62,13 @@ test('he, a good week: every training, enough food, slow growth. One exercise ge
   )
 })
 
-test('he trained once of three times: nothing else matters now', () => {
-  const a = say(he, diary(he, last(steady, { train: [1], food: [7, 2600, 90] })))
+test('he trained once of three times: the coach asks first and judges only the second week', () => {
+  const asked = say(he, diary(he, last(steady, { train: [1], food: [7, 2600, 90] })))
+  assert.deepEqual([asked.topic, asked.step.kind, asked.signs], ['break', 'ask', []])
+  assert.equal(asked.verdict, 'Тренировок за неделю 1 из 3. Что помешало?')
+  // The question comes once. Without an answer the next week is named as before.
+  const weeks = steady.map((w, i) => (i > 2 ? { ...w, train: [1], food: [7, 2600, 90] } : w))
+  const a = say(he, diary(he, weeks))
   assert.equal(a.topic, 'training')
   assert.equal(a.verdict, 'Отмечено 1 из 3 тренировок: без них мышцам не от чего расти.')
   assert.equal(a.step.kind, 'train')
@@ -102,7 +107,8 @@ test('he eats 400 kcal less than the norm and does not grow: food, not a higher 
   assert.equal(a.topic, 'food')
   assert.equal(a.verdict, 'Вес не растёт: еды в среднем на 430 ккал меньше нормы.')
   assert.equal(a.step.kind, 'meal')
-  assert.equal(a.text, 'Повтори «Гречка с курицей», 350 г: это 880 ккал и 52 г белка.')
+  // The plate of 880 kcal would be a second lunch: a portion holds up to 450 kcal.
+  assert.equal(a.text, 'Повтори «Овсянка с яйцами», 280 г: это 440 ккал и 26 г белка.')
 })
 
 test('he eats the norm and still does not grow: the norm goes up', () => {
@@ -218,7 +224,7 @@ test('she loses 900 g a week: a warning, no praise, more food', () => {
   const weeks = [66, 65.1, 64.2, 63.3, 62.4].map((kg, i) => ({
     ...down[i],
     kg,
-    food: [7, 1300, 100],
+    food: [7, 1400, 100],
   }))
   const a = say(she, diary(she, weeks))
   assert.equal(a.topic, 'fast')
@@ -271,7 +277,15 @@ test('she walks 3 900 steps a day: a walk, not less food', () => {
 })
 
 test('she trained once of four times', () => {
-  const a = say(she, diary(she, last(down, { train: [2] })))
+  const asked = say(she, diary(she, last(down, { train: [2] })))
+  assert.equal(asked.verdict, 'Тренировок за неделю 1 из 4. Что помешало?')
+  const a = say(
+    she,
+    diary(
+      she,
+      down.map((w, i) => (i > 2 ? { ...w, train: [2] } : w)),
+    ),
+  )
   assert.equal(a.verdict, 'Отмечено 1 из 4 тренировок: пока вес снижается, именно они берегут мышцы.')
   assert.equal(a.step.kind, 'train')
   assert.equal(a.step.date, today)

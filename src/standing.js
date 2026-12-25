@@ -78,7 +78,7 @@ export function standing(items, goals, today, a = assessment(items, goals, today
   // Nothing is offered on a diary that jumps, or while the check asks about the norm or was just
   // answered with a new one: that needs time to show.
   const fresh = goals.review?.accepted && goals.review.decided > shift(today, -14)
-  const quiet = a.rapid || a.unstable || a.checkFood || a.proposal || fresh
+  const quiet = a.fast != null || a.eats < 0.9 || a.unstable || a.checkFood || a.proposal || fresh
   const first = firstDay(goals, [kg, a.last.kg], today)
   const allowed = (date) => (date && first ? [date, first].sort().at(-1) : null)
   const offer = (date) =>

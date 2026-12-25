@@ -313,13 +313,18 @@ const refuse = (items, goals, on) => {
 }
 
 test('who loses faster than the limit is never asked to hurry', () => {
-  // 0.9 % a week with all food written down: the coach asks to slow down.
+  // 1.1 % a week with all food written down: the coach asks to slow down. At 0.9 % it is not sure yet, the
+  // limit of this plan is 0.86 %.
   const on = '2027-01-28'
-  const fast = path((i) => 70 * (1 - 0.009) ** (i / 7), on, 1530)
-  const goals = refuse(fast, start, on)
-  assert.equal(coach(fast, goals, '2027-01-18', on).topic, 'fast')
-  const at = standing(fast, goals, on)
-  assert.deepEqual([at.state, at.offer], ['ahead', null])
+  for (const share of [0.011, 0.009]) {
+    const fast = path((i) => 70 * (1 - share) ** (i / 7), on, 1530)
+    const goals = refuse(fast, start, on)
+    const answer = coach(fast, goals, '2027-01-18', on)
+    if (share > 0.01) assert.equal(answer.topic, 'fast')
+    assert.doesNotMatch(answer.verdict, /спокойно/)
+    const at = standing(fast, goals, on)
+    assert.deepEqual([at.state, at.offer], ['ahead', null])
+  }
   // The same without food: only the scales speak.
   const alone = path((i) => 70 * (1 - 0.009) ** (i / 7), on)
   assert.deepEqual(standing(alone, start, on).offer, null)

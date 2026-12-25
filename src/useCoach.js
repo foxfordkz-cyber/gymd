@@ -6,7 +6,7 @@ import { takeBack, undoable } from './undo'
 
 // What the button of a step does. `hands` are the functions of the page. The answer is what `takeBack`
 // needs, for the steps that can be taken back.
-async function follow(step, today, goals, hands) {
+async function follow(step, today, goals, hands, choice) {
   const { kind } = step
   if (kind === 'week') {
     await hands.saveWeek(step.week)
@@ -30,6 +30,7 @@ async function follow(step, today, goals, hands) {
       await hands.write({ type: 'tasks', done: false, ...task }, null, crypto.randomUUID())
     return
   }
+  if (kind === 'ask') return hands.feel({ date: step.date, missed: choice })
   if (kind === 'about') return hands.aim()
   if (kind === 'plan') return hands.open('maker')
   if (kind === 'train' && step.date === today) return hands.train(step.day)
@@ -68,11 +69,11 @@ export function useCoach({ on, items, goals, today, id, hands }) {
     keep(next)
     if (id) remember('coach-' + id, next)
   }
-  async function act() {
+  async function act(choice) {
     lock(true)
     err('')
     try {
-      const undo = await follow(answer.step, today, goals, hands)
+      const undo = await follow(answer.step, today, goals, hands, choice)
       if (!AT_ONCE.includes(answer.step.kind)) return
       const { week, decision, ease, ...step } = answer.step
       save({ ...answer, step: { ...step, over: true }, ...(undo && { undo }) })
