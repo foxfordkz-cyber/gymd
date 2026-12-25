@@ -262,8 +262,28 @@
 .session > .primary {
   margin: 8px 0;
 }
-.session > .primary + .session-line {
+:is(.session > .primary, .aside-keys) + .session-line {
   border-top: 0;
+}
+/* Two ways on for the exercise that is offered next. */
+.aside-keys {
+  display: flex;
+  gap: 8px;
+}
+.aside-keys > button {
+  flex: 1;
+  min-height: 48px;
+  padding-inline: 8px;
+}
+.aside-line > .secondary {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.session-keys > .text-btn {
+  flex: 1 1 100%;
+  justify-content: center;
+  min-height: 44px;
 }
 /* A long name takes a second line instead of making the page wider. */
 :is(.session, .session-keys) > .primary small {
@@ -940,6 +960,36 @@
 }
 .finish .body-map {
   height: min(360px, 40dvh);
+}
+/* What this training went without */
+.put-off li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.put-off li > span:not(.thumb) > :is(b, small) {
+  display: block;
+}
+.put-off small {
+  color: var(--mute);
+}
+.put-off li > div {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+.put-off li button {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding-inline: 12px;
+}
+.put-off [aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
 }
 .finish-keys {
   display: grid;

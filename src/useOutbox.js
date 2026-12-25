@@ -111,7 +111,7 @@ export function useOutbox(session, { place, reload, restore, rememberPack }) {
         if (body?.pack) actions.current.rememberPack(body.pack)
         return result
       }
-      const day = { water: 'water', feeling: 'feeling' }[path]
+      const day = ['water', 'feeling', 'putoff'].find((own) => own === path)
       if (path === 'entries' || path.startsWith('entries/') || day) {
         const { previous, delta, ...data } = body
         const deleted = method === 'DELETE'

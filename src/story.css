@@ -552,6 +552,19 @@ dialog.story[open] {
 .week-circle > i svg {
   width: 40px;
 }
+/* The count of the week that goes on */
+.week-circle > .week-done {
+  align-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 16px;
+  color: var(--mute);
+}
+.week-done b {
+  font: 800 30px/26px var(--plate);
+  color: var(--ink);
+}
 .story-card {
   display: flex;
   align-items: center;

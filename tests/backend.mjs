@@ -1756,6 +1756,63 @@ test('a page that is still open keeps the plan by weeks', async (t) => {
   await a.call('goals', 'PUT', { course: { ...course, weeks: 99 } }, 400)
 })
 
+test('what was put off lies in the own goals, is checked, and nobody else ever reads it', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(day + 'T09:00:00Z'))
+  const { client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('bob', await a.invite())
+  const mine = async () => (await b.call('me')).user && (await b.call('me')).goals
+  assert.equal('putOff' in (await mine()), false)
+  const week = Array(7).fill(null)
+  week[2] = { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 10 }] }
+  await b.call('goals', 'PUT', { week, weekSince: '2026-12-01', perWeek: 1, kcal: 2000 })
+  const put = (body, status) => b.call('putoff', 'PUT', { date: day, ...body }, status)
+  const row = { id: 'putoff-' + day, type: 'putoff', date: day }
+  const later = { later: ['Приседания'] }
+  assert.deepEqual((await put(later)).entry, { ...row, ...later })
+  // The same request once more changes nothing, the next one holds the whole day again.
+  await put(later)
+  assert.deepEqual((await mine()).putOff, { [day]: later })
+  await put({ off: ['Приседания', 'Приседания'] })
+  await b.call('putoff', 'PUT', { date: '2026-12-25', more: ['Приседания'] })
+  const both = { [day]: { off: ['Приседания'] }, '2026-12-25': { more: ['Приседания'] } }
+  assert.deepEqual((await mine()).putOff, both)
+  // The plan of the week stays, and a page from before that saves its goals takes nothing away.
+  assert.deepEqual((await mine()).week, week)
+  await b.call('goals', 'PUT', { kcal: 2100, putOff: {} })
+  assert.deepEqual((await mine()).putOff, both)
+  await put({ all: true })
+  assert.deepEqual((await mine()).putOff[day], { all: true })
+  await put({})
+  assert.deepEqual((await mine()).putOff[day], {})
+
+  for (const wrong of [
+    { later: 'Приседания' },
+    { later: [1] },
+    { off: [''] },
+    { off: ['а'.repeat(121)] },
+    { more: Array(99).fill('Приседания') },
+    { all: 1 },
+    { date: '2026-02-30' },
+    { date: '2027-02-01' },
+  ])
+    await put(wrong, 400)
+  await client().call('putoff', 'PUT', { date: day }, 401)
+
+  // With every category open the administrator sees the trainings and nothing of this.
+  const types = ['meals', 'sleep', 'weight', 'workouts', 'steps']
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  await put({ off: ['Приседания'] })
+  const range = 'history?from=' + day + '&to=' + day
+  const seen = [await a.call(range + '&owner=' + b.id), await a.call('people'), await a.call('me')]
+  assert.doesNotMatch(JSON.stringify(seen), /putOff|Приседания/)
+  assert.deepEqual((await b.call(range)).entries, [])
+  await a.call('putoff', 'PUT', { date: day, all: true, owner: b.id })
+  assert.deepEqual((await mine()).putOff[day], { off: ['Приседания'] })
+})
+
 test('a missing file of a build is never kept by a phone', async () => {
   const kept = 'public, max-age=31536000, immutable'
   const get = async (path, status) => {

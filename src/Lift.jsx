@@ -161,6 +161,7 @@ export function Lift({
   rest,
   following,
   last,
+  aside,
   aim,
   careful,
   next: another,
@@ -822,6 +823,7 @@ export function Lift({
           </button>
         )}
       </details>
+      {current >= 0 && aside}
       {current >= 0 && onward}
       <div className="lift-save">
         {rest.active && !rest.big && <RestBar rest={rest} open={() => rest.resize(true)} />}

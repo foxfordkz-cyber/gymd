@@ -321,6 +321,19 @@ export function waterData(v) {
   return { date: dateKey(v.date), ml: number(v.ml, 20000, { integer: true }) }
 }
 
+// What was put off on a day, always the whole state: the last one counts, so a repeated request changes
+// nothing. See src/putOff.js.
+export function putOffData(v) {
+  const day = {}
+  for (const key of ['later', 'off', 'more']) {
+    const list = v[key] ?? []
+    requireValue(Array.isArray(list) && list.length <= MAX_LIFTS + MAX_PARTS, 'Проверьте упражнения.')
+    if (list.length) day[key] = [...new Set(list.map((name) => text(name, 120)))]
+  }
+  requireValue(v.all === undefined || typeof v.all === 'boolean', 'Проверьте день.')
+  return { date: dateKey(v.date), day: v.all ? { ...day, all: true } : day }
+}
+
 const FEELINGS = {
   // The marks of the sets may have answered already, SKIP takes that answer back.
   after: [...Object.keys(AFTER), SKIP],

@@ -3,6 +3,7 @@ import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
 import { validCode, putPack } from './barcode.js'
+import { withDay } from './putOff.js'
 import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
 // What public/start.js has already asked for. An answer is used once and only for the same account.
@@ -282,6 +283,11 @@ export function sandbox() {
       items = items.filter((e) => e.id !== id)
       const source = path === 'steps' ? { source: 'manual' } : {}
       return { entry: add({ id, type: path, ...source, ...body }) }
+    }
+    if (path === 'putoff') {
+      const { date: on, ...day } = body
+      me.goals = { ...me.goals, putOff: withDay(me.goals.putOff, on, day, date) }
+      return { entry: { id: 'putoff-' + on, type: path, ...body } }
     }
     if (path === 'feeling') {
       const id = 'feeling-' + body.date

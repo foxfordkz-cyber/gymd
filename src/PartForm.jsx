@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Check, ChevronDown, Minus, Pause, Play, Plus, Timer, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Minus, Pause, Play, Plus, Timer } from 'lucide-react'
 import NameField from './NameField'
 import Moves, { moveOf, onTreadmill } from './Moves'
 import { prepareSound, useAwake } from './Rest'
@@ -68,7 +68,8 @@ function PartScreen({ name, move, timer, fold, finish, busy, error }) {
 }
 
 // A part has no weight, sets and repetitions: minutes, a timer and one button.
-export default function PartForm({ part, initial, date, save, drop }) {
+// `children` are the ways to put it off.
+export default function PartForm({ part, initial, date, save, children }) {
   const from = initial ?? part
   const kind = part?.part ?? kindOf(from.name) ?? 'cardio'
   const usual = usualPart(kind).minutes
@@ -201,12 +202,7 @@ export default function PartForm({ part, initial, date, save, drop }) {
           <Check />
           {initial ? 'Сохранить' : 'Сделано'}
         </button>
-        {drop && (
-          <button type="button" className="danger" disabled={busy} onClick={drop}>
-            <Trash2 />
-            Убрать из тренировки
-          </button>
-        )}
+        {children}
       </form>
       {timer.on && big && (
         <PartScreen

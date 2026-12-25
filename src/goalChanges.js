@@ -47,6 +47,8 @@ export function changeGoals(old, next, patch, items, today) {
     review: old.review,
     foodDays: old.foodDays,
     pace: old.pace,
+    // It has a route of its own, src/putOff.js.
+    ...(old.putOff && { putOff: old.putOff }),
   }
   if (patch.foodDay) {
     const { date, complete } = patch.foodDay

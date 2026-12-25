@@ -21,6 +21,7 @@ import { fmt, lasting, num } from './day'
 import { passed } from './feel.js'
 import { groupNames, openWork, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
+import { among } from './putOff.js'
 import {
   lastWorkout,
   nextInSeconds,
@@ -36,6 +37,21 @@ import './poses.css'
 
 const days = (n) => n + ' ' + plural(n, 'день', 'дня', 'дней')
 
+// Two ways on for an exercise that stands there: behind the others, or not on this day. Nothing can wait
+// behind nothing, so the last one has no `later`.
+export const AsideKeys = ({ later, off }) => (
+  <div className="aside-keys">
+    {later && (
+      <button type="button" className="secondary" onClick={later}>
+        Позже
+      </button>
+    )}
+    <button type="button" className="secondary" onClick={off}>
+      Не сегодня
+    </button>
+  </div>
+)
+
 // Exercises of one day: what is written down and what is still planned.
 // `offer` is a training to start with one tap, `aim` tells the planned sets of an exercise. On a
 // day that has not come yet the plan can only be read, `replan` opens it for changes.
@@ -48,7 +64,9 @@ export function Session({
   start,
   add,
   finish,
-  drop,
+  // What was put off on this day (putOff.js), and `aside(name, where)` that changes it.
+  put,
+  aside,
   offer,
   restore,
   resting,
@@ -58,7 +76,7 @@ export function Session({
   mark,
   busy,
 }) {
-  const { left, open, next, started } = openWork(entries, queue)
+  const { left, todo, open, next, started } = openWork(entries, queue, put)
   const fixed = replan && left.length > 0
   const look = useOutfit()
   if (own && offer && !entries.length && !left.length)
@@ -99,9 +117,11 @@ export function Session({
         <p className="empty">
           {!own
             ? 'Записей за этот день нет.'
-            : resting
-              ? 'По плану недели сегодня без тренировки.'
-              : 'Выбери упражнение и отмечай каждый подход.'}
+            : put.all
+              ? 'Сегодня без тренировки, план недели не изменился.'
+              : resting
+                ? 'По плану недели сегодня без тренировки.'
+                : 'Выбери упражнение и отмечай каждый подход.'}
         </p>
       )}
       {/* Above the list: under three exercises it would hide behind the menu of a phone. */}
@@ -111,6 +131,9 @@ export function Session({
           <small>{next}</small>
           <ArrowRight />
         </button>
+      )}
+      {own && !fixed && next && (
+        <AsideKeys later={todo[1] && (() => aside(next, 'later'))} off={() => aside(next, 'off')} />
       )}
       {entries.map((e) => {
         const summary = strengthSummary(e.setsData)
@@ -168,14 +191,18 @@ export function Session({
                 <Thumb item={findExercise(name)} name={name} />
                 <span>
                   <b>{name}</b>
-                  {aim?.(name) && <small>{amount(aim(name))}</small>}
+                  <small>
+                    {[aim?.(name) && amount(aim(name)), among(put.later, name) && 'позже']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
                 </span>
               </button>
               {!replan && (
                 <button
                   className="icon"
                   aria-label={'Убрать из тренировки · ' + name}
-                  onClick={() => drop(name)}
+                  onClick={() => aside(name, 'off')}
                 >
                   <X />
                 </button>
@@ -183,6 +210,19 @@ export function Session({
             </div>
           ),
         )}
+      {own &&
+        !put.all &&
+        put.off?.map((name) => (
+          <div key={name} className="session-line aside-line">
+            <span>
+              {name}
+              <small>Не сегодня</small>
+            </span>
+            <button className="secondary" onClick={() => aside(name, null)}>
+              Вернуть
+            </button>
+          </div>
+        ))}
       {own && fixed && (
         <div className="session-keys">
           <button className="secondary" onClick={replan}>
@@ -192,9 +232,9 @@ export function Session({
       )}
       {own && !fixed && (
         <div className="session-keys">
-          {restore && !entries.length && !left.length && (
-            <button className="primary" onClick={restore}>
-              Вернуть план дня
+          {restore && !next && (put.all || !entries.length) && (
+            <button className={entries.length ? 'secondary' : 'primary'} onClick={restore}>
+              Вернуть тренировку
             </button>
           )}
           <button className={next || resting || restore ? 'secondary' : 'primary'} onClick={add}>
@@ -205,6 +245,11 @@ export function Session({
             <button className="secondary" onClick={finish}>
               <Flag />
               Итог
+            </button>
+          )}
+          {todo[1] && (
+            <button className="text-btn" onClick={() => aside(null, 'off')}>
+              Отложить всю тренировку
             </button>
           )}
         </div>

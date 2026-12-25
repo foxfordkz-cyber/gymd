@@ -5,7 +5,7 @@ import { monday } from './day.js'
 import { restsLegs } from './easier.js'
 import { trained } from './gym.js'
 import { LEAST, young } from './norms.js'
-import { owed, plannedDays, plannedOn } from './schedule.js'
+import { isPutOff, owed, plannedDays, plannedOn } from './schedule.js'
 
 export const PETS = ['cat', 'capy']
 export const NEEDS = ['food', 'light', 'power', 'energy']
@@ -140,7 +140,8 @@ function readDay({ goals, days, since = '' }, date) {
   const did = new Set(week.filter((d) => days[d]?.trained))
   const training = () => {
     if (did.has(date)) return 1
-    if (!written || !plannedDays(goals).length) return null
+    // Put off is not done and not missed either.
+    if (!written || !plannedDays(goals).length || isPutOff(goals, date)) return null
     return plannedOn(goals, date) && !madeUp(date) ? 0 : 1
   }
   const madeUp = (d) => {

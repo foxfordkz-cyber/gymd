@@ -24,7 +24,8 @@ export const Face = ({ rows }) => {
   )
 }
 
-// A week as a circle: an arc for every training of the goal, the best thing of the week inside.
+// A week as a circle: an arc for every training of the goal, the best thing of the week inside. The week that
+// goes on shows its count: the drawing of an exercise looked like one that waits to be done.
 const Circle = ({ story }) => {
   const done = story.training?.days.length ?? 0
   const all = Math.max(story.training?.goal ?? 3, done)
@@ -47,7 +48,12 @@ const Circle = ({ story }) => {
           />
         ))}
       </svg>
-      {best ? (
+      {story.live && done ? (
+        <i className="week-done">
+          <b>{done}</b>
+          из {all}
+        </i>
+      ) : best ? (
         <Thumb item={findExercise(best.name)} name={best.name} />
       ) : story.training ? (
         <Face rows={story.training.rows} />
@@ -73,7 +79,7 @@ export function StoryRow({ items, goals, today, whole, open }) {
               aria-label={'Итоги недели ' + span(story.start)}
             >
               <Circle story={story} />
-              <small aria-hidden="true">{story.live ? 'Сейчас' : shortSpan(story.start)}</small>
+              <small aria-hidden="true">{story.live ? 'Эта неделя' : shortSpan(story.start)}</small>
             </button>
           </li>
         ))}

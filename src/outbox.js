@@ -2,7 +2,7 @@
 // original comparison value even if several more sets are ticked before sync.
 const daily = ['weight', 'sleep', 'water']
 // These have a route of their own and one row a day, the server puts the parts together.
-const ownRoute = ['water', 'feeling']
+const ownRoute = ['water', 'feeling', 'putoff']
 const local = (id) => id.startsWith('local:')
 export const storageError =
   'Не удалось сохранить на телефоне. Проверь свободное место и доступ к хранилищу.'
@@ -27,7 +27,10 @@ export function overlay(entries, rows) {
           r.id === e.id || (daily.includes(e.type) && r.body.type === e.type && r.body.date === e.date),
       ),
   )
-  for (const row of rows) if (!row.deleted) result.push({ ...answers.get(row.id), ...preview(row) })
+  // What was put off belongs to the goals, see `withWaiting` in putOff.js.
+  for (const row of rows)
+    if (!row.deleted && row.body.type !== 'putoff')
+      result.push({ ...answers.get(row.id), ...preview(row) })
   return result.sort((a, b) => a.date.localeCompare(b.date))
 }
 
@@ -91,9 +94,9 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
       }
       if (body.type === 'water') {
         entry = (await send('water', { date: body.date, ml: body.ml }, 'PUT')).entry
-      } else if (body.type === 'feeling') {
+      } else if (ownRoute.includes(body.type)) {
         const { type, ...answers } = body
-        entry = (await send('feeling', answers, 'PUT')).entry
+        entry = (await send(type, answers, 'PUT')).entry
       } else if (deleting) {
         const result = await send('entries/' + row.id, { previous: row.previous }, 'DELETE')
         if (!result.ok) throw Error('Нет подтверждения удаления.')

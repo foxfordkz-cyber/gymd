@@ -132,6 +132,17 @@ for (const [name, request, sentence] of [
     }
   })
 
+test('what was put off changes not a letter of what goes to Claude', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(today + 'T13:00:00Z'))
+  const putOff = {
+    [today]: { all: true },
+    '2026-12-20': { off: ['Жим лёжа'], later: ['Жим ногами'] },
+    '2026-12-26': { more: ['Жим лёжа'] },
+  }
+  const own = { ...she, goals: { ...she.goals, putOff } }
+  for (const request of [CHAT, PLAN]) assert.equal(await request(t, own), await request(t, she))
+})
+
 test('a new tool, a new type of record or a new table has to be looked at here', () => {
   const looked = new Set(LOOKS.map(([name]) => name))
   assert.deepEqual(
