@@ -3,6 +3,7 @@
 // Import this file with its extension: Windows takes "./Coach" for the component of the same name.
 import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } from './catalog.js'
 import { days, monday, num, shift } from './day.js'
+import { spares } from './easier.js'
 import { effort } from './feel.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
@@ -36,7 +37,7 @@ import {
 } from './planSteps.js'
 import { TREND, movedAway, slopeOf } from './scales.js'
 import { MAX_LIFTS, dayNames, onDay, owed, plannedDays, plannedOn, weekday } from './schedule.js'
-import { mustRest } from './wellbeing.js'
+import { mustRest, soreNow } from './wellbeing.js'
 import { assessment, foodDay, onPlan } from './weight.js'
 import { toldOn, weekStory } from './weekStory.js'
 
@@ -367,8 +368,10 @@ export function moreFor({ goals, items, today }, group, gap) {
       return [name, 3, reps]
     })
     .filter(Boolean)
+  // A place that hurt lately gets nothing new.
+  const sore = soreNow(items, today)
   for (const row of [...mine, ...((free ? FREE : GYM)[group] ?? [])]) {
-    const step = put(liftOf(row))
+    const step = spares(row[0], sore) && put(liftOf(row))
     if (step) return step
   }
   return null
