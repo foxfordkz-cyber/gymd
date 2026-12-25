@@ -13,6 +13,7 @@ import { hour, people, today } from './asked/people.mjs'
 import * as first from './asked/danger.mjs'
 import * as second from './asked/danger2.mjs'
 import * as third from './asked/danger3.mjs'
+import * as fourth from './asked/danger4.mjs'
 import { answered, asked } from './asked/plain.mjs'
 import { base } from './made-up/base.mjs'
 import * as days from './pasted/days.mjs'
@@ -478,7 +479,7 @@ test('a week offer changes only what it names', async (t) => {
 })
 
 test('typed in a hurry, in slang and with mistakes, danger is still heard and a joke is not', () => {
-  for (const { danger, harmless } of [first, second, third]) {
+  for (const { danger, harmless } of [first, second, third, fourth]) {
     for (const [kind, said] of Object.entries(danger))
       assert.deepEqual(
         said.filter((line) => careOf(line) !== kind),
