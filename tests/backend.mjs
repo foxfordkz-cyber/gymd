@@ -232,6 +232,34 @@ test('owner can register once, guest registration requires an unused invite', as
   assert.equal(await (await worker.fetch(new Request(origin), env)).text(), 'static')
 })
 
+const usedInvite =
+  'Этот код уже использован или прошли сутки. Если дневник уже создан, нажми «Войти». Если нет, попроси новую ссылку.'
+test('a refused registration says what to do, only an open invitation tells that a login is taken', async (t) => {
+  const { db, client } = fixture(t)
+  const owner = client(),
+    guest = client()
+  await owner.join('Owner', seed)
+  const refused = async (username, invite, status) =>
+    (await guest.call('register', 'POST', { username, password, invite }, status)).error
+  const invite = await owner.invite()
+  assert.equal(
+    await refused('owner', invite, 409),
+    'Этот логин уже занят. Придумай другой, приглашение ещё действует.',
+  )
+  await guest.join('Bob', invite)
+  const old = await owner.invite()
+  db.exec('UPDATE invites SET expires=0')
+  // Whoever guesses gets one and the same answer for a login that exists and for one that does not.
+  for (const [code, status] of [
+    [invite, 403],
+    [old, 403],
+    ['a code that nobody gave out', 403],
+    [seed, 409],
+  ])
+    for (const username of ['owner', 'bob', 'nobody'])
+      assert.equal(await refused(username, code, status), usedInvite, `${username} ${status}`)
+})
+
 test('session expiry, logout, CSRF, invalid password, throttling', async (t) => {
   const { db, client } = fixture(t)
   const a = client()
@@ -273,6 +301,7 @@ test('two concurrent sign-ups never consume one invite twice', async (t) => {
   assert.equal(accepted.length, 1)
   assert.equal(rejected.length, 1)
   assert.ok([403, 409].includes(rejected[0].status))
+  assert.equal((await rejected[0].json()).error, usedInvite)
   assert.equal(rejected[0].headers.get('Set-Cookie'), null)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 2)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM invites').get().n, 0)

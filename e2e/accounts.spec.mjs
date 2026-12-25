@@ -309,7 +309,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   const code = (await dialog(owner).locator('code').textContent()).trim()
   const phone = await (await browser.newContext()).newPage()
   await phone.goto('/')
-  await phone.getByRole('button', { name: 'Есть код для сброса пароля' }).click()
+  await phone.getByRole('button', { name: 'Не помню пароль' }).click()
   await phone.locator('[name=code]').fill(code)
   await phone.locator('[name=username]').fill('boris')
   await phone.locator('[name=password]').fill('a-new-local-password')
@@ -762,4 +762,47 @@ test('offline diary forms keep input on failure and only send the last saved ver
   expect(water[0].ml).toBe(250)
   expect(goals.goal).toBeFalsy()
   expect(Object.keys(goals.foodDays ?? {})).toHaveLength(0)
+})
+
+test('a taken login and a reload leave the invitation, a used one leads to the sign-in', async ({
+  browser,
+}) => {
+  const owner = await (await browser.newContext()).newPage()
+  await owner.goto('/')
+  await login(owner, 'anya', password)
+  await openAccess(owner)
+  await dialog(owner).getByRole('button', { name: 'Создать приглашение' }).click()
+  const link = '/#invite=' + (await dialog(owner).locator('code').textContent()).trim()
+
+  const guest = await (await browser.newContext()).newPage()
+  await guest.goto(link)
+  const create = guest.getByRole('button', { name: 'Создать дневник' })
+  await guest.locator('[name=username]').fill('anya')
+  await guest.locator('[name=password]').fill(password)
+  await create.click()
+  await expect(guest.getByRole('alert')).toHaveText(
+    'Этот логин уже занят. Придумай другой, приглашение ещё действует.',
+  )
+  await guest.reload()
+  await guest.locator('[name=username]').fill('vera')
+  await guest.locator('[name=password]').fill(password)
+  await create.click()
+  await expect(guest.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
+  // The code has done its work and does not come back after the sign-out.
+  await guest.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(guest).getByRole('button', { name: 'Выйти' }).click()
+  await expect(guest.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
+
+  // The same link in another browser: the words lead to the sign-in and the login stays typed.
+  const again = await (await browser.newContext()).newPage()
+  await again.goto(link)
+  await again.locator('[name=username]').fill('vera')
+  await again.locator('[name=password]').fill(password)
+  await again.getByRole('button', { name: 'Создать дневник' }).click()
+  await expect(again.getByRole('alert')).toContainText('Если дневник уже создан, нажми «Войти».')
+  await again.locator('.tabs').getByRole('button', { name: 'Войти' }).click()
+  await expect(again.locator('[name=username]')).toHaveValue('vera')
+  await again.locator('[name=password]').fill(password)
+  await again.locator('form').getByRole('button', { name: 'Войти' }).click()
+  await expect(again.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
 })
