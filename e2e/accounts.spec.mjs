@@ -641,6 +641,49 @@ test('a conflicting task stays on the phone until the person compares and resolv
   await expect(task).toBeChecked()
 })
 
+test('a weight that another phone has changed meanwhile stays here with its number and its reason', async ({
+  page,
+  browser,
+}) => {
+  // The account of the test above: a new one takes one more of the twelve logins that `anya` has.
+  await page.goto('/')
+  await login(page, 'conflict_offline', password)
+  const kilos = async (on, value, button) => {
+    await dialog(on).locator('[name=kg]').fill(value)
+    await dialog(on).getByRole('button', { name: button, exact: true }).click()
+  }
+  const weight = (on) => on.locator('.measure.weight')
+  await weight(page).click()
+  await kilos(page, '70', 'Добавить')
+  await expect(weight(page)).toContainText('70 кг')
+  const other = await browser.newContext()
+  const second = await other.newPage()
+  await second.goto('/')
+  await login(second, 'conflict_offline', password)
+  await expect(weight(second)).toContainText('70 кг')
+  await weight(second).click()
+  await weight(page).click()
+  await kilos(page, '71', 'Сохранить')
+  await expect(weight(page)).toContainText('71 кг')
+  await kilos(second, '72', 'Сохранить')
+  // The typed number is on the screen and marked as not sent. The first phone keeps its own.
+  await expect(weight(second)).toContainText('72 кг')
+  await expect(weight(second).locator('.pending')).toBeVisible()
+  await expect(waiting(second)).toContainText('Проверь')
+  await waiting(second).click()
+  await expect(second.locator('.outbox [role=alert]')).toContainText('Запись изменилась')
+  await page.reload()
+  await expect(weight(page)).toContainText('71 кг')
+  await second.getByRole('button', { name: 'Сравнить с сервером' }).click()
+  await expect(second.locator('.outbox')).toContainText('71 кг')
+  second.once('dialog', (question) => question.accept())
+  await second.getByRole('button', { name: 'Заменить версию на сервере' }).click()
+  await expect(waiting(second)).toHaveCount(0)
+  await other.close()
+  await page.reload()
+  await expect(weight(page)).toContainText('72 кг')
+})
+
 test('an expired session keeps the queue private, same account resumes, explicit logout clears it', async ({
   page,
   context,

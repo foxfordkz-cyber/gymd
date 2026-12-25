@@ -786,6 +786,83 @@ test('a plan keeps its warm-up, cardio and cool-down in minutes', async (t) => {
   await a.call('goals', 'PUT', week(...Array(41).fill(warm)), 400)
 })
 
+test('oddly shaped or oversized goals payloads are rejected without wiping saved data', async (t) => {
+  const { env, client } = fixture(t)
+  const a = client()
+  await a.join('Owner', seed)
+  const profile = { sex: 'm', born: 1995, height: 180, aim: 'keep' }
+  const habit = {
+    id: '6f1c0a52-8f0e-4c37-9d3b-0a1b2c3d4e5f',
+    name: 'Растяжка',
+    days: [1, 3],
+    since: day,
+  }
+  const squats = { name: 'Приседания', sets: 3, reps: 8 }
+  const saved = (await a.call('goals', 'PUT', { about: profile, habits: [habit] })).goals
+  const weekOf = (...lifts) => ({ week: [{ name: 'Ноги', lifts }, ...Array(6).fill(null)] })
+
+  for (const patch of [
+    // Non-object `about` previously returned 200 and wiped the saved profile to all nulls.
+    { about: 'hello' },
+    { about: [1, 2] },
+    { about: 42 },
+    { about: true },
+    // Duplicate habit IDs and unbounded weekday lists.
+    { habits: [habit, { ...habit, name: 'Другое' }] },
+    { habits: [{ ...habit, days: Array(15).fill(0) }] },
+    { habits: ['x'] },
+    { habits: [[]] },
+    // Malformed week day, lift flags, falsy non-string fields, and part rows with non-1 sets/reps.
+    { week: ['legs', ...Array(6).fill(null)] },
+    { week: [[], ...Array(6).fill(null)] },
+    weekOf([]),
+    weekOf({ ...squats, sec: 'yes' }),
+    weekOf({ ...squats, sec: 1 }),
+    weekOf({ ...squats, volume: false }),
+    weekOf({ ...squats, volume: 0 }),
+    weekOf({ ...squats, note: false }),
+    weekOf({ ...squats, note: 0 }),
+    weekOf({ name: 'Разминка', sets: 5, reps: 10, part: 'warm' }),
+    // Non-object foods, reminders, ease, and array previous.
+    { foods: [[]] },
+    { reminders: [] },
+    { ease: 'x' },
+    { ease: [] },
+    { ease: { since: day, until: day } },
+    { ease: { since: day, until: day, light: 'yes' } },
+    { ease: { since: day, until: day, places: Array(17).fill('knee') } },
+    { kcal: 2000, previous: [] },
+  ])
+    await a.call('goals', 'PUT', patch, 400)
+
+  // Saved profile and habits stay intact after rejected requests.
+  const after = (await a.call('me')).goals
+  assert.deepEqual(after.about, saved.about)
+  assert.deepEqual(after.habits, saved.habits)
+
+  // Taking back an ease sets until before since and stays valid while light or places are present.
+  await a.call('goals', 'PUT', { ease: { since: '2026-12-23', until: '2026-12-22', light: true } })
+
+  // A streamed body larger than 200 KB without Content-Length is still rejected with 413.
+  const chunks = ['{"goal":"', 'x'.repeat(110_000), 'x'.repeat(110_000), '"}']
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+      controller.close()
+    },
+  })
+  const big = await worker.fetch(
+    new Request(origin + '/api/goals', {
+      method: 'PUT',
+      duplex: 'half',
+      headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: a.cookie },
+      body,
+    }),
+    env,
+  )
+  assert.equal(big.status, 413)
+})
+
 test('water is one number per day and follows the access to meals', async (t) => {
   const { client } = fixture(t)
   const a = client(),

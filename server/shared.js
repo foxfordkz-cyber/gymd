@@ -23,6 +23,8 @@ export function requireValue(ok, message, status) {
   if (!ok) throw new UserError(message, status)
 }
 
+export const plainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
+
 export const json = (value, status = 200, headers) => Response.json(value, { status, headers })
 
 export function text(value, max, required = true) {
@@ -131,7 +133,10 @@ function packs(rows) {
 }
 
 function part(lift) {
-  requireValue(Object.hasOwn(PARTS, lift.part), 'Проверьте часть тренировки.')
+  requireValue(
+    Object.hasOwn(PARTS, lift.part) && lift.sets === 1 && lift.reps === 1,
+    'Проверьте часть тренировки.',
+  )
   const minutes = number(lift.minutes, 1440, { optional: true, positive: true })
   return { part: lift.part, ...(minutes && { minutes }) }
 }
@@ -144,14 +149,14 @@ export const planLift = (lift) => ({
     positive: true,
     integer: true,
   }),
-  ...(lift.sec === true && { sec: true }),
+  ...(oneOf(lift.sec, [true, false]) && { sec: true }),
   // The weight to begin with, when the coach raised it.
   ...(lift.kg != null && { kg: number(lift.kg, 1000, { positive: true }) }),
   // The plan by weeks brought it, src/course.js.
   ...(lift.course === true && { course: true }),
   // The words of the plan and its advice.
-  ...(lift.volume && { volume: text(lift.volume, 60) }),
-  ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
+  ...((lift.volume ?? '') !== '' && { volume: text(lift.volume, 60) }),
+  ...((lift.note ?? '') !== '' && { note: text(lift.note, lift.part ? 500 : 240) }),
   // A warm-up, cardio or a cool-down is counted in minutes.
   ...(lift.part != null && part(lift)),
 })
@@ -187,11 +192,12 @@ const uuid = (value) => {
 function habits(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= 20, 'Можно повторять до 20 дел.')
-  return rows.map((row) => {
+  const list = rows.map((row) => {
     const days = row?.days
     requireValue(
       Array.isArray(days) &&
         days.length > 0 &&
+        days.length <= 14 &&
         days.every((d) => Number.isInteger(d) && d >= 0 && d < 7),
       'Выберите дни недели.',
     )
@@ -202,6 +208,8 @@ function habits(rows) {
       since: dateKey(row.since),
     }
   })
+  requireValue(new Set(list.map((h) => h.id)).size === list.length, 'Проверьте идентификатор.')
+  return list
 }
 
 const oneOf = (value, list) => {
@@ -212,6 +220,7 @@ const oneOf = (value, list) => {
 // What the daily norm is counted from.
 function about(v) {
   if (v == null) return null
+  requireValue(plainObject(v), 'Проверьте цели.')
   return {
     sex: oneOf(v.sex, ['m', 'f']),
     born: number(v.born, 2100, { optional: true, positive: true, integer: true }),
@@ -233,15 +242,19 @@ const reminders = (rows) =>
 
 // A lighter week or a pause for a place that hurts. It lies over the plan, the plan itself stays.
 function ease(v) {
+  const light = oneOf(v.light, [true, false])
   const places = v.places ?? []
   requireValue(
-    Array.isArray(places) && places.every((id) => Object.hasOwn(PLACES, id)),
+    Array.isArray(places) &&
+      (light || places.length > 0) &&
+      places.length <= 16 &&
+      places.every((id) => Object.hasOwn(PLACES, id)),
     'Проверьте место, которое болит.',
   )
   return {
     since: dateKey(v.since),
     until: dateKey(v.until),
-    ...(v.light === true && { light: true }),
+    ...(light && { light: true }),
     ...(places.length && { places: [...new Set(places)] }),
   }
 }

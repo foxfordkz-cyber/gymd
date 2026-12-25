@@ -7,10 +7,12 @@ export function known(goals, patch) {
   return names.length ? Object.fromEntries(names.map((name) => [name, goals[name] ?? null])) : undefined
 }
 
-const same = (a, b) => JSON.stringify(a?.length ? a : null) === JSON.stringify(b?.length ? b : null)
+// An empty list and a list that was never saved are the same. So are an empty text and none.
+const plain = (value) => JSON.stringify(value?.length === 0 ? null : (value ?? null))
+const same = (a, b) => plain(a) === plain(b)
 
-// The same list twice is a retry after a lost answer.
+// Every field that was sent along is compared. The same value twice is a retry after a lost answer.
 export const stale = (previous, stored, next) =>
-  lists.some(
-    (name) => name in previous && !same(stored[name], previous[name]) && !same(stored[name], next[name]),
+  Object.keys(previous).some(
+    (name) => !same(stored[name], previous[name]) && !same(stored[name], next[name]),
   )

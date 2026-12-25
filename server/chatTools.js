@@ -34,14 +34,23 @@ const n = (value) => String(Math.round(value * 10) / 10).replace('.', ',')
 const whole = (value) => String(Math.round(value))
 const small = (text) => text.toLowerCase()
 // Names are written by people and by shops. They are data: one line, no quotes to break out of.
-const quote = (name) =>
-  `«${String(name)
+const clean = (name) =>
+  String(name)
     .replace(/[«»<>\p{Cc}\p{Cf}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 80)}»`
+const quote = (name) => `«${clean(name).slice(0, 80)}»`
 // The number in a name that Claude has made up is no number of the diary: Known does not count what stands in «».
-const named = (name) => (numbersIn(name).length ? quote(name) : name)
+const named = (name) => (numbersIn(name).length || clean(name) !== name ? quote(name) : name)
+const foodName = (row) => (row.own ? quote(titleOf(row)) : named(titleOf(row)))
+const KNOWN_LIFTS = new Set([...catalog.map((item) => item.name), ...Object.values(PARTS)])
+const liftName = (name) => (KNOWN_LIFTS.has(name) ? name : quote(name))
+// The words of the plan for an amount, in Russian and in English: «4 × 8, 60 кг», «3 подхода до отказа»,
+// «3 sets of 10 per leg». Anything else is quoted.
+const AMOUNT =
+  /^(?:[\d .,:×xх*@/()\u00a0–—-]|(?:(?:подход|сет|повтор|раз|сек|мин|кажд|ног|рук|сторон|отказ|упор|макс|касан|прыж|шаг)\p{L}*|по|на|в|с|до|кг|км|м|sets?|reps?|sec|min|s|m|kg|max|amrap|to|of|failure|each|per|leg|arm|side)(?!\p{L}))+$/iu
+const liftAmount = (lift) =>
+  amount(!lift.volume || AMOUNT.test(lift.volume) ? lift : { ...lift, volume: quote(lift.volume) })
 const macros = (sum) => `${whole(sum.kcal)} ккал, ${n(sum.protein)} г белка`
 const WAITS = 'Карточка на экране, она ждёт касания. Пока ничего не изменено.'
 // One answer has one card.
@@ -282,11 +291,12 @@ function rowsOf(foods, mine, most = 12) {
         within(kcal, 0, 900) &&
         [protein, fat, carbs].every((part) => within(part, 0, 100)) &&
         protein + fat + carbs <= 100.5
-      if (fits)
+      const safe = clean(name)
+      if (fits && safe)
         row = {
           id: null,
           grams: 100,
-          food: { name: name.trim().replace(/[«»<>]/g, ''), kcal, protein, fat, carbs },
+          food: { name: safe, kcal, protein, fat, carbs },
           guess: true,
         }
     }
@@ -303,11 +313,11 @@ const rowLine = (row) => {
   const from = row.guess ? ', твоя оценка' : row.own ? ', из своих продуктов' : ''
   const weight = row.usual ? ', вес обычной порции' : ''
   const { kcal, protein, fat, carbs } = numbersOf(row)
-  return `${named(titleOf(row))}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
+  return `${foodName(row)}, ${n(row.grams)} г, ${whole(kcal)} ккал, ${n(protein)} г белка, ${n(fat)} г жиров, ${n(carbs)} г углеводов${weight}${from}`
 }
 const notFound = (unknown) =>
   unknown.length
-    ? [`нет в таблице: ${unknown.map(named).join(', ')}. Повтори вызов с guess или спроси, что это.`]
+    ? [`нет в таблице: ${unknown.join(', ')}. Повтори вызов с guess или спроси, что это.`]
     : []
 
 const mineOf = async (diary) => ownFood(diary.goals, await diary.items(60, ['meals']), diary.today)
@@ -344,7 +354,7 @@ async function dayTool({ date }, diary) {
         : null,
       ...meals.map(
         (meal) =>
-          `${meal.meal || 'Еда'}${new Date(meal.created + 5 * 3600000).toISOString().startsWith(on) ? ' в ' + at(meal.created) : ''}: ${quote(meal.name)}, ${meal.grams ? n(meal.grams) + ' г, ' : ''}${macros(meal)}` +
+          `${meal.meal ? (MEALS.includes(meal.meal) ? meal.meal : quote(meal.meal)) : 'Еда'}${new Date(meal.created + 5 * 3600000).toISOString().startsWith(on) ? ' в ' + at(meal.created) : ''}: ${quote(meal.name)}, ${meal.grams ? n(meal.grams) + ' г, ' : ''}${macros(meal)}` +
           (meal.parts?.length > 1
             ? ` (${meal.parts.map((part) => `${titleOf(part)} ${n(part.grams)} г`).join(', ')})`
             : ''),
@@ -384,7 +394,7 @@ async function eatTool({ eaten = [], wanted }, diary) {
           : 'нормы калорий нет',
       is.left != null && `останется: ${is.left} ккал`,
       is.over != null && `больше нормы на ${is.over} ккал`,
-      is.less && `входит: ${is.less.map((row) => `${titleOf(row)} ${n(row.grams)} г`).join(', ')}`,
+      is.less && `входит: ${is.less.map((row) => `${foodName(row)} ${n(row.grams)} г`).join(', ')}`,
       is.week.known > 0 && !free && `за неделю в среднем: ${is.week.with(is.after)} ккал`,
       `На экране уже стоит ответ: «${verdictOf(is)}» и «${reasonOf(is)}». Не повторяй их. Добавь одну фразу о том, что ещё спросили, или ничего.`,
     ],
@@ -457,7 +467,7 @@ async function ideaTool({ meal }, diary) {
       `для: ${found.kind}, осталось: ${whole(found.left.kcal)} ккал, ${whole(found.left.protein)} г белка`,
       ...found.ideas.map(
         (idea) =>
-          `${idea.parts.map((part) => `${titleOf(part)} ${n(part.grams)} г`).join(' + ')}: ${macros(idea)}`,
+          `${idea.parts.map((part) => `${foodName(part)} ${n(part.grams)} г`).join(' + ')}: ${macros(idea)}`,
       ),
       'На экране стоит первая тарелка с кнопкой «Беру», остальные по кнопке «Другое».',
     ],
@@ -534,7 +544,7 @@ async function moneyTool(_, diary) {
 }
 
 const liftLine = (lift) =>
-  [`${named(lift.name)} ${amount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
+  [`${liftName(lift.name)} ${liftAmount(lift)}`.trim(), lift.stages && paceLine(longest(lift.stages))]
     .filter(Boolean)
     .join(', ')
 const dayLine = (day) =>
@@ -544,7 +554,8 @@ async function planTool({ exercise }, diary) {
   const { goals, today } = diary
   if (exercise) {
     const items = await diary.items(120, ['workouts'])
-    const name = findExercise(exercise)?.name ?? exercise
+    const known = findExercise(exercise)
+    const name = known?.name ?? exercise
     const { sessions, seconds, loaded } = strengthProgress(items, name)
     const rows = items.filter((e) => e.type === 'workouts' && sameExercise(e.name, name))
     const set = ({ kg, reps }) =>
@@ -560,7 +571,7 @@ async function planTool({ exercise }, diary) {
       card: rows.length ? { kind: 'training', name } : null,
       lines: rows.length
         ? [
-            `${name}, выполненные подходы по дням:`,
+            `${known ? name : quote(name)}, выполненные подходы по дням:`,
             ...rows
               .slice(-8)
               .map(
@@ -583,7 +594,7 @@ async function planTool({ exercise }, diary) {
       card: { kind: 'training' },
       lines: [
         'плана на неделю нет',
-        last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
+        last && `последняя тренировка: ${last.date}, ${last.names.map(liftName).join(', ')}`,
       ],
     }
   const ahead = now.next
@@ -607,7 +618,7 @@ async function planTool({ exercise }, diary) {
       brought.length > 0 && 'из плана по неделям на этой неделе, эти числа меняются сами:',
       ...brought,
       `на этой неделе сделано: ${week.filter((date) => trained.has(date)).length}`,
-      last && `последняя тренировка: ${last.date}, ${last.names.join(', ')}`,
+      last && `последняя тренировка: ${last.date}, ${last.names.map(liftName).join(', ')}`,
     ],
   }
 }
@@ -712,7 +723,23 @@ async function coachTool(_, diary) {
   const { goals, today, hour } = diary
   const items = await diary.items(75, [...ALL, 'feeling'])
   const start = coachWeek(today, hour)
-  const said = coach(items, goals, start, today)
+  // The sentences of the coach put the names into «» themselves.
+  const tidy = (row) => (row?.name ? { ...row, name: clean(row.name) || '?' } : row)
+  const plain = {
+    ...goals,
+    week: goals.week?.map((day) => day && { ...tidy(day), lifts: day.lifts.map(tidy) }),
+    // The coach finds the exercises of the plan by weeks by their names.
+    course: goals.course && {
+      ...goals.course,
+      kinds: goals.course.kinds.map((kind) => ({
+        ...kind,
+        lines: kind.lines.map((line) => ({ ...line, lift: tidy(line.lift) })),
+      })),
+    },
+    foods: goals.foods?.map(tidy),
+    habits: goals.habits?.map(tidy),
+  }
+  const said = coach(items.map(tidy), plain, start, today)
   const done = days(start, 7).filter((date) => trainingDays(items).has(date)).length
   const weak = muscles(items, goals, today, hour)
   const minor = young(goals.about, Number(today.slice(0, 4)))
@@ -806,7 +833,7 @@ function weekCard(diary, week) {
       ? (goals.week?.[i]?.lifts ?? []).filter((lift) => !left.includes(small(lift.name)))
       : []
     return names.length
-      ? [`${small(dayNames[i])}: ${names.map((lift) => named(lift.name)).join(', ')}`]
+      ? [`${small(dayNames[i])}: ${names.map((lift) => liftName(lift.name)).join(', ')}`]
       : []
   })
   const patch = weekPatch(goals, week, today)

@@ -17,6 +17,7 @@ import {
   checkedPacks,
   entryData,
   feelingData,
+  plainObject,
   readBody,
 } from './shared.js'
 import { digest, network, random, throttle, toHex } from './limits.js'
@@ -462,7 +463,7 @@ async function createOnce(db, owner, clientId, type, date, data) {
 async function saveGoals(db, user, body) {
   requireValue(body && typeof body === 'object' && !Array.isArray(body), 'Проверьте цели.')
   const { previous, ...patch } = body
-  requireValue(previous == null || typeof previous === 'object', 'Проверьте цели.')
+  requireValue(previous == null || plainObject(previous), 'Проверьте цели.')
   const updated = await updateGoals(db, user, async (old) => {
     const next = await checkedGoals(db, user.id, old, patch)
     if (previous && stale(previous, old, next))
@@ -551,42 +552,48 @@ async function saveEntry(db, user, request, id) {
   const pack = type === 'meals' && body.pack != null ? checkedPacks(body.pack) : null
   let row
   if (id) {
-    const compare = repeated.includes(type) && body.previous !== undefined
+    const { previous } = body
+    const compare = previous !== undefined
     if (compare) {
       requireValue(
-        body.previous &&
-          (body.previous.id === undefined || body.previous.id === id) &&
-          (body.previous.type === undefined || body.previous.type === type),
+        plainObject(previous) &&
+          (previous.id === undefined || previous.id === id) &&
+          (previous.type === undefined || previous.type === type),
         'Проверьте исходную запись.',
       )
     }
     // The weight and the measurements of a day are one record. Only what was changed here is written,
-    // so a phone with an old copy does not take away what another device has added.
-    const merge = type === 'weight' && body.previous && typeof body.previous === 'object'
-    const next = merge
-      ? JSON.stringify(changed(entryData({ ...body.previous, type }), JSON.parse(data)))
-      : data
+    // so a phone with an old copy does not take away what another device has added. The changed values
+    // themselves must still be the ones of the old copy.
+    const merge = compare && type === 'weight'
+    const before = compare && entryData({ ...previous, type })
+    const next = merge ? JSON.stringify(changed(before, JSON.parse(data))) : data
+    const back = merge ? changed(JSON.parse(data), before) : before
+    const same = merge ? 'json_patch(data,?)=data' : 'data=?'
     // A retry after a lost answer finds its own data already stored and succeeds.
-    const original = compare
-      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
-      : []
+    const original = compare ? [dateKey(previous.date), JSON.stringify(back), date, next] : []
     row = await db
       .prepare(
         `UPDATE OR IGNORE entries SET date=?,data=${merge ? 'json_patch(data,?)' : '?'}
       WHERE id=? AND owner=? AND type=? ${
-        compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
+        compare ? `AND ((date=? AND ${same}) OR (date=? AND ${same}))` : ''
       } ${merge ? "AND json_patch(data,?)<>'{}'" : ''} RETURNING id,type,date,data,created`,
       )
       .bind(date, next, id, user.id, type, ...original, ...(merge ? [next] : []))
       .first()
     if (!row) {
       const existing = await db
-        .prepare('SELECT id FROM entries WHERE id=? AND owner=? AND type=?')
-        .bind(id, user.id, type)
+        .prepare(
+          `SELECT EXISTS(SELECT 1 FROM entries WHERE owner=e.owner AND type=e.type AND date=? AND id<>e.id) taken
+          FROM entries e WHERE id=? AND owner=? AND type=?`,
+        )
+        .bind(date, id, user.id, type)
         .first()
       requireValue(existing, notFound, 404)
-      if (compare) throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
-      throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
+      // Weight and sleep have one record a day.
+      if (!compare || (existing.taken && !repeated.includes(type)))
+        throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
+      throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
     }
   } else if (repeated.includes(type) && body.clientId !== undefined) {
     row = await createOnce(db, user.id, body.clientId, type, date, data)
@@ -775,14 +782,24 @@ async function route(request, env, url, headers, ctx) {
   if (method === 'PUT' && id) return saveEntry(db, user, request, id)
   if (method === 'DELETE' && id) {
     const { previous } = await readBody(request)
-    const compare = previous && repeated.includes(previous.type)
+    const compare = previous !== undefined
+    if (compare) {
+      requireValue(
+        plainObject(previous) && (previous.id === undefined || previous.id === id),
+        'Проверьте исходную запись.',
+      )
+    }
+    const data = compare && JSON.stringify(entryData(previous))
+    // The values of a weight stand in the order in which they were added, so they are compared one by one.
+    const weight = compare && previous.type === 'weight'
+    const same = weight ? 'json_patch(data,?)=data AND json_patch(?,data)=?' : 'data=?'
     const original = compare
-      ? [previous.type, dateKey(previous.date), JSON.stringify(entryData(previous))]
+      ? [previous.type, dateKey(previous.date), ...(weight ? [data, data, data] : [data])]
       : []
     const deleted = await db
       .prepare(
         `DELETE FROM entries WHERE id=? AND owner=?
-        ${compare ? 'AND type=? AND date=? AND data=?' : ''} RETURNING id`,
+        ${compare ? `AND type=? AND date=? AND ${same}` : ''} RETURNING id`,
       )
       .bind(id, user.id, ...original)
       .first()

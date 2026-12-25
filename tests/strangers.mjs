@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { outbox } from '../src/outbox.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
 const { default: worker } = await import('../server/index.js')
@@ -178,6 +179,142 @@ test('a list changed on another device is not written over', async (t) => {
   // The same request again after a lost answer.
   await save({ foods: laptop, previous: { foods: first } })
   await save({ kcal: null, foods: [...laptop, food('Яйца')], previous: { foods: laptop } })
+})
+
+test('conflicting weight edits, moved dates and stale deletes from a second device return 409', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const base = await guest.record('weight', { kg: 70, waist: 80 })
+  const path = 'entries/' + base.id
+
+  // Device A edits kg; Device B editing the same field from the stale copy gets 409.
+  const deviceA = (await guest.call(path, 'PUT', { ...base, kg: 71, previous: base })).entry
+  await guest.call(path, 'PUT', { ...base, kg: 72, previous: base }, 409)
+  assert.equal((await guest.today())[0].kg, 71)
+  // Retrying Device A's own request after a lost response succeeds.
+  assert.equal((await guest.call(path, 'PUT', { ...base, kg: 71, previous: base })).entry.kg, 71)
+  // Disjoint measurement addition from Device B still merges cleanly.
+  const merged = (await guest.call(path, 'PUT', { ...base, chest: 100, previous: base })).entry
+  assert.deepEqual([merged.kg, merged.waist, merged.chest], [71, 80, 100])
+
+  // Device A updates waist; Device B removing waist from a stale copy gets 409.
+  const updated = (await guest.call(path, 'PUT', { ...merged, waist: 82, previous: merged })).entry
+  const { waist: _, ...withoutWaist } = merged
+  await guest.call(path, 'PUT', { ...withoutWaist, previous: merged }, 409)
+  assert.equal((await guest.today())[0].waist, 82)
+
+  // Device A moves the weight entry to another date; Device B editing from the old date gets 409.
+  const moved = (await guest.call(path, 'PUT', { ...updated, date: '2026-12-22', previous: updated }))
+    .entry
+  await guest.call(path, 'PUT', { ...updated, arm: 35, previous: updated }, 409)
+  assert.equal((await guest.today()).length, 0)
+  assert.equal((await guest.call('day?date=2026-12-22')).entries[0].waist, 82)
+
+  // Deleting with a stale previous copy is rejected; deleting with the current copy succeeds.
+  await guest.call(path, 'DELETE', { previous: deviceA }, 409)
+  await guest.call(path, 'DELETE', { previous: moved })
+  assert.equal((await guest.call('day?date=2026-12-22')).entries.length, 0)
+})
+
+test('a weight that was added after the measurements can be deleted and changed', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  // The server keeps the values in the order in which they came: the waist first.
+  await guest.record('weight', { waist: 80 })
+  const both = await guest.record('weight', { kg: 70 })
+  const path = 'entries/' + both.id
+  const next = (await guest.call(path, 'PUT', { ...both, kg: 71, previous: both })).entry
+  await guest.call(path, 'DELETE', { previous: both }, 409)
+  // A copy without the waist or with one more value is an old one too.
+  const { waist: _, ...less } = next
+  await guest.call(path, 'DELETE', { previous: less }, 409)
+  await guest.call(path, 'DELETE', { previous: { ...next, chest: 100 } }, 409)
+  await guest.call(path, 'DELETE', { previous: next })
+  assert.deepEqual(await guest.today(), [])
+})
+
+test('a weight that was changed on two phones waits on the second one until the person decides', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+  const base = await guest.record('weight', { kg: 70 })
+  let kept = null,
+    online = false,
+    refused = true
+  const box = outbox({
+    owner: guest.id,
+    storage: () => ({
+      getItem: () => kept,
+      setItem: (key, value) => (kept = value),
+      removeItem: () => (kept = null),
+    }),
+    lock: (key, fn) => navigator.locks.request(key, fn),
+    online: () => online,
+    // What the page does with an answer: every status but 200 is an error with its text.
+    send: (path, body, method = body ? 'POST' : 'GET') => {
+      const status = path.startsWith('entries/') && body.kg === 72 && refused ? 409 : 200
+      return guest.call(path, method, body, status).then((answer) => {
+        if (status !== 200) throw Object.assign(Error(answer.error), { status })
+        return answer
+      })
+    },
+    change: () => {},
+    saved: () => {},
+  })
+  await box.write({ ...base, kg: 72 }, base)
+  await box.write({ type: 'sleep', date: day, hours: 8 })
+  const other = (await guest.call('entries/' + base.id, 'PUT', { ...base, kg: 71, previous: base }))
+    .entry
+  online = true
+  await box.flush()
+  // The number of the other phone stands, the typed one is still here with the reason, nothing is lost.
+  assert.deepEqual(
+    (await guest.today()).map((e) => e.kg),
+    [71],
+  )
+  const [weight, sleep] = box.read()
+  assert.deepEqual([weight.body.kg, weight.error.status, sleep.body.hours], [72, 409, 8])
+  assert.match(weight.error.message, /Запись изменилась/)
+  // «Заменить версию на сервере»
+  refused = false
+  await box.decide(weight.version, 'replace', other)
+  assert.deepEqual(box.read(), [])
+  const now = await guest.today()
+  assert.deepEqual([now.find((e) => e.kg)?.kg, now.find((e) => e.hours)?.hours], [72, 8])
+})
+
+test('stale sleep updates and stale goals patches for packs or scalars return 409', async (t) => {
+  const { pair } = fixture(t)
+  const [, guest] = await pair()
+
+  // Sleep: second device editing or deleting from a stale copy gets 409.
+  const first = await guest.record('sleep', { hours: 7 })
+  const path = 'entries/' + first.id
+  const newer = (await guest.call(path, 'PUT', { ...first, hours: 8, previous: first })).entry
+  await guest.call(path, 'PUT', { ...first, hours: 6, previous: first }, 409)
+  assert.equal((await guest.today())[0].hours, 8)
+  // Idempotent retry after a lost response succeeds.
+  assert.equal((await guest.call(path, 'PUT', { ...first, hours: 8, previous: first })).entry.hours, 8)
+  await guest.call(path, 'DELETE', { previous: first }, 409)
+  await guest.call(path, 'DELETE', { previous: newer })
+  assert.equal((await guest.today()).length, 0)
+
+  // Goals: packs and scalar fields checked against previous.
+  const pack = (name) => ({ name, kcal: 120, protein: 10, fat: 5, carbs: 8, grams: 100 })
+  const p1 = pack('Йогурт')
+  const p2 = pack('Кефир')
+  const p3 = pack('Творог')
+  const save = (body, status) => guest.call('goals', 'PUT', body, status)
+  const initial = (await save({ packs: [p1], kcal: 2000 })).goals
+  const laptop = (await save({ packs: [p2, p1], kcal: 2100, previous: { packs: [p1], kcal: 2000 } }))
+    .goals
+  await save({ packs: [p3, p1], previous: { packs: [p1] } }, 409)
+  await save({ kcal: 1900, previous: { kcal: 2000 } }, 409)
+  assert.deepEqual((await guest.call('me')).goals.packs, laptop.packs)
+  assert.equal((await guest.call('me')).goals.kcal, 2100)
+  // Retrying the laptop request succeeds, and changing an unrelated field keeps laptop's edits.
+  await save({ packs: [p2, p1], kcal: 2100, previous: { packs: [p1], kcal: 2000 } })
+  const kept = (await save({ water: 2500, previous: { water: initial.water } })).goals
+  assert.deepEqual([kept.kcal, kept.water, kept.packs.length], [2100, 2500, 2])
 })
 
 test('a traveller records the steps of the day that has begun there', async (t) => {
