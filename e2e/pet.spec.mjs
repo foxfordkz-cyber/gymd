@@ -244,14 +244,16 @@ for (const [who, data] of [
     })
     await page.reload()
     const place = page.locator('.pet-card, .pet-none')
-    // Where they stand in the page, whatever slides in at that moment.
+    // Where they stand when the page has stopped sliding in.
     const stand = () =>
-      page.evaluate(() =>
-        ['.pet-card, .pet-none', 'h1'].map((name) => {
-          const { offsetTop, offsetHeight } = document.querySelector(name)
-          return [offsetTop, offsetHeight]
-        }),
-      )
+      page.evaluate(async () => {
+        const ends = document.getAnimations().filter((it) => it.effect.getTiming().iterations < Infinity)
+        await Promise.allSettled(ends.map((it) => it.finished))
+        return ['.pet-card, .pet-none', 'h1'].map((name) => {
+          const { top, height } = document.querySelector(name).getBoundingClientRect()
+          return [Math.round(top), Math.round(height)]
+        })
+      })
     await expect(place).toBeVisible()
     const before = await stand()
     await expect(place.locator('b')).toHaveCount(0)
