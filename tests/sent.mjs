@@ -94,6 +94,7 @@ const LOOKS = [
   ['tasks', { question: 'жим ногами не растёт' }],
   // Two subjects whose cards ask about an illness and about Ramadan.
   ['tasks', { question: 'белка мало' }],
+  ['tasks', { question: 'хожу голодный весь день' }],
   ['tasks', { question: 'что съесть перед тренировкой' }],
 ]
 const CHAT = async (t, one) => {

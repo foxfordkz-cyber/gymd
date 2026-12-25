@@ -20,7 +20,7 @@ export default [
     id: 'airsquat',
     name: 'Приседания без веса',
     match: empty(
-      /присед|squat/,
+      /прис[ея]д|squat/,
       /(стат|удерж).*стен|стен.*(стат|удерж)|болгар|bulgarian|сплит|split|казач|cossack|фронт|front/,
     ),
     main: ['quadriceps', 'gluteal'],
@@ -68,7 +68,11 @@ export default [
   {
     id: 'stepcalf',
     name: 'Подъёмы на носки без веса',
-    match: empty(/носк|икр|calf/, /сидя|seated|раст|stretch|ходьб|прыж/, /ступен|лестниц|\bstep|stair/),
+    match: empty(
+      /носк|носоч|мыск|икр|calf/,
+      /сидя|seated|раст|stretch|ходьб|прыж/,
+      /ступен|лестниц|\bstep|stair/,
+    ),
     main: ['calves'],
     help: [],
     ...BODY,
@@ -83,7 +87,7 @@ export default [
     id: 'benchdip',
     name: 'Обратные отжимания',
     match:
-      /^(?!.*(брус|обратн\S* хват)).*(обратн\S* отжим|отжим\S* (спиной|сзади|от \S+ (спиной|сзади|на трицепс))|(bench|chair|reverse) dips?(?![a-z])|\bdips? (on|off) (a )?(bench|chair))/,
+      /^(?!.*(брус|обратн\S* хват)).*(обратн\S* отжим|отжим\S* (спиной|сзади|от \S+ (спиной|сзади|на трицепс)|на трицепс от (стул|скам|лавк|кресл|диван)\S*)|(bench|chair|reverse) dips?(?![a-z])|\bdips? (on|off) (a )?(bench|chair))/,
     main: ['triceps'],
     help: ['chest', 'deltoids'],
     ...BODY,
@@ -218,7 +222,7 @@ export default [
     id: 'pike',
     name: 'Отжимания уголком',
     match:
-      /^(?!.*брус)(?=.*(отжим|push)).*(угол(ок|к)|отжим\S* углом|домик|щучк|пайк|\bpike\b)|^pike press/,
+      /^(?!.*брус)(?=.*(отжим|push)).*(угол(ок|к)|отжим\S* углом|домик|щучк|пайк|\bpike\b|(^|\s)[lг].?отжим)|^pike press/,
     main: ['deltoids', 'triceps'],
     help: ['chest', 'abs'],
     ...BODY,

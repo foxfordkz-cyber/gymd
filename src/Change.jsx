@@ -176,14 +176,18 @@ export function Back({ act }) {
 // answer.
 function RestOffer({ answer, accept, hide }) {
   const { busy, error, tap } = useTap(accept)
-  const { verdict, note, step } = answer
+  const { verdict, note, urgent, step } = answer
   return (
     <section className="card rest-offer" aria-label="Отдых">
       <h2 className="coach-verdict">{verdict}</h2>
-      {note && (
+      {urgent && (
         <p className="doctor">
           <HeartPulse />
-          {note}
+          <span>
+            {note}
+            {note && <br />}
+            {urgent}
+          </span>
         </p>
       )}
       <div className="coach-step">

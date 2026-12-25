@@ -87,6 +87,15 @@ export function painNow(items, ease, today) {
   }
 }
 
+// Every place that hurt in the last four weeks. Nothing new is put on it.
+export const soreNow = (items, today) => [
+  ...new Set(
+    felt(items, today)
+      .filter((e) => e.pain && PLACES[e.pain] && between(e.date, today) < REPEATS)
+      .map((e) => e.pain),
+  ),
+]
+
 // The last answers one after the other, the morning of a day before its evening.
 export function tiredNow(items, ease, today) {
   const rows = felt(items, today).filter(
@@ -107,9 +116,11 @@ export function tiredNow(items, ease, today) {
     : null
 }
 
-// Nothing may get heavier while the body asks for rest.
+// Nothing may get heavier while the body asks for rest, and for four weeks after a pain in the chest: whether
+// a doctor has seen it nobody knows here.
 export const mustRest = (items, ease, today) =>
-  !!(easeOn(ease, today) || painNow(items, ease, today) || tiredNow(items, ease, today))
+  !!(easeOn(ease, today) || painNow(items, ease, today) || tiredNow(items, ease, today)) ||
+  soreNow(items, today).includes('chest')
 
 // The last three trainings were easy.
 export const allEasy = (items, today) => {
