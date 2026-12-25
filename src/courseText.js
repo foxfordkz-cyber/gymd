@@ -123,7 +123,8 @@ const JOINT = /сустав|буын|joint|mobility/
 const STRENGTH = /силов|куш жатты|strength|weights/
 // "Перед каждой тренировкой", "соңында"
 const BEFORE = /(?:^|\s)(?:перед|до (?:начала|тренир)|в начале|before|алдында|басында)/
-const BEHIND = /(?:^|\s)(?:после|в конце|after|at the end|сонында|аягында|кейин)/
+const BEHIND =
+  /(?:^|\s)(?:после|в конце|заверша|заканчива|after|at the end|(?:finish|end) (?:each|every)|сонында|аягында|кейин)/
 const EACH_TIME =
   /кажд\p{L}*\s+(?:трениров|заняти)|(?:each|every)\s+(?:workout|session|training)|(?:^|\s)ар\s+жаттыгу/u
 const BOTH = /^(?:екеуи|бари|оба|обе|и то,? и друг|всё вместе|все вместе|both)/
@@ -301,7 +302,7 @@ const EASY =
 const FILLER =
   /(?:^|\s)(?:фаз\p{L}*|этап\p{L}*|phase)\s*\d+|(?:^|\s)(?:only|each|just|только|повтор\p{L}*|раза?|рет\p{L}*|reps?|гана|енди|теперь|now|move|go|increas\p{L}*(?=.*\sto\s)|увелич\p{L}*(?=.*\sдо\s)|переход\p{L}*|жаса\p{L}*|орында\p{L}*|делай\p{L}*|делать|выполня\p{L}*)(?!\p{L})/gu
 // "Недели 5–6: 4×10" speaks of all exercises.
-const ONLY_PAIR = /^\s*(?:по\s+)?[1-9]\s*[xх×*]\s*\d{1,2}[\s.]*$/u
+const ONLY_PAIR = /^\s*(?:по\s+)?[1-9]\s*[xх×*]\s*\d{1,2}(?:\s+(?:each|кажд\p{L}*|барлыгы|все))?[\s.]*$/u
 // "Всё то же, но по 12 повторений"
 const ONLY_REPS =
   /^\s*(?:(?:по|now|only|теперь|енди)\s+)?(\d{1,2})\s*(?:повтор\p{L}*|раза?|reps?|рет\p{L}*|кайтала\p{L}*)(?:\s+(?:each|в подходе))?[\s.]*$/u
@@ -1187,7 +1188,9 @@ export function readCourse(source, today) {
     const called = low(lift?.name ?? '')
     const change =
       EASY.test(called) || ((CHANGES.test(called) || AGAIN.test(called)) && !findExercise(called))
-    if (at.weeks && called && change) return !!lose(text)
+    // "Проверь прогресс, попробуй на 2,5–5 кг больше, 3×8" is a task for the week.
+    const task = /^(?:провер|попроб|постарай|try|test|check|тексер|байка)\p{L}*\s/u.test(called)
+    if (at.weeks && called && (change || (task && !findExercise(called)))) return !!lose(text)
     const turns = turnsIn(text)
     if (turns) {
       emit(staged('cardio', turns, { name: 'Бег' }), at)
