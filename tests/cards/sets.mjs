@@ -4,8 +4,8 @@ const read = (name) => JSON.parse(readFileSync(new URL(name + '.json', import.me
 
 export const TRAINING = [read('training-situations'), read('training-situations-control')]
 export const FOOD = [read('food-recovery-situations'), read('food-recovery-situations-control')]
-// Written by a third person before the cards were read. `trainer` holds words only; the best or an
-// acceptable card as this person graded it after the corrections.
+// Written by another AI before it read the cards. `trainer` holds words only; the best or an
+// acceptable card as it graded them after the corrections.
 export const CHECKED = [...read('check-situations'), ...read('check-situations-after')]
 export const GRADED = {
   ...{ n01: 'training-harder-push-up', n02: 'training-pullup-singles', n03: 'food-gain-too-fast' },

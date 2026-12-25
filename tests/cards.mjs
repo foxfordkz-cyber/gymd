@@ -126,7 +126,7 @@ test('food and recovery: 66 of 67, the last one is closed by the rule about doct
   assert.equal(first(files.food, k01), null)
 })
 
-test('the situations of the third person: the graded card is one of the two, or it belongs to a doctor', () => {
+test('the situations of the check: the graded card is one of the two, or it belongs to a doctor', () => {
   const doctor = []
   for (const s of CHECKED) {
     // She fasts and nobody asked her: without `said: ramadan` no card can know it. It was graded wrong.
