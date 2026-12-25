@@ -41,7 +41,10 @@ export default function PackScanner({ api, packs, pick, back }) {
   const camera = useRef(null)
   const onRead = useEffectEvent(find)
   useEffect(() => {
-    camera.current = scanCamera(video.current, { read: onRead, unavailable: explain, torch })
+    camera.current = scanCamera(video.current, {
+      ...{ read: onRead, unavailable: explain, torch },
+      reader: () => import('./packReader'),
+    })
     return () => {
       camera.current()
       camera.current = null
@@ -127,7 +130,7 @@ export default function PackScanner({ api, packs, pick, back }) {
                 </button>
               )}
             </div>
-            <p>Наведи на штрихкод</p>
+            <p>Наведи на штрихкод. Если он размыт, отодвинь телефон дальше.</p>
           </>
         )}
         <div className="pack-line">

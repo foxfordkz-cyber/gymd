@@ -51,7 +51,7 @@ The interface is in Russian or in Kazakh (**Қазақша** on the first page),
 **Food**
 
 - A meal is put together by tapping foods, typed by hand, read from a photo or repeated with one tap from the meals eaten often.
-- The barcode of a package fills in its calories, protein, fat and carbohydrates from Open Food Facts. A label typed once is found by its code from then on, offline too.
+- The barcode of a package fills in its calories, protein, fat and carbohydrates from Open Food Facts. The camera reads it on Android and on an iPhone, whose browser has [no reader of its own](docs/barcode.md). A label typed once is found by its code from then on, offline too.
 - **Что съесть** offers a plate for what is left of the day in calories, protein and vitamins.
 - 18 vitamins and minerals for a day or a week against the reference intake for sex and age, what is over the upper level and which foods close the gaps. Food values come from USDA FoodData Central, reference intakes from Health Canada. The foods in a meal are guessed from its name, and the app shows that guess.
 - **Чем добрать белок** compares products by the price of 100 g of protein. A weekly food budget is optional and stays private.

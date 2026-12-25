@@ -24,7 +24,8 @@ function camera() {
     document,
     navigator: {
       mediaDevices: {
-        getUserMedia: () => {
+        getUserMedia: (wish) => {
+          state.asked = wish
           state.requests++
           return stream
         },
@@ -48,6 +49,7 @@ function camera() {
           read: (code) => state.reads.push(code),
           unavailable: (reason) => state.errors.push(reason),
           torch: (t) => (state.torch = t),
+          reader: state.reader,
         },
         host,
       ),
@@ -150,4 +152,90 @@ test('no detector, no device, denied permission and detector failure all fall ba
     assert.equal(c.stopped, mode === 'broken' ? 1 : 0)
     assert.deepEqual(c.reads, [])
   }
+})
+
+// Our own reader, as src/packReader.js has it: a class with `detect`.
+const own = (c, load) => {
+  c.loads = 0
+  class Reader {
+    detect() {
+      c.byOwn = true
+      return c.hits
+    }
+  }
+  return () => {
+    c.loads++
+    return load ? load() : Promise.resolve({ default: Reader })
+  }
+}
+
+test('without a detector our own reader is loaded, with one it is not', async () => {
+  for (const mode of ['absent', 'knows no packages', 'works']) {
+    const c = camera()
+    c.reader = own(c)
+    if (mode === 'absent') delete c.host.BarcodeDetector
+    if (mode === 'knows no packages')
+      c.host.BarcodeDetector.getSupportedFormats = async () => ['qr_code']
+    c.open()
+    await tick()
+    await c.show(a)
+    await c.show(a)
+    assert.deepEqual(c.reads, [a], mode)
+    assert.equal(c.loads, mode === 'works' ? 0 : 1, mode)
+    assert.equal(!!c.byOwn, mode !== 'works', mode)
+    // Our reader needs more points in the picture than the detector of the phone.
+    assert.equal(c.asked.video.width?.ideal, mode === 'works' ? undefined : 1920)
+    assert.equal(c.stopped, 1)
+    assert.deepEqual(c.errors, [])
+  }
+})
+
+test('a detector that fails is replaced once, and the camera stays on', async () => {
+  const c = camera()
+  c.reader = own(c)
+  c.host.BarcodeDetector.prototype.detect = async () => {
+    throw Error()
+  }
+  c.open()
+  await tick()
+  await c.show(a)
+  assert.equal(c.stopped, 0)
+  await c.show(a)
+  await c.show(a)
+  assert.deepEqual(c.reads, [a])
+  assert.equal(c.loads, 1)
+  assert.equal(c.requests, 1)
+  assert.deepEqual(c.errors, [])
+})
+
+test('a reader that does not load leaves the digits to be typed', async () => {
+  for (const failing of [false, true]) {
+    const c = camera()
+    c.reader = own(c, () => Promise.reject(Error()))
+    if (failing)
+      c.host.BarcodeDetector.prototype.detect = async () => {
+        throw Error()
+      }
+    else delete c.host.BarcodeDetector
+    c.open()
+    await tick()
+    if (failing) await c.show(a)
+    assert.equal(c.errors.length, 1)
+    assert.equal(c.requests, failing ? 1 : 0)
+    assert.equal(c.stopped, failing ? 1 : 0)
+  }
+})
+
+test('a sheet closed while the reader loads never asks for the camera', async () => {
+  const c = camera()
+  const late = Promise.withResolvers()
+  c.reader = own(c, () => late.promise)
+  delete c.host.BarcodeDetector
+  const close = c.open()
+  await tick()
+  close()
+  late.resolve({ default: class {} })
+  await tick()
+  assert.equal(c.requests, 0)
+  assert.deepEqual(c.errors, [])
 })
