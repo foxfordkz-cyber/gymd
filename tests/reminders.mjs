@@ -470,7 +470,12 @@ test('one token serves all phones of a push service', async (t) => {
 })
 
 // src/sw.js in a made-up browser.
-function serviceWorker({ answer, lang, windows = [] }) {
+function serviceWorker({
+  answer,
+  lang,
+  windows = [],
+  caches = { match: async () => lang && new Response(lang) },
+}) {
   const heard = {}
   const shown = []
   const opened = []
@@ -480,7 +485,6 @@ function serviceWorker({ answer, lang, windows = [] }) {
     registration: { showNotification: async (title, options) => shown.push({ title, ...options }) },
     clients: { matchAll: async () => windows, openWindow: async (url) => opened.push(url) },
   }
-  const caches = { match: async () => lang && new Response(lang) }
   const source = "const VERSION = 'test', FILES = ['/']\n" + readFileSync(file('src/sw.js'), 'utf8')
   vm.runInNewContext(source, { self, caches, fetch: answer, URL, Request })
   const fire = async (name, event) => {
@@ -518,6 +522,39 @@ test('the service worker shows the words of the Worker, and neutral ones without
     }
 })
 
+test('the end of a rest is said with the words that the page has left, without a network', async () => {
+  const note = (until) => ({
+    until,
+    title: 'Отдых окончен',
+    text: 'Пора к следующему подходу.',
+    lang: 'ru',
+  })
+  const fire = async (until) => {
+    const left = new Map([['/signal', JSON.stringify(note(until))]])
+    const worker = serviceWorker({
+      answer: async () => Promise.reject(Error('no network')),
+      caches: {
+        match: async (key) => (left.has(key) ? new Response(left.get(key)) : undefined),
+        open: async () => ({ delete: async (key) => left.delete(key) }),
+      },
+    })
+    await worker.fire('push')
+    assert.equal(worker.shown.length, 1)
+    return [worker.shown[0], left]
+  }
+  const [shown, left] = await fire(Date.now() + 500)
+  assert.deepEqual(
+    [shown.title, shown.body, shown.tag, shown.renotify],
+    ['Отдых окончен', 'Пора к следующему подходу.', 'gymd-rest', true],
+  )
+  assert.equal(shown.data.open, 'rest')
+  // The note counts once.
+  assert.equal(left.size, 0)
+  // A reminder of the evening does not repeat the rest of the morning.
+  for (const until of [Date.now() - 3600000, Date.now() + 3600000])
+    assert.equal((await fire(until))[0].title, 'Gymd')
+})
+
 test('a tap opens the right place, in the open window if there is one', async () => {
   const notification = { data: { open: 'weight' }, close() {} }
   const closed = serviceWorker({})
@@ -545,14 +582,20 @@ test('the demo keeps the switches in memory and calls nobody', async (t) => {
 
 // Storage and binding of a Durable Object, as small as the clock needs them.
 function clockOf(env) {
-  const made = { alarm: null, starts: 0 }
+  const made = { alarm: null, starts: 0, kept: new Map() }
   const storage = {
+    get: async (key) => made.kept.get(key),
+    put: async (key, value) => void made.kept.set(key, value),
+    delete: async (key) => made.kept.delete(key),
     getAlarm: async () => made.alarm,
     setAlarm: async (time) => void ((made.alarm = time), made.starts++),
     deleteAlarm: async () => void (made.alarm = null),
   }
   made.object = new Clock({ storage }, env)
-  env.CLOCK = { idFromName: (name) => name, get: () => ({ fetch: () => made.object.fetch() }) }
+  env.CLOCK = {
+    idFromName: (name) => name,
+    get: () => ({ fetch: (asked) => made.object.fetch(asked instanceof Request ? asked : undefined) }),
+  }
   // The runtime takes the alarm away before it calls the object.
   made.ring = async (t) => {
     t.mock.timers.setTime(made.alarm)
@@ -587,6 +630,77 @@ test('the clock starts with the first phone, rings every quarter and rests witho
   t.mock.timers.setTime(at('19:01'))
   await me.phone('two')
   assert.equal(clock.alarm, at('19:15'))
+})
+
+test('a rest behind a dark screen wakes the phone once, at its end and at once', async (t) => {
+  const { env, person, sent, service, db } = fixture(t)
+  const clocks = new Map()
+  const me = person()
+  await me.join('owner')
+  // A site without the clock says so.
+  await me.call('signal', 'PUT', { seconds: 90 }, 503)
+  env.CLOCK = {
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!clocks.has(name)) clocks.set(name, clockOf({ ...env }))
+      return {
+        fetch: (asked) => clocks.get(name).object.fetch(asked instanceof Request ? asked : undefined),
+      }
+    },
+  }
+  await me.call('signal', 'PUT', { seconds: 90 }, 409)
+  await me.phone('one')
+  await me.call('signal', 'PUT', { seconds: 90 })
+  const [name] = [...clocks.keys()].filter((key) => key.startsWith('rest '))
+  const clock = clocks.get(name)
+  assert.equal(clock.alarm, at('12:00') + 90000)
+  assert.equal(sent.length, 0)
+  await clock.ring(t)
+  assert.equal(sent.length, 1)
+  const [push] = sent
+  assert.equal(push.url, google + 'one')
+  assert.equal(push.body, undefined)
+  assert.deepEqual([push.headers.Urgency, push.headers.TTL, push.headers.Topic], ['high', '60', 'rest'])
+  // Nothing goes on after it: the next alarm is only set by the next rest.
+  assert.deepEqual([clock.alarm, clock.kept.size], [null, 0])
+
+  // The page is seen again before the end.
+  await me.call('signal', 'PUT', { seconds: 60 })
+  await me.call('signal', 'PUT', { seconds: 0 })
+  assert.deepEqual([clock.alarm, clock.kept.size], [null, 0])
+  // A longer rest replaces the shorter one.
+  await me.call('signal', 'PUT', { seconds: 60 })
+  await me.call('signal', 'PUT', { seconds: 120 })
+  const end = clock.alarm
+  assert.equal(end, Date.now() + 120000)
+  // An alarm that comes a minute late is no help to anybody.
+  t.mock.timers.setTime(end + 60000)
+  clock.alarm = null
+  await clock.object.alarm()
+  assert.equal(sent.length, 1)
+
+  // After signing out the phone stays silent, and a phone that is gone is forgotten.
+  await me.call('signal', 'PUT', { seconds: 30 })
+  service.status = 410
+  await clock.ring(t)
+  assert.equal(sent.length, 2)
+  assert.equal(db.prepare('SELECT count(*) n FROM devices').get().n, 0)
+  await me.phone('one')
+  await me.call('signal', 'PUT', { seconds: 30 })
+  await me.call('logout', 'POST', {})
+  await clock.ring(t)
+  assert.equal(sent.length, 2)
+  await me.call('signal', 'PUT', { seconds: 30 }, 401)
+})
+
+test('only a sensible time is counted for a rest', async (t) => {
+  const { env, person } = fixture(t)
+  clockOf(env)
+  const me = person()
+  await me.join('owner')
+  await me.phone('one')
+  for (const seconds of [-1, 1.5, '90', null, 5 * 3600, undefined])
+    await me.call('signal', 'PUT', { seconds }, 400)
 })
 
 test('a broken run does not stop the clock, a broken clock does not stop a request', async (t) => {

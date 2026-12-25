@@ -98,6 +98,23 @@ export async function trial(env, session) {
   return json({ ok: true })
 }
 
+// The end of a rest behind a locked screen, called by the clock of this session. After a minute it is of no
+// use any more. The phone knows itself what to show, see src/signal.js.
+export async function signal(env, session, now = Date.now()) {
+  const db = env.DB
+  const keys = await pushKeys(env)
+  const row = await db
+    .prepare(
+      `SELECT d.id,d.endpoint,d.site FROM devices d JOIN sessions s ON s.hash=d.session
+       WHERE d.session=? AND s.expires>?`,
+    )
+    .bind(session, now)
+    .first()
+  if (!keys || !row) return
+  const result = await sender(keys, now)(row, 60, { urgency: 'high', topic: 'rest' })
+  if (result === 'gone') await db.prepare('DELETE FROM devices WHERE id=?').bind(row.id).run()
+}
+
 // Runs every quarter of an hour. Two reads and two writes, however many phones there are.
 export async function remind(env, now = Date.now()) {
   const db = env.DB

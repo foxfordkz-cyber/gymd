@@ -3,7 +3,7 @@ import { handleChat } from './chat.js'
 import { costs } from './spend.js'
 import { lookup } from './lookup.js'
 import { validCode, putPack } from '../src/barcode.js'
-import { wind } from './clock.js'
+import { signalIn, wind } from './clock.js'
 import { claudeKey, handleKey } from './key.js'
 import {
   DAY,
@@ -755,6 +755,8 @@ async function route(request, env, url, headers, ctx) {
       return current(db, session)
     case 'POST device/test':
       return trial(env, session)
+    case 'PUT signal':
+      return signalIn(request, env, session)
     case 'PUT water':
       return saveWater(db, user, await readBody(request))
     case 'PUT feeling':

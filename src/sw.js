@@ -92,21 +92,37 @@ async function reminders() {
   const lang = await (await caches.match('/lang', { cacheName: WORDS }))?.text()
   return [{ kind: 'diary', title: 'Gymd', text: NEUTRAL[lang], lang }]
 }
+// The end of a rest behind a dark screen, src/signal.js. The page has left the words here, so they are shown
+// at once and without a network. A message that comes much later belongs to something else.
+async function rest() {
+  try {
+    const { until, ...words } = await (await caches.match('/signal', { cacheName: WORDS })).json()
+    const late = Date.now() - until
+    if (late < -20000 || late > 90000) return null
+    await (await caches.open(WORDS)).delete('/signal')
+    return [{ ...words, kind: 'rest', loud: { renotify: true, vibrate: [180, 90, 180] } }]
+  } catch {
+    return null
+  }
+}
 self.addEventListener('push', (event) => {
   event.waitUntil(
-    reminders().then((list) =>
-      Promise.all(
-        list.map(({ kind, title, text, lang }) =>
-          self.registration.showNotification(title, {
-            ...(text && { body: text }),
-            ...(lang && { lang }),
-            tag: 'gymd-' + kind,
-            icon: '/icon-192.png',
-            data: { open: kind },
-          }),
+    rest()
+      .then(async (found) => found ?? reminders())
+      .then((list) =>
+        Promise.all(
+          list.map(({ kind, title, text, lang, loud }) =>
+            self.registration.showNotification(title, {
+              ...(text && { body: text }),
+              ...(lang && { lang }),
+              tag: 'gymd-' + kind,
+              icon: '/icon-192.png',
+              data: { open: kind },
+              ...loud,
+            }),
+          ),
         ),
       ),
-    ),
   )
 })
 self.addEventListener('notificationclick', (event) => {

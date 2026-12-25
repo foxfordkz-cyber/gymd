@@ -106,6 +106,7 @@ import { forgetShared, sharedLost, takeShared } from './shared.js'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
+import { listen } from './signal'
 import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
@@ -414,6 +415,7 @@ function Dashboard({ session, exit }) {
       ),
     [rows, savedGoals.packs],
   )
+  listen({ api, id: user.id, pushKey: me.pushKey })
   useEffect(() => {
     // Reminders are an extra: without them the diary opens all the same.
     if (online && me.pushKey) keep(api, user.id, me.pushKey).catch(() => {})

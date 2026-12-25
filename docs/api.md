@@ -88,11 +88,26 @@ Send numbers as JSON numbers. Date and field validation lives in `server/shared.
 | PUT device | `{endpoint,lang,zone}` → `{on:true}`. `endpoint` is the address of a Web Push subscription at Google, Mozilla, Apple or Microsoft, other hosts are refused. `lang` is `ru` or `kk`, `zone` an IANA time zone. Five phones per member, 30 calls per hour |
 | DELETE device | `{}` → `{on:false}` |
 | POST device/test | `{}` → `{ok:true}`. Sends a trial to this phone at once, 10 per hour |
+| PUT signal | `{seconds}` → `{ok:true}`. Wakes this phone after so many seconds, up to four hours, for the end of a rest behind a dark screen. `0` takes it back, a new number replaces the old one. 409 when this phone is not signed up, 503 without the clock, 240 per hour |
 | GET reminder | `{lang,reminders:[{kind,title,text}]}`: what the service worker shows after a push. It does not extend the session |
 
 A push message is empty. The push service learns the address of the phone, the address of this site and the time, nothing about the diary. The Worker signs the request with VAPID (RFC 8292), the public key is worked out from the secret. An address never appears in an answer or in the export.
 
 A clock (the Durable Object `Clock`) wakes every 15 minutes while at least one phone wants reminders. It is wound up by `PUT device` and `GET device`. A cron trigger that calls `scheduled` works as well, both together send nothing twice. A run reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
+
+### Rest behind a locked screen
+
+What the documentation of the browsers says, read on 25 December 2026:
+
+- A frozen page runs [neither timers nor callbacks](https://developer.chrome.com/docs/web-platform/page-lifecycle-api), so the page cannot ring by itself.
+- A notification for a later moment ([Notification Triggers](https://developer.chrome.com/docs/web-platform/notification-triggers)) never came, its development has ended.
+- Web Push shows on the lock screen. On an iPhone [only for a web app on the Home Screen, since iOS 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), and permission needs a tap.
+- An important message says so with the header [`Urgency`](https://web.dev/articles/push-notifications-web-push-protocol), `TTL` ends it when it is of no use any more.
+- `navigator.vibrate` does [not exist on an iPhone](https://caniuse.com/vibration). The screen can be kept on there also from the Home Screen [since iOS 18.4](https://webkit.org/blog/16574/webkit-features-in-safari-18-4/).
+
+So the page counts while it is seen. When it is hidden it leaves the words in its own cache and sends `PUT signal`. One object of the class `Clock` for each session sets an alarm and sends one empty push with `Urgency: high`, `TTL: 60` and a topic of its own. The service worker shows the words from the cache, without a network. A page that is seen again sends `0`. A message more than half a minute late is not sent. No table stores a rest. Nothing has to be changed in `wrangler.jsonc`: the class is the one of the reminders.
+
+Not promised: how fast the push service delivers. It needs the internet, and a phone may hold a message back to save its battery.
 
 ## Phone steps
 

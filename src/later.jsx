@@ -161,6 +161,7 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const RestSignal = screen(more, 'RestSignal', true)
 export const ClaudeCost = screen(more, 'ClaudeCost', true)
 
 // Titles of sheets, asked for when the sheet is open.

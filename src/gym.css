@@ -653,6 +653,47 @@
   gap: 8px;
   font-weight: 500;
 }
+/* Says beside «К подходам» whether the screen may go dark. */
+.rest-screen > .rest-signal {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.rest-screen > .signal-note {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+  inset-inline: 20px;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--card);
+}
+.signal-note h3,
+.signal-note p {
+  margin: 0;
+}
+.signal-note h3 {
+  min-height: 28px;
+  padding-right: 40px;
+}
+.signal-note > .icon {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.signal-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
 .rest-clock {
   margin: auto 0;
   text-align: center;

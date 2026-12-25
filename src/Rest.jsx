@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ChevronDown, SkipForward, Timer } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, SkipForward, Timer } from 'lucide-react'
 import { clock, recall, remember } from './day'
+import { RestSignal } from './later'
+import { REST, TIME, away, back, reaches } from './signal'
 
 let sound = null
 // Browsers allow sound only after a tap, so the tap on a set prepares it.
@@ -62,8 +64,8 @@ export function useAwake(active) {
 // ask here. It counts by the clock of the phone: performance.now() may stand still while an Android phone
 // sleeps, and a phone stops the ticks behind a locked screen. So the clock is read again with every
 // drawing and as soon as the page is seen. After the clock was set back the wait would be longer than
-// `total`, then `restart` gets the new time.
-export function useUntil(until, total = Infinity, restart) {
+// `total`, then `restart` gets the new time. `words` stand in the notification if the page is not seen.
+export function useUntil(until, total = Infinity, restart, words = TIME) {
   const [, tick] = useState(0)
   const rung = useRef(0)
   useEffect(() => {
@@ -77,12 +79,17 @@ export function useUntil(until, total = Infinity, restart) {
       // Coming back to the app long after the end should stay silent.
       if (now - until < 3000) ring()
     }
+    const seen = () => {
+      if (document.hidden) return away(until, words)
+      back()
+      step()
+    }
     step()
     const id = setInterval(step, 250)
-    document.addEventListener('visibilitychange', step)
+    document.addEventListener('visibilitychange', seen)
     return () => {
       clearInterval(id)
-      document.removeEventListener('visibilitychange', step)
+      document.removeEventListener('visibilitychange', seen)
     }
   }, [until])
   return Date.now()
@@ -93,7 +100,8 @@ export function useRest() {
   const [state, set] = useState(null),
     [big, grow] = useState(false)
   const until = state?.until
-  const now = useUntil(until, state?.total, (now) => set((s) => s && { ...s, until: now + s.total }))
+  const again = (now) => set((s) => s && { ...s, until: now + s.total })
+  const now = useUntil(until, state?.total, again, REST)
   const seconds = recall('rest', 90)
   return {
     active: !!state,
@@ -128,6 +136,8 @@ export function useRest() {
 // `children` ask how the set was that has just ended.
 export function RestScreen({ rest, children }) {
   const over = rest.left === 0
+  const [asking, ask] = useState(false)
+  const heard = reaches()
   return (
     <section
       className={'rest-screen' + (over ? ' over' : '') + (children ? ' asks' : '')}
@@ -137,6 +147,11 @@ export function RestScreen({ rest, children }) {
       <button className="rest-fold" onClick={() => rest.resize(false)}>
         <ChevronDown />К подходам
       </button>
+      <button className="rest-signal" aria-expanded={asking} onClick={() => ask(!asking)}>
+        {heard ? <Bell /> : <BellOff />}
+        {heard ? 'Придёт сигнал' : 'Не гаси экран'}
+      </button>
+      {asking && <RestSignal close={() => ask(false)} />}
       <div className="rest-clock" role="timer">
         <span>{over ? 'Пора' : 'Отдых'}</span>
         <strong>{clock(rest.left)}</strong>
