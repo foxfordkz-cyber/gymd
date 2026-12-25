@@ -111,8 +111,8 @@ test('Claude looks into the diary through a tool and gets its numbers from the s
   // The block with the thinking goes back as it came.
   assert.deepEqual(call.content[0], { type: 'thinking', thinking: '', signature: 'keep me' })
   assert.equal(result.content[0].tool_use_id, call.content[1].id)
-  assert.match(result.content[0].content, /останется: 181 ккал/)
-  assert.match(result.content[0].content, /Бургер, 220 г, 534 ккал/)
+  assert.match(result.content[0].content, /останется: 191 ккал/)
+  assert.match(result.content[0].content, /Бургер, 220 г, 524 ккал/)
 })
 
 test('a plan by weeks is told as the week that the person is in', async (t) => {

@@ -343,10 +343,10 @@ export const MEASURES = {
 
 // The weight of one thing that neither src/foodPortions.js nor the pieces of src/plateFoods.js have, in grams.
 // GOST 27844-88, table 1: a sliced loaf weighs 0.4 kg. USDA 173292: a pizza of 14 inches (35 cm) weighs 853 g and
-// has eight slices. A fried egg is an egg of 50 g with its oil, 93 % of the recipe in src/micro.js. A cup of ice
+// has eight slices. A fried egg is an egg of 50 g with its oil, 92.5 % of the recipe in src/micro.js. A cup of ice
 // cream has 80 g on the label. A bag of coffee "3 in 1" has 16 g.
 export const WEIGHTS = {
-  glazunya: { egg: 53.8 },
+  glazunya: { egg: 54.1 },
   pizza: { slice: 107, whole: 853 },
   167575: { piece: 80, cup: 80, can: 80 },
   171898: { piece: 16, pack: 16, cup: 16, plate: 16 },

@@ -779,7 +779,7 @@ function gramsOf(id, mention) {
   }
   if (measure === 'egg') {
     const each = WEIGHTS[id].egg
-    return { grams: round((number * 50) / 0.93), note: { count: number, measure, each } }
+    return { grams: round((number * 50) / dishPart(id, 171287)), note: { count: number, measure, each } }
   }
   const each = weigh(id, measure, mention)
   // Ten shrimps are not ten portions. Nobody weighed one, so the usual portion stands there and says so.
