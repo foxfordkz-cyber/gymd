@@ -232,9 +232,6 @@ for (const [who, data] of [
   ['without a pet', {}],
 ])
   test(`the day does not move when the drawing arrives, ${who}`, async ({ page }) => {
-    const server = petServer(data)
-    await signIn(page, { pet: server.answer })
-    await expect(page.locator('.pet-card b, .pet-none b')).toBeVisible()
     let send
     const held = new Promise((done) => (send = done))
     // The file of the pet is on its way for as long as the test wants.
@@ -242,11 +239,19 @@ for (const [who, data] of [
       await held
       await route.continue()
     })
-    await page.reload()
+    // This phone has seen the pet before.
+    await page.addInitScript(
+      (pet) => {
+        if (pet) localStorage.setItem('gymd-pet-me', JSON.stringify(pet))
+      },
+      data.pet && { kind: data.pet.kind, stage: data.pet.stage },
+    )
+    await signIn(page, { pet: petServer(data).answer })
     const place = page.locator('.pet-card, .pet-none')
     // Where they stand when the page has stopped sliding in.
     const stand = () =>
       page.evaluate(async () => {
+        await document.fonts.ready
         const ends = document.getAnimations().filter((it) => it.effect.getTiming().iterations < Infinity)
         await Promise.allSettled(ends.map((it) => it.finished))
         return ['.pet-card, .pet-none', 'h1'].map((name) => {

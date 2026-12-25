@@ -184,7 +184,7 @@ export function Blanket({ x, h }) {
       <Horns x={-x * 0.52} y={-h * 0.4} s={1} w={3.6} />
       <Horns x={x * 0.1} y={-h * 0.44} s={1} w={3.6} />
       <path
-        d={d`M${x * 0.66} ${-h * 0.56}q8 ${h * 0.24}-2 ${h * 0.56}`}
+        d={d`M${x * 0.66} ${-h * 0.56}q8 ${h * 0.2} 1 ${h * 0.36}`}
         fill="none"
         stroke={CREAM}
         strokeWidth="9"

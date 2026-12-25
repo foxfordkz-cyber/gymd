@@ -506,8 +506,8 @@ main > h1 {
 .pet-none {
   min-height: 60px;
 }
-/* On a day of rest it stands right under the weekdays. */
-.week ~ .columns .col > :is(.pet-card, .pet-none):first-child {
+/* On a day of rest it stands right under the weekdays. The column beside it begins at the same height. */
+.week ~ .columns:has(> .col > :is(.pet-card, .pet-none):first-child) {
   margin-top: 12px;
 }
 
