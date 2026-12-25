@@ -42,7 +42,7 @@ export async function request(path, body, method = body ? 'POST' : 'GET', accoun
   if (!response.ok || !data) {
     if (response.status === 401 && account)
       window.dispatchEvent(new CustomEvent('expired', { detail: account }))
-    const error = new Error(data?.error || 'Сервер не ответил. Попробуйте ещё раз.')
+    const error = new Error(data?.error || 'Сервер не ответил. Попробуй ещё раз.')
     error.status = response.status
     // The write may have reached the database even though its answer is missing.
     error.unsure = !data || response.status >= 500
@@ -316,7 +316,7 @@ export function sandbox() {
         answer:
           'Это демо без отправки данных. В плане осталось дел на выбранный день — ' +
           items.filter((e) => e.date === body.date && e.type === 'tasks' && !e.done).length +
-          '. Откройте план и перенесите то, что хотите сделать завтра.',
+          '. Открой план и перенеси то, что хочешь сделать завтра.',
       }
     if (path !== 'logout') throw Error('В демо эта функция недоступна.')
   }

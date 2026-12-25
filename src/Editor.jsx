@@ -34,9 +34,9 @@ import './editor.css'
 const fmt = (n) => n.toLocaleString('ru', { maximumFractionDigits: 2 })
 const meals = ['Завтрак', 'Обед', 'Ужин', 'Перекус']
 export async function preparePhoto(file) {
-  if (file.size > 20 * 1024 * 1024) throw new Error('Выберите фото до 20 МБ.')
+  if (file.size > 20 * 1024 * 1024) throw new Error('Выбери фото до 20 МБ.')
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) {
-    throw new Error('Выберите фотографию в формате JPEG, PNG или WebP.')
+    throw new Error('Выбери фотографию в формате JPEG, PNG или WebP.')
   }
   const img = new Image()
   const url = URL.createObjectURL(file)
@@ -56,11 +56,11 @@ export async function preparePhoto(file) {
       if (image.startsWith('data:image/jpeg;base64,') && image.length < 1_300_000) return image
     }
   } catch {
-    throw new Error('Не удалось открыть снимок. Попробуйте сохранить его как JPEG.')
+    throw new Error('Не удалось открыть снимок. Попробуй сохранить его как JPEG.')
   } finally {
     URL.revokeObjectURL(url)
   }
-  throw new Error('Не получилось сжать фото. Выберите другой снимок.')
+  throw new Error('Не получилось сжать фото. Выбери другой снимок.')
 }
 
 function MealEstimate({
@@ -119,7 +119,7 @@ function MealEstimate({
       const { measured, payload } = mealRequest({ configured, date, text, image, weight })
       setBusy('ai')
       const result = await api('ai', payload)
-      onPick(estimateDraft(result.meal, measured), result.note || 'Проверьте размер порции и состав.')
+      onPick(estimateDraft(result.meal, measured), result.note || 'Проверь размер порции и состав.')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -194,7 +194,7 @@ function MealEstimate({
               maxLength={12}
               autoComplete="off"
               enterKeyHint="next"
-              placeholder="Если взвесили"
+              placeholder="Если известен"
               onChange={(e) => change({ ...draft, weight: e.target.value })}
             />
           </label>
@@ -285,7 +285,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
           </div>
         </div>
       ) : (
-        <small>Введите {basis ? 'вес и ' : ''}БЖУ</small>
+        <small>Введи {basis ? 'вес и ' : ''}БЖУ</small>
       )}
     </div>
   )
@@ -310,7 +310,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
           </button>
         </>
       ) : (
-        'Без ккал с упаковки считаем по БЖУ — 4, 9 и 4 ккал на грамм. Если нутриента нет, укажите 0.'
+        'Без ккал с упаковки считаем по БЖУ — 4, 9 и 4 ккал на грамм. Если чего-то нет, укажи 0.'
       )}
     </div>
   )
@@ -340,7 +340,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
             </button>
           </div>
           <p className="ge-help">
-            Оценка для {fmt(previous)} г. Меняйте вес — БЖУ и калории пересчитаются пропорционально.
+            Оценка для {fmt(previous)} г. Поменяй вес, и БЖУ с калориями пересчитаются.
           </p>
           {priceField}
           {summary}
@@ -390,7 +390,7 @@ function Portion({ values, basis, setBasis, field, autoCalories, estimate, field
       )}
       {suspicious ? (
         <p className="ge-error" role="status">
-          Сумма БЖУ больше массы порции. Проверьте вес и единицы измерения.
+          Сумма БЖУ больше массы порции. Проверь вес и единицы измерения.
         </p>
       ) : null}
     </>
@@ -570,7 +570,7 @@ export default function Editor({
       }
       await onSave(entry, repeat)
     } catch (err) {
-      setError(err.message || 'Запись не сохранилась. Попробуйте ещё раз.')
+      setError(err.message || 'Запись не сохранилась. Попробуй ещё раз.')
     } finally {
       setBusy('')
     }
@@ -659,7 +659,7 @@ export default function Editor({
                 </div>
               ) : (
                 <p className="ge-note">
-                  Здесь появятся ваши блюда из дневника. Добавьте первое вручную или по фото.
+                  Здесь появятся твои блюда из дневника. Добавь первое вручную или по фото.
                 </p>
               ))}
             {mode === 'plate' && (
@@ -711,7 +711,7 @@ export default function Editor({
                 {estimate && (
                   <div role="status" className="ge-review">
                     <Sparkles size={18} />
-                    Проверьте оценку Claude
+                    Проверь оценку Claude
                   </div>
                 )}
                 <div className="ge-row ge-dish">
