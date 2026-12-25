@@ -1028,5 +1028,8 @@ function readDay(clean, { today, hour }, only) {
 export function pastedFrom({ text = '', html = '' }, now) {
   const other = html && fromHtml(html)
   const ways = /<table/i.test(html) ? [other, text] : [text, other]
-  return ways.find((way) => way && readPasted(way, now)) || null
+  // The talk trims what it gets. A table that begins with an empty cell would fall apart there and go on to Claude
+  // as a question that nobody has asked.
+  const kept = (way) => way && way.replace(/^\s*?(?=\t)/, '·').trim()
+  return ways.map(kept).find((way) => way && readPasted(way, now)) || null
 }

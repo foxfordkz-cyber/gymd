@@ -103,3 +103,15 @@ test('no text holds the phone', () => {
     '<!-- a --><table><tr><td class="x">Продукт</td><td>Ккал</td></tr><tr><td><b>Уха</b></td><td>160</td></tr></table>'
   assert.equal(readPasted(fromHtml(cells), now).rows[0].name, 'Уха')
 })
+
+test('a table that begins with an empty cell is a day of food in the talk as well', () => {
+  // The talk trims its text. Without the first cell this was no table any more, and it went to Claude as a question.
+  for (const text of [
+    '\tВес\tКалории\nПлов\t300\t540\n',
+    '\n\tВес\tКалории\nПлов\t300\t540\n',
+    '\n  | Блюдо | Вес | Калории |\n|---|---|---|\n| Плов | 300 | 540 |\n',
+  ]) {
+    const way = pastedFrom({ text }, now)
+    assert.deepEqual(names(way.trim()), ['Плов 540'], JSON.stringify(text))
+  }
+})
