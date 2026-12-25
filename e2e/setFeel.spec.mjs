@@ -28,19 +28,15 @@ const lift = (id, date, name, sets) => ({
     ...(aim && { aim }),
   })),
 })
-// One repetition less than the plan, so the grey numbers of today are the twelve of the plan.
+// Twelve once and eleven last time: the grey numbers of today are the twelve of the plan and no record,
+// whose screen would stand before the rest.
 const before = [
-  lift('old-1', '2026-12-16', 'Приседания', [
-    [60, 11],
-    [60, 11],
-    [60, 11],
-  ]),
-  lift('old-2', '2026-12-16', 'Жим лёжа', [
-    [50, 11],
-    [50, 11],
-    [50, 11],
-  ]),
-]
+  ['2026-12-14', 12],
+  ['2026-12-16', 11],
+].flatMap(([date, reps]) => [
+  lift('squat ' + date, date, 'Приседания', Array(3).fill([60, reps])),
+  lift('bench ' + date, date, 'Жим лёжа', Array(3).fill([50, reps])),
+])
 
 const dialog = (page) => page.getByRole('dialog')
 const row = (page, n, say = (text) => text) =>
