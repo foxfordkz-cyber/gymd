@@ -265,7 +265,10 @@ function wording(line, numbers, after, loaded) {
   // The amount ends at the first sign, and the rest keeps its own commas.
   const [first, sign = '', ...more] = text.split(/(\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\()/)
   const words = inOrder(numbers + (/^\s/.test(after) ? ' ' : '') + first)
-  const kg = /\d{1,6}(?:[.,]\d{1,6})?\s*(?:кг|kg)(?![а-яa-z])/i.exec(line)?.[0]
+  // "(+2,5 кг)" is what to add, not the weight.
+  const kg = /(?:^|[^+\d.,])(\d{1,6}(?:[.,]\d{1,6})?\s*(?:кг|kg))(?![а-яa-z])/i.exec(
+    line.replace(/\+\s+(?=\d)/g, '+'),
+  )?.[1]
   const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
   const rest = more.join('').replace(/\s*\|\s*/g, '. ')
   const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).match(/.*?[;,.]\s|.+$/g) ?? []

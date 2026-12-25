@@ -180,9 +180,10 @@ export function Lift({
         }))
       : Array.from(
           {
-            length: aim?.leads
-              ? setsNow(items, date, name, aim, careful)
-              : (aim?.sets ?? item?.aim?.[0] ?? 3),
+            length:
+              aim?.leads !== undefined
+                ? setsNow(items, date, name, aim, careful)
+                : (aim?.sets ?? item?.aim?.[0] ?? 3),
           },
           fresh,
         ),

@@ -167,11 +167,13 @@ export function ofWeek(guide, { sets, reps, volume = '', sec, leads }, counts, c
     }
   })
 }
-// As many sets as the week has. While the body asks for rest not more than in the last two weeks.
+// As many sets as the week has. While the body asks for rest not more than the last time.
 export function setsNow(items, date, name, { sets }, careful) {
-  const done = rowsOf(items, name)
-    .filter((row) => careful && row.date < date && row.date >= shift(date, -14))
-    .map((row) => completedSets(row).length)
+  const rows = rowsOf(items, name).filter(
+    (row) => careful && row.date < date && completedSets(row).length,
+  )
+  const last = rows.reduce((day, row) => (row.date > day ? row.date : day), '')
+  const done = rows.filter((row) => row.date === last).map((row) => completedSets(row).length)
   return Math.min(sets, Math.max(0, ...done) || sets)
 }
 

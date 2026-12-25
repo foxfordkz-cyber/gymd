@@ -13,6 +13,7 @@ import { calendar } from '../src/kkDates.js'
 import { exercise, fromPlan, ofWeek, setsNow, targets } from '../src/lifting.js'
 import { aimOf, plannedOn, repsBySet, weekPatch } from '../src/schedule.js'
 import { translator } from '../src/translate.js'
+import { readWeek } from '../src/weekText.js'
 import { goals as checked } from '../server/shared.js'
 import { weeksReview } from './plans/weeksReview.mjs'
 import { scoreWeeks } from './plans/weeksScore.mjs'
@@ -57,7 +58,7 @@ test('a new weight stands in its week, and a change that has no place is shown',
   assert.match(leg(2).volume, /55 кг/)
   assert.match(leg(3).volume, /55 кг/)
   const { skipped } = readCourse(plan + 'Неделя 3\nДобавь по одному подходу в приседаниях', today)
-  assert.deepEqual(skipped, ['Добавь по одному подходу в приседаниях'])
+  assert.deepEqual(skipped, ['Неделя 3: Добавь по одному подходу в приседаниях'])
 })
 
 test('a treadmill of the warm-up that gets longer is still one treadmill', () => {
@@ -231,6 +232,15 @@ test('while the body asks for rest the week brings neither more sets nor more re
   const { items } = follow(goals, mondays(1))
   assert.deepEqual(asked(goals, items, '2026-12-28'), [12, 12, 12, 12])
   assert.deepEqual(asked(goals, items, '2026-12-28', true), [10, 10, 10])
+  // Also after two weeks without a training, and when a light week was between.
+  assert.equal(setsNow(items, '2027-01-18', 'Приседания', { sets: 4 }, true), 3)
+  const light = { type: 'workouts', date: '2026-12-28', name: 'Приседания' }
+  const two = [1, 2].map(() => ({ kg: 20, reps: 12, done: true }))
+  assert.equal(
+    setsNow([...items, { ...light, setsData: two }], '2027-01-04', 'Приседания', { sets: 3 }, true),
+    2,
+  )
+  assert.equal(setsNow(items, '2027-01-18', 'Приседания', { sets: 4 }, false), 4)
 })
 
 test('an exercise that the plan leaves alone grows as always, and not without an end', () => {
@@ -268,4 +278,39 @@ test('a weight behind the repetitions is no set of its own', () => {
   assert.deepEqual(by(3, '3 × 10, 20/25/30 кг'), [])
   assert.deepEqual(by(3, '12–10–8, 42,5 кг'), [12, 10, 8])
   assert.deepEqual(by(3, '12, 10, 8'), [12, 10, 8])
+})
+
+test('what was not understood is shown and never turned into an exercise', () => {
+  const plan = 'Неделя 1\nПриседания 3х10\nЖим лёжа 3х10\nНеделя 2\n'
+  for (const line of ['Увеличить на 1 подход', 'Барлығы 1 жиын артық', 'Increase by 2 sets']) {
+    const read = readCourse(plan + line, today)
+    const all = read.kinds.flatMap((kind) => kind.lines.map((l) => l.lift.name))
+    assert.deepEqual([...new Set(all)], ['Приседания', 'Жим лёжа'], line)
+    assert.deepEqual(read.skipped, ['Неделя 2: ' + line])
+  }
+})
+
+test('an exercise in a cell that names no number is not lost without a word', () => {
+  const read = readCourse(
+    '| Неделя | Дорожка | Силовая |\n|---|---|---|\n| 1 | 15 мин, 5 км/ч | присед, планка |\n| 2 | 20 мин, 5 км/ч | присед, планка |',
+    today,
+  )
+  assert.match([...read.skipped, ...read.unread].join(' '), /присед, планка/)
+})
+
+test('"+2,5 кг" is what to add and not the weight of the exercise', () => {
+  const [lift] = readWeek('Присед в Смите — 3×12 (+2,5 кг)').days[0].lifts
+  assert.equal(lift.volume, undefined)
+  assert.equal(lift.note, '+2,5 кг')
+  assert.match(readWeek('Присед в Смите — 3×12 (40 кг)').days[0].lifts[0].volume, /40 кг/)
+})
+
+test('a new incline keeps the speed, also after a week without the treadmill', () => {
+  const [lines] = linesOf(
+    'Неделя 1\nПриседания 3х10\nДорожка 20 минут, 5 км/ч, наклон 3%\nНеделя 2\nДорожка 25 минут, наклон 4%\nНеделя 3\nПриседания 2х10, без дорожки\nНеделя 4\nДорожка 30 минут, наклон 5%',
+  )
+  const pace = (n) => lines.find((l) => l.from <= n && l.to >= n && l.lift.part)?.lift.stages
+  assert.deepEqual(pace(2), [{ sec: 1500, kmh: [5], up: [4] }])
+  assert.equal(pace(3), undefined)
+  assert.deepEqual(pace(4), [{ sec: 1800, kmh: [5], up: [5] }])
 })

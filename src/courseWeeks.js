@@ -75,6 +75,13 @@ function like(lift, before) {
     return { ...lift, name: old.name, stages }
   }
   const [only] = lift.stages
+  // "30 минут, наклон 5%": the long part gets steeper, the speed stays.
+  if (lift.stages.length === 1 && only.up && !only.kmh) {
+    const { stages } = like({ ...lift, stages: undefined }, before)
+    if (!stages) return lift
+    const long = longest(stages)
+    return { ...lift, stages: stages.map((s) => (s === long ? { ...s, up: only.up } : s)) }
+  }
   if (lift.stages.length > 1 || only.up || !only.kmh || !main.up || !main.kmh) return lift
   const near = Math.abs(only.kmh.at(-1) - main.kmh.at(-1)) <= 1 && only.kmh.at(-1) <= 7.5
   return near ? { ...lift, stages: [{ ...only, up: main.up }] } : lift
@@ -156,7 +163,10 @@ export function linesOf(facts, key, { span, starts, weeks, lose }) {
     const rests = on.filter((f) => f.rest).map((f) => f.rest)
     const wide = on.flatMap((f) => (f.lift && !now.includes(f) ? [f.lift] : []))
     const lifts = now.map(({ lift }) =>
-      lift.part ? like(inPlace(lift, before), [...wide, ...before]) : lift,
+      // After a week without the treadmill its speed is the one of the last week that had it.
+      lift.part
+        ? like(inPlace(lift, before), [...wide, ...before, ...[...known.values()].reverse().flat()])
+        : lift,
     )
     // The whole training is written again, "Блок 3": what it had before and has no more is over.
     let anew = false
