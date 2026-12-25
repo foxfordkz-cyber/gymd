@@ -21,7 +21,8 @@ test.describe('without the stored site', () => {
       await slow.promise
       await route.continue()
     })
-    await signIn(page, { entries })
+    // In WebKit the page has loaded only when this file is there too, so nobody waits for that here.
+    const opened = signIn(page, { entries })
     // Not even a shadow lies on the plate where the dish is still missing.
     await expect(food(page)).toHaveCount(2)
     const places = () =>
@@ -36,6 +37,7 @@ test.describe('without the stored site', () => {
     const before = await places()
     expect(before.length).toBeGreaterThan(3)
     slow.resolve()
+    await opened
     await expect(food(page)).toHaveCount(3)
     await expect(food(page).last().locator('path').first()).toBeVisible()
     await expect(food(page).locator(knob)).toHaveCount(0)

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { PetPlace, PetWait, safe } from './petPlace'
-import { remember } from './day'
+import { iso, remember } from './day'
 
 // The day and the sets of a training are in the first file of the site. The other screens arrive in a few
 // more files, as soon as the day is drawn and the phone has nothing to do. `parts` is empty until then.
@@ -49,6 +49,12 @@ export const fetchFood = () => food.get().catch(() => {})
 export const fetchRest = () => results.get().catch(() => {})
 // The helper is on its way while the question is being written.
 export const fetchHelper = () => Promise.all([more.get(), results.get()]).catch(() => {})
+// A day of food from another chat, read by the file of the helper. Without the file the text stays in the field.
+export const dayFrom = (parts) =>
+  more
+    .get()
+    .then(({ pastedFrom }) => pastedFrom(parts, { today: iso(), hour: new Date().getHours() }))
+    .catch(() => null)
 // The others follow one by one. A screen that is opened without its file asks for it again.
 let started = false
 export async function fetchLater() {
