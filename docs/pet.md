@@ -36,6 +36,7 @@ A **day together** is a day on which everybody wrote something: food, a training
 Whether something was written today, and the four needs of the pet in three steps. A need of two people is one step, and one more for every half that is fine (three or more of its five steps).
 
 - One look leaves at least three of the six possible values of the other half open, whatever somebody writes into the own diary to find out. Watching day after day leaves at least two. `tests/pet.mjs` tries all of them.
+- Somebody whose food is not judged looks like somebody who eats by the norm, whatever the own half of the other person is.
 - With a perfect own half a need that is not full still tells that something is missing in the other half. That can not be hidden as long as both halves count.
 - Dishes, "both have trained" and the common road appear only with the access to `meals`, `workouts` and `steps` that the other person has given.
 - The face and the wish come from the own half. Well-being and pain are never read.

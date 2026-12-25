@@ -511,6 +511,48 @@ test('one look at a need leaves at least three steps of the other half possible,
   }
 })
 
+test('a low own half does not tell that the food of the other one is not judged', () => {
+  const dates = Array.from({ length: 14 }, (_, n) => shift(thursday, n - 14))
+  const diary = (goals, change) =>
+    Object.fromEntries(
+      dates.flatMap((date, n) => (change(n) ? [[date, dayOf(goals, date, change(n))]] : [])),
+    )
+  // With and without a plan: without one the protein is all that `power` has.
+  for (const goals of [she, { ...she, week: null }])
+    for (const own of [{}, { kcal: 0.62, fat: 2, protein: 0.1, train: false }]) {
+      const seen = (change, more) =>
+        dates.map((date) =>
+          NEEDS.map((need) => {
+            const he_ = { id: 'he', me: true, goals: he, days: diary(he, () => own) }
+            const she_ = { id: 'she', goals, days: diary(goals, change), ...more }
+            const until = (one) => ({
+              ...one,
+              days: Object.fromEntries(Object.entries(one.days).filter(([day]) => day <= date)),
+            })
+            const parents = [until(he_), until(she_)]
+            return petOf({ parents, date, hour: 22, born: dates[0] }).needs[need]
+          }).join(''),
+        )
+      const usual = seen(() => ({}))
+      const little = { kcal: 0.5, fat: 0.5, protein: 0.5 }
+      assert.deepEqual(
+        seen(() => ({ kcal: 1.5, fat: 2 }), { foodless: true }),
+        usual,
+      )
+      assert.deepEqual(
+        seen(() => little, { foodless: true }),
+        usual,
+      )
+      // From the third evening on nothing is judged for a week.
+      const hungry = seen((n) => (n >= 3 && n < 6 ? little : {}))
+      assert.notDeepEqual(hungry.slice(3, 5), usual.slice(3, 5))
+      assert.deepEqual(hungry.slice(6, 13), usual.slice(6, 13))
+      // Somebody who writes nothing any more is not waited for, with or without food in the pet.
+      const gone = (n) => (n < 7 ? {} : null)
+      assert.deepEqual(seen(gone, { foodless: true }), seen(gone))
+    }
+})
+
 test('nothing but the three steps and the word of today crosses over', () => {
   // Diaries of her that look the same from outside, with his own diary as he likes. He tries a full
   // day, an empty one, a heavy one and no diary, at three hours, and gets the same answers.

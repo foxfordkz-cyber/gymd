@@ -250,10 +250,21 @@ function family({ parents, date, hour = 24, born, rests = [] }) {
   const wrote = (parent, day) => day <= parent.date && parent.read(day).written
   const start = born ?? list.map((p) => p.date).sort()[0]
 
+  // Food that is not judged, because somebody eats too little or has taken it out of the pet, counts as
+  // fine as long as this person writes at all. As an empty half it would be noticed: with a low half of
+  // the other one the need would fall to 1 on just these days.
+  const discreet = (parent, need, date) =>
+    list.length > 1 &&
+    need !== 'energy' &&
+    (parent.foodless || parent.starved(date)) &&
+    [0, -1, -2].some((ago) => wrote(parent, shift(date, ago)))
   // `when` tells the day and the hour to look at for a parent.
   const joint = (need, when) =>
     jointFrom(
-      list.map((parent) => halfOf(parent, need, ...when(parent))),
+      list.map((parent) => {
+        const [date, hour] = when(parent)
+        return halfOf(parent, need, date, hour) ?? (discreet(parent, need, date) ? 5 : null)
+      }),
       list.length,
     )
 
