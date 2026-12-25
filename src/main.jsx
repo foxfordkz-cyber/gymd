@@ -60,6 +60,8 @@ import {
   Money,
   Month,
   PartForm,
+  Password,
+  Privacy,
   Product,
   Progress,
   Protein,
@@ -109,7 +111,7 @@ import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
 import AskBar from './AskBar'
-import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { ErrorMsg, Goals, Modal } from './Tools'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
 import { activeAccount, useSession, cachePacks } from './offlineSession'
@@ -1397,14 +1399,6 @@ function Dashboard({ session, exit }) {
             </div>
             <div className="col">
               <Meals entries={list('meals')} own={own} edit={edit} />
-              {own && date === iso() && (
-                <Suggest
-                  meals={list('meals')}
-                  history={history}
-                  goals={goals}
-                  put={(meal) => edit('meals', meal)}
-                />
-              )}
               {own && date <= now && (
                 <Usual
                   items={history}
@@ -1412,6 +1406,14 @@ function Dashboard({ session, exit }) {
                   today={now}
                   add={(meal) => write({ ...meal, type: 'meals', date }, null, crypto.randomUUID())}
                   change={(meal) => edit('meals', meal)}
+                />
+              )}
+              {own && date === iso() && (
+                <Suggest
+                  meals={list('meals')}
+                  history={history}
+                  goals={goals}
+                  put={(meal) => edit('meals', meal)}
                 />
               )}
               {own && date <= now && (
@@ -1626,11 +1628,13 @@ function Dashboard({ session, exit }) {
               close={close}
               rest={rest}
               following={following(modal.name)}
+              last={queue.length > 0 && !following(modal.name)}
               careful={mustRest(history, goals.ease, date)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)
                 if (planned) launch(planned)
+                else if (queue.length) open('finish')
                 else start()
               }}
             />

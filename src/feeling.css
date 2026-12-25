@@ -263,8 +263,25 @@
     padding: 6px;
   }
 }
-/* The longest sentences are Kazakh. With the change under them the smallest phone has no room to spare. */
+/* The longest sentences are Kazakh. With the change under them the smallest phone has no room to spare.
+   The line about the doctor matters more than the pictures of the numbers. */
 @media (max-height: 640px) {
+  .story-coach .coach-verdict:has(~ .doctor) {
+    font-size: 22px;
+    line-height: 23px;
+  }
+  .story-coach .doctor {
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 17px;
+  }
+  .story-coach
+    .doctor
+    ~ .coach-signs
+    .coach-sign:nth-child(n)
+    > :is(svg, .filling, .night-disc, .coach-ring, .body-map) {
+    display: none;
+  }
   .story-coach .turn {
     padding: 4px;
   }

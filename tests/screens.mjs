@@ -407,10 +407,35 @@ test('zero grams are absent from the preview but the field stays editable', () =
 
 test('a meal cannot claim the calorie and protein goals before they are met', (t) => {
   t.mock.method(Date.prototype, 'getHours', () => 22)
-  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1850, protein: 82 }]
+  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1840, protein: 70 }]
   const seen = text(Suggest, { meals, history: [], goals: { kcal: 2000, protein: 100 } })
   assert.match(seen, /Творог/)
   assert.doesNotMatch(seen, /норма набрана|Белок на сегодня закрыт/)
+})
+
+// Written before curd, rye bread and manty got their new values.
+test('a meal from before a correction of the table keeps its numbers', async (t) => {
+  const old = {
+    ...{ id: 'old', type: 'meals', date, meal: 'Завтрак', name: 'Творог' },
+    ...{
+      grams: 150,
+      kcal: 121.5,
+      protein: 15.6,
+      fat: 3.4,
+      carbs: 7.1,
+      parts: [{ id: 172182, grams: 150 }],
+    },
+  }
+  assert.notEqual(mealOf(old.parts).kcal, old.kcal)
+  let saved
+  const view = await mount(t, () =>
+    Editor({ type: 'meals', date, initial: old, onSave: (e) => (saved = e) }),
+  )
+  await React.act(async () => {
+    await view().props.onSubmit({ preventDefault() {} })
+  })
+  for (const key of ['name', 'grams', 'kcal', 'protein', 'fat', 'carbs'])
+    assert.equal(saved[key], old[key], key)
 })
 
 test('clearing the plate and starting over does not reuse a handwritten name', async (t) => {

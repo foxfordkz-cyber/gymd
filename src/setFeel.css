@@ -169,6 +169,10 @@
 .rest-screen .set-feel {
   margin-bottom: auto;
 }
+/* Room for «Сколько вышло», 48 px and the gap: the hills stay under the finger when it appears. */
+.rest-screen .feel-choice:last-child {
+  margin-bottom: 56px;
+}
 .rest-screen :is(.feel-choice, .feel-count) button {
   background: rgb(255 255 255 / 0.16);
 }
@@ -191,4 +195,7 @@
 /* The buttons at the bottom of the sheet must not cover the choice when it is scrolled to. */
 .feel-under {
   scroll-margin: 16px 0 180px;
+}
+.feel-under:not(:has(.feel-count)) {
+  scroll-margin-bottom: 236px;
 }

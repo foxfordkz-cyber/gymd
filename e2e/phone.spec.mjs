@@ -715,7 +715,7 @@ test('a meal and a goal accept a decimal comma', async ({ page }) => {
   await expect(dialog(page).getByLabel('Вес, кг')).toHaveValue('68,5')
   await dialog(page).getByLabel('Вес, кг').fill('около 70')
   await dialog(page).getByRole('button', { name: 'Сохранить цели' }).click()
-  await expect(dialog(page).getByRole('alert')).toContainText('Укажите число в поле «Вес, кг»')
+  await expect(dialog(page).getByRole('alert')).toContainText('Укажи число в поле «Вес, кг»')
 })
 
 // Extra width of the page, the open sheet and everything that scrolls inside it.
@@ -804,6 +804,11 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
 })
 
 test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
+  // The demo bought something one, two and four days ago, and the receipt counts from Monday on. The sums
+  // below belong to a Thursday.
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
   await tab(page, 'Деньги')
   const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
   const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])

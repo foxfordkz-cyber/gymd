@@ -83,6 +83,7 @@ export function piecesOf({ id, grams }) {
 // What lies on the plate after the first tap. Only a start: the person corrects the grams.
 const SMALL = {
   173410: 10,
+  175117: 50,
   170845: 30,
   173420: 30,
   171241: 30,

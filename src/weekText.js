@@ -387,6 +387,10 @@ function readRow(cells) {
   return whole && !whole.name.includes('|') ? whole : null
 }
 
+// "Четверг (дома): Всё тело", "Дүйсенбі (зал): Аяқ". The place is not a part of the name.
+const PLACED =
+  /^[\s:–—-]*\(\s*(?:(дома|[үу]й(?:де)?|(?:at\s+)?home)|(?:в\s+)?зал[еа]?|залда|(?:в\s+)?тренаж[её]рн\p{L}+ зал\p{L}?|(?:at the\s+)?gym)\s*\)/iu
+
 // "Вторник и четверг: Верх", "День 1 (вт) — Ноги", "Day 2: Push". Returns the days and the rest.
 export function readHeading(line) {
   let rest = line
@@ -425,6 +429,8 @@ export function readHeading(line) {
     list.push(...readHeading(behind[1]).list)
     rest = rest.slice(0, behind.index)
   }
+  const place = PLACED.exec(rest)
+  if (place) rest = rest.slice(place[0].length)
   // "Пн-Пт" is five days. "Пн-Чт: Верх" next to "Вт-Пт: Низ" are two days each.
   const [from, to] = list
   const range = dashes === 1 && list.length === 2 && to - from >= 4
@@ -436,6 +442,7 @@ export function readHeading(line) {
     list,
     range,
     label: numbered?.[0],
+    ...(place?.[1] && { home: true }),
     rest: neat(rest.replace(/\([^()]*(?:мин|min|час|са[ғг]ат|hour)[^()]*\)/gi, '')),
     full: neat(rest),
   }
@@ -761,7 +768,7 @@ export function readWeek(text) {
     last = null
     return true
   }
-  const open = ({ list, label, rest, full, many, range }) => {
+  const open = ({ list, label, rest, full, many, range, home: atHome }) => {
     reading.end()
     byName = false
     // "Тренировка: ноги" and "Четверг" below it.
@@ -781,6 +788,7 @@ export function readWeek(text) {
     else days.push((current = { days: list, name: '', lifts: [] }))
     if (!run.includes(current)) run.push(current)
     if (many || range) Object.assign(current, { many, range })
+    if (atHome) current.home = true
     rounds = 0
     for (const part of early.splice(0)) skipped.push(partText(part))
     if (!rest) return

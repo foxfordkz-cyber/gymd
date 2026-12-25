@@ -23,7 +23,7 @@ const Row = ({ name, coat, week, count }) => (
             className={today ? 'today' : undefined}
             style={done ? { background: coat } : undefined}
           >
-            {fmt(date, { weekday: 'narrow' })}
+            {fmt(date, { weekday: 'short' })}
           </i>
         ))}
       </span>

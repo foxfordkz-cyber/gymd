@@ -5,8 +5,8 @@
 import { catalog, findExercise, groupOf, inSeconds, plannedInSeconds } from './catalog.js'
 import { isOwned } from './course.js'
 import { days, fmt, monday, num, shift } from './day.js'
-import { EASY_DAYS, loads } from './easier.js'
-import { effort, lighterKg, outOf, stepKg } from './feel.js'
+import { EASY_DAYS, loads, spares } from './easier.js'
+import { effort, LEAST_REPS, lighterKg, outOf, stepKg } from './feel.js'
 import { trainingDays } from './gym.js'
 import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { enoughProtein } from './norms.js'
@@ -26,7 +26,7 @@ import {
 } from './planSteps.js'
 import { dayList, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { foodDay } from './weight.js'
-import { DOCTOR, PLACES, allEasy, easeOn, mustRest, painNow, tiredNow } from './wellbeing.js'
+import { DOCTOR, PLACES, allEasy, easeOn, mustRest, painNow, soreNow, tiredNow } from './wellbeing.js'
 
 // Weeks of trainings that a judgement about progress needs, and the two halves that are compared.
 const LONG = 6
@@ -38,7 +38,6 @@ const MADE = 0.7
 const MEALS = 10
 const NIGHTS = 12
 const MOST_SETS = 5
-const LEAST_REPS = 5
 const ROOM = 8
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
@@ -77,6 +76,10 @@ const doctor = ({ days, long }) =>
       ? 'Если за две недели не пройдёт или станет хуже, покажи врачу.'
       : null
 
+// NHS: these signs do not wait for two weeks. The diary cannot see them, so every answer about pain
+// names them.
+const URGENT = 'Резкая или очень сильная боль, отёк, онемение, травма: сразу к врачу.'
+
 function painAnswer(facts, pain) {
   const { place, days } = pain
   const { name, on } = PLACES[place]
@@ -87,6 +90,7 @@ function painAnswer(facts, pain) {
   const answer = (verdict, step) => ({
     ...{ topic: 'pain', place, date: pain.date, verdict },
     ...(note && { note }),
+    urgent: URGENT,
     step,
   })
   if (!before.length)
@@ -373,12 +377,13 @@ const HARDER = {
   benchdip: 'Отжимания на брусьях',
   crunch: 'Складка',
 }
-function harder(goals, row) {
+function harder({ goals, items, today }, row) {
   const { lift, item, loaded } = row
   if (loaded || !item) return null
   const easy = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
   const name = item.id === 'pushup' && easy ? 'Отжимания' : HARDER[item.id]
   if (!name || inPlan(goals, name) || sameExercise(name, lift.name)) return null
+  if (!spares(name, soreNow(items, today))) return null
   const next = {
     name,
     sets: Math.min(MOST_SETS, lift.sets + 1),
@@ -395,14 +400,26 @@ function harder(goals, row) {
 }
 
 // Another exercise for the same muscle with the same sets. The one that shares the most muscles with the
-// old one comes first, so that a press is not replaced by a fly.
-function swap(goals, row) {
+// old one comes first, so that a press is not replaced by a fly. The map draws the deltoids and the
+// buttocks as one shape, their parts work in different movements.
+const PART = {
+  ohp: 'front',
+  dbpress: 'front',
+  lateral: 'side',
+  rearfly: 'rear',
+  facepull: 'rear',
+  abduction: 'side',
+}
+function swap({ goals, items, today }, row) {
   const { lift, item, loaded } = row
   if (!item) return null
+  const sore = soreNow(items, today)
   const others = catalog.filter(
     (other) =>
       other.id !== item.id &&
       other.main[0] === item.main[0] &&
+      PART[other.id] === PART[item.id] &&
+      spares(other.name, sore) &&
       !other.timed &&
       !other.cardio &&
       !other.light &&
@@ -435,8 +452,8 @@ function loadReason(facts) {
     const whole = row.whole && !failed && hard < 0.5
     // Under eighteen the weight is not raised for a plan, the movement may change.
     const step =
-      (whole && !young && (heavier(goals, row) || harder(goals, row))) ||
-      swap(goals, row) ||
+      (whole && !young && (heavier(goals, row) || harder(facts, row))) ||
+      swap(facts, row) ||
       (whole && !loaded && lift.sets < MOST_SETS && { ...addSet(goals, lift), raises: true })
     if (!step) continue
     const done = loaded
@@ -464,7 +481,7 @@ const EASIER = {
   cossack: 'Приседания без веса',
   vup: 'Скручивания',
 }
-function easier(goals, lift, { did, aim, kg }) {
+function easier({ goals, items, today }, lift, { did, aim, kg }) {
   // Never below what came out. A plan that is as easy as that already only has to be tried, otherwise the
   // same two trainings would make it smaller with every tap.
   const reps = Math.max(1, Math.min(lift.reps, did || Math.floor((aim * 2) / 3)))
@@ -473,11 +490,15 @@ function easier(goals, lift, { did, aim, kg }) {
   if (lighter)
     return lift.kg < kg
       ? null
-      : [{ reps, kg: lighter }, `${less}: вес на шаг меньше, подходов столько же.`]
+      : [
+          { reps: Math.max(reps, Math.min(LEAST_REPS, lift.reps)), kg: lighter },
+          `${less}: вес на шаг меньше, подходов столько же.`,
+        ]
   if (lift.reps <= did) return null
   const name = !kg && EASIER[findExercise(lift.name)?.id]
   const light = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
-  if (name && !light && !inPlan(goals, name))
+  // Bench dips turn the shoulder further back than bar dips. Where it hurt lately fewer repetitions do.
+  if (name && !light && !inPlan(goals, name) && spares(name, soreNow(items, today)))
     return [
       { name, note: undefined },
       `Вместо ${less} вариант легче: ${quoted(name)}, подходов столько же.`,
@@ -497,7 +518,7 @@ export function tooMuch({ goals, items, known, today, end }) {
     seen.push(lift.name)
     const { failedInRow, last } = effort(known, lift.name, end) ?? {}
     if (!(failedInRow > 1) || last.date < shift(end, -13)) continue
-    const found = easier(goals, lift, last)
+    const found = easier({ goals, items, today }, lift, last)
     if (!found) continue
     const [next, text] = found
     const came = outOf({ reps: last.did, aim: last.aim }) + (plannedInSeconds(lift) ? '\u00a0сек' : '')

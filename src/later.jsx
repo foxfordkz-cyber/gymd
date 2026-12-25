@@ -35,6 +35,7 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  ...{ password: [more], access: [more] },
   part: [guide],
 }
 
@@ -152,6 +153,8 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const Password = screen(more, 'Password')
+export const Privacy = screen(more, 'Privacy')
 export const ClaudeCost = screen(more, 'ClaudeCost', true)
 
 // Titles of sheets, asked for when the sheet is open.
