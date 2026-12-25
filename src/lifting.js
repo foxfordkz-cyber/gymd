@@ -18,7 +18,7 @@ export function remembered(ask) {
   }
 }
 
-function completed(set) {
+export function completed(set) {
   return (
     set?.done === true &&
     Number.isFinite(set.kg) &&
@@ -44,11 +44,11 @@ export function strengthSummary(setsData) {
 // describes identical sets without an explicit completion flag.
 function session(row) {
   if (Array.isArray(row.setsData)) {
-    return { date: row.date, count: row.setsData.length, at: (i) => row.setsData[i] }
+    return { row, date: row.date, count: row.setsData.length, at: (i) => row.setsData[i] }
   }
   const count = Number.isInteger(row.sets) && row.sets > 0 && row.sets <= 10000 ? row.sets : 0
   const set = { kg: row.kg, reps: row.reps, done: true }
-  return { date: row.date, count, at: (i) => (i < count ? set : undefined) }
+  return { row, date: row.date, count, at: (i) => (i < count ? set : undefined) }
 }
 
 function sameCompleteSessions(a, b) {
@@ -72,19 +72,34 @@ export const nextInSeconds = remembered((items, date, name, lift = null) => {
   return last ? inSeconds(last) : isTimed(name)
 })
 
-// Seconds are never compared with repetitions: `inReps` says which records are asked for. Marks of the last
-// training (feel.js) go before the usual rule, then `by` names the one that decided. `careful` is true
-// while the body asks for rest.
-export const targets = remembered((items, date, name, count = 3, inReps, careful = false) => {
-  inReps ??= !isTimed(name)
+const recordsOf = (items, date, name, inReps) => {
   const key = exercise(name)
-  const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
-  const history = items
+  return items
     .filter((row) => row.type === 'workouts' && row.date < date && key && exercise(row.name) === key)
     .filter((row) => inSeconds(row) !== inReps)
     .map(session)
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date))
+}
+const allSets = ({ row, date, count, at }) => ({
+  row,
+  date,
+  sets: Array.from({ length: Math.min(count, 100) }, (_, i) => at(i) ?? {}),
+})
+// The trainings of one exercise before a day, the newest first: { row, date, sets }. A plan that was saved
+// without a single set is no training.
+export const pastSets = (items, date, name, inReps) =>
+  recordsOf(items, date, name, inReps)
+    .map(allSets)
+    .filter(({ sets }) => sets.some(passed))
+
+// Seconds are never compared with repetitions: `inReps` says which records are asked for. Marks of the last
+// training (feel.js) go before the usual rule, then `by` names the one that decided. `careful` is true
+// while the body asks for rest.
+export const targets = remembered((items, date, name, count = 3, inReps, careful = false) => {
+  inReps ??= !isTimed(name)
+  const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
+  const history = recordsOf(items, date, name, inReps)
   const canProgress = sameCompleteSessions(history[0], history[1])
 
   const rows = Array.from({ length: count }, (_, i) => {
@@ -98,13 +113,7 @@ export const targets = remembered((items, date, name, count = 3, inReps, careful
       reason: addRep ? 'Если было легко' : 'Повторить прошлый подход',
     }
   })
-  // A plan that was saved without a single set is no training.
-  const [last, before] = history
-    .map(({ date, count, at }) => ({
-      date,
-      sets: Array.from({ length: Math.min(count, 100) }, (_, i) => at(i) ?? {}),
-    }))
-    .filter(({ sets }) => sets.some(passed))
+  const [last, before] = history.map(allSets).filter(({ sets }) => sets.some(passed))
   const marks = last && byMarks(rows, { name, last, before, timed: !inReps, careful })
   if (!marks) return rows
   const reason = whyMarks(marks, !inReps)

@@ -5,13 +5,23 @@ import { findExercise, groupOf, groups, inSeconds, isTimed, plannedInSeconds } f
 import { days, monday, num, shift } from './day.js'
 import { spares } from './easier.js'
 import { effort } from './feel.js'
+import { topReps } from './forms.js'
 import { withWeights } from './gear.js'
 import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
 import { dayName, planOn as datedPlan } from './deadline.js'
 import { enoughProtein, paces, weekly } from './norms.js'
-import { easedIn, improving, portionStep, readLong, restAnswer, tooMuch, whyStill } from './offers.js'
+import {
+  easedIn,
+  improving,
+  outgrown,
+  portionStep,
+  readLong,
+  restAnswer,
+  tooMuch,
+  whyStill,
+} from './offers.js'
 import { exercises } from './parts.js'
 import {
   FREE,
@@ -415,14 +425,15 @@ function raiseStep({ goals, items, start, end, load }) {
       if (least < top) return []
       const loaded = done.some((set) => set.kg > 0)
       const small = Math.min(...(musclesOf(lift.name)?.main ?? []).map((m) => load.count[groupOf(m)]))
-      const most = timed ? 60 : loaded ? 12 : 20
       const base = { lift: { ...lift, reps: top }, margin: least - top, small }
+      // The set screen raises the weight and its repetitions itself, the plan stays the lower end.
+      if (loaded) return []
+      const most = timed ? 60 : Math.max(top, topReps(lift.name))
       if (top < most) {
         const reps = Math.min(most, Math.max(least, top + (timed ? 5 : top > 10 ? 2 : 1)))
         return [{ ...base, reps }]
       }
-      // Longer sets give little here. A heavier weight is offered on the screen of the set.
-      return loaded || lift.sets >= 5 ? [] : [base]
+      return lift.sets >= 5 ? [] : [base]
     })
     .sort((a, b) => !a.reps - !b.reps || b.margin - a.margin || a.small - b.small)[0]
   if (!ready) return null
@@ -894,7 +905,8 @@ function onTrack(facts) {
       step: weighStep(facts),
     }
   // What already moves is left alone.
-  const raise = load.all && !facts.resting && !improving(facts) && raiseStep(facts)
+  const raise =
+    load.all && !facts.resting && (outgrown(facts) || (!improving(facts) && raiseStep(facts)))
   const step = raise || vitaminStep(facts, vitamins) || trainStep(facts) || weighStep(facts)
   return {
     topic: raise ? 'muscle' : step.kind === 'meal' ? 'food' : aim === 'lose' ? 'weight' : 'training',

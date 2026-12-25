@@ -722,7 +722,7 @@ function Dashboard({ session, exit }) {
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
   const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
-  async function saveGoals(patch) {
+  async function saveGoals(patch, stay = helping) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
     saves.current++
     const { goals: saved } = await api('goals', body, 'PUT').catch(async (e) => {
@@ -731,8 +731,9 @@ function Dashboard({ session, exit }) {
     })
     saves.current++
     setGoals(saved)
+    if (stay && !helping) return saved
     guard.current = null
-    if (!helping) show((active) => (active === modal ? null : active))
+    if (!stay) show((active) => (active === modal ? null : active))
     return saved
   }
   const newNorm = (norm) => (norm ? `. Норма теперь ${num(norm.kcal)} ккал` : '')
@@ -751,6 +752,13 @@ function Dashboard({ session, exit }) {
     pick(now)
     go('plan')
     say(norm ? 'План стоит в неделе' + newNorm(norm) : 'План стоит в неделе, каждый день можно поменять')
+  }
+  // One tap on the set screen puts a harder or an easier form into the plan. The sets stay open, and the
+  // training of today keeps the exercises it began with.
+  async function putForm(week) {
+    if (!picked && planned)
+      enqueue({ date: now, names: namesOf(planned), name: planned.name, lifts: planned.lifts })
+    await saveGoals(weekPatch(goals, week, now), true)
   }
   const saveDay = (index, day, more = []) =>
     saveWeek(
@@ -1613,6 +1621,9 @@ function Dashboard({ session, exit }) {
               following={following(modal.name)}
               last={queue.length > 0 && !following(modal.name)}
               careful={mustRest(history, goals.ease, date)}
+              young={young(goals.about)}
+              week={goals.week}
+              putForm={putForm}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
               next={(name) => {
                 const planned = following(name)

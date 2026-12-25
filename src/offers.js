@@ -5,8 +5,10 @@
 import { catalog, findExercise, groupOf, inSeconds, plannedInSeconds } from './catalog.js'
 import { days, fmt, monday, num, shift } from './day.js'
 import { EASY_DAYS, loads, spares } from './easier.js'
-import { effort, LEAST_REPS, lighterKg, outOf, stepKg } from './feel.js'
+import { effort, LEAST_REPS, lighterKg, outOf, passed, stepKg } from './feel.js'
+import { asForm, easierForm, harderForm, topReps, withoutBar } from './forms.js'
 import { trainingDays } from './gym.js'
+import { EMPTY_BAR } from './ladder.js'
 import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { enoughProtein } from './norms.js'
 import { addExercise, exercises } from './parts.js'
@@ -359,36 +361,63 @@ function heavier(goals, row) {
   return null
 }
 
-// The same movement one step harder, for those who train without weights. The ladders of single
-// exercises are a separate work, this is only the next name.
-const HARDER = {
-  pushup: 'Неравномерные отжимания',
-  aussie: 'Подтягивания',
-  airsquat: 'Казачьи приседания',
-  airlunge: 'Болгарские выпады без веса',
-  benchdip: 'Отжимания на брусьях',
-  crunch: 'Складка',
+// May this name come into the plan? Not twice, and not on a place that hurt lately.
+const free = ({ goals, items, today }) => {
+  const sore = soreNow(items, today)
+  return (name) => !inPlan(goals, name) && spares(name, sore)
 }
-function harder({ goals, items, today }, row) {
-  const { lift, item, loaded } = row
-  if (loaded || !item) return null
-  const easy = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
-  const name = item.id === 'pushup' && easy ? 'Отжимания' : HARDER[item.id]
-  if (!name || inPlan(goals, name) || sameExercise(name, lift.name)) return null
-  if (!spares(name, soreNow(items, today))) return null
-  const next = {
-    name,
-    sets: Math.min(MOST_SETS, lift.sets + 1),
-    reps: Math.max(4, Math.round(lift.reps * 0.6)),
-    note: undefined,
-  }
+
+// The sets of the last trainings of an exercise: [[date, sets]], the newest first.
+function lastDays(items, lift, end, count = 2) {
+  const days = new Map()
+  for (const e of items)
+    if (e.type === 'workouts' && e.date <= end && sameExercise(e.name, lift.name) && !inSeconds(e)) {
+      const sets = (e.setsData ?? []).filter(passed)
+      if (sets.length) days.set(e.date, [...(days.get(e.date) ?? []), ...sets])
+    }
+  return [...days].sort(([a], [b]) => b.localeCompare(a)).slice(0, count)
+}
+
+// The same movement one step harder, for those who train without weights. When the next form is in the plan
+// already, the same one with a slow way down.
+function harder(facts, row) {
+  const { lift, loaded } = row
+  const name = !loaded && harderForm(lift.name, free(facts))
+  if (!name) return null
+  const { kg, ...next } = asForm(lift, name, true)
   return liftStep(
-    goals,
+    facts.goals,
     row,
     next,
     `Вместо ${quoted(lift.name)} вариант сложнее: ${quoted(name)}, повторений меньше, подходов больше.`,
     `Поставить ${volumeOf({ ...lift, ...next })}`,
   )
+}
+
+// An exercise without a weight that was done to its top in the last two trainings, every set of the plan
+// without a word about hard ones. More repetitions give little there, the next form is due.
+export function outgrown(facts) {
+  const { goals, known, end } = facts
+  const seen = []
+  for (const lift of listed(goals.week).flatMap(({ day }) => exercises(day.lifts))) {
+    if (seen.some((name) => sameExercise(name, lift.name)) || plannedInSeconds(lift)) continue
+    seen.push(lift.name)
+    const top = Math.max(lift.reps, topReps(lift.name))
+    const last = lastDays(known, lift, end)
+    if (last.length < 2 || last[1][0] < shift(end, -20)) continue
+    const whole = last.every(
+      ([, sets]) => sets.filter((set) => set.done && !set.kg && set.reps >= top).length >= lift.sets,
+    )
+    const { hard = 0, failed = 0 } = effort(known, lift.name, end, 2) ?? {}
+    if (!whole || failed || hard >= 0.5) continue
+    const step = harder(facts, { lift, loaded: false })
+    if (step)
+      return {
+        ...step,
+        text: `${quoted(lift.name)}: ${volumeOf({ ...lift, reps: top })} сделано полностью два раза подряд, пора на вариант сложнее.`,
+      }
+  }
+  return null
 }
 
 // Another exercise for the same muscle with the same sets. The one that shares the most muscles with the
@@ -464,21 +493,19 @@ function loadReason(facts) {
 
 // TOO MUCH. An exercise that did not work out in its last two trainings gets an easier step in the plan:
 // less weight, without a weight an easier movement or fewer repetitions. As many sets as before.
-const EASIER = {
-  pushup: 'Отжимания с колен',
-  uneven: 'Отжимания',
-  pike: 'Отжимания',
-  pullup: 'Австралийские подтягивания',
-  dips: 'Обратные отжимания',
-  cossack: 'Приседания без веса',
-  vup: 'Скручивания',
-}
-function easier({ goals, items, today }, lift, { did, aim, kg }) {
+function easier(facts, lift, { did, aim, kg }) {
   // Never below what came out. A plan that is as easy as that already only has to be tried, otherwise the
   // same two trainings would make it smaller with every tap.
   const reps = Math.max(1, Math.min(lift.reps, did || Math.floor((aim * 2) / 3)))
   const less = quoted(lift.name)
   const lighter = kg > 0 && lighterKg(lift.name, kg)
+  // An empty bar is the least a barbell can weigh. Who trains with a lighter one has written it down.
+  const bar = lighter < Math.min(EMPTY_BAR, kg) && withoutBar(lift.name, free(facts))
+  if (bar)
+    return [
+      asForm(lift, bar),
+      `Легче пустого грифа не бывает: вместо ${less} поставь ${quoted(bar)}, подходов столько же.`,
+    ]
   if (lighter)
     return lift.kg < kg
       ? null
@@ -487,14 +514,10 @@ function easier({ goals, items, today }, lift, { did, aim, kg }) {
           `${less}: вес на шаг меньше, подходов столько же.`,
         ]
   if (lift.reps <= did) return null
-  const name = !kg && EASIER[findExercise(lift.name)?.id]
-  const light = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
   // Bench dips turn the shoulder further back than bar dips. Where it hurt lately fewer repetitions do.
-  if (name && !light && !inPlan(goals, name) && spares(name, soreNow(items, today)))
-    return [
-      { name, note: undefined },
-      `Вместо ${less} вариант легче: ${quoted(name)}, подходов столько же.`,
-    ]
+  const name = !kg && easierForm(lift.name, free(facts), did)
+  if (name)
+    return [asForm(lift, name), `Вместо ${less} вариант легче: ${quoted(name)}, подходов столько же.`]
   return reps < lift.reps
     ? [
         { reps },
@@ -502,14 +525,44 @@ function easier({ goals, items, today }, lift, { did, aim, kg }) {
       ]
     : null
 }
+// Without a weight an exercise can shrink to one repetition, and one of one counts as done. Half of the
+// plan and less in the last two trainings is too much as well, whatever the marks say.
+function halfDone(items, lift, end) {
+  if (plannedInSeconds(lift)) return null
+  const last = lastDays(items, lift, end)
+  const best = ([, sets]) => Math.max(0, ...sets.map((set) => set.reps ?? 0))
+  return last.length > 1 &&
+    last.every((day) => day[1].every((set) => !set.kg) && best(day) <= lift.reps / 2)
+    ? { date: last[0][0], did: best(last[0]), aim: lift.reps, kg: 0 }
+    : null
+}
+// Was the training before the last one the first with a heavier weight? That one is allowed to be short.
+function newWeight(items, lift, end) {
+  const [, first, before] = lastDays(items, lift, end, 3).map(([, sets]) =>
+    Math.max(0, ...sets.map((set) => set.kg ?? 0)),
+  )
+  return before > 0 && first > before
+}
+// The set screen puts another form into the plan with one tap: the week with it, or null when the plan has
+// no such exercise.
+export function putForm(goals, name, { name: form, harder: more }) {
+  const lift = listed(goals.week)
+    .flatMap(({ day }) => exercises(day.lifts))
+    .find((l) => sameExercise(l.name, name))
+  if (!lift || inPlan(goals, form)) return null
+  const next = asForm(lift, form, more)
+  return { week: change(goals, lift.name, next), volume: volumeOf({ ...lift, ...next }) }
+}
 export function tooMuch({ goals, items, known, today, end }) {
   if (mustRest(items, goals.ease, today)) return null
   const seen = []
   for (const lift of listed(goals.week).flatMap(({ day }) => exercises(day.lifts))) {
     if (seen.some((name) => sameExercise(name, lift.name))) continue
     seen.push(lift.name)
-    const { failedInRow, last } = effort(known, lift.name, end) ?? {}
-    if (!(failedInRow > 1) || last.date < shift(end, -13)) continue
+    const { failedInRow, last: low } = effort(known, lift.name, end) ?? {}
+    const tries = failedInRow > (newWeight(known, lift, end) ? 2 : 1)
+    const last = halfDone(known, lift, end) ?? (tries ? low : null)
+    if (!last || last.date < shift(end, -13)) continue
     const found = easier({ goals, items, today }, lift, last)
     if (!found) continue
     const [next, text] = found

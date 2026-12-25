@@ -19,6 +19,7 @@ function file(load) {
   }
   return it
 }
+const load = file(() => import('./later/load'))
 const dishes = file(() => import('./later/dishes'))
 const food = file(() => import('./later/food'))
 const body = file(() => import('./later/body'))
@@ -33,7 +34,14 @@ export const pages = {
 }
 export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
-  ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
+  ...{
+    lift: [load],
+    setup: [plan],
+    norm: [plan],
+    maker: [plan],
+    planDay: [plan, body],
+    coach: [more, results],
+  },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
 }
 
@@ -58,7 +66,7 @@ export async function fetchLater() {
   if (started) return
   started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
-  for (const { get } of [food, body, plan, results, more]) {
+  for (const { get } of [load, food, body, plan, results, more]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
     await get().catch(() => {})
   }
@@ -166,6 +174,9 @@ export const ClaudeCost = screen(more, 'ClaudeCost', true)
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)
 export const titleOf = (...question) => more.parts?.titleOf(...question)
+
+// The numbers of the next sets. Without this file the set screen asks for the last ones.
+export const setRules = () => load.parts
 
 // After the sign-out nothing of the talk with the helper stays on the phone. Without its file there is no
 // open talk, only the stored one.

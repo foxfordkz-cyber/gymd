@@ -28,18 +28,15 @@ const lift = (id, date, name, sets) => ({
     ...(aim && { aim }),
   })),
 })
+// Twelve once and eleven last time: the grey numbers of today are the twelve of the plan and no record,
+// whose screen would stand before the rest.
 const before = [
-  lift('old-1', '2026-12-16', 'Приседания', [
-    [60, 12],
-    [60, 12],
-    [60, 12],
-  ]),
-  lift('old-2', '2026-12-16', 'Жим лёжа', [
-    [50, 12],
-    [50, 12],
-    [50, 12],
-  ]),
-]
+  ['2026-12-14', 12],
+  ['2026-12-16', 11],
+].flatMap(([date, reps]) => [
+  lift('squat ' + date, date, 'Приседания', Array(3).fill([60, reps])),
+  lift('bench ' + date, date, 'Жим лёжа', Array(3).fill([50, reps])),
+])
 
 const dialog = (page) => page.getByRole('dialog')
 const row = (page, n, say = (text) => text) =>
@@ -317,16 +314,17 @@ test('the next training follows the marks and says why, the history shows them',
       [60, reps, feel, aim],
     ])
   const reps = (n) => dialog(page).getByLabel('Повторы · подход ' + n)
-  for (const [items, text, grey] of [
-    [[last(12, 'easy')], 'все подходы дались легко', ['13', '13', '13']],
-    [[last(12, 'hard')], 'было тяжело, повтори столько же', ['12', '12', '12']],
-    [[last(8, 'failed', 12)], 'повторов меньше', ['12', '12', '8']],
+  for (const [items, text, grey, kg] of [
+    [[last(12, 'easy')], 'подходы дались легко, поэтому вес больше', ['12', '12', '12'], '62,5'],
+    [[last(12, 'hard')], 'было тяжело, повтори столько же', ['12', '12', '12'], '60'],
+    [[last(8, 'failed', 12)], 'повторов меньше', ['12', '12', '8'], '60'],
   ]) {
     await open(page, [...before, ...items])
     await begin(page)
     await expect(dialog(page).locator('.lift-why')).toContainText(text)
     for (const [i, value] of grey.entries())
       await expect(reps(i + 1)).toHaveAttribute('placeholder', value)
+    await expect(dialog(page).getByLabel('Вес, кг · подход 1')).toHaveAttribute('placeholder', kg)
     await close(page)
   }
   await tab(page, 'Прогресс')

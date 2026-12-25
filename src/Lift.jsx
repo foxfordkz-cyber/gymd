@@ -34,6 +34,7 @@ import { FEEL, passed, setMark, stepMark, tapMark, typeOut } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
+import { setRules } from './later'
 import { useOutfit } from './outfit'
 import { repsBySet } from './schedule'
 
@@ -153,10 +154,15 @@ export function Lift({
   rest,
   following,
   last,
-  aim,
+  aim: begun,
   careful,
+  young,
+  week,
+  putForm,
   next: another,
 }) {
+  // The training goes on as it began, also when another form takes this place in the plan meanwhile.
+  const [{ aim, plan }] = useState({ aim: begun, plan: week })
   // A set with a weight must not change the drawing in the middle of the training.
   const look = useOutfit()
   const [item] = useState(() => look(name))
@@ -221,14 +227,13 @@ export function Lift({
 
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
-  const guide = useMemo(
-    () =>
-      fromPlan(
-        targets(items, date, name, rows.length, inReps, careful),
-        ...[items, date, name, quota, careful],
-      ),
-    [items, date, name, rows.length, inReps, quota, careful],
-  )
+  const [rules] = useState(setRules)
+  const guide = useMemo(() => {
+    const asked = [items, date, name, rows.length, inReps]
+    return rules
+      ? rules.nextSets(...asked, quota, { careful, young, bar, week: plan })
+      : fromPlan(targets(...asked, careful), items, date, name, quota, careful)
+  }, [rules, items, date, name, rows.length, inReps, quota, careful, young, bar])
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
     (e) =>
@@ -240,7 +245,9 @@ export function Lift({
   const later = inReps && nextInSeconds(items, date, name, aim)
   const info = strengthSummary(rows.map(quietly(timed)))
   const told = guide.find((s) => s.by)
-  const canStep = !told && guide.some((s) => s.suggestion?.reps > s.prior?.reps)
+  const more = ({ prior, suggestion: next }) =>
+    !!prior && !!next && (next.kg > prior.kg || (next.kg === prior.kg && next.reps > prior.reps))
+  const canStep = !told && guide.some(more)
   const current = rows.findIndex((s) => !passed(s))
   const best = useMemo(() => {
     const parsed = rows.map(quietly(timed))
@@ -484,6 +491,18 @@ export function Lift({
       lock(false)
     }
   }
+  async function place(changed) {
+    err('')
+    lock(true)
+    try {
+      await putForm(changed)
+      return true
+    } catch (e) {
+      err(e.message)
+    } finally {
+      lock(false)
+    }
+  }
   const type = (field) => table.current?.querySelectorAll(`input[data-field=${field}]`)[active]?.focus()
   // With the own weight alone the repetitions or the time take the big numbers. A weight that was
   // written down now or last time brings the kilograms back.
@@ -510,7 +529,7 @@ export function Lift({
     : length >= 60
       ? 'мин'
       : 'сек'
-  const [less, more] = timed
+  const [fewer, further] = timed
     ? ['Меньше времени', 'Больше времени']
     : ['Меньше повторов', 'Больше повторов']
   const minutes = timed && planned.some((row) => seconds(row.reps) >= 60)
@@ -555,7 +574,7 @@ export function Lift({
       <fieldset disabled={busy}>
         {light ? (
           <div className="dial">
-            <button aria-label={less} onClick={() => step('reps', -1)}>
+            <button aria-label={fewer} onClick={() => step('reps', -1)}>
               <Minus />
             </button>
             <button
@@ -566,7 +585,7 @@ export function Lift({
               <strong>{dialed.reps || '—'}</strong>
               <small>{unit}</small>
             </button>
-            <button aria-label={more} onClick={() => step('reps', 1)}>
+            <button aria-label={further} onClick={() => step('reps', 1)}>
               <Plus />
             </button>
           </div>
@@ -618,13 +637,13 @@ export function Lift({
         )}
         {!light && (
           <div className="dial reps">
-            <button aria-label={less} onClick={() => step('reps', -1)}>
+            <button aria-label={fewer} onClick={() => step('reps', -1)}>
               <Minus />
             </button>
             <span>
               <strong>{dialed.reps || '—'}</strong> {unit}
             </span>
-            <button aria-label={more} onClick={() => step('reps', 1)}>
+            <button aria-label={further} onClick={() => step('reps', 1)}>
               <Plus />
             </button>
           </div>
@@ -635,7 +654,11 @@ export function Lift({
             Добавить вес
           </button>
         )}
-        {told && current >= 0 && <p className="lift-why">{told.reason}</p>}
+        {rules ? (
+          <rules.SetReason {...{ told, name, week, busy }} open={current >= 0} save={place} />
+        ) : (
+          told && current >= 0 && <p className="lift-why">{told.reason}</p>
+        )}
         {timed && current >= 0 && goesOn(date) && (
           <button className="primary full time-key" onClick={() => start()}>
             <Timer />
@@ -687,7 +710,7 @@ export function Lift({
                       }
                     >
                       {label(prior, timed)}
-                      {suggestion.reps > prior.reps && <ArrowUpRight />}
+                      {more(guide[i]) && <ArrowUpRight />}
                       {best[i] && <em>рекорд</em>}
                     </button>
                   ) : (
@@ -770,9 +793,7 @@ export function Lift({
           `По плану ${quota.sets} ${plural(quota.sets, 'подход', 'подхода', 'подходов')} по ${timed ? lasting(quota.reps) : quota.reps}${quota.kg ? ` с весом ${display(quota.kg)} кг` : ''}. `}
         {guide.some((g) => g.prior)
           ? 'Серые цифры записываются сами. Если результат другой, впиши свои.' +
-            (canStep
-              ? ` Стрелка предлагает ${timed ? 'чуть дольше' : 'ещё один повтор'}, если прошлые два раза было легко.`
-              : '')
+            (canStep ? ' Стрелка предлагает чуть больше, потому что в прошлый раз всё вышло.' : '')
           : timed
             ? light
               ? 'Поставь своё время и нажми «Засечь».'
