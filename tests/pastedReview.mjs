@@ -83,3 +83,23 @@ test('of two days in one text only one goes onto the card, and the card says so'
   ])
   assert.deepEqual(day(`${old}\n\nВчера было больше овощей.`), ['2026-12-25', false, 2])
 })
+
+test('no text holds the phone', () => {
+  const many = (part, length) => part.repeat(Math.ceil(length / part.length))
+  const texts = ['1', '1,', '123 ', '1 ', '[', '[](', '«', '(', '- рис\n', '1\n', 'Блюдо\nВес\nКкал\n']
+  const pages = ['<', '<td>1', '<!--', '<style>', '<p ', '<table><tr><td>Рис</td><td>130 ккал</td></tr>']
+  for (const [list, length, work] of [
+    [texts, 200000, read],
+    [pages, 200000, (html) => pastedFrom({ html }, now)],
+  ])
+    for (const part of list) {
+      const start = performance.now()
+      work('Рис 130 ккал ' + many(part, length))
+      const ms = performance.now() - start
+      // The old patterns needed ten seconds for 20 000 digits.
+      assert.ok(ms < 1000, `${JSON.stringify(part)}: ${Math.round(ms)} ms`)
+    }
+  const cells =
+    '<!-- a --><table><tr><td class="x">Продукт</td><td>Ккал</td></tr><tr><td><b>Уха</b></td><td>160</td></tr></table>'
+  assert.equal(readPasted(fromHtml(cells), now).rows[0].name, 'Уха')
+})

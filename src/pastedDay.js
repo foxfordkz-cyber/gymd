@@ -4,7 +4,9 @@
 import { iso, local, shift } from './day.js'
 import { mealNow } from './nutrition.js'
 
-const LONGEST = 60000
+// As much as the field and «Поделиться» take. No row of a day is longer than WIDEST.
+const LONGEST = 20000
+const WIDEST = 1000
 const A = 'a-zа-яәғқңөұүһі'
 const low = (text) => text.toLowerCase().replaceAll('ё', 'е')
 const letters = (text) => text.match(/\p{L}/gu)?.length ?? 0
@@ -20,6 +22,9 @@ const even = (text) =>
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, '')
     .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ')
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    // The patterns below try every start of a number and of a bracket: on one endless line that takes minutes.
+    .replace(/\d{13,}/g, ' ')
+    .replace(RegExp(`([^\\n]{${WIDEST}})[^\\n]+`, 'g'), '$1')
     .replace(/\\([|~*_\-.()#+>[\]])/g, (_, sign) => (sign === '|' ? '/' : sign))
     .replace(/<br\s*\/?>/gi, ' ')
 const bare = (text) =>
@@ -37,23 +42,23 @@ const signs = (text) =>
   text.replace(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,8}));/gi, (all, ten, hex, name) =>
     name ? (SIGNS[name.toLowerCase()] ?? all) : String.fromCodePoint(ten ? +ten : parseInt(hex, 16)),
   )
-const inside = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+const inside = (html) => html.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ')
 // HTML of the clipboard as lines and cells. It is only read, it never reaches the page.
 export const fromHtml = (html) =>
   signs(
     html
-      .slice(0, 4 * LONGEST)
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<(style|script|title)[\s\S]*?<\/\1>/gi, '')
+      .slice(0, 240000)
+      .replace(/<!--(?:(?!<!--)[\s\S])*?-->/g, '')
+      .replace(/<(style|script|title)(?:(?!<\1)[\s\S])*?<\/\1>/gi, '')
       .replace(/\s+/g, ' ')
       .replace(
-        /<t[dh](?:\s[^>]*)?>(.*?)<\/t[dh]>/gi,
+        /<t[dh](?:\s[^<>]*)?>((?:(?!<t[dh][\s>]).)*?)<\/t[dh]>/gi,
         (_, cell) => inside(cell).trim().replaceAll('|', '/') + ' | ',
       )
-      .replace(/<tr(?:\s[^>]*)?>/gi, '\n| ')
-      .replace(/<li(?:\s[^>]*)?>\s*(?:<p(?:\s[^>]*)?>)?/gi, '\n- ')
-      .replace(/<br\s*\/?>|<\/?(?:p|div|h\d|ul|ol|li|tr|table|section)(?:\s[^>]*)?>/gi, '\n')
-      .replace(/<[^>]*>/g, ''),
+      .replace(/<tr(?:\s[^<>]*)?>/gi, '\n| ')
+      .replace(/<li(?:\s[^<>]*)?>\s*(?:<p(?:\s[^<>]*)?>)?/gi, '\n- ')
+      .replace(/<br\s*\/?>|<\/?(?:p|div|h\d|ul|ol|li|tr|table|section)(?:\s[^<>]*)?>/gi, '\n')
+      .replace(/<[^<>]*>/g, ''),
   )
 
 // --- numbers ---
