@@ -228,7 +228,7 @@ const GOAL = RegExp(
   `^(?:(?:тво[а-я]+ |дневн[а-я]+ |суточн[а-я]+ )*(?:цель|норма|лимит)${END}|(?:daily |your )*(?:goal|target)|(?:к[үу]нд[іи]к )?(?:ма[қк]сат|норма))`,
 )
 const LEFT = RegExp(
-  `^(?:остал[оа]?с|остает|остаток(?:$| (?:до|дн|калор|ккал|на|по|норм|цел))|не хватает|дефицит|профицит|разниц|до (?:цел|норм)|left|remain|deficit|surplus|difference|[қк]алды|[қк]ал[ғг]ан|баланс|процент|%|прогресс|статус|выполнен)`,
+  `^(?:остал[оа]?с|остает|остаток(?:$|\\s*[:–—]| (?:до|дн|калор|ккал|на|по|норм|цел))|не хватает|дефицит|профицит|разниц|до (?:цел|норм)|left|remain|deficit|surplus|difference|[қк]алды|[қк]ал[ғг]ан|баланс|процент|%|прогресс|статус|выполнен)`,
 )
 const NUTRIENT =
   /^(?:калори[а-я]*|ккал|энергия|энергетическая ценность|белк?о?к?и?|жиры?|углеводы|бжу|кбжу|клетчатка|сахара|соль|натрий|calories|kcal|energy|protein|proteins|fats?|carbs|carbohydrates|fib(?:er|re)|sugars?|sodium|[қк]уат|калория|а[қк]уыз|май|майлар|к[өо]м[іи]рсу(?:лар)?)$/
@@ -243,6 +243,22 @@ function kindOf(name) {
     .replace(/[^\p{L} ]/gu, '')
     .trim()
   return NUTRIENT.test(only) ? 'nutrient' : 'food'
+}
+
+// «Съедено: 610 ккал», «Ваша цель», «Тренировка: −300 ккал»: every word tells about the day, no word is a food.
+const TELLS = RegExp(
+  `^(?:съеден[а-я]*|съел[аи]?|потребл[а-я]*|набран[а-я]*|набрал[аи]?|получ[а-я]*|вышло|выходит|сумм[аеу]|итог[а-я]*|калори[а-я]*|сегодня|вчера|примерно|можно|доступно|свободно|осталось|дефицит[а-я]*|сожжен[а-я]*|потрачен[а-я]*|расход[а-я]*|тренировк[а-я]*|активност[а-я]*|кардио|ходьб[а-я]*|бег|прогулк[а-я]*|шаг[а-я]*|обмен[а-я]*|поддержан[а-я]*|норм[аыу]|цел[ьи]|лимит|ориентир|среднее|погрешность|eaten|consumed|burn(?:ed|t)|exercise|workout|maintenance|желін[${A}]*|жеген[${A}]*|жеді[${A}]*|норма[${A}]*|ма[қк]сат[${A}]*|б[үу]г[іи]н[${A}]*|кеше|болады|жатты[ғг][${A}]*|ж[ұу]мсал[${A}]*|тапшылы[қк][${A}]*|белсенд[${A}]*|орташа)$`,
+)
+const BESIDE = RegExp(
+  `^(?:в|на|за|до|по|из|и|с|у|о|вы|ты|я|уже|еще|весь|всего|общ[а-я]*|ваш[а-я]*|тво[а-я]+|дневн[а-я]*|суточн[а-я]*|рекомендуем[а-я]*|день|дня|недел[а-я]*|съесть|вес[а]?|базов[а-я]*|основн[а-я]*|силов[а-я]*|зале?|минут[а-я]*|час[а-я]*|около|ккал|you|your|have|daily|so|far|calories|с[іи]з[${A}]*|сен[${A}]*|к[үу]н[${A}]*|та[ғг]ы|жеуге|шамамен|апта[${A}]*|[қк]адам[${A}]*)$`,
+)
+function aboutDay(name) {
+  const words = low(name).match(/\p{L}+/gu) ?? []
+  const meal = (said) => mealWords.some(([, is]) => is.test(said))
+  return (
+    words.some((said) => TELLS.test(said)) &&
+    words.every((said) => TELLS.test(said) || BESIDE.test(said) || meal(said))
+  )
 }
 
 const upper = (text) => text.replace(/^[«"“(]*\p{Ll}/u, (start) => start.toUpperCase())
@@ -578,6 +594,7 @@ function numbersOf(cell, at) {
 
 const SANE = { grams: 10000, kcal: 10000, protein: 1000, fat: 1000, carbs: 1000 }
 function addFood(out, { name: said, portion, read, meal, heading }) {
+  if (aboutDay(said)) return
   const own = read.grams === null ? weightIn(said) : null
   const grams = read.grams ?? own
   const name = nameOf(said, own !== null || read.grams !== null)

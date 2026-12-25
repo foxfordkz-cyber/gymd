@@ -1,0 +1,33 @@
+// Answers of other chats that an independent review of the reader has written: what went into the diary wrongly.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { fromHtml, pastedFrom, readPasted } from '../src/pastedDay.js'
+
+const now = { today: '2026-12-25', hour: 21 }
+const read = (text) => readPasted(text, now)
+const names = (text) => read(text)?.rows.map(({ name, kcal }) => `${name} ${kcal}`)
+
+test('the goal, the sum and the training around a list are no food', () => {
+  const foods = 'Завтрак: творог, 150 г — 180 ккал\nОбед: уха, 350 г — 150 ккал'
+  for (const line of [
+    ...['Ваша норма: 2000 ккал', 'Ваша цель: 2000 ккал', 'Съедено: 330 ккал', 'Вы съели 330 ккал'],
+    ...[
+      'Уже набрано: 330 ккал',
+      'В сумме: 330 ккал',
+      'Калорийность дня: 330 ккал',
+      'Остаток: 1670 ккал',
+    ],
+    ...['Ещё можно съесть: 1670 ккал', 'Сожжено: 300 ккал', 'Тренировка: −300 ккал'],
+    ...['Ходьба 8000 шагов: 300 ккал', 'Базовый обмен: 1600 ккал', 'Среднее за неделю: 1900 ккал'],
+    ...['Сіздің нормаңыз: 2000 ккал', 'Бүгін жегеніңіз: 330 ккал', 'Тағы жеуге болады: 1670 ккал'],
+  ]) {
+    assert.deepEqual(names(foods + '\n\n' + line), ['Творог 180', 'Уха 150'], line)
+    const [words, kcal] = line.split(/:? (?=[−\d]+ ккал)/)
+    const table = `| Блюдо | Ккал |\n|---|---|\n| Творог | 180 |\n| Уха | 150 |\n| ${words} | ${kcal} |`
+    assert.deepEqual(names(table), ['Творог 180', 'Уха 150'], 'table: ' + line)
+  }
+  // One other word and it is food again.
+  const kept =
+    'Остаток плова, 100 г — 180 ккал\nЦельное молоко, 200 мл — 130 ккал\nСредняя картошка — 210 ккал'
+  assert.equal(read(kept).rows.length, 3)
+})
