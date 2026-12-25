@@ -138,3 +138,12 @@
   border-radius: 3px;
   background: var(--red);
 }
+.jars > div {
+  display: grid;
+  gap: 8px;
+}
+.jar {
+  width: 96px;
+  height: auto;
+  margin: 0 auto;
+}

@@ -21,7 +21,7 @@ export default function Account({ api, me, claude, online, open, logout, childre
         @{user.username} · {user.admin ? 'Администратор' : demo ? 'Демо' : 'Участник'}
       </p>
       <Language />
-      {user.admin && claude && <ClaudeCost api={api} />}
+      {user.admin && claude && <ClaudeCost api={api} open={open} />}
       {button('goals', Target, 'Мои цели')}
       {(demo || me.pushKey) && button('reminders', Bell, 'Напоминания')}
       {!demo && (

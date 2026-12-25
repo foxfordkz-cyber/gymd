@@ -23,13 +23,16 @@ function setup(t, withKey = true) {
   const DB = {
     prepare(sql) {
       return {
-        bind:
-          (...args) =>
-          () => {
+        bind(...args) {
+          const go = () => {
             const statement = db.prepare(sql)
             if (sql.startsWith('SELECT')) return { results: statement.all(...args) }
             return { meta: statement.run(...args) }
-          },
+          }
+          go.first = async () => db.prepare(sql).get(...args) ?? null
+          go.all = go.run = async () => go()
+          return go
+        },
       }
     },
     async batch(queries) {
@@ -67,6 +70,7 @@ function setup(t, withKey = true) {
     return Response.json({
       content: [{ type: 'text', text: JSON.stringify(mock.output) }],
       stop_reason: mock.stop,
+      ...(mock.usage && { usage: mock.usage }),
     })
   })
   function add(type, data, owner = 'alice', day = date) {
@@ -371,6 +375,44 @@ test('If the reservation database fails, the model is never contacted', async (t
   assert.equal(reply.status, 503)
   assert.equal(log.length, 0)
   assert.doesNotMatch(reply.body.error, /ai_usage/)
+})
+
+test('a photo or a plan is paid from the same purse as the talk', async (t) => {
+  const { run, db, log, mock } = setup(t)
+  const cost = () => db.prepare("SELECT cost FROM ai_costs WHERE owner='alice'").get()?.cost
+  mock.output = { tasks: [], note: '' }
+  mock.usage = { input_tokens: 1000, output_tokens: 200 }
+  const plan = { mode: 'plan', text: 'Бег' }
+  assert.equal((await run(plan)).status, 200)
+  // 1000 × $2 + 200 × $10 for a million, the booking is given back.
+  assert.equal(cost(), 4000)
+  mock.status = 500
+  assert.equal((await run(plan)).status, 502)
+  assert.equal(cost(), 4000)
+  mock.status = 200
+  const set = db.prepare("UPDATE ai_costs SET cost=? WHERE owner='alice'")
+  set.run(299_000)
+  const day = await run(plan)
+  assert.equal(day.status, 429)
+  assert.equal(log.length, 2)
+  // Nobody asks Claude when nobody could count it.
+  db.exec('DROP TABLE ai_costs')
+  const blind = await run(plan)
+  assert.equal(blind.status, 503)
+  assert.match(blind.body.error, /обновить базу/)
+  assert.equal(log.length, 2)
+})
+
+test('one person cannot use up the requests of everybody', async (t) => {
+  const { run, db } = setup(t)
+  assert.equal((await run({ mode: 'coach' })).status, 200)
+  const { count } = db
+    .prepare("SELECT count FROM ai_usage WHERE bucket='user:alice:month:2026-12'")
+    .get()
+  assert.equal(count, 1)
+  db.exec("UPDATE ai_usage SET count=300 WHERE bucket='user:alice:month:2026-12'")
+  assert.equal((await run({ mode: 'coach' })).status, 429)
+  assert.equal((await run({ mode: 'coach' }, 'bob')).status, 200)
 })
 
 test('Local checklist preserves distances, clock times and dates', async (t) => {

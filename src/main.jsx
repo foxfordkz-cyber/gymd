@@ -44,6 +44,7 @@ import {
   Access,
   Account,
   ClaudeKey,
+  ClaudeLimits,
   CoachCard,
   ConsentSheet,
   DayPlan,
@@ -843,6 +844,7 @@ function Dashboard({ session, exit }) {
     consent: 'Правила и данные',
     reminders: 'Напоминания',
     claude: 'Ключ Claude',
+    limits: 'Лимиты Claude',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
   }
@@ -1668,7 +1670,7 @@ function Dashboard({ session, exit }) {
           {!online &&
             !me.demo &&
             [
-              ...['plan', 'access', 'password', 'claude', 'leave', 'consent'],
+              ...['plan', 'access', 'password', 'claude', 'leave', 'consent', 'limits'],
               ...['goals', 'norm', 'setup', 'reminders'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
@@ -1691,6 +1693,15 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
+          {modal.kind === 'limits' && (
+            <ClaudeLimits
+              api={api}
+              saved={() => {
+                close()
+                say('Лимиты сохранены')
+              }}
+            />
+          )}
           {modal.kind === 'consent' && (
             <ConsentSheet
               save={async (body) => {

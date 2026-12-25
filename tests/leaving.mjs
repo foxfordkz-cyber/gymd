@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { reserve } from '../server/ai.js'
-import { spend } from '../server/spend.js'
+import { purse } from '../server/spend.js'
 import { CONSENT } from '../src/consent.js'
 import { forgetPhone } from '../src/forgetPhone.js'
 
@@ -121,7 +121,10 @@ async function fill({ db, env }, guest, owner) {
   ).run(...['phone', guest.id, hash, 'https://push.example/' + word, site, 'ru', 'Asia/Almaty', 1])
   await reserve(env.DB, guest.id)
   await reserve(env.DB, guest.id, undefined, 'chat:')
-  await spend(env.DB, guest.id, 'claude-sonnet-5-6', [{ input_tokens: 10, output_tokens: 10 }])
+  const money = purse(env.DB, guest.id, 'claude-sonnet-5-6')
+  await money.open(100, [100])
+  money.count({ input_tokens: 10, output_tokens: 10 })
+  await money.close()
   return key
 }
 

@@ -1,6 +1,6 @@
 import { handleAI } from './ai.js'
 import { handleChat } from './chat.js'
-import { costs } from './spend.js'
+import { costs, setLimits } from './spend.js'
 import { lookup } from './lookup.js'
 import { validCode, putPack } from '../src/barcode.js'
 import { wind } from './clock.js'
@@ -634,6 +634,8 @@ async function route(request, env, url, headers, ctx) {
       return handleChat(request, env, session, () => claudeKey(env), ctx)
     case 'GET ai-cost':
       return costs(db, user)
+    case 'PUT ai-limits':
+      return setLimits(request, db, user)
     case 'GET ai-key':
     case 'PUT ai-key':
     case 'DELETE ai-key':

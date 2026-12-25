@@ -19,6 +19,8 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | POST resets | Admin only. `{user}` with another member's ID → `{code,expiresAt}`. Single use, 24 hours. A new code replaces the previous one |
 | GET ai-key | Admin only. `{configured,source,hint?}`. `source` is `site`, `cloudflare` or `null`. `hint` is the last four characters |
 | PUT ai-key | Admin only. `{key}` → the same status with `warning`. Checks the key with one short request to Anthropic, then stores it encrypted. A refused key returns 400, a failed check 503, and the previous key stays |
+| GET ai-cost | Admin only. `{today,limit,days,month,limits}` in dollars. `days` are sums of 30 days, `month` is what everybody and the person with the largest sum have used since the first of the month, `limits` the limits of a month. No names and no IDs |
+| PUT ai-limits | Admin only. `{person,all}` in dollars from 0 to 1000, `person` not above `all` → the same as GET ai-cost |
 | DELETE ai-key | Admin only. `{}` → status after removing the key saved on the site |
 | POST reset | `{username,code,password}` without a session → `{ok:true}`. Signs the member out everywhere |
 

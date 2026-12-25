@@ -134,6 +134,8 @@ CREATE TABLE IF NOT EXISTS ai_costs (
   cost INTEGER NOT NULL,
   PRIMARY KEY (owner, date)
 );
+-- The limit of the month adds up everybody before every answer.
+CREATE INDEX IF NOT EXISTS ai_costs_by_date ON ai_costs(date, cost);
 
 -- A question to the owner of a diary: may this viewer read it? Nothing is open before the owner says yes on
 -- an own phone, and every answer takes the row away.
