@@ -1,5 +1,6 @@
 // For some seconds after a deploy a phone can still get the page of the version before, which asks for
-// the script and the styles of that version. They stay on the server for the last three deploys.
+// the scripts and the styles of that version. An open page asks for its later screens as well. They stay
+// on the server for the last three deploys.
 //   npm run deploy runs this between the build and the upload.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,7 +13,7 @@ export function keepLast(dist, store) {
   mkdirSync(store, { recursive: true })
   const list = join(store, 'deploys.json')
   const before = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) : []
-  const built = readdirSync(join(dist, 'assets')).filter((name) => /^index-.*\.(js|css)$/.test(name))
+  const built = readdirSync(join(dist, 'assets')).filter((name) => /\.(js|css)$/.test(name))
   for (const name of before.flat())
     if (!existsSync(join(dist, 'assets', name)) && existsSync(join(store, name)))
       copyFileSync(join(store, name), join(dist, 'assets', name))

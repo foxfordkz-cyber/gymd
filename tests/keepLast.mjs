@@ -12,7 +12,7 @@ test('the files of the last three deploys stay beside the new ones', (t) => {
   const build = (name) => {
     rmSync(dist, { recursive: true, force: true })
     mkdirSync(join(dist, 'assets'), { recursive: true })
-    for (const file of [`index-${name}.js`, `index-${name}.css`, 'onest.woff2'])
+    for (const file of [`index-${name}.js`, `food-${name}.js`, `index-${name}.css`, 'onest.woff2'])
       writeFileSync(join(dist, 'assets', file), name)
     keepLast(dist, store)
     return readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.css'))
@@ -24,4 +24,6 @@ test('the files of the last three deploys stay beside the new ones', (t) => {
   assert.deepEqual(build('d'), ['index-a.css', 'index-b.css', 'index-c.css', 'index-d.css'])
   assert.deepEqual(build('e'), ['index-b.css', 'index-c.css', 'index-d.css', 'index-e.css'])
   assert.equal(readFileSync(join(dist, 'assets', 'index-b.js'), 'utf8'), 'b')
+  // The screens that an open page asks for later.
+  assert.equal(readFileSync(join(dist, 'assets', 'food-b.js'), 'utf8'), 'b')
 })

@@ -45,16 +45,62 @@ export async function spend(db, owner, model, usages, asked = 1) {
     .run()
 }
 
-export async function withinDay(db, owner) {
-  const row = await db
-    .prepare('SELECT cost FROM ai_costs WHERE owner=? AND date=?')
-    .bind(owner, currentDay())
-    .first()
-  if ((row?.cost ?? 0) >= DAY_LIMIT)
-    throw new UserError(
-      'На сегодня вопросы к Claude закончились. Готовые вопросы и «можно ещё» работают и без него.',
-      429,
-    )
+// A question is paid before it is asked, so several at once cannot pass the limit together: the whole input as if
+// nothing was in the cache, and the longest answer. `close` puts the real sum in its place. What is never closed,
+// because the server stopped, stays counted in full.
+export function purse(db, owner, model) {
+  const date = currentDay()
+  const done = []
+  let booked = 0
+  const paid = () => done.reduce((all, usage) => all + costOf(model, usage), 0)
+  // One statement reads and writes, nothing can come between.
+  const add = (more) =>
+    db
+      .prepare(
+        `INSERT INTO ai_costs(owner,date,asked,input,cached,output,cost) SELECT ?1,?2,0,0,0,0,?3 WHERE ?3<=?4
+        ON CONFLICT(owner,date) DO UPDATE SET cost=cost+excluded.cost WHERE cost+excluded.cost<=?4
+        RETURNING cost`,
+      )
+      .bind(owner, date, more, DAY_LIMIT)
+      .first()
+  return {
+    // How long the next answer may be: the first of `sizes` that today still pays for.
+    async book(input, sizes) {
+      for (const output of sizes) {
+        const next = costOf(model, { cache_creation_input_tokens: input, output_tokens: output })
+        const more = paid() + next - booked
+        if (more <= 0 || (await add(more))) {
+          booked += Math.max(0, more)
+          return output
+        }
+      }
+      throw new UserError(
+        'На сегодня вопросы к Claude закончились. Готовые вопросы и «можно ещё» работают и без него.',
+        429,
+      )
+    },
+    count(usage) {
+      if (usage) done.push(usage)
+    },
+    async close() {
+      const sum = (key) => done.reduce((all, usage) => all + (usage[key] ?? 0), 0)
+      await db
+        .prepare(
+          `UPDATE ai_costs SET asked=asked+?, input=input+?, cached=cached+?, output=output+?, cost=MAX(0,cost+?)
+          WHERE owner=? AND date=?`,
+        )
+        .bind(
+          done.length ? 1 : 0,
+          sum('input_tokens') + sum('cache_creation_input_tokens'),
+          sum('cache_read_input_tokens'),
+          sum('output_tokens'),
+          paid() - booked,
+          owner,
+          date,
+        )
+        .run()
+    },
+  }
 }
 
 // Only sums of a day: who asked what stays with the person.

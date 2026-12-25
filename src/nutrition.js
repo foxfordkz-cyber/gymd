@@ -166,14 +166,17 @@ export function usualMeals(entries, date, meal, many = 4) {
   for (const item of entries) {
     if (item.type !== 'meals' || item.date < since || item.date > date) continue
     const key = item.name.trim().toLowerCase()
-    known.set(key, [...(known.get(key) ?? []), item])
+    if (!known.has(key)) known.set(key, [])
+    known.get(key).push(item)
   }
   const portionOf = (item) => `${item.grams ?? ''} ${Math.round(item.kcal)}`
   return [...known.values()]
     .filter((items) => items.length > 1)
     .map((items) => {
       const latest = [...items].sort((a, b) => b.date.localeCompare(a.date))
-      const times = (item) => items.filter((other) => portionOf(other) === portionOf(item)).length
+      const portions = new Map()
+      for (const portion of items.map(portionOf)) portions.set(portion, (portions.get(portion) ?? 0) + 1)
+      const times = (item) => portions.get(portionOf(item))
       const item = latest.reduce((best, next) => (times(next) > times(best) ? next : best))
       const { name, grams, kcal, protein, fat, carbs, price, parts } = item
       return {

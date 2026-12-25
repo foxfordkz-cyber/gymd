@@ -22,6 +22,10 @@ export const LEAST_FAT = 0.15
 // AHA/ACC/TOS 2013). A small or an older person has less than that at rest, so the energy at rest alone
 // is no safe lower limit.
 export const LEAST = { m: 1500, f: 1200 }
+// The lowest norm that anybody may set here, by hand or through the helper. Without a profile nothing is known
+// but the smaller number of these two. Only who spends less than that may eat less.
+export const lowestNorm = ({ least = 0, keep = Infinity } = {}) =>
+  Math.max(least, Math.min(keep, LEAST.f))
 // Days until the weight reaches the goal at a steady share of the body weight a week.
 export const daysTo = (kg, weight, aim, pace) =>
   Math.ceil((7 * Math.log(weight / kg)) / Math.log(1 + weekly(1, aim, pace)))
@@ -48,7 +52,8 @@ export function norm({ sex, age, height, kg, aim = 'keep', pace, trainings = 0 }
   const thin = kg < minimumWeight(height)
   // Eating less is not offered to someone who already weighs too little.
   const goal = aim === 'lose' && thin ? 'keep' : (aim ?? 'keep')
-  const change = weekly(kg, goal, paces[goal].includes(pace) ? pace : undefined)
+  // A pace that follows from a date stands between the ones of the buttons, never above the fastest.
+  const change = weekly(kg, goal, pace > 0 && pace <= paces[goal].at(-1) ? pace : undefined)
   // Somebody who spends less than the usual minimum keeps the weight with less, so no deficit is left.
   const least = Math.max(Math.ceil(rest), goal === 'lose' ? Math.min(keep, LEAST[sex]) : 0)
   const wanted = near(keep + change * energyPerWeekKg, 10)
@@ -70,14 +75,17 @@ export function norm({ sex, age, height, kg, aim = 'keep', pace, trainings = 0 }
   }
 }
 
+// What the norm is counted from, except the aim and its pace.
+export const bodyOf = ({ about, week, perWeek }, kg, today) => ({
+  sex: about?.sex,
+  height: about?.height,
+  kg,
+  age: ageOf(about, Number(today.slice(0, 4))),
+  trainings: week?.filter(Boolean).length || perWeek || 0,
+})
+
 export function formula(goals, kg, today) {
-  return norm({
-    ...goals.about,
-    kg,
-    age: ageOf(goals.about, Number(today.slice(0, 4))),
-    pace: goals.pace,
-    trainings: goals.week?.filter(Boolean).length || goals.perWeek || 0,
-  })
+  return norm({ ...bodyOf(goals, kg, today), aim: goals.about?.aim, pace: goals.pace })
 }
 
 // More or fewer trainings need another norm. Only a norm that came from the formula follows the plan:
@@ -107,6 +115,7 @@ export function visibleGoals(goals, kg, today) {
       about: { ...goals.about, aim: 'keep' },
       weight: null,
       pace: null,
+      ...(goals.until && { until: null }),
       review: null,
       kcal: null,
       protein: null,

@@ -11,7 +11,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then((cache) =>
+        // A name under /assets/ belongs to one content for ever, and the open page has just loaded most
+        // of these files.
+        cache.addAll(
+          FILES.map(
+            (file) => new Request(file, { cache: file.startsWith('/assets/') ? 'default' : 'reload' }),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   )
 })

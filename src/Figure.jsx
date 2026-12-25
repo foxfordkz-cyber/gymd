@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef } from 'react'
+import React, { memo, useEffect, useRef } from 'react'
 import { ease } from './limbs'
 import { box, motions, shapes } from './motions'
 
@@ -30,6 +30,16 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 // Somebody without weights gets the same exercise with another drawing.
 const drawing = (item) => item.figure ?? item.id
 
+// Every picture of a movement has the same view, and a list shows dozens of them.
+const views = new Map()
+function viewOf(id) {
+  if (!views.has(id)) {
+    const b = box(id)
+    views.set(id, [b.x, -(b.y + b.h), b.w, b.h].map((v) => v.toFixed(3)).join(' '))
+  }
+  return views.get(id)
+}
+
 function Pose({ item, at, view, paths }) {
   return (
     <svg className="figure" viewBox={view} aria-hidden="true" ref={paths}>
@@ -46,10 +56,7 @@ function Pose({ item, at, view, paths }) {
 function Figure({ item, still }) {
   const root = useRef(null)
   const id = drawing(item)
-  const view = useMemo(() => {
-    const b = box(id)
-    return [b.x, -(b.y + b.h), b.w, b.h].map((v) => v.toFixed(3)).join(' ')
-  }, [id])
+  const view = viewOf(id)
   const quiet = still || calm()
   useEffect(() => {
     if (quiet) return

@@ -136,7 +136,7 @@ div.pasted-more small {
   color: #fff;
   background: var(--ink);
 }
-.pasted-written summary {
+.pasted .pasted-written summary {
   font-weight: 600;
 }
 .pasted-written ul {

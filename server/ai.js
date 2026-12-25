@@ -4,6 +4,7 @@ import { young, visibleGoals } from '../src/norms.js'
 import { currentDay } from './weight.js'
 import { LONGEST, lasting } from '../src/day.js'
 import { catalog, inSeconds, isMachine, wasInReps } from '../src/catalog.js'
+import { FEEL, setMark } from '../src/feel.js'
 import { MAX_LIFTS, amount, dayNames, shortDays } from '../src/schedule.js'
 import { spend } from './spend.js'
 import { AFTER, MORNING, PLACES, easeOn } from '../src/wellbeing.js'
@@ -93,10 +94,13 @@ function workoutHistory({ date, data, created }) {
   if (!Array.isArray(setsData) || !setsData.length) return { date, name, minutes, kg, sets, reps }
   // Position is significant. Never expose unperformed targets as actual loads,
   // even when the entry also has a legacy top-level weight or repetition count.
-  const performed = setsData
-    .slice(0, 20)
-    .map((set) => (set?.done === true ? { kg: set.kg, reps: set.reps } : null))
-  const completed = performed.filter(Boolean).length
+  const performed = setsData.slice(0, 20).map((set) => {
+    const mark = setMark(set)
+    const felt = mark && { feel: FEEL[mark].toLowerCase(), ...(mark === 'failed' && { aim: set.aim }) }
+    // Tried and nothing came out: that is no completed set, but the coach has to know.
+    return set?.done === true || mark ? { kg: set.kg, reps: set.reps ?? 0, ...felt } : null
+  })
+  const completed = setsData.slice(0, 20).filter((set) => set?.done === true).length
   return {
     date,
     name,
@@ -351,6 +355,7 @@ const prompts = {
     'Видны не более 12 последних записей упражнений и 20 последних задач. В setsData каждый объект — ' +
     'выполненный подход (kg и reps), null — невыполненный. sets уже считает выполненные. При inSeconds=true reps — секунды, а не повторы. Не умножай ' +
     'повторы или вес одного подхода на sets, не засчитывай пропуски. Без setsData есть лишь сводная запись. ' +
+    'feel у подхода — как он дался по словам человека, при «не вышло» aim — сколько было в плане. После «тяжело» и «не вышло» нагрузку не повышай. ' +
     'Сравнивай по датам только одно и то же упражнение и вариант. По вопросу о следующей тренировке ' +
     'сначала учти план пользователя, приведи конкретные выполненные подходы и предложи осторожный шаг. ' +
     'feelings — ответы о самочувствии: after сразу после тренировки, morning на следующее утро, pain место, которое болит. ' +
@@ -368,6 +373,7 @@ const prompts = {
     'реалистичный следующий шаг на завтра без наказания и компенсаций. Не утверждай, что что-то изменил. До 900 знаков. ' +
     'goals.plan — его план тренировок по дням недели, goals.habits — дела по дням недели, water — выпитая вода в мл. ' +
     'В steps поле count — число шагов за день, goals.steps — цель на день. ' +
+    'goals.weight — желаемый вес, goals.until — день, к которому он выбран. Другой срок не называй. ' +
     'Если просят составить, изменить или перенести план недели, ответь только планом на всю неделю, до 2000 знаков: ' +
     'строка «Вторник: Ноги», под ней по одному упражнению на строку «Приседания 3x8» или «Планка 3x40 сек», между днями пустая строка. ' +
     'Под ответом у человека есть кнопка, которая поставит такой план в неделю. ' +
@@ -511,7 +517,9 @@ export function refusalOf(e) {
       'На счёте Anthropic нет денег или исчерпан лимит. Его пополняет администратор.',
       503,
     )
-  if (e instanceof Anthropic.RateLimitError) return new UserError('Claude занят. Попробуйте позже.', 429)
+  // An overload in the middle of a stream has a type and no status.
+  if (e instanceof Anthropic.RateLimitError || e.status === 529 || e.type === 'overloaded_error')
+    return new UserError('Claude занят. Попробуйте позже.', 429)
   if (e instanceof Anthropic.AuthenticationError)
     return new UserError('Администратору нужно проверить ключ Claude.', 503)
   if (e instanceof Anthropic.APIConnectionError)
@@ -523,7 +531,8 @@ export function refusalOf(e) {
 
 async function respond(mode, content, apiKey, facts, kazakh, spent) {
   const client = connect(apiKey)
-  const { max_tokens = 1600, timeout } = LIMITS[mode] ?? {}
+  // Thinking counts as well, and Claude always thinks. What is not used costs nothing.
+  const { max_tokens = 3000, timeout = 60000 } = LIMITS[mode] ?? {}
   let response
   try {
     response = await client.messages.create(
@@ -540,7 +549,7 @@ async function respond(mode, content, apiKey, facts, kazakh, spent) {
         messages: [{ role: 'user', content }],
         output_config: { effort: 'low', format: { type: 'json_schema', schema: schema[mode] } },
       },
-      timeout && { timeout },
+      { timeout },
     )
   } catch (e) {
     throw refusalOf(e)

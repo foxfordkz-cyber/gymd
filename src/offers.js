@@ -5,6 +5,7 @@
 import { catalog, findExercise, groupOf, inSeconds, plannedInSeconds } from './catalog.js'
 import { days, fmt, monday, num, shift } from './day.js'
 import { EASY_DAYS, loads } from './easier.js'
+import { effort, lighterKg, outOf, stepKg } from './feel.js'
 import { trainingDays } from './gym.js'
 import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { enoughProtein } from './norms.js'
@@ -334,11 +335,10 @@ function liftStep(goals, { lift, top, loaded }, next, text, button) {
 }
 
 // The next weight that can really be put on, and never more than the best set so far allows.
-const NEXT_KG = { barbell: 2.5, dumbbell: 2, machine: 5 }
 function heavier(goals, row) {
-  const { lift, item, loaded, best, top } = row
+  const { lift, loaded, best, top } = row
   if (!loaded || !(top.kg > 0)) return null
-  const step = NEXT_KG[item?.load] ?? 2.5
+  const step = stepKg(lift.name)
   const sets = Math.min(MOST_SETS, lift.sets + 1)
   for (let reps = lift.reps - 2; reps >= LEAST_REPS; reps--) {
     const steps = Math.floor((best / (1 + Math.min(reps, 12) / 30) - top.kg) / step + 1e-9)
@@ -419,9 +419,12 @@ function swap(goals, row) {
 }
 
 function loadReason(facts) {
-  const { goals, items, today, young } = facts
+  const { goals, items, today, young, known, end } = facts
   for (const row of standing(facts)) {
-    const { lift, top, loaded, weeks, whole } = row
+    const { lift, top, loaded, weeks } = row
+    const { easy = 0, hard = 0, failed = 0 } = effort(known, lift.name, end) ?? {}
+    // What is hard already gets nothing heavier. Another movement may still help.
+    const whole = row.whole && !failed && hard < 0.5
     // Under eighteen the weight is not raised for a plan, the movement may change.
     const step =
       (whole && !young && (heavier(goals, row) || harder(goals, row))) ||
@@ -434,9 +437,73 @@ function loadReason(facts) {
     return {
       topic: 'strength',
       verdict: `${quoted(lift.name)}: ${done} уже ${some(weeks, 'неделю', 'недели', 'недель')}${
-        allEasy(items, today) ? ', и тренировки даются легко' : ', пора менять нагрузку'
+        allEasy(items, today) || easy > 0.5 ? ', и тренировки даются легко' : ', пора менять нагрузку'
       }.`,
       step,
+    }
+  }
+  return null
+}
+
+// TOO MUCH. An exercise that did not work out in its last two trainings gets an easier step in the plan:
+// less weight, without a weight an easier movement or fewer repetitions. As many sets as before.
+const EASIER = {
+  pushup: 'Отжимания с колен',
+  uneven: 'Отжимания',
+  pike: 'Отжимания',
+  pullup: 'Австралийские подтягивания',
+  dips: 'Обратные отжимания',
+  cossack: 'Приседания без веса',
+  vup: 'Скручивания',
+}
+function easier(goals, lift, { did, aim, kg }) {
+  // Never below what came out. A plan that is as easy as that already only has to be tried, otherwise the
+  // same two trainings would make it smaller with every tap.
+  const reps = Math.max(1, Math.min(lift.reps, did || Math.floor((aim * 2) / 3)))
+  const less = quoted(lift.name)
+  const lighter = kg > 0 && lighterKg(lift.name, kg)
+  if (lighter)
+    return lift.kg < kg
+      ? null
+      : [{ reps, kg: lighter }, `${less}: вес на шаг меньше, подходов столько же.`]
+  if (lift.reps <= did) return null
+  const name = !kg && EASIER[findExercise(lift.name)?.id]
+  const light = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
+  if (name && !light && !inPlan(goals, name))
+    return [
+      { name, note: undefined },
+      `Вместо ${less} вариант легче: ${quoted(name)}, подходов столько же.`,
+    ]
+  return reps < lift.reps
+    ? [
+        { reps },
+        `${less}: ${plannedInSeconds(lift) ? 'время короче' : 'повторений меньше'}, подходов столько же.`,
+      ]
+    : null
+}
+export function tooMuch({ goals, items, known, today, end }) {
+  if (mustRest(items, goals.ease, today)) return null
+  const seen = []
+  for (const lift of listed(goals.week).flatMap(({ day }) => exercises(day.lifts))) {
+    if (seen.some((name) => sameExercise(name, lift.name))) continue
+    seen.push(lift.name)
+    const { failedInRow, last } = effort(known, lift.name, end) ?? {}
+    if (!(failedInRow > 1) || last.date < shift(end, -13)) continue
+    const found = easier(goals, lift, last)
+    if (!found) continue
+    const [next, text] = found
+    const came = outOf({ reps: last.did, aim: last.aim }) + (plannedInSeconds(lift) ? '\u00a0сек' : '')
+    return {
+      topic: 'strength',
+      verdict: `${quoted(lift.name)}: две тренировки подряд вышло не всё, в последний раз ${came}.`,
+      step: {
+        kind: 'week',
+        name: next.name ?? lift.name,
+        week: change(goals, lift.name, next),
+        text,
+        button: `Поставить ${volumeOf({ ...lift, ...next })}${next.kg ? ', ' + kilos(next.kg) : ''}`,
+        turn: turnOf({ ...lift, kg: last.kg }, { ...lift, kg: undefined, ...next }),
+      },
     }
   }
   return null
