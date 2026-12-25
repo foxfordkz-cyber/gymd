@@ -109,7 +109,12 @@ test('«how much did I eat» and «how much is left» are two questions', () => 
     assert.match(answer.head, head, question)
     assert.match(answer.text[0], text, question)
   }
-  for (const question of ['сколько мне ещё можно сегодня', 'сколько осталось', 'бүгін қанша калды'])
+  for (const question of [
+    'сколько мне ещё можно сегодня',
+    'сколько осталось',
+    'маған тағы қанша болады',
+    'бүгін қанша калды',
+  ])
     assert.match(ask(question).head, text, question)
 })
 
