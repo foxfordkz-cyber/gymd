@@ -34,7 +34,7 @@ export function intoTheirDays(facts, keys) {
   if (keys.length < 2) return facts
   return facts.flatMap((fact) => {
     const { kind, weeks, lift, name = lift?.name } = fact
-    if (kind != null || !weeks || !name) return [fact]
+    if (kind != null || !weeks || !name || fact.each) return [fact]
     // "Неделя 3: дорожка 25 минут" is for the days that have a treadmill, if not all of them do.
     const cardio = (key) =>
       facts.some(
@@ -42,12 +42,18 @@ export function intoTheirDays(facts, keys) {
       )
     if (lift?.part && (lift.part !== 'cardio' || !keys.some(cardio))) return [fact]
     if (lift?.part) return keys.filter(cardio).map((key) => ({ ...fact, kind: key, wide: true }))
-    const own = keys.filter((key) =>
-      facts.some(
-        (f) => f.kind === key && f.lift && (lift ? same(f.lift, lift) : called([f.lift], name)),
-      ),
-    )
-    return own.length ? own.map((key) => ({ ...fact, kind: key, wide: true })) : [fact]
+    const own = keys.flatMap((key) => {
+      const there = facts.flatMap((f) => (f.kind === key && f.lift ? [f.lift] : []))
+      const known = called(
+        there.filter((l, i) => there.findIndex((other) => same(other, l)) === i),
+        name,
+      )
+      // "Мостик 4×15" is the "Ягодичный мостик" of that day and keeps its name.
+      return known
+        ? [{ ...fact, kind: key, wide: true, ...(lift && { lift: { ...lift, name: known.name } }) }]
+        : []
+    })
+    return own.length ? own : [fact]
   })
 }
 
@@ -116,7 +122,9 @@ function counted(lift, { sets, reps }) {
   const now = { ...lift, sets, ...(reps && !lift.sec && { reps }) }
   if (!lift.volume) return now
   const [, , times, old, rest] =
-    /^(\d{1,2})(?:[-–]\d{1,2})?(\s*×\s*)(\d{1,3}(?:[-–]\d{1,3})?)(.*)$/s.exec(lift.volume) ?? []
+    /^(\d{1,2})(?:[-–]\d{1,2})?(\s*(?:×|sets?\s*[x×]|(?:подход\p{L}*\s+)?по|(?:жиын|тәсіл)\p{L}*\s*[x×]?)\s*)(\d{1,3}(?:[-–]\d{1,3})?)(.*)$/su.exec(
+      lift.volume,
+    ) ?? []
   return times
     ? { ...now, volume: `${sets}${times}${now.reps === lift.reps ? old : reps}${rest}` }
     : null
@@ -168,6 +176,21 @@ export function linesOf(facts, key, { span, starts, weeks, lose }) {
         ? like(inPlace(lift, before), [...wide, ...before, ...[...known.values()].reverse().flat()])
         : lift,
     )
+    // "Пятница: ходьба 30 минут" in a week that writes every other training in full.
+    const strong = (f, k) => f.kind === k && f.lift && !f.lift.part && !f.wide
+    const full = (k) => {
+      const old = all.filter((f) => strong(f, k) && f.span[0] < from)
+      const fresh = all.filter((f) => strong(f, k) && f.span[0] === from)
+      return fresh.length > 1 && old.every((f) => fresh.some((g) => same(f.lift, g.lift)))
+    }
+    const trained = [...new Set(all.map((f) => f.kind))].filter(
+      (k) => k != null && k !== key && all.some((f) => strong(f, k)),
+    )
+    const onlyWalks =
+      trained.length > 0 &&
+      trained.every(full) &&
+      !lifts.some((l) => !l.part) &&
+      now.some((f) => f.kind === key && !f.wide && f.lift.part === 'cardio' && f.span[0] === from)
     // The whole training is written again, "Блок 3": what it had before and has no more is over.
     let anew = false
     const goesOn = [undefined, 'warm', 'cardio', 'cool'].flatMap((part) => {
@@ -176,7 +199,7 @@ export function linesOf(facts, key, { span, starts, weeks, lose }) {
       const fresh = here.filter((l) => now[lifts.indexOf(l)].span[0] === from)
       const left = without(old, here)
       const table = !part && on.some((f) => f.listed === true || (f.listed && fresh.length))
-      if (rests.includes(part ?? 'lifts') || table) return []
+      if (rests.includes(part ?? 'lifts') || table || (!part && onlyWalks)) return []
       const written = (l) =>
         own.some((f) => f.kind === key && !f.wide && f.lift?.part === part && same(f.lift, l))
       if (part && !here.length && anew) return left.filter((l) => !written(l))
