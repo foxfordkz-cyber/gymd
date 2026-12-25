@@ -28,12 +28,14 @@ const ranges = [
 function Weight({ rows, date, own, goal, edit }) {
   const [span, choose] = useState(90),
     [point, select] = useState(null)
+  const start = shift(date, -span)
   const points = rows
-    .filter((e) => e.kg != null && e.date > shift(date, -span))
+    .filter((e) => e.kg != null && e.date > start)
     .map((e) => ({ date: e.date, value: e.kg }))
   // Water and salt move the weight every day, the mean of the last seven days shows where it goes.
   const trend = points.map(({ date }) => {
-    const near = points.filter((p) => p.date <= date && p.date > shift(date, -7))
+    const from = shift(date, -7)
+    const near = points.filter((p) => p.date <= date && p.date > from)
     return near.reduce((sum, p) => sum + p.value, 0) / near.length
   })
   const index = point ?? points.length - 1

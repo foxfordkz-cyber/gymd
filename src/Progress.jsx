@@ -10,7 +10,7 @@ import { findExercise } from './catalog'
 import { clock, days, fields, fmt, lasting, monday, num, shift, total } from './day'
 import { setMark } from './feel.js'
 import { inWords, plural, records, streak, trainingDays } from './gym'
-import { sameExercise, strengthNames, strengthProgress } from './lifting'
+import { rowsOf, rowsOn, strengthNames, strengthProgress } from './lifting'
 import { FeelMark, Legend } from './SetFeel'
 
 const FOOD = { protein: 'chicken', fat: 'cheese', carbs: 'bread' }
@@ -56,7 +56,7 @@ function Daily({ items, date, types, goals }) {
   const [key, set] = useState(metrics[0]?.[0])
   const [picked, pick] = useState(null)
   const data = days(shift(date, -13), 14).map((day) => {
-    const entries = items.filter((e) => e.date === day)
+    const entries = rowsOn(items, day)
     const value =
       key === 'weight'
         ? entries.find((e) => e.type === 'weight')?.kg
@@ -150,8 +150,8 @@ function Strength({ items, name, choose }) {
   const { loaded, sessions, unloaded, seconds, older } = strengthProgress(items, name)
   // The sets of a day with their marks, drawn under its best set.
   const marked = (date) =>
-    items
-      .filter((e) => e.type === 'workouts' && e.date === date && sameExercise(e.name, name))
+    rowsOf(items, name)
+      .filter((e) => e.date === date)
       .flatMap((e) => e.setsData ?? [])
       .filter(setMark)
   const index = sessions[point] ? point : sessions.length - 1

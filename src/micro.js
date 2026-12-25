@@ -360,8 +360,18 @@ const combine = (places) =>
   )
 
 // { parts: [{ id, grams }], sure } or null when the name says nothing. `parts` of the meal go first.
+// People eat the same things, and finding what is in a name takes a phone some milliseconds each time.
+const read = new Map()
 export function partsOf(meal) {
   if (meal.parts?.length) return { parts: unfold(meal.parts), sure: true }
+  const key = JSON.stringify([meal.name, meal.grams, ...MACROS.map((name) => meal[name])])
+  if (!read.has(key)) {
+    if (read.size > 2000) read.clear()
+    read.set(key, partsInName(meal))
+  }
+  return read.get(key)
+}
+function partsInName(meal) {
   const said = inRussian(meal.name)
   const places = named(said)
   if (!places.length || !(meal.kcal > 0)) return null

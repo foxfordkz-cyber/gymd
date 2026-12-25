@@ -128,7 +128,8 @@ function strengthOf(items, end) {
   const up = list.filter(({ change }) => change > 1e-6).length
   const weak = list.filter(({ change }) => change < -0.05).length
   // A new diary has nothing to compare with.
-  const long = items.some((e) => e.type === 'workouts' && e.date <= shift(end, -27))
+  const early = shift(end, -27)
+  const long = items.some((e) => e.type === 'workouts' && e.date <= early)
   return { list, up, held: list.length - weak, change: median(list.map((x) => x.change)), long }
 }
 
@@ -153,9 +154,10 @@ export function readWeek(items, goals, start, today) {
 
   const training = readTraining(items, goals, story, trained, start, over)
   // Seconds are compared with seconds, repetitions with repetitions.
+  const from = shift(start, -28)
   const best = (row) => {
     const { loaded, sessions } = strengthProgress(known, row.name, !inSeconds(row))
-    const near = sessions.filter((s) => s.date >= shift(start, -28))
+    const near = sessions.filter((s) => s.date >= from)
     return near.length ? { loaded, value: Math.max(...near.map((s) => s.value)) } : null
   }
   const load = hardSets(story?.training?.rows ?? [], best)
@@ -1139,7 +1141,8 @@ export function wayToSummer(items, goals, today) {
   const since = goals.weight && goals.weightSince ? goals.weightSince : shift(today, -28)
   const first = rows.find((e) => e.date >= since) ?? last
   const from = [first.date, shift(today, -84)].sort().at(-1)
-  const recent = rows.filter((e) => e.date > shift(last.date, -7)).map((e) => e.kg)
+  const lately = shift(last.date, -7)
+  const recent = rows.filter((e) => e.date > lately).map((e) => e.kg)
   const kg = median(recent)
 
   const planned = goals.weight && goals.pace > 0 && (goals.weight - first.kg) * weekly(1, aim, 1) > 0
@@ -1153,12 +1156,15 @@ export function wayToSummer(items, goals, today) {
   for (let date = from; date < summer; date = shift(date, 7)) dates.push(date)
   const plan = planned ? [...dates, summer].map((date) => ({ date, kg: planOn(date) })) : []
 
-  const real = [...new Set(rows.filter((e) => e.date >= from).map((e) => monday(e.date)))].map(
-    (week) => {
-      const list = rows.filter((e) => e.date >= from && monday(e.date) === week)
-      return { date: list[Math.floor((list.length - 1) / 2)].date, kg: median(list.map((e) => e.kg)) }
-    },
-  )
+  const byWeek = new Map()
+  for (const row of rows.filter((e) => e.date >= from)) {
+    const week = monday(row.date)
+    byWeek.set(week, [...(byWeek.get(week) ?? []), row])
+  }
+  const real = [...byWeek.values()].map((list) => ({
+    date: list[Math.floor((list.length - 1) / 2)].date,
+    kg: median(list.map((e) => e.kg)),
+  }))
 
   const beaten = new Map()
   for (const name of strengthNames(items))

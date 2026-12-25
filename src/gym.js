@@ -6,6 +6,7 @@ import {
   lastWorkout,
   remembered,
   rowsOf,
+  rowsOn,
   sameExercise,
   strengthNames,
   strengthProgress,
@@ -103,8 +104,9 @@ export const recovery = remembered((items, date) => {
 
 // The group that has rested longest among those the person really trains.
 export const mostRested = remembered((items, date) => {
+  const from = shift(date, -45)
   const map = recovery(
-    items.filter((row) => row.date >= shift(date, -45)),
+    items.filter((row) => row.date >= from),
     date,
   )
   let best = null
@@ -173,7 +175,7 @@ export const plural = (n, one, few, many) => {
 // Tells whether set `index` beats everything before it. The very first training of an exercise
 // has nothing to beat. Returns the previous best set or null.
 export function newRecord(items, date, name, sets, index, inReps = !isTimed(name)) {
-  const before = items.filter((row) => row.date < date)
+  const before = rowsOf(items, name).filter((row) => row.date < date)
   const old = strengthProgress(before, name, inReps)
   if (!old.sessions.length) return null
   const session = (setsData) =>
@@ -211,9 +213,24 @@ export const records = remembered((items) => {
     .sort((a, b) => b.date.localeCompare(a.date))
 })
 
+// The day of an exercise as it looked on that evening. Later records change it only when they brought the
+// first weight, and only then the older ones are gone through again.
+function dayOf(items, date, row) {
+  const inReps = !inSeconds(row)
+  const on = ({ loaded, seconds, sessions }) => ({
+    loaded,
+    seconds,
+    last: sessions.find((s) => s.date === date),
+  })
+  const now = on(strengthProgress(items, row.name, inReps))
+  if (now.last || !now.loaded) return now
+  const until = rowsOf(items, row.name).filter((x) => x.date <= date)
+  return on(strengthProgress(until, row.name, inReps))
+}
+
 // Totals of one day for the summary screen.
 export const daySummary = remembered((items, date) => {
-  const rows = items.filter((row) => row.date === date && trained(row))
+  const rows = rowsOn(items, date).filter(trained)
   let volume = 0,
     sets = 0
   const beaten = []
@@ -221,13 +238,8 @@ export const daySummary = remembered((items, date) => {
     const done = completedSets(row)
     sets += done.length
     if (!inSeconds(row)) volume += done.reduce((sum, set) => sum + set.kg * set.reps, 0)
-    const { sessions, seconds } = strengthProgress(
-      rowsOf(items, row.name).filter((x) => x.date <= date),
-      row.name,
-      !inSeconds(row),
-    )
-    const last = sessions.at(-1)
-    if (last?.date === date && last.record && !beaten.some((x) => sameExercise(x.name, row.name)))
+    const { last, seconds } = dayOf(items, date, row)
+    if (last?.record && !beaten.some((x) => sameExercise(x.name, row.name)))
       beaten.push({ name: row.name, ...last.best, ...(seconds && { seconds }) })
   }
   return { rows, sets, volume, records: beaten, groups: trainedGroups(rows) }

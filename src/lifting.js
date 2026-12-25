@@ -65,9 +65,8 @@ function sameCompleteSessions(a, b) {
 // catalogue does. Records from before the countdown (`inReps`) decide nothing.
 export const nextInSeconds = remembered((items, date, name, lift = null) => {
   if (lift) return plannedInSeconds(lift)
-  const last = items
-    .filter((row) => row.type === 'workouts' && row.date <= date && sameExercise(row.name, name))
-    .filter((row) => !row.inReps && completedSets(row).length)
+  const last = rowsOf(items, name)
+    .filter((row) => row.date <= date && !row.inReps && completedSets(row).length)
     .reduce((a, b) => (a && a.date > b.date ? a : b), null)
   return last ? inSeconds(last) : isTimed(name)
 })
@@ -79,9 +78,8 @@ export const targets = remembered((items, date, name, count = 3, inReps, careful
   inReps ??= !isTimed(name)
   const key = exercise(name)
   const more = inReps ? (reps) => reps + 1 : (reps) => stretch(reps, 1)
-  const history = items
-    .filter((row) => row.type === 'workouts' && row.date < date && key && exercise(row.name) === key)
-    .filter((row) => inSeconds(row) !== inReps)
+  const history = rowsOf(items, name)
+    .filter((row) => key && row.date < date && inSeconds(row) !== inReps)
     .map(session)
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -133,9 +131,14 @@ export const fromPlan = (guide, items, date, name, lift, careful = false) => {
 
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
 
+// Asked for every training of the diary on most screens, so the answer stays with the record.
+const finished = new WeakMap()
 export function completedSets(row) {
-  const { count, at } = session(row)
-  return Array.from({ length: Math.min(count, 100) }, (_, i) => at(i)).filter(completed)
+  if (!finished.has(row)) {
+    const { count, at } = session(row)
+    finished.set(row, Array.from({ length: Math.min(count, 100) }, (_, i) => at(i)).filter(completed))
+  }
+  return finished.get(row)
 }
 
 function uniqueNames(rows) {
@@ -182,6 +185,17 @@ const byExercise = remembered((items) => {
   return rows
 })
 export const rowsOf = (items, name) => byExercise(items).get(exercise(name)) ?? []
+
+// The records of every day, for screens that ask about many days.
+const byDay = remembered((items) => {
+  const rows = new Map()
+  for (const row of items) {
+    if (!rows.has(row.date)) rows.set(row.date, [])
+    rows.get(row.date).push(row)
+  }
+  return rows
+})
+export const rowsOn = (items, date) => byDay(items).get(date) ?? []
 
 // One point per day. Without any load the best set is judged by repetitions. Once an exercise
 // has been loaded, days without load have no estimate and are only counted.

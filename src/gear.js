@@ -82,10 +82,11 @@ export function outfit(goals, items, date) {
 // another drawing. A new diary has neither, there the barbell stays.
 export function withBarbell(goals, items, date) {
   const names = (goals?.week ?? []).flatMap((day) => exercises(day?.lifts ?? []).map(({ name }) => name))
+  const from = shift(date, -28)
   if (!names.length)
     names.push(
       ...items
-        .filter((e) => e.type === 'workouts' && e.date <= date && e.date > shift(date, -28))
+        .filter((e) => e.type === 'workouts' && e.date <= date && e.date > from)
         .map((e) => e.name),
     )
   const known = names.map(findExercise).filter(Boolean)

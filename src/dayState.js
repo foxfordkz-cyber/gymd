@@ -1,6 +1,6 @@
 import { days, fmt, monday, month, num, shift, total } from './day.js'
 import { groupNames, joinNames, plural, trained, trainingDays } from './gym.js'
-import { remembered, sameExercise } from './lifting.js'
+import { rowsOn, sameExercise } from './lifting.js'
 import { enoughProtein } from './norms.js'
 import { makePart, namesOf, partOfEntry } from './parts.js'
 import { owed, plannedOn } from './schedule.js'
@@ -29,20 +29,11 @@ export function sameDay(date, delta) {
   return month(wanted) === start ? wanted : lastDay(start)
 }
 
-const byDate = remembered((items) => {
-  const map = new Map()
-  for (const item of items) {
-    if (!map.has(item.date)) map.set(item.date, [])
-    map.get(item.date).push(item)
-  }
-  return map
-})
-
 // A training that no plan asked for, in the shape of a planned day. It is called like on «День»: after
 // its muscles, or after the first record when they are unknown. Null for a day without a training.
 export function trainingOn(items, date) {
   const rows = []
-  for (const row of byDate(items).get(date) ?? [])
+  for (const row of rowsOn(items, date))
     if (trained(row) && !rows.some((r) => sameExercise(r.name, row.name))) rows.push(row)
   if (!rows.length) return null
   const lifts = rows.map((row) => {
@@ -73,7 +64,7 @@ export function monthDays(items, goals, start, today) {
     for (const [day, on] of owed(plan, all, past).moved) moved.set(day, on)
   }
   return days(start, Number(lastDay(start).slice(8))).map((date) => {
-    const entries = byDate(items).get(date) ?? []
+    const entries = rowsOn(items, date)
     const of = (type) => entries.filter((e) => e.type === type)
     const planned = plannedOn(plan, date)
     const done = [],

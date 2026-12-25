@@ -2,7 +2,7 @@
 import { inSeconds } from './catalog.js'
 import { days, fmt, monday, shift, total } from './day.js'
 import { daySummary, joinNames, plural, trainedGroups } from './gym.js'
-import { completedSets, sameExercise } from './lifting.js'
+import { completedSets, rowsOn, sameExercise } from './lifting.js'
 import { enoughProtein } from './norms.js'
 import { partOfEntry } from './parts.js'
 import { receipt } from './products.js'
@@ -70,7 +70,7 @@ function training(items, goals, dates) {
 function food(items, goals, dates, today) {
   const fed = dates
     .map((date) => {
-      const meals = items.filter((e) => e.type === 'meals' && e.date === date)
+      const meals = rowsOn(items, date).filter((e) => e.type === 'meals')
       return { date, meals, kcal: total(meals, 'kcal'), protein: total(meals, 'protein') }
     })
     .filter(({ meals }) => meals.length)
@@ -97,7 +97,8 @@ function food(items, goals, dates, today) {
 }
 
 function weight(items, goals, dates) {
-  const of = (list) => items.filter((e) => e.type === 'weight' && e.kg && list.includes(e.date))
+  const of = (list) =>
+    list.flatMap((date) => rowsOn(items, date)).filter((e) => e.type === 'weight' && e.kg)
   const now = of(dates)
   if (!now.length) return null
   const before = of(days(shift(dates[0], -7), 7))
@@ -116,7 +117,7 @@ function weight(items, goals, dates) {
 function nights(items, dates) {
   const week = dates.map((date) => ({
     date,
-    value: items.find((e) => e.type === 'sleep' && e.date === date)?.hours ?? null,
+    value: rowsOn(items, date).find((e) => e.type === 'sleep')?.hours ?? null,
   }))
   const known = week.filter(({ value }) => value != null)
   if (!known.length) return null
@@ -131,7 +132,7 @@ function nights(items, dates) {
 function steps(items, goals, dates) {
   const week = dates.map((day) => ({
     day,
-    count: items.find((e) => e.type === 'steps' && e.date === day)?.count ?? 0,
+    count: rowsOn(items, day).find((e) => e.type === 'steps')?.count ?? 0,
   }))
   const all = total(week, 'count')
   if (!all) return null
