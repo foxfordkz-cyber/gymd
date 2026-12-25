@@ -719,7 +719,7 @@
   line-height: 20px;
 }
 /* Five lines still fit into the place that style.css keeps: the day below never moves. */
-@media (max-width: 379px) {
+@media (max-width: 389px) {
   .pet-line {
     font-size: 14px;
     line-height: 19px;

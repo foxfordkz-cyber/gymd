@@ -275,7 +275,7 @@ test('no sentence makes the card taller than its place', async ({ page }) => {
   await expect(card(page)).toBeVisible()
   const lines = Object.values(LINES).flatMap((kind) => Object.values(kind).flat())
   lines.push('В гостях. Одна запись в дневнике, и дорога домой открыта.')
-  for (const width of [320, 360, 390]) {
+  for (const width of [320, 360, 380, 390]) {
     await page.setViewportSize({ width, height: 740 })
     const tall = await page.evaluate(
       async (lines) => {
