@@ -461,7 +461,10 @@ async function createOnce(db, owner, clientId, type, date, data) {
 async function saveGoals(db, user, body) {
   requireValue(body && typeof body === 'object' && !Array.isArray(body), 'Проверьте цели.')
   const { previous, ...patch } = body
-  requireValue(previous == null || typeof previous === 'object', 'Проверьте цели.')
+  requireValue(
+    previous == null || (typeof previous === 'object' && !Array.isArray(previous)),
+    'Проверьте цели.',
+  )
   const updated = await updateGoals(db, user, async (old) => {
     const next = await checkedGoals(db, user.id, old, patch)
     if (previous && stale(previous, old, next))
