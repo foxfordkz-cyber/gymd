@@ -716,11 +716,13 @@ async function coachTool(_, diary) {
       said.step?.text && `шаг: ${said.step.text}`,
       ...items
         .filter((e) => e.type === 'feeling' && e.date > shift(today, -7))
-        .map(({ date, after, morning, pain }) => {
+        .map(({ date, after, morning, pain, painLevel: level }) => {
           const felt = [
             MORNING[morning] && `утром ${small(MORNING[morning])}`,
             AFTER[after] && `после тренировки ${small(AFTER[after])}`,
-            PLACES[pain] && `болит ${small(PLACES[pain].name)}`,
+            PLACES[pain] &&
+              level !== 0 &&
+              `болит ${small(PLACES[pain].name)}${level ? `, ${level} из 10` : ''}`,
           ].filter(Boolean)
           return felt.length ? `самочувствие ${date}: ${felt.join(', ')}` : null
         }),
@@ -761,7 +763,12 @@ async function tasksTool({ question }, diary) {
     cards: allCards,
   })
   if (found.doctor)
-    return { lines: ['про еду и вес этому человеку сейчас отвечает врач, советов не давай'] }
+    return {
+      lines: [
+        'про еду и вес этому человеку сейчас отвечает врач, советов не давай',
+        found.advice && `скажи только это: ${found.advice.ru.say}`,
+      ],
+    }
   return {
     card: found.cards.length ? shownCard(found) : null,
     lines: [

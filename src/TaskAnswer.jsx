@@ -8,6 +8,7 @@ import { runOf } from './cardFollow'
 import { loadCards, loadedCards } from './cardLoad'
 import { MOST_TASKS, take } from './cardWeek'
 import { num } from './day'
+import { DOCTOR_CARDS } from './pickCard'
 import { latestWeight } from './weight'
 
 // What only the person knows is said with the card, never guessed.
@@ -87,11 +88,16 @@ function Task({ row, card, kg, ...more }) {
       <p className="task-why" translate="no">
         {words.why}
       </p>
-      <dl className="task-goal">
-        <dt>Засчитано, когда</dt>
-        <dd translate="no">{plain(words.success)}</dd>
-      </dl>
-      <Take {...{ row, card, ...more }} />
+      {/* What a doctor decides is no task of the diary. */}
+      {!DOCTOR_CARDS.includes(card.id) && (
+        <>
+          <dl className="task-goal">
+            <dt>Засчитано, когда</dt>
+            <dd translate="no">{plain(words.success)}</dd>
+          </dl>
+          <Take {...{ row, card, ...more }} />
+        </>
+      )}
       <Sources card={card} />
     </>
   )

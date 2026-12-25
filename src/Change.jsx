@@ -235,7 +235,10 @@ export function EaseLine({ goals, today, save }) {
 export function Relief({ items, goals, today, id, save }) {
   const [last, put] = useState(() => (id ? recall('relief-' + id, null) : null))
   const answer = useMemo(() => restAnswer({ items, goals, today }), [items, goals, today])
-  const key = answer && [answer.topic, answer.place, answer.date].join(' ')
+  // Stronger pain is a new answer.
+  const key =
+    answer &&
+    [answer.topic, answer.place, answer.date, answer.strong && 'strong'].filter(Boolean).join(' ')
   if (answer && key !== last)
     return (
       <RestOffer

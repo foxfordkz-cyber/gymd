@@ -277,13 +277,26 @@ export function conversation(id, demo) {
       found = await cardTalk(turn.me, {
         ...diary,
         id: demo ? null : account,
-        noGoal: turns.some(({ me }) => noDeficit(me)),
+        noGoal: turns.some(({ me }) => noDeficit(me)) || weightForDoctor(diary.goals),
       })
     } catch {
       // Without a network the first question gets the usual answer.
     }
     const stopped = turns.find(({ id }) => id === turn.id)?.stopped
     patch(turn.id, { ...(!stopped && (found ?? otherwise)), busy: false })
+    keep()
+  }
+
+  // The words of care stand at once, a checked card may follow them.
+  async function careful(turn, { diary }) {
+    let found = null
+    try {
+      const { careTalk } = await import('./cardTalk.js')
+      found = await careTalk(turn.me, diary)
+    } catch {
+      // Without a network the words are enough.
+    }
+    if (found && !turns.find(({ id }) => id === turn.id)?.stopped) patch(turn.id, found)
     keep()
   }
 
@@ -297,10 +310,10 @@ export function conversation(id, demo) {
   }
 
   // Who has said in this talk that they are pregnant or under 18 gets no goal of the weight and no norm.
-  const within = (me, own) => {
+  const within = (me, own, goals) => {
     const patch = own?.card?.kind === 'goal' ? own.card.patch : {}
     const wished = own?.about?.kind === 'way' || 'pace' in patch || 'kcal' in patch
-    return wished && [me, ...turns.map((turn) => turn.me)].some(noDeficit)
+    return wished && ([me, ...turns.map((turn) => turn.me)].some(noDeficit) || weightForDoctor(goals))
       ? { ...kindWords('baby'), text: ['Сейчас важно есть досыта. О весе лучше поговорить с врачом.'] }
       : own
   }
@@ -315,7 +328,10 @@ export function conversation(id, demo) {
     }
     const last = before(again)
     const care = image ? null : careFor(me, plain)
-    const own = image || care || force ? null : (pasted(me) ?? within(me, alone(me, place.diary, last)))
+    const own =
+      image || care || force
+        ? null
+        : (pasted(me) ?? within(me, alone(me, place.diary, last), place.diary.goals))
     const reach = place.claude && !place.minor
     const turn = {
       ...{ id: crypto.randomUUID(), me, chip, photo: !!image, image, care },
@@ -361,6 +377,7 @@ export function conversation(id, demo) {
     keep()
     if (otherwise) tasks(turn, place, otherwise)
     else if (turn.busy) claude(turn, place)
+    else if (care && !isUrgent(care)) careful(turn, place)
     return turn
   }
 

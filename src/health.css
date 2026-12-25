@@ -1,0 +1,53 @@
+/* The question about the health, the strength of pain and the switch of Ramadan. */
+.health-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.health-ask h4 {
+  font: 800 24px/26px var(--plate);
+}
+.health-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.health-choices button {
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.health-ask .health-choices button {
+  background: var(--card);
+}
+.health-choices button[aria-pressed='true'],
+.levels button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ink);
+}
+.strength {
+  display: grid;
+  gap: 8px;
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.levels button {
+  min-height: 48px;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  text-align: center;
+  font: 800 22px/24px var(--plate);
+}

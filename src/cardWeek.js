@@ -5,10 +5,12 @@ import { monday, shift } from './day.js'
 import { stepKg } from './feel.js'
 import { sameExercise } from './lifting.js'
 import { exercises } from './parts.js'
-import { aboutLift, forDoctor, needsRest, pickAll } from './pickCard.js'
+import { BY_DAY, DOCTOR_CARDS, aboutLift, aboutWeight, adviceFor, closedBy } from './pickCard.js'
+import { forDoctor, needsRest, pickAll } from './pickCard.js'
 import { change, inWeek } from './planSteps.js'
+import { asksFasting, fasts } from './ramadan.js'
 import { signalsOf } from './signals.js'
-import { easeOn, mustRest } from './wellbeing.js'
+import { easeOn, mustRest, painNow } from './wellbeing.js'
 
 export const SLOTS = ['training', 'food']
 // A card does not come back for four weeks unless the person asks.
@@ -203,17 +205,30 @@ export function planWith(card, name, amount, goals) {
 
 const lately = (list, id, today) =>
   (list ?? []).some((row) => row.id === id && row.date > shift(today, -REST_OF_CARD))
-// `kept` is what this phone remembers: { week, off: [slot], training: {id, lift}, food, shown: { id: date } }.
+// `kept` is what this phone remembers: { week, off: [slot], extra, training: {id, lift}, food,
+// shown: { id: date } }. `extra`: how many cards more than one the person has asked for.
 export const thisWeek = (kept, today) =>
   kept?.week === monday(today) ? kept : { week: monday(today), off: [], shown: kept?.shown ?? {} }
 
-// { training, food, doctor, signals }. An offer is { card, lift, signals, amount, plan, more }.
+// Pain without its strength: no card about it can be chosen, so the strength is asked for. In the chest it
+// does not matter how strong it is.
+export function askPain(items, saved, today) {
+  const pain = painNow(items, saved.ease, today)
+  return pain && pain.level === undefined && pain.place !== 'chest' ? pain : null
+}
+
+// { training, food, doctor, advice, pain, fasting, order, signals }. An offer is { card, lift, signals, amount,
+// plan, more }. `advice` is the card for whom a doctor decides about the weight. `order` names what may stand on
+// the page, the most important first: a person sees the first one, the next only on request.
 export function offers({ items, saved, today, files, told, kept }) {
   const all = [...files.training, ...files.food]
   const signals = signalsOf(items, saved, today, { cards: all })
   // An empty diary has its first steps and nothing that a card could be chosen by.
   if (!items.length && !saved.week?.some(Boolean))
-    return { training: null, food: null, doctor: false, signals }
+    return {
+      ...{ training: null, food: null, doctor: false, advice: null, pain: null, fasting: null },
+      ...{ order: [], signals },
+    }
   const { person } = signals
   const doctor = forDoctor(person)
   const now = thisWeek(kept, today)
@@ -234,7 +249,14 @@ export function offers({ items, saved, today, files, told, kept }) {
     // The card stays the same all week, also when a training changed what the diary says.
     const card = files[slot].find(({ id }) => id === now[slot]?.id)
     const lift = now[slot]?.lift ?? null
-    const kept = card && fresh(card) && !quiet(card, lift) && !but(card)
+    const kept =
+      card &&
+      fresh(card) &&
+      !quiet(card, lift) &&
+      !but(card) &&
+      // An answer about the health or the first day of Ramadan closes also what was kept.
+      !stopped(card, signals, saved, today) &&
+      !(doctor && aboutWeight(card))
     const found = kept
       ? {
           card,
@@ -259,7 +281,44 @@ export function offers({ items, saved, today, files, told, kept }) {
     training && food?.card.task.kind === 'training'
       ? find('food', (c) => c.task.kind === 'training')
       : food
-  return { training, food: second, doctor, signals }
+  const found = {
+    ...{ training, food: second, doctor, signals },
+    advice: doctor ? adviceFor(files.food, person) : null,
+    pain: askPain(items, saved, today),
+    fasting: asksFasting(saved, today),
+  }
+  return {
+    ...found,
+    order: now.off.includes('doctor') ? orderOf(found, all).filter(notDoctor) : orderOf(found, all),
+  }
+}
+const notDoctor = (slot) => slot !== 'doctor'
+// The questions first: without them the cards behind them would be wrong. Then the cards as they win over each
+// other in one common list.
+function orderOf({ training, food, doctor, advice, pain, fasting, signals }, all) {
+  const worth = pickAll(all, signals, undefined, true).map(({ card }) => card.id)
+  // A card that was kept from the days before may not win any more, then it stands behind.
+  const place = ({ id }) => (worth.includes(id) ? worth.indexOf(id) : worth.length)
+  const cards = [
+    ...(doctor ? [['doctor', advice ? place(advice) : 0]] : []),
+    ...(training ? [['training', place(training.card)]] : []),
+    ...(food ? [['food', place(food.card)]] : []),
+  ]
+  const slots = cards.sort((a, b) => a[1] - b[1]).map(([slot]) => slot)
+  // Pain does not wait for the question about Ramadan.
+  const first = food && needsRest(food.card) ? ['food'] : []
+  return [
+    ...(pain ? ['pain'] : []),
+    ...first,
+    ...(fasting ? ['fasting'] : []),
+    ...slots.filter((slot) => !first.includes(slot)),
+  ]
+}
+// Why a task that was taken has to wait: `closed` by what the person said about the health, `fast` in Ramadan.
+export function stopped(card, { person }, saved, today) {
+  const said = closedBy({ flags: person.flags }, {})
+  if (card.notFor.some((x) => said.includes(x)) && !DOCTOR_CARDS.includes(card.id)) return 'closed'
+  return fasts(saved, today) && BY_DAY.includes(card.id) ? 'fast' : null
 }
 export const lastOf = (items, name) => {
   if (!name) return null

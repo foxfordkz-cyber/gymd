@@ -34,6 +34,7 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  health: [more],
 }
 
 // Food is what people write down most often, so its file comes while the diary is still on its way.
@@ -149,6 +150,7 @@ export const Helper = screen(more, 'Helper')
 export const WeekImport = screen(more, 'WeekImport')
 export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
+export const HealthSheet = screen(more, 'HealthSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
 export const ClaudeCost = screen(more, 'ClaudeCost', true)

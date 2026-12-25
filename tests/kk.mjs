@@ -130,6 +130,8 @@ test('a place that hurts is said as the own one, in every verdict of the coach',
     Бедро: 'Саның',
     Колено: 'Тізең',
     Стопа: 'Аяқ басың',
+    Голень: 'Жіліншігің',
+    'В груди': 'Кеудең',
   }
   assert.deepEqual(
     Object.keys(own),

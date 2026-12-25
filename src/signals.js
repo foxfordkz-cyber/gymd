@@ -7,14 +7,16 @@ import { days, shift, total } from './day.js'
 import { setMark } from './feel.js'
 import { outfit, withWeights } from './gear.js'
 import { recovery, trainingDays } from './gym.js'
+import { flagsOf, onlyNurses } from './health.js'
 import { inRussian } from './kazakhFoods.js'
 import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { count, foodById, nutrients, reference } from './micro.js'
 import { minimumWeight, visibleGoals, formula } from './norms.js'
 import { exercises, kindOf } from './parts.js'
+import { fasts } from './ramadan.js'
 import { owed, plannedDays } from './schedule.js'
 import { foodDay, latestWeight } from './weight.js'
-import { SKIP, painNow, tiredNow } from './wellbeing.js'
+import { SKIP, hurts, painNow, tiredNow } from './wellbeing.js'
 
 // Signals of the cards that no diary of today can give. tests/cards.mjs checks that this file never
 // returns one of them. The words of a question may still bring some of them, see cardAnswer.js.
@@ -28,12 +30,14 @@ export const UNKNOWN = [
     'trainingHour',
     'bedtimeSpread',
   ],
-  // Nobody is asked: how strong the pain is, how much time there is, what day of the cycle it is, whether a
-  // test is planned today, where the food comes from.
-  ...['painLevel', 'minutesToday', 'cycleDay', 'today', 'eatingOutPerWeek'],
-  // Words of the person, and who cooks and trains together.
-  ...['said', 'peopleTogether'],
+  // Nobody is asked: how much time there is, what day of the cycle it is, whether a test is planned today,
+  // where the food comes from.
+  ...['minutesToday', 'cycleDay', 'today', 'eatingOutPerWeek'],
+  // Who cooks and trains together.
+  'peopleTogether',
 ]
+// What the diary knows of `said`. Everything else are words of a question.
+export const SAID = ['ramadan', 'foodFear']
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
@@ -88,14 +92,21 @@ export function personOf(items, goals, today, weeks = trainedWeeks(items, today)
   const age = born ? Number(today.slice(0, 4)) - born : null
   const least = height ? minimumWeight(height) : null
   const thin = least && ((kg && kg < least) || (aim === 'lose' && goals.weight && goals.weight < least))
-  const flags = [...(age !== null && age < 18 ? ['under18'] : []), ...(thin ? ['lowWeight'] : [])]
+  // `held`: the goal was to lose weight, and norms.js took it back because it is not safe.
+  const { held } = goals
+  const flags = [
+    ...(age !== null && age < 18 ? ['under18'] : []),
+    ...(thin || held === 'lowWeight' ? ['lowWeight'] : []),
+    ...flagsOf(goals),
+  ]
   return {
-    goal: aim === 'lose' || aim === 'gain' ? aim : 'health',
+    goal: held ? 'lose' : aim === 'lose' || aim === 'gain' ? aim : 'health',
     level: levelOf(items, weeks),
     place: placeOf(goals, items, today),
     flags,
     // Without an age or a weight nobody can say that a card is safe for a teenager or a thin person.
     unsure: [...(age === null ? ['under18'] : []), ...(least && kg ? [] : ['lowWeight'])],
+    ...(onlyNurses(goals) && { nursing: true }),
   }
 }
 
@@ -374,15 +385,20 @@ function restOf(items, ease, today) {
   const morning = mornings.get(today)
   let morningDays = 0
   while (morning && mornings.get(shift(today, -morningDays)) === morning) morningDays++
-  const pain = painNow(items, ease, today)?.place
+  const { place: pain, level } = painNow(items, ease, today) ?? {}
   const hurt = items
-    .filter((e) => e.type === 'feeling' && e.pain && e.date <= today)
+    .filter((e) => e.type === 'feeling' && hurts(e) && e.date <= today)
     .map((e) => e.date)
     .sort()
     .at(-1)
   // Silence is no answer: two later answers without pain are needed.
   const well = items.filter(
-    (e) => e.type === 'feeling' && e.date > hurt && e.date <= today && !e.pain && (e.after || e.morning),
+    (e) =>
+      e.type === 'feeling' &&
+      e.date > hurt &&
+      e.date <= today &&
+      !hurts(e) &&
+      (e.after || e.morning || e.painLevel === 0),
   )
   const free = hurt && well.length >= 2 ? between(hurt, today) : null
   return {
@@ -395,6 +411,8 @@ function restOf(items, ease, today) {
     morning,
     morningDays: morning ? morningDays : null,
     pain,
+    // Without an answer no card about a joint opens, src/WeekTask.jsx asks for it.
+    painLevel: level,
     painFreeDays: !pain && free !== null && free <= RECENT ? free : null,
   }
 }
@@ -437,6 +455,10 @@ export function signalsOf(items, saved, today, { cards } = {}) {
     cards && new Map(cards.map((card) => [card.id, card])),
     today,
   )
+  const said = [
+    ...(fasts(saved, today) ? ['ramadan'] : []),
+    ...(flagsOf(saved).includes('eatingDisorder') ? ['foodFear'] : []),
+  ]
   const common = known({
     ...training,
     ...foodOf(items, saved, goals, today, kg),
@@ -445,6 +467,7 @@ export function signalsOf(items, saved, today, { cards } = {}) {
     ...taken,
     month: Number(today.slice(5, 7)),
     ageKnown: saved.about?.born ? 'yes' : null,
+    said: said.length ? said : null,
   })
   const lifts = liftsOf(items, saved, today).map((row) =>
     wants && sameExercise(row.lift, SKILLS[wants])

@@ -112,7 +112,7 @@ function workoutHistory({ date, data, created }) {
   }
 }
 
-// The week as one short line per day. Age, height and sex stay in the diary.
+// The week as one short line per day. Age, height, sex and the answers about the health stay in the diary.
 function shortGoals(saved, today) {
   const {
     week,
@@ -125,6 +125,9 @@ function shortGoals(saved, today) {
     packs,
     reminders,
     cards,
+    health,
+    fasting,
+    held,
     ...rest
   } = saved
   const { ease, ...goals } = rest
@@ -152,12 +155,14 @@ function shortGoals(saved, today) {
 
 // The answers in words. A skipped question says nothing.
 const feelingWords = ({ date, data }) => {
-  const { after, morning, pain } = JSON.parse(data)
+  const { after, morning, pain, painLevel: level } = JSON.parse(data)
   return {
     date,
     ...(AFTER[after] && { after: AFTER[after].toLowerCase() }),
     ...(MORNING[morning] && { morning: MORNING[morning].toLowerCase() }),
-    ...(PLACES[pain] && { pain: PLACES[pain].name.toLowerCase() }),
+    // Zero says that it does not hurt any more.
+    ...(PLACES[pain] &&
+      level !== 0 && { pain: PLACES[pain].name.toLowerCase() + (level ? `, ${level} из 10` : '') }),
   }
 }
 

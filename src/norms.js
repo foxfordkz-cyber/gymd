@@ -1,6 +1,8 @@
 // A daily norm from height, weight, age and sex. Mifflin and St Jeor (1990) for the energy at
 // rest, then the usual factors for the number of trainings. The formula was made for adults.
 // Every number of this file with its source: docs/numbers.md.
+import { weightForDoctor } from './health.js'
+
 export const ACTIVITY = [1.2, 1.375, 1.375, 1.375, 1.55, 1.55, 1.725, 1.725]
 const near = (value, step) => Math.round(value / step) * step
 
@@ -105,13 +107,13 @@ export function visibleGoals(goals, kg, today) {
   const n = formula(goals, kg, today)
   const min = minimumWeight(goals.about?.height)
   const thin = kg > 0 && kg < min
-  if (
-    n.reason === 'young' ||
-    (goals.weight != null && goals.weight < min) ||
-    (thin && goals.about?.aim === 'lose')
-  )
+  const loses = goals.about?.aim === 'lose'
+  const low = (goals.weight != null && goals.weight < min) || (thin && loses)
+  if (n.reason === 'young' || low || (loses && weightForDoctor(goals)))
     return {
       ...goals,
+      // Never stored. The coaching cards read here why the goal is gone (src/signals.js).
+      ...(loses && { held: low ? 'lowWeight' : 'lose' }),
       about: { ...goals.about, aim: 'keep' },
       weight: null,
       pace: null,

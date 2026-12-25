@@ -1,5 +1,6 @@
 // How a training felt, how the next morning is and what hurts. The answers are private like the goals:
-// no share ever opens them. One day is one entry of the type `feeling`: { date, after, morning, pain }.
+// no share ever opens them. One day is one entry of the type `feeling`: { date, after, morning, pain,
+// painLevel }.
 import { shift } from './day.js'
 import { guessAfter } from './feel.js'
 import { remembered } from './lifting.js'
@@ -19,7 +20,15 @@ export const PLACES = {
   hip: { name: 'Бедро', on: 'на бедро' },
   knee: { name: 'Колено', on: 'на колено' },
   ankle: { name: 'Стопа', on: 'на стопу' },
+  shin: { name: 'Голень', on: 'на голень' },
+  chest: { name: 'В груди', on: 'на грудь' },
 }
+// How strong the pain is, one tap from 0 to 10. From seven on it belongs to a doctor today.
+export const STRONG_PAIN = 7
+export const LEVELS = Array.from({ length: 11 }, (_, i) => i)
+// Nobody has to answer. Then this stands instead of a task.
+export const CAREFUL =
+  'Пока ответа нет, это место не нагружай. Большой отёк, онемение или нельзя опереться: к врачу сегодня.'
 
 // Answers in a row that ask for rest. A hard training is a normal one, so at least two of them have to
 // be mornings without strength. Old answers say nothing about today.
@@ -54,16 +63,22 @@ export const feelingOn = (items, date) =>
 // A pause or a lighter week that is on now. It may begin tomorrow, when today is already trained.
 export const easeOn = (ease, today) => (ease && today <= ease.until ? ease : null)
 
-// What hurts now: { place, date, days, long, again }. An answer from before the pause for this place is
-// settled by it, also when the pause was taken back.
+// Zero is an answer as well: it does not hurt any more.
+export const hurts = (e) => !!e.pain && e.painLevel !== 0
+
+// What hurts now: { place, level, date, days, long, again }. An answer from before the pause for this place
+// is settled by it, also when the pause was taken back.
 export function painNow(items, ease, today) {
-  const rows = felt(items, today).filter((e) => e.pain && PLACES[e.pain])
+  const said = felt(items, today).filter((e) => e.pain && PLACES[e.pain])
+  if (said.length && !hurts(said.at(-1))) return null
+  const rows = said.filter(hurts)
   const last = rows.at(-1)
   if (!last || between(last.date, today) >= ACHES) return null
   if (ease?.places?.includes(last.pain) && last.date <= ease.since) return null
   const same = rows.filter((e) => e.pain === last.pain && between(e.date, last.date) < REPEATS)
   return {
     place: last.pain,
+    ...(Number.isInteger(last.painLevel) && { level: last.painLevel }),
     date: last.date,
     days: same.length,
     long: between(same[0].date, last.date),

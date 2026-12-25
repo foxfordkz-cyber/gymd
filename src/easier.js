@@ -16,14 +16,17 @@ const WORK = {
   hip: { main: ['quadriceps', 'hamstring', 'gluteal', 'adductors'], help: [] },
   knee: { main: ['quadriceps', 'hamstring', 'adductors'], help: [] },
   ankle: { main: ['calves', 'quadriceps'], help: [] },
+  shin: { main: ['calves'], help: [] },
 }
 // Running and jumping hit the foot, the knee and the hip. A bicycle does not.
 const JUMPS =
   /бег|дорож|пробеж|скакал|прыж|бёрпи|берпи|футбол|баскетбол|волейбол|жүгір|секір|run|jog|jump|rope|treadmill|burpee|football|basketball/i
-const LEGS = ['hip', 'knee', 'ankle']
+const LEGS = ['hip', 'knee', 'ankle', 'shin']
 
 // Does this exercise load the place? Of a name that the site does not know nothing can be said.
 export function loads(name, place) {
+  // Pain in the chest is no matter of one muscle: until a doctor has seen it every exercise is too much.
+  if (place === 'chest') return true
   if (LEGS.includes(place) && JUMPS.test(name)) return true
   const item = findExercise(name)
   if (!item || item.cardio) return false

@@ -33,6 +33,21 @@ export const aboutLift = ({ id, when }) =>
 // Together with the goal to lose weight each of these belongs to a doctor, not to a card.
 export const CARE = ['pregnancy', 'under18', 'lowWeight', 'eatingDisorder']
 const ABOUT_WEIGHT = ['food', 'fatloss', 'cardio']
+// These three say exactly that: no diet now, ask your doctor. They are no tasks, nothing is counted.
+export const DOCTOR_CARDS = ['food-no-loss-now', 'food-no-diet-pregnancy', 'food-no-diet-under18']
+// Their words are about a pregnancy, a mother who nurses gets only what the flag closes.
+const PREGNANT_ONLY = ['recovery-pregnancy-walk', 'recovery-pregnancy-pain']
+// Meals, water, coffee or a training at an hour of the day: wrong for somebody who eats and drinks only
+// between sunset and dawn. tests/health.mjs looks for such words in every card.
+export const BY_DAY = [
+  ...['food-gain-low-appetite', 'food-evening-hunger', 'food-evening-snack', 'food-sweets-daily'],
+  ...['food-protein-four-meals', 'food-food-around-training', 'food-caffeine-training'],
+  ...['food-water-glass', 'food-below-norm', 'food-hungry-at-norm', 'food-vegetables-300'],
+  ...['food-samsa-lunch', 'food-day-above-norm', 'food-weekend-above', 'food-protein-no-meat'],
+  ...['food-feast', 'recovery-last-coffee', 'recovery-steps-brisk', 'recovery-after-bad-night'],
+  'recovery-two-minutes',
+]
+const says = (signals, word) => [signals.said].flat().includes(word)
 export const forDoctor = ({ goal, flags = [] }) => goal === 'lose' && flags.some((x) => CARE.includes(x))
 // Cards of other areas whose task speaks of the norm of food or of the weight too.
 const NAME_THE_NORM = ['recovery-empty-mornings', 'recovery-first-week', 'recovery-missed-periods']
@@ -77,26 +92,28 @@ export const closedBy = (person, signals) => [
   ...(person.level === 'new' ? ['beginner'] : []),
 ]
 
-// The person this card is written for.
-export function meant(card, person, signals) {
+// The person this card is written for. `doctor`: may the cards that send to a doctor come too?
+export function meant(card, person, signals, doctor = false) {
   const closed = closedBy(person, signals)
   return (
     card.goals.includes(person.goal) &&
     card.level.includes(person.level) &&
     [person.place].flat().some((place) => card.place.includes(place)) &&
     !card.notFor.some((x) => closed.includes(x)) &&
-    !(forDoctor(person) && aboutWeight(card))
+    !(says(signals, 'ramadan') && BY_DAY.includes(card.id)) &&
+    !(person.nursing && PREGNANT_ONLY.includes(card.id)) &&
+    !(forDoctor(person) && aboutWeight(card) && !(doctor && DOCTOR_CARDS.includes(card.id)))
   )
 }
 
 const byWorth = (a, b) =>
   a.aside - b.aside || a.rank - b.rank || b.score - a.score || a.order - b.order || a.i - b.i
 
-function fitting(cards, { person, signals: diary, asks }, { rank = 0, order = 0 } = {}) {
+function fitting(cards, { person, signals: diary, asks }, { rank = 0, order = 0, doctor } = {}) {
   const signals = { ...diary, flag: person.flags ?? [] }
   return cards.flatMap((card, i) =>
     (!asks || card.area === asks) &&
-    meant(card, person, signals) &&
+    meant(card, person, signals, doctor) &&
     card.when.every((w) => holds(w, signals))
       ? [
           {
@@ -121,6 +138,17 @@ export const pick = (cards, situation) =>
   fitting(cards, situation)
     .sort(byWorth)
     .map(({ card }) => card)
+// Both files together, the best first: what a person sees when only one card may stand there. The words for
+// a doctor belong to it. The same order as in the check script of the authors (tests/cards/check.mjs).
+export const pickOne = ({ training, food }, situation) =>
+  fitting([...training, ...food], situation, { doctor: true }).sort(byWorth)[0]?.card ?? null
+// What a person reads whose weight belongs to a doctor, or null when no card is written for it.
+export const adviceFor = (food, person, signals = {}) =>
+  fitting(
+    food.filter(({ id }) => DOCTOR_CARDS.includes(id)),
+    { person: { ...person, goal: 'lose' }, signals },
+    { doctor: true },
+  ).sort(byWorth)[0]?.card ?? null
 
 // The same for a whole diary: every exercise is a situation of its own, and every card stays with the
 // exercise it fits best. The exercise that needs help goes first: a large muscle that stands still or a set
@@ -130,12 +158,12 @@ const STANDS = 4
 export const needOf = ({ setFeel, sameResultFor, muscle }) =>
   (setFeel === 'failed' || sameResultFor >= STANDS ? 0 : 2) + (LARGE.includes(muscle) ? 0 : 1)
 
-export function pickAll(cards, { person, situations }, allowed = () => true) {
+export function pickAll(cards, { person, situations }, allowed = () => true, doctor = false) {
   const open = cards.filter(allowed)
   const seen = new Set()
   return situations
     .flatMap(({ lift, signals }, i) =>
-      fitting(open, { person, signals }, { rank: needOf(signals), order: i }).map((found) => ({
+      fitting(open, { person, signals }, { rank: needOf(signals), order: i, doctor }).map((found) => ({
         ...found,
         lift,
         signals,

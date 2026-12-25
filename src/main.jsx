@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   CookingPot,
+  HeartPulse,
   ImagePlus,
   KeyRound,
   LockKeyhole,
@@ -55,6 +56,7 @@ import {
   Finish,
   FoodMark,
   GoalNote,
+  HealthSheet,
   Helper,
   Money,
   Month,
@@ -701,7 +703,7 @@ function Dashboard({ session, exit }) {
     }
   }
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
-  const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
+  const helping = ['coach', 'reminders', 'finish', 'health'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
@@ -832,6 +834,7 @@ function Dashboard({ session, exit }) {
     account: user.name,
     password: 'Сменить пароль',
     reminders: 'Напоминания',
+    health: 'Здоровье и Ораза',
     claude: 'Ключ Claude',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
@@ -887,8 +890,7 @@ function Dashboard({ session, exit }) {
         goals={goals}
         today={now}
         id={me.demo ? null : user.id}
-        day={page === 'day'}
-        hands={{ saveGoals, saveWeek }}
+        hands={{ saveGoals, saveWeek, ...(asks && { feel }) }}
       />
     )
   const calendar = {
@@ -1674,6 +1676,10 @@ function Dashboard({ session, exit }) {
                 <Target />
                 Мои цели
               </button>
+              <button className="secondary" onClick={() => open('health')}>
+                <HeartPulse />
+                Здоровье и Ораза
+              </button>
               {(me.demo || me.pushKey) && (
                 <button className="secondary" onClick={() => open('reminders')}>
                   <Bell />
@@ -1710,7 +1716,7 @@ function Dashboard({ session, exit }) {
             !me.demo &&
             [
               ...['plan', 'access', 'password', 'claude'],
-              ...['goals', 'norm', 'setup', 'reminders'],
+              ...['goals', 'norm', 'setup', 'reminders', 'health'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
             <Password
@@ -1730,6 +1736,9 @@ function Dashboard({ session, exit }) {
               goals={goals}
               save={saveGoals}
             />
+          )}
+          {modal.kind === 'health' && own && (
+            <HealthSheet goals={savedGoals} today={now} save={saveGoals} />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
           {modal.kind === 'access' && (

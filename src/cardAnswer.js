@@ -4,7 +4,7 @@
 import { cardTopics } from './cardTopics.js'
 import { amountOf, coachOnSame, lastOf, mustStayCalm, raises } from './cardWeek.js'
 import { num } from './day.js'
-import { aboutLift, aboutWeight, forDoctor, holds, meant, scoreOf } from './pickCard.js'
+import { aboutLift, aboutWeight, adviceFor, forDoctor, holds, meant, scoreOf } from './pickCard.js'
 import { SKILLS, familyOf, muscleOf, signalsOf } from './signals.js'
 
 const MANY = 3
@@ -182,8 +182,29 @@ const SUBJECT = {
   cafe: { ids: ['food-eating-out'] },
   together: { signals: { peopleTogether: 2 }, ids: ['recovery-train-together', 'food-one-dinner'] },
   period: { signals: { said: 'heavyPeriods' }, ids: ['recovery-heavy-periods'] },
+  // What day of the cycle it is says the question, the diary is never asked.
+  before: { signals: { cycleDay: 25 }, ids: ['recovery-cycle-weight'] },
+  firstDays: {
+    ...{ signals: { cycleDay: 1 }, ignore: ['setFeel', 'trainingsPerWeek'] },
+    ids: ['recovery-cycle-first-days'],
+  },
+  test: {
+    signals: { today: 'test' },
+    ids: line('', 'warm-up-test', 'test-young'),
+  },
+  light: {
+    signals: { heavier: 'no', setFeel: 'easy' },
+    ids: line('', 'light-dumbbells', 'one-leg'),
+  },
 }
 export const SUBJECT_CARDS = Object.values(SUBJECT).flatMap(({ ids, also = [] }) => [...ids, ...also])
+// The words of care of a question bring one checked card each.
+export const CARE_CARDS = {
+  fever: 'recovery-fever',
+  cold: 'recovery-light-cold',
+  periodPain: 'recovery-period-pain',
+  noPeriod: 'recovery-missed-periods',
+}
 
 // What a person can answer without a diary. A card may stand with such a condition open, it is said then.
 export const ASKED = {
@@ -381,7 +402,7 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
     })
     const places = name
       ? [own ? { lift: own.lift, signals: { ...common, ...own.signals } } : blank(name)]
-      : lift && ['stall', 'form'].includes(topic)
+      : lift && ['stall', 'form', 'light'].includes(topic)
         ? [lift.lift ? { lift: lift.lift, signals: { ...common, ...lift.signals } } : blank(lift.name)]
         : sure.muscle
           ? [ofMuscle(sure.muscle, lifts, common)]
@@ -395,7 +416,12 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
         continue
       }
       for (const place of aboutLift(card) || name || sure.muscle ? places : [situations.at(-1)]) {
-        const signals = { ...place.signals, ...defined(words), flag: person.flags }
+        const signals = {
+          ...{ ...place.signals, ...defined(words), flag: person.flags },
+          ...((common.said || words.said) && {
+            said: [...(common.said ?? []), words.said].filter(Boolean),
+          }),
+        }
         const open = look(card, signals, ignore)
         if (!open) continue
         const off = readable(card, person, signals)
@@ -429,6 +455,8 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
     cards: best.map(({ at, ...row }) => row),
     ...{
       doctor: weight,
+      // Who said something about the health reads the words of the card for it.
+      advice: weight ? adviceFor(cards, person) : null,
       coach,
       early: early && !best.length,
       rest: rest && !best.length,
@@ -438,6 +466,15 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
 }
 const defined = (all) =>
   Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined))
+// The checked card for a few words of care, or null when it is not for this person.
+export function careAnswer(topic, { items, saved, today, cards }) {
+  const card = cards.find(({ id }) => id === CARE_CARDS[topic])
+  const { person, common } = signalsOf(items, saved, today, { cards })
+  // Pain in the body and a fever do not close it: it is the card for them.
+  if (!card || !meant(card, { ...person, goal: card.goals[0] }, { said: common.said })) return null
+  if (forDoctor(person) && aboutWeight(card)) return null
+  return { card, lift: null, open: [], facts: [], amount: null, steps: null }
+}
 // Whom it fits, the order of the subjects, the more exact card, few open questions.
 const better = (a, b) =>
   (a.off - b.off ||

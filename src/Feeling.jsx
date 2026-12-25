@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import Strength from './Strength'
 import { ErrorMsg } from './Tools'
 import { PlaceMap } from './later'
 import { AFTER, MORNING, PLACES, SKIP } from './wellbeing'
@@ -178,13 +179,24 @@ export function AfterTraining({ felt, marked, answer, children }) {
                 key={id}
                 disabled={busy}
                 aria-pressed={pain === id}
-                onClick={() => choose({ pain: pain === id ? null : id })}
+                onClick={() => choose({ pain: pain === id ? null : id, painLevel: null })}
               >
                 {name}
               </button>
             ))}
           </div>
         </div>
+      )}
+      {/* In the chest it does not matter how strong it is. */}
+      {pain && pain !== 'chest' && (
+        <>
+          <h4>Насколько сильно болит?</h4>
+          <Strength
+            level={felt.painLevel ?? undefined}
+            busy={busy}
+            choose={(painLevel) => choose({ painLevel })}
+          />
+        </>
       )}
       <ErrorMsg value={error} />
       {children}

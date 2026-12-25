@@ -1,7 +1,9 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react'
 import { Sources, plain, wordsOf } from './CardWords'
+import { HealthAsk } from './Health'
 import { Dial, Glass, Moon, Peak, Person } from './Scenes'
+import Strength from './Strength'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { LIFTS, follow, outcome, ruleOf, runOf, weeksOf } from './cardFollow'
@@ -14,6 +16,7 @@ import {
   mustStayCalm,
   offers,
   raises,
+  stopped,
   take,
   thisWeek,
   tick,
@@ -23,9 +26,11 @@ import { answerNow } from './coachNow'
 import { Food } from './foodArt'
 import { fmt, lasting, num, recall, remember } from './day'
 import { plural } from './gym'
+import { flagsOf, needsHealth } from './health'
 import { shortDays, weekday } from './schedule'
 import { SKILLS } from './signals'
 import { takeBack, undoable } from './undo'
+import { PLACES } from './wellbeing'
 
 // THE DRAWING: every kind of task has its own thing that fills up.
 
@@ -198,10 +203,12 @@ export function useTap() {
   return { busy, error, tap }
 }
 
-function Offer({ offer, kg, accept, other, off }) {
+// `unsure`: this card is not for everybody and nobody has asked yet. Then the tap asks first.
+function Offer({ offer, kg, unsure, about, accept, other, off }) {
   const { card, lift, amount, plan, more } = offer
   const words = wordsOf(card)
   const { busy, error, tap } = useTap()
+  const [asks, ask] = useState(false)
   return (
     <section className="card week-task" aria-labelledby={'task-' + card.id}>
       <div className="card-head">
@@ -240,19 +247,27 @@ function Offer({ offer, kg, accept, other, off }) {
             : 'В плане это упражнение станет первым.'}
         </small>
       )}
-      <div className="task-buttons">
-        <button className="primary full" disabled={busy} onClick={tap(accept)}>
-          Взять в план
-        </button>
-        {more && (
-          <button className="secondary" disabled={busy} onClick={tap(other)}>
-            Другая
+      {asks && unsure ? (
+        <HealthAsk about={about} busy={busy} answer={(health) => tap(() => accept(health))()} />
+      ) : (
+        <div className="task-buttons">
+          <button
+            className="primary full"
+            disabled={busy}
+            onClick={unsure ? () => ask(true) : tap(() => accept())}
+          >
+            Взять в план
           </button>
-        )}
-        <button className="secondary" disabled={busy} onClick={tap(off)}>
-          Убрать
-        </button>
-      </div>
+          {more && (
+            <button className="secondary" disabled={busy} onClick={tap(other)}>
+              Другая
+            </button>
+          )}
+          <button className="secondary" disabled={busy} onClick={tap(off)}>
+            Убрать
+          </button>
+        </div>
+      )}
       <ErrorMsg value={error} />
       <Sources card={card} />
     </section>
@@ -266,6 +281,8 @@ const setText = ({ kg, reps }, timed) =>
 const WAITS = {
   rest: 'Сейчас важнее отдых, задача подождёт.',
   coach: 'Про это упражнение сейчас говорит тренер, задача подождёт.',
+  fast: 'Во время Оразы эта задача подождёт.',
+  closed: 'С твоими ответами о здоровье эта задача не подходит, её лучше убрать.',
 }
 
 function Running({ run, card, items, saved, today, waits, act }) {
@@ -400,21 +417,71 @@ function Running({ run, card, items, saved, today, waits, act }) {
   )
 }
 
-const ForDoctor = ({ off }) => (
-  <section className="card week-task" aria-label="Задача недели">
-    <p>Про еду и вес сейчас лучше спросить врача: он учтёт то, чего дневник не видит.</p>
-    <button className="text-btn" onClick={off}>
-      Понятно
-    </button>
-  </section>
-)
+// Nothing to take and nothing to count: a doctor decides. Without a card for it one sentence stands here.
+const ForDoctor = ({ card, off }) => {
+  const words = card && wordsOf(card)
+  return (
+    <section className="card week-task" aria-label="Сначала врач">
+      {card ? (
+        <>
+          <h3 translate="no">{words.title}</h3>
+          <p translate="no">{words.say}</p>
+          <p className="task-why" translate="no">
+            {words.why}
+          </p>
+          <Sources card={card} />
+        </>
+      ) : (
+        <p>Про еду и вес сейчас лучше спросить врача: он учтёт то, чего дневник не видит.</p>
+      )}
+      <button className="text-btn" onClick={off}>
+        Понятно
+      </button>
+    </section>
+  )
+}
 
-// `day`: one offer at a time stands on the page of the day, the page of the progress shows both.
+// No card about a joint opens without this answer.
+function AskPain({ pain, feel }) {
+  const { busy, error, tap } = useTap()
+  return (
+    <section className="card week-task" aria-labelledby="ask-pain">
+      <h3 id="ask-pain">{`${PLACES[pain.place].name}: насколько сильно болит?`}</h3>
+      <Strength busy={busy} choose={(painLevel) => tap(() => feel({ date: pain.date, painLevel }))()} />
+      <ErrorMsg value={error} />
+    </section>
+  )
+}
+
+// Once in the month of Ramadan, by the calendar of the phone.
+function AskFasting({ month, save }) {
+  const { busy, error, tap } = useTap()
+  return (
+    <section className="card week-task" aria-labelledby="ask-fasting">
+      <h3 id="ask-fasting">Держишь Оразу?</h3>
+      <p>
+        До {fmt(month.until)} уберу советы про еду, воду и кофе днём. Последний день можно поменять:
+        меню, «Здоровье и Ораза».
+      </p>
+      <div className="task-buttons">
+        <button className="primary" disabled={busy} onClick={tap(() => save(month))}>
+          Да
+        </button>
+        <button className="secondary" disabled={busy} onClick={tap(() => save({ ...month, off: true }))}>
+          Нет
+        </button>
+      </div>
+      <ErrorMsg value={error} />
+    </section>
+  )
+}
+
+// One card at a time, on the day and under «Прогресс». The next one comes with a tap and stays for the week.
 export default function WeekTask({ items: now, ...props }) {
   // A glass of water is drawn at once, the choice of the cards follows it.
   return <Tasks items={useDeferredValue(now)} {...props} />
 }
-function Tasks({ items, saved, goals, today, id, day, hands }) {
+function Tasks({ items, saved, goals, today, id, hands }) {
   const [all, fill] = useState(loadedCards)
   const [kept, keep] = useState(() => (id ? recall('cards-' + id, null) : null))
   useEffect(() => {
@@ -438,7 +505,26 @@ function Tasks({ items, saved, goals, today, id, day, hands }) {
     if (id) remember('cards-' + id, next)
   }
   const now = thisWeek(kept, today)
-  const seen = found && SLOTS.map((slot) => found[slot] && [slot, found[slot].card.id, found[slot].lift])
+  // Tasks that were taken stand first. A card that is gone from the files is no task any more, food for
+  // somebody who should see a doctor neither.
+  const runs = found
+    ? (saved.cards?.on ?? []).flatMap((run) => {
+        const card = all.cardById.get(run.id)
+        return card && !(found.doctor && all.files.food.includes(card)) ? [{ run, card }] : []
+      })
+    : []
+  // An older server keeps no strength of pain, so it is not asked for.
+  const order = found ? found.order.filter((slot) => slot !== 'pain' || hands.feel) : []
+  // A card that was put away does not bring the next one by itself.
+  const gone = runs.length + now.off.length
+  const room = Math.max(0, 1 + (now.extra ?? 0) - gone)
+  const visible = order.slice(0, room)
+  // Only what stands on the page counts as shown and rests for four weeks afterwards.
+  const seen =
+    found &&
+    SLOTS.map(
+      (slot) => visible.includes(slot) && found[slot] && [slot, found[slot].card.id, found[slot].lift],
+    )
   const key = JSON.stringify(seen)
   // The same two cards stay all week, whatever the diary says tomorrow.
   useEffect(() => {
@@ -456,7 +542,7 @@ function Tasks({ items, saved, goals, today, id, day, hands }) {
   }, [key, now.week])
   if (!found) return null
 
-  const { signals, doctor } = found
+  const { signals } = found
   const kg = items.findLast((e) => e.type === 'weight' && e.kg)?.kg
   const calm = mustStayCalm({ items, saved, today, person: signals.person, told })
   const act = {
@@ -470,10 +556,17 @@ function Tasks({ items, saved, goals, today, id, day, hands }) {
       if (undo) await takeBack(undo, goals, today, hands)
     },
   }
-  const accept = (offer) => async () => {
+  // With an answer about the health that closes this card only the answer is saved: another card comes.
+  const accept = (offer) => async (answer) => {
     const { card, lift, plan, signals } = offer
-    await hands.saveGoals(take(saved, runOf(card, lift, signals.stepsPerDay, items, today)))
-    if (!plan) return
+    const health = answer && { ...answer, date: today }
+    const known = { ...saved, ...(health && { health }) }
+    const fits = !stopped(card, { person: { flags: flagsOf(known) } }, known, today)
+    await hands.saveGoals({
+      ...(health && { health }),
+      ...(fits && take(saved, runOf(card, lift, signals.stepsPerDay, items, today))),
+    })
+    if (!plan || !fits) return
     save({
       ...now,
       undo: { kind: 'week', id: card.id, week: goals.week, since: goals.weekSince, now: plan.week },
@@ -483,28 +576,40 @@ function Tasks({ items, saved, goals, today, id, day, hands }) {
   const other = (offer) => () => hands.saveGoals(finish(saved, offer.card.id, 'no', today))
   const off = (slot) => async () => save({ ...now, off: [...now.off, slot] })
 
-  const running = (saved.cards?.on ?? []).flatMap((run) => {
-    const card = all.cardById.get(run.id)
-    // A card that is gone from the files, and food for somebody who should see a doctor.
-    if (!card || (doctor && all.files.food.includes(card))) return []
-    const waits = calm && raises(card) ? 'rest' : coachOnLift(told, card, run.name) ? 'coach' : null
-    return [<Running key={run.id + run.since} {...{ run, card, items, saved, today, waits, act }} />]
+  const running = runs.map(({ run, card }) => {
+    const waits =
+      stopped(card, signals, saved, today) ??
+      (calm && raises(card) ? 'rest' : coachOnLift(told, card, run.name) ? 'coach' : null)
+    return <Running key={run.id + run.since} {...{ run, card, items, saved, today, waits, act }} />
   })
-  const open = SLOTS.filter((slot) => found[slot]).map((slot) => (
+  const place = {
+    pain: () => <AskPain key="pain" pain={found.pain} feel={hands.feel} />,
+    fasting: () => (
+      <AskFasting key="fasting" month={found.fasting} save={(fasting) => hands.saveGoals({ fasting })} />
+    ),
+    doctor: () => <ForDoctor key="doctor" card={found.advice} off={off('doctor')} />,
+  }
+  const offer = (slot) => (
     <Offer
       key={slot + found[slot].card.id}
       offer={found[slot]}
       kg={kg}
+      unsure={needsHealth(found[slot].card, saved)}
+      about={saved.about}
       accept={accept(found[slot])}
       other={other(found[slot])}
       off={off(slot)}
     />
-  ))
+  )
   return (
     <div className="week-tasks">
       {running}
-      {day ? open.slice(0, 1) : open}
-      {doctor && !now.off.includes('food') && <ForDoctor off={off('food')} />}
+      {visible.map((slot) => (place[slot] ? place[slot]() : offer(slot)))}
+      {order.length > visible.length && (
+        <button className="text-btn" onClick={() => save({ ...now, extra: gone + visible.length })}>
+          Ещё одна задача
+        </button>
+      )}
     </div>
   )
 }

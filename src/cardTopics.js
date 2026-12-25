@@ -10,6 +10,7 @@ const BODY = /(?:^| )(?:вес(?:а|у|ом)?(?![а-я])|салма[кг]|кил
 const DOWN = /не (?:уход|пада|сниж|худе|уменьш|сбрас)|кетпе|туспе|арыкта[а-я]*(?:й|май)/
 const HOW = /техник|правильно|дурыс|ошибк|кате/
 const TRAIN = /трен|заним|зал(?![а-я])|спорт|упражн|жатты/
+const LOAD_OR_TRAIN = new RegExp(`${LOAD.source}|${TRAIN.source}`)
 
 // [the subject, what its question must hold]. Letters of Kazakh are written like on a Russian keyboard.
 const TOPICS = {
@@ -79,6 +80,16 @@ const TOPICS = {
     /трен|заним|спорт|(?:^| )зал|ужин|(?:^| )ед[аыу]|готов|жатты|тамак|кешк/,
   ],
   period: [/месячн|менстр|етеккир/, /обильн|слабост|устал|коп/],
+  before: [/(?:перед|до) месячн|етеккир[а-я]* алдында/, BODY],
+  firstDays: [/месячн|менстр|етеккир/, /тяжел|ауыр(?![а-я]*(?:ады|са))|первы[а-я]* д/, LOAD_OR_TRAIN],
+  test: [
+    /проверить|узнать|тест|проходка|максимум|тексер/,
+    /максимум|рекорд|проходка|(?:^| )пм(?![а-я])/,
+  ],
+  light: [
+    /гантел|гир[яиь]|штанг|блин/,
+    /(?:стал|слишком|очень)[а-я]* легк|легк[а-я]* (?:стал|гантел)|тяжелее нет|нет (?:тяжелее|больше)|жениль? (?:бол|кал)|ауырыра[кг][а-я]* жок/,
+  ],
 }
 
 // Questions that sound like a subject and want something else than a task.
@@ -110,6 +121,27 @@ export function cardTopics(question) {
   if (/сколько|канша/.test(said)) topics = topics.filter((key) => !AMOUNTS.includes(key))
   if (DOWN.test(said)) topics = topics.filter((key) => key !== 'gains')
   return topics.length ? { said, topics } : null
+}
+// A few words about the health have a checked card of their own. It stands under the words of care, which
+// come first, and it never says to train through it: src/cardTalk.js.
+const CAREFUL = {
+  fever: [/температур(?!а нормальн)|(?:^| )кызу[а-я]* (?:бар|котер)/],
+  cold: [/простуд|насморк|тумау/],
+  periodPain: [/месячн|менстр|етеккир/, /бол(?:ит|ят|ь|ьно)|ауыр/],
+  // «Три месяца» is what the card is about, a few days late are not.
+  noPeriod: [
+    /месячн|менстр|етеккир/,
+    /(?:3|трет[а-я]*|три|4|четыре|5|пять|6|шесть|полгода|уш|торт|жарты жыл)(?: [а-я]+)? ?(?:месяц|ай(?![а-я]*т)|$)|полгода|жарты жыл/,
+    /нет|пропал|не приход|не идут|исчез|келме|жок|токта/,
+  ],
+}
+export function careTopic(question) {
+  const said = plain(question ?? '')
+  return (
+    Object.keys(CAREFUL)
+      .reverse()
+      .find((key) => CAREFUL[key].every((words) => words.test(said))) ?? null
+  )
 }
 // These two get their picture and their numbers from the diary itself, the cards stand below them.
 export const addsTask = (asked, about) =>

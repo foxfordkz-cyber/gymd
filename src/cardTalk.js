@@ -1,9 +1,9 @@
 // The answer of the coaching cards in the conversation, without Claude and also without a network: once the
 // file with the cards was here, it stays on the phone.
 import { alone, progressOf } from './alone.js'
-import { BODY, answerCards, shownCard } from './cardAnswer.js'
+import { BODY, answerCards, careAnswer, shownCard } from './cardAnswer.js'
 import { loadCards } from './cardLoad.js'
-import { cardTopics } from './cardTopics.js'
+import { cardTopics, careTopic } from './cardTopics.js'
 import { answerNow } from './coachNow.js'
 
 // { card, head, text, next, about, more } or null: then somebody else has to answer.
@@ -25,6 +25,9 @@ export async function cardTalk(question, { items, goals, today, hour, id, noGoal
       ...empty,
       head: 'Про еду и вес сейчас лучше спросить врача.',
       text: ['Он учтёт то, чего дневник не видит.'],
+      ...(found.advice && {
+        card: shownCard({ cards: [{ card: found.advice, open: [], facts: [] }] }),
+      }),
     }
   // Whether the weight or the lift really stands still is said first, with the numbers of the diary.
   const diary = { items, goals, today, hour }
@@ -50,4 +53,13 @@ export async function cardTalk(question, { items, goals, today, hour, id, noGoal
       next: ['Что тренировать сегодня?'],
     }
   return first
+}
+
+// Under the words of care stands the checked card, when there is one for exactly this and for this person.
+export async function careTalk(question, { items, goals, today }) {
+  const topic = careTopic(question)
+  if (!topic) return null
+  const { allCards } = await loadCards()
+  const found = careAnswer(topic, { items, saved: goals, today, cards: allCards })
+  return found && { more: shownCard({ cards: [found] }) }
 }

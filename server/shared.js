@@ -1,12 +1,14 @@
 // API validation: entries contain totals for one serving, never per-100 g values.
 import { isTimed } from '../src/catalog.js'
+import { HEALTH } from '../src/health.js'
 import { LONGEST } from '../src/day.js'
 import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
 import { maxPacks, packKey, validPack } from '../src/barcode.js'
+import { LONGEST_FAST } from '../src/ramadan.js'
 import { KINDS, TIMES } from '../src/reminders.js'
-import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
+import { AFTER, LEVELS, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
 export const TYPES = ['meals', 'workouts', 'sleep', 'weight', 'steps']
 export const DAY = 86400000
@@ -239,6 +241,26 @@ function ease(v) {
   }
 }
 
+// What a person said about the health: `has` may be empty, that is an answer too. `skip` is «I do not want to
+// answer» and holds nothing else. Which cards it closes: src/health.js.
+function health(v) {
+  const wrong = 'Проверь ответ о здоровье.'
+  const date = dateKey(v.date)
+  if (v.skip === true) return { skip: true, date }
+  requireValue(Array.isArray(v.has) && v.has.every((key) => Object.hasOwn(HEALTH, key)), wrong)
+  return { has: Object.keys(HEALTH).filter((key) => v.has.includes(key)), date }
+}
+
+// Ramadan has a last day, so that nobody has to remember to switch it off.
+function fasting(v) {
+  const [since, until] = [dateKey(v.since), dateKey(v.until)]
+  requireValue(
+    since <= until && Date.parse(until) - Date.parse(since) <= LONGEST_FAST * DAY,
+    'Последний день Оразы должен быть не дальше 40 дней.',
+  )
+  return { since, until, ...(v.off === true && { off: true }) }
+}
+
 // The tasks of the week that were taken, and the ones that are over. Only ids, dates and the exercise:
 // the words of a card never come from the page.
 const CARD = /^[a-z0-9]+(-[a-z0-9]+){1,7}$/
@@ -294,6 +316,8 @@ export function goals(v) {
     ...(v.reminders == null ? {} : { reminders: reminders(v.reminders) }),
     ...(v.ease == null ? {} : { ease: ease(v.ease) }),
     ...(v.cards == null ? {} : { cards: cards(v.cards) }),
+    ...(v.health == null ? {} : { health: health(v.health) }),
+    ...(v.fasting == null ? {} : { fasting: fasting(v.fasting) }),
   }
 }
 
@@ -351,6 +375,7 @@ const FEELINGS = {
   // A skipped question is an answer too: another phone must not ask again.
   morning: [...Object.keys(MORNING), SKIP],
   pain: Object.keys(PLACES),
+  painLevel: LEVELS,
 }
 // Only the answers of this request. `null` takes one back.
 export function feelingData(v) {

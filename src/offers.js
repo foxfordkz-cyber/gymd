@@ -25,7 +25,8 @@ import {
 } from './planSteps.js'
 import { dayList, owed, plannedDays, plannedOn, weekday } from './schedule.js'
 import { foodDay } from './weight.js'
-import { DOCTOR, PLACES, allEasy, easeOn, mustRest, painNow, tiredNow } from './wellbeing.js'
+import { DOCTOR, PLACES, STRONG_PAIN } from './wellbeing.js'
+import { allEasy, easeOn, mustRest, painNow, tiredNow } from './wellbeing.js'
 
 // Weeks of trainings that a judgement about progress needs, and the two halves that are compared.
 const LONG = 6
@@ -74,8 +75,21 @@ const doctor = ({ days, long }) =>
       : null
 
 function painAnswer(facts, pain) {
-  const { place, days } = pain
+  const { place, days, level } = pain
   const { name, on } = PLACES[place]
+  // Here no exercise is swapped: the words are those of the cards about pain (docs/cards.md).
+  if (place === 'chest' || level >= STRONG_PAIN)
+    return {
+      ...{ topic: 'pain', place, date: pain.date, strong: true },
+      verdict: place === 'chest' ? `${name} болит.` : `${name} болит сильно, ${level} из 10.`,
+      step: {
+        kind: 'rest',
+        text:
+          place === 'chest'
+            ? 'Остановись и сядь. Не проходит, отдаёт в руку или челюсть, есть пот или одышка: сразу 103. Прошло: к врачу сегодня или завтра, до него без тренировок.'
+            : 'Пока без тренировок, и покажись врачу сегодня.',
+      },
+    }
   const { ease, until, before, after } = easeStep(facts, { place })
   const gone = before.length - after.length
   const hurts = `${name} болит${days > 1 ? `, уже ${times(days)} за 4\u00a0недели` : ''}`

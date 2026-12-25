@@ -6,6 +6,7 @@ import { dayNames, weekday } from '../src/schedule.js'
 import { careOf, needsCare, noDeficit, plain } from '../src/askedAbout.js'
 import { cardTopics, wantsTask } from '../src/cardTopics.js'
 import { shift } from '../src/day.js'
+import { weightForDoctor } from '../src/health.js'
 import { young } from '../src/norms.js'
 import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
 import { SYSTEM } from './chatRules.js'
@@ -176,7 +177,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
     ...earlier.split('\n').map((row) => row.split(': ')[0]),
   ]
   const careful = care.includes('eating') || said.some((words) => careOf(words) === 'eating')
-  const noGoal = care.includes('baby') || said.some(noDeficit)
+  const noGoal = care.includes('baby') || said.some(noDeficit) || weightForDoctor(goals)
   const diary = { ...reader(db, user.id, { goals, today }), hour, noGoal }
   let beats = 0
   const beat = setInterval(() => (++beats > BEATS ? clearInterval(beat) : send({ wait: true })), BEAT)
