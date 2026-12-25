@@ -13,7 +13,7 @@ const site = 'https://example.test'
 const code = 'synthetic code for this test'
 const password = 'just-for-local-tests'
 // Both ticks of the registration.
-const yes = { adult: true, agree: true, consent: CONSENT }
+const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
 const day = '2026-12-23'
 
 // The whole Worker with a database in memory. The clock stands at three in the afternoon in Almaty.
@@ -41,7 +41,7 @@ function fixture(t, start = Date.parse(day + 'T10:00:00Z')) {
   }
   const person = (ip = '203.0.113.1') => ({
     cookie: '',
-    async call(route, method = 'GET', data, status = 200, from = ip) {
+    async call(route, method = 'GET', data, status = 200, from = ip, key) {
       const request = new Request(site + '/api/' + route, {
         method,
         headers: {
@@ -49,6 +49,7 @@ function fixture(t, start = Date.parse(day + 'T10:00:00Z')) {
           Origin: site,
           Cookie: this.cookie,
           'CF-Connecting-IP': from,
+          ...(key && { Authorization: 'Bearer ' + key }),
         },
         body: data === undefined ? null : JSON.stringify(data),
       })
@@ -145,7 +146,10 @@ test('a person sees who may read the diary', async (t) => {
   await guest.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'] })
   await third.call('shares', 'POST', { owner: third.id, viewer: owner.id, types: ['meals'] })
   assert.deepEqual((await guest.call('people')).shares, [
-    { owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'], name: 'owner' },
+    {
+      ...{ owner: guest.id, viewer: owner.id, types: ['weight', 'sleep'] },
+      ...{ name: 'owner', username: 'owner' },
+    },
   ])
   // Being read opens nothing of the reader.
   assert.equal((await guest.call('people')).people.length, 1)
@@ -192,7 +196,7 @@ test('a traveller records the steps of the day that has begun there', async (t) 
 })
 
 test('the administrator cannot open a diary alone, only ask its owner', async (t) => {
-  const { person, pair } = fixture(t)
+  const { person, pair, wait } = fixture(t)
   const [owner, guest] = await pair()
   await guest.record('sleep', { hours: 8 })
   await guest.record('weight', { kg: 70 })
@@ -205,7 +209,11 @@ test('the administrator cannot open a diary alone, only ask its owner', async (t
 
   assert.deepEqual((await access(owner, ['sleep', 'weight'])).asked, ['sleep', 'weight'])
   await read(403)
-  const question = { owner: guest.id, viewer: owner.id, types: ['sleep', 'weight'], name: 'owner' }
+  // The owner sees by the login who asks: the name of a stranger can be anything, also the one of a friend.
+  const question = {
+    ...{ owner: guest.id, viewer: owner.id, types: ['sleep', 'weight'] },
+    ...{ name: 'owner', username: 'owner', admin: true },
+  }
   assert.deepEqual((await guest.call('people')).asks, [question])
   assert.deepEqual((await owner.call('people')).asks, [question])
   assert.deepEqual((await guest.call('people')).shares, [])
@@ -227,6 +235,18 @@ test('the administrator cannot open a diary alone, only ask its owner', async (t
   assert.deepEqual((await access(owner, [])).asked, [])
   assert.deepEqual((await guest.call('people')).asks, [])
 
+  // After a no the same question can come five times a day, not without end. Closing always works.
+  for (const _ of ['fourth', 'fifth']) {
+    await access(owner, ['weight'])
+    await access(guest, [])
+  }
+  await access(owner, ['weight'], 429)
+  await access(owner, [])
+  wait(86400000)
+  await access(owner, ['weight'])
+  await access(guest, ['weight'])
+  const [reader] = (await guest.call('people')).shares
+  assert.deepEqual([reader.name, reader.username], ['owner', 'owner'])
   // Somebody else can neither open, nor ask, nor answer.
   const third = await person('203.0.113.3').join('third', await owner.invite())
   await access(third, ['sleep'], 403)
@@ -286,8 +306,68 @@ test('a password reset by a code is told at every next sign-in', async (t) => {
   await phone.call('password', 'PUT', { current: 'another-local-password', password })
   assert.equal((await phone.call('me')).resets.length, 2)
   assert.deepEqual((await owner.call('me')).resets, [])
-  wait(91 * 86400000)
-  assert.deepEqual((await person('203.0.113.2').login('guest')).resets, [])
+  // Who comes back only after months hears of the last one.
+  wait(200 * 86400000)
+  assert.deepEqual((await person('203.0.113.2').login('guest')).resets, [at + 60000])
+})
+
+test('a reset by a code ends the keys that write steps', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const steps = (who, key, status) =>
+    who.call('steps/device', 'POST', { days: [{ date: day, count: 5000 }] }, status, undefined, key)
+  const { key } = await guest.call('steps/keys', 'POST', { name: 'Телефон' })
+  const own = await owner.call('steps/keys', 'POST', { name: 'Телефон' })
+  // A wrong code changes nothing.
+  const reset = (value, status) =>
+    person().call('reset', 'POST', { username: 'guest', code: value, password }, status)
+  await reset('not the code', 403)
+  await steps(person(), key)
+  const { code: value } = await owner.call('resets', 'POST', { user: guest.id })
+  await reset(value)
+  await steps(person(), key, 401)
+  await steps(person(), own.key)
+})
+
+test('a name can hide nothing from whoever has to decide by it', async (t) => {
+  const { person } = fixture(t)
+  const [bell, turn, thin] = ['\u0007', '\u202e', '\u200b']
+  const owner = person()
+  const body = { username: 'owner', password, invite: code, ...yes }
+  const { user } = await owner.call('register', 'POST', {
+    ...body,
+    name: `  Аня${turn}\nПе${thin}тро${bell}ва\u2028 `,
+  })
+  assert.equal(user.name, 'Аня Петрова')
+  const other = { ...body, username: 'other', invite: await owner.invite() }
+  await person().call('register', 'POST', { ...other, name: { a: 1 } }, 400)
+  // Nothing is left of the name, so the login stands there.
+  const next = await person().call('register', 'POST', { ...other, name: thin + turn })
+  assert.equal(next.user.name, 'other')
+})
+
+test('an answer from an old page opens nothing that was closed since then', async (t) => {
+  const { person, pair } = fixture(t)
+  const [owner, guest] = await pair()
+  const third = await person('203.0.113.3').join('third', await owner.invite())
+  const put = (who, body) => who.call('shares', 'POST', { owner: guest.id, viewer: third.id, ...body })
+  const seen = async () => (await guest.call('people')).shares[0]?.types ?? []
+  await put(owner, { types: ['meals', 'sleep'] })
+  await put(guest, { types: ['meals', 'sleep'], add: true })
+  assert.deepEqual(await seen(), ['meals', 'sleep'])
+  await put(owner, { types: ['meals', 'sleep', 'steps'] })
+  // Closed on one phone, the other one still shows the question and the old access.
+  await put(guest, { types: ['meals'] })
+  await put(owner, { types: ['meals', 'steps'] })
+  await put(guest, { types: [], add: true })
+  assert.deepEqual(await seen(), ['meals'])
+  await put(owner, { types: ['meals', 'steps'] })
+  await put(guest, { types: ['steps'], add: true })
+  assert.deepEqual(await seen(), ['meals', 'steps'])
+  // A no to somebody who reads nothing yet opens nothing.
+  await put(guest, { types: [] })
+  await put(guest, { types: [], add: true })
+  assert.deepEqual(await seen(), [])
 })
 
 test('a registration needs 18 years and the consent, each with its own tick', async (t) => {
@@ -301,12 +381,15 @@ test('a registration needs 18 years and the consent, each with its own tick', as
     [{ ...yes, adult: 'on' }, 400],
     [{ ...yes, consent: undefined }, 409],
     [{ ...yes, consent: old }, 409],
+    [{ ...yes, lang: undefined }, 409],
+    [{ ...yes, lang: 'en' }, 409],
   ])
     await person().call('register', 'POST', { ...body, ...ticks }, status)
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n, 0)
   // The code was not used up by the refusals.
   const { user, agreed, rules } = await person().call('register', 'POST', { ...body, ...yes })
-  const kept = { owner: user.id, version: CONSENT, adult: 1, at: Date.parse(day + 'T10:00:00Z') }
+  const at = Date.parse(day + 'T10:00:00Z')
+  const kept = { owner: user.id, version: CONSENT, lang: 'ru', adult: 1, at }
   assert.deepEqual({ ...db.prepare('SELECT * FROM consents').get() }, kept)
   assert.deepEqual([agreed, rules], [kept.at, CONSENT])
 })

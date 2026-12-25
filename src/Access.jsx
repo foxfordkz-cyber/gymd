@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowLeftRight, Copy, KeyRound, Lock, LockOpen, Send, UserPlus } from 'lucide-react'
 import { labels } from './day'
+import { KINDS, named } from './kinds'
 import { ErrorMsg } from './Tools'
-
-const KINDS = ['meals', 'sleep', 'weight', 'workouts', 'steps']
-const named = (types) => types.map((k) => labels[k]).join(', ')
 
 function OneTimeCode({ code, note, link }) {
   const [copied, mark] = useState('')
@@ -54,18 +52,23 @@ const Face = ({ name }) => (
 )
 
 // The only way to open a diary: its owner reads who asks for what and says yes here.
-function Question({ name, types, busy, answer }) {
+function Question({ name, username, admin, types, busy, answer }) {
   const [chosen, choose] = useState(types)
   return (
     <section className="question stack" aria-label={`Запрос на доступ · ${name}`}>
       <div className="reader">
         <Face name={name} />
         <h3>Запрос на доступ · {name}</h3>
+        <span>
+          @{username} · {admin ? 'Администратор' : 'Участник'}
+        </span>
       </div>
       <p>
-        Администратор просит открыть этому человеку твои записи за все дни. Он сможет читать отмеченное,
-        но не менять. Закрыть доступ можно здесь в любой день.
+        {admin
+          ? 'Это администратор. Он просит открыть ему твои записи за все дни.'
+          : 'Администратор просит открыть этому человеку твои записи за все дни. Имя может быть любым, поэтому проверь логин.'}
       </p>
+      <p>Отмеченное можно будет читать, но не менять. Закрыть доступ можно здесь в любой день.</p>
       <Kinds list={types} chosen={chosen} change={choose} busy={busy} />
       <button className="primary" disabled={busy || !chosen.length} onClick={() => answer(chosen)}>
         <LockOpen />
@@ -83,6 +86,7 @@ export default function Access({ api, me, directory, reload }) {
   const { people, shares, asks = [] } = directory
   const self = me.user.id
   const nameOf = (id) => people.find((p) => p.id === id)?.name
+  const loginOf = (id) => people.find((p) => p.id === id)?.username
   const [invite, setInvite] = useState(null),
     [reset, setReset] = useState(null)
   const [owner, setOwner] = useState(self),
@@ -140,13 +144,13 @@ export default function Access({ api, me, directory, reload }) {
     <div className="stack">
       {asks
         .filter((ask) => ask.owner === self)
-        .map(({ viewer: who, name, types }) => (
+        .map(({ viewer: who, types, ...ask }) => (
           <Question
             key={who + types}
-            {...{ name, types, busy }}
+            {...{ ...ask, types, busy }}
             answer={(chosen) =>
               save(
-                { owner: self, viewer: who, types: [...open(self, who), ...chosen] },
+                { owner: self, viewer: who, types: chosen, add: true },
                 chosen.length ? 'Доступ открыт' : 'Запрос отклонён',
               )
             }
@@ -154,11 +158,11 @@ export default function Access({ api, me, directory, reload }) {
         ))}
       <h3>Кто видит твой дневник</h3>
       {readers.length === 0 && <p>Сейчас никто.</p>}
-      {readers.map(({ viewer: who, name = nameOf(who), types }) => (
+      {readers.map(({ viewer: who, name = nameOf(who), username = loginOf(who), types }) => (
         <div className="reader" key={who}>
           <Face name={name} />
           <span>
-            {name} · {named(types)}
+            {name} (@{username}) · {named(types)}
           </span>
           <button
             className="secondary"
@@ -172,8 +176,8 @@ export default function Access({ api, me, directory, reload }) {
         </div>
       ))}
       <p>
-        Дневник открывает только его хозяин. Другие могут читать, но не менять. План, цели, дела, траты,
-        заметки, самочувствие и отметки подходов видишь только ты.
+        Доступ открываешь только ты. Другие могут читать, но не менять. План, цели, дела, траты, заметки,
+        самочувствие и отметки подходов доступом не открываются.
       </p>
       {!me.user.admin && (
         <>
@@ -189,6 +193,10 @@ export default function Access({ api, me, directory, reload }) {
               </div>
             ))}
           <p>Чтобы показать дневник ещё кому-то, попроси администратора прислать тебе запрос.</p>
+          <p>
+            Администратор может войти в твой дневник, если создаст код и сменит пароль. Тогда на странице
+            «День» появится карточка с датой.
+          </p>
         </>
       )}
       {me.user.admin && (
@@ -282,7 +290,10 @@ export default function Access({ api, me, directory, reload }) {
           {people.length > 1 && (
             <>
               <h3>Забытый пароль</h3>
-              <p>После сброса человек увидит при входе, что пароль сменили по твоему коду.</p>
+              <p>
+                После сброса человек увидит при входе, что пароль сменили по твоему коду, и кому открыт
+                дневник. Ключи для шагов удалятся.
+              </p>
               {people
                 .filter((p) => p.id !== self)
                 .map((p) => (

@@ -11,7 +11,7 @@ const origin = 'https://example.test'
 const seed = 'synthetic single use secret for the offline test only'
 const password = 'just-for-local-tests'
 // Both ticks of the registration.
-const yes = { adult: true, agree: true, consent: CONSENT }
+const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
 const day = '2026-12-23'
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 

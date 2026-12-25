@@ -4,32 +4,34 @@ import { throttle } from './limits.js'
 import { provenPassword } from './password.js'
 import { DAY, json, readBody, requireValue } from './shared.js'
 
-// How long a reset of the password is shown to whoever signs in.
+// How long every reset of the password is shown to whoever signs in. The last one is shown for good: somebody
+// may come back only after months.
 const TOLD = 90 * DAY
 
 // Both ticks and the text that is valid now. The age and the consent are asked apart from each other.
-export function checkConsent({ adult, agree, consent }) {
+export function checkConsent({ adult, agree, consent, lang }) {
   requireValue(
     adult === true && agree === true,
     'Нужны две отметки: возраст от 18 лет и согласие с правилами. Если их не видно, обнови страницу.',
   )
   requireValue(
-    consent === CONSENT,
+    consent === CONSENT && ['ru', 'kk'].includes(lang),
     'Текст правил обновился. Обнови страницу и прочитай его ещё раз.',
     409,
   )
 }
 
-export const consentOf = (db, id) =>
+export const consentOf = (db, id, lang) =>
   db
     .prepare(
-      'INSERT OR IGNORE INTO consents(owner,version,adult,at) SELECT id,?,1,? FROM users WHERE id=?',
+      'INSERT OR IGNORE INTO consents(owner,version,lang,adult,at) SELECT id,?,?,1,? FROM users WHERE id=?',
     )
-    .bind(CONSENT, Date.now(), id)
+    .bind(CONSENT, lang, Date.now(), id)
 
 export async function saveConsent(request, db, id) {
-  checkConsent(await readBody(request))
-  await consentOf(db, id).run()
+  const body = await readBody(request)
+  checkConsent(body)
+  await consentOf(db, id, body.lang).run()
   return json({ ok: true })
 }
 
@@ -40,7 +42,10 @@ export async function standing(db, { id, admin }) {
   try {
     const [resets, answers, problems] = await db.batch([
       db
-        .prepare('SELECT at FROM password_resets WHERE owner=? AND at>? ORDER BY at')
+        .prepare(
+          `SELECT at FROM password_resets WHERE owner=?1
+           AND (at>?2 OR at=(SELECT MAX(at) FROM password_resets WHERE owner=?1)) ORDER BY at`,
+        )
         .bind(id, Date.now() - TOLD),
       db.prepare('SELECT at FROM consents WHERE owner=? AND version=?').bind(id, CONSENT),
       ...(admin ? [db.prepare('SELECT COUNT(*) n FROM problems')] : []),

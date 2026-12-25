@@ -90,7 +90,7 @@ async function fixture(t, start = at('12:00')) {
         password,
         invite,
         name: username,
-        ...{ adult: true, agree: true, consent: CONSENT },
+        ...{ adult: true, agree: true, consent: CONSENT, lang: 'ru' },
       })
       this.id = user.id
       return this

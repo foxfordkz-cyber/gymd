@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test'
 import { goals, signIn, today } from './diary.mjs'
 import { tab } from './menu.mjs'
 
+// WebKit sends requests through the service worker of the page, where page.route cannot answer them.
+test.use({ serviceWorkers: 'block' })
+
 // What people who do not know the owner meet: a fault, a message about it, and a diary of somebody under 18.
 const dialog = (page) => page.getByRole('dialog')
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)

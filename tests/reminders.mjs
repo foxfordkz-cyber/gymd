@@ -35,7 +35,7 @@ const secret = execFileSync(process.execPath, [file('tools/pushKey.mjs')], { enc
 const google = 'https://fcm.googleapis.com/fcm/send/made-up-'
 const almaty = 'Asia/Almaty'
 // Both ticks of the registration.
-const yes = { adult: true, agree: true, consent: CONSENT }
+const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
 // A Thursday. Kazakhstan is five hours ahead.
 const at = (time, date = '2026-12-24') => Date.parse(`${date}T${time}:00+05:00`)
 

@@ -116,8 +116,10 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
 })
 
 test('the rules open without an account, a new person ticks twice, who was here before is asked once', async ({
-  page,
+  browser,
 }) => {
+  // In WebKit the answers of page.route below reach the page only without a service worker.
+  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/#rules')
   const rules = page.getByRole('dialog', { name: 'Правила и данные' })
@@ -343,15 +345,16 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(owner.locator('.session-line, .hero').first()).toBeVisible()
   await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
   await guest.reload()
-  await guest
-    .getByRole('region', { name: 'Запрос на доступ · Аня' })
-    .getByRole('button', { name: 'Ответить' })
-    .click()
+  const question = guest.getByRole('region', { name: 'Запрос на доступ · Аня' })
+  await expect(question).toContainText('Администратор @anya просит открыть: Вес и замеры, Тренировки.')
+  await question.getByRole('button', { name: 'Ответить' }).click()
   await dialog(guest).getByLabel('Вес и замеры').uncheck()
   await dialog(guest).getByRole('button', { name: 'Открыть доступ' }).click()
-  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await expect(dialog(guest).getByText('Аня (@anya) · Тренировки')).toBeVisible()
   await close(guest)
   await expect(guest.getByRole('region', { name: 'Запрос на доступ · Аня' })).toHaveCount(0)
+  // The list of the administrator comes with the page, not with the window.
+  await owner.reload()
   await openAccess(owner)
   await expect(dialog(owner).getByText('Борис → Аня · Тренировки')).toBeVisible()
   await dialog(owner).getByLabel('Чей дневник').selectOption({ label: 'Борис (@boris)' })
@@ -386,7 +389,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   // The other direction is still open, and the guest can see that.
   await openAccess(guest)
   await expect(dialog(guest).getByRole('heading', { name: 'Кто видит твой дневник' })).toBeVisible()
-  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await expect(dialog(guest).getByText('Аня (@anya) · Тренировки')).toBeVisible()
   // One tap of the guest closes it, the administrator is not needed for that.
   await dialog(guest).getByRole('button', { name: 'Закрыть доступ · Аня' }).click()
   await expect(dialog(guest).getByText('Сейчас никто.')).toBeVisible()
@@ -414,6 +417,7 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   // Whoever signs in after a reset is told about it, once on every phone.
   const told = phone.getByRole('region', { name: 'Смена пароля по коду' })
   await expect(told).toContainText('Если код вводил кто-то другой')
+  await expect(told).toContainText('Сейчас дневник никому не открыт.')
   await told.getByRole('button', { name: 'Это моя смена пароля' }).click()
   await expect(told).toHaveCount(0)
   await phone.reload()
@@ -486,15 +490,18 @@ test('repetitions from before the countdown are still shown as repetitions', asy
   await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toHaveCount(0)
 })
 
-// Use the same local owner as the account tests. Each phone gets an empty diary.
+// Use the same local owner as the account tests. Each phone gets an empty diary. The owner signs in once for all
+// of them: the server allows 35 sign-ins and registrations from one network in a quarter of an hour.
+let signedIn
 async function newPhone(page, browser, username) {
-  const owner = await browser.newContext()
+  const owner = await browser.newContext({ storageState: signedIn })
   const admin = await owner.newPage()
   await admin.goto('/')
-  await login(admin, 'anya', password)
+  if (!signedIn) await login(admin, 'anya', password)
   await openAccess(admin)
   await dialog(admin).getByRole('button', { name: 'Создать приглашение' }).click()
   const code = (await dialog(admin).locator('code').textContent()).trim()
+  signedIn ??= await owner.storageState()
   await owner.close()
   await register(page, { username, name: username, code })
   await page.evaluate(() => navigator.serviceWorker.ready)
@@ -882,16 +889,24 @@ test('a person deletes the own diary, and nothing of it answers any more', async
   }
   await remove('not the right password')
   await expect(dialog(page).getByRole('alert')).toBeVisible()
+  // A double tap does not delete: the way back stands where the first button was.
+  await dialog(page).locator('[type=password]').fill(password)
+  await dialog(page).getByRole('button', { name: 'Удалить дневник' }).dblclick()
+  await expect(dialog(page).getByRole('button', { name: 'Удалить дневник' })).toBeVisible()
   await remove(password)
-  await expect(page.getByText('Дневник удалён.')).toBeVisible()
-  expect(await stored(page)).toEqual([])
+  await expect(page.getByText('Дневник удалён. В копиях базы он останется')).toBeVisible()
+  // Only how the phone is set stays, nothing of the person.
+  const kept = await page.evaluate(() => Object.keys(localStorage))
+  expect(kept.filter((key) => !/^gymd-(lang|bar|rest|rest-big|pages)$/.test(key))).toEqual([])
   await login(page, 'leaving', password)
   await expect(page.getByRole('alert')).toBeVisible()
   // The administrator does not see the person any more either.
-  await login(page, 'anya', password)
-  await openAccess(page)
-  await expect(dialog(page)).toContainText('Создать приглашение')
-  await expect(dialog(page)).not.toContainText('leaving')
+  const admin = await (await browser.newContext({ storageState: signedIn })).newPage()
+  await admin.goto('/')
+  await openAccess(admin)
+  await expect(dialog(admin)).toContainText('Создать приглашение')
+  await expect(dialog(admin)).not.toContainText('leaving')
+  await admin.context().close()
 })
 
 // The rules and the privacy have their own tests with Node. This one runs every query of the pet in
@@ -916,7 +931,7 @@ test('two people keep a pet in the real database, one leaves and each has a copy
   await admin('POST', 'login', { username: 'anya', password })
   const join = async (call, username) => {
     const { invite } = await admin('POST', 'invites', {})
-    const yes = { adult: true, agree: true, consent: CONSENT }
+    const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
     const body = { username, name: username, password, invite, ...yes }
     return (await call('POST', 'register', body)).user.id
   }

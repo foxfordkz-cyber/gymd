@@ -19,7 +19,7 @@ import {
   feelingData,
   readBody,
 } from './shared.js'
-import { people, profile, share } from './access.js'
+import { people, profile, share, shownName } from './access.js'
 import { checkConsent, consentOf, deleteAccount, saveConsent, standing } from './account.js'
 import { dropProblem, listFaults, saveFault, saveProblem, tidy } from './faults.js'
 import { digest, network, random, throttle } from './limits.js'
@@ -116,7 +116,7 @@ async function auth(request, env, register) {
   let account
   if (register) {
     checkConsent(body)
-    const name = text(body.name, 48, false) || username
+    const name = shownName(body.name) || username
     const inviteHash = await digest(text(body.invite, 256))
     const admin = equalHash(inviteHash, env.OWNER_INVITE_HASH)
     if (!admin) {
@@ -145,7 +145,7 @@ async function auth(request, env, register) {
       db
         .prepare('DELETE FROM invites WHERE hash=? AND EXISTS (SELECT 1 FROM users WHERE id=?)')
         .bind(inviteHash, id),
-      consentOf(db, id),
+      consentOf(db, id, body.lang),
     ])
     requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
     account = { id, username, name, admin, goals: '{}', password_hash: hash }
@@ -240,7 +240,8 @@ async function resetPassword(request, env) {
   const salt = random()
   const hash = await passwordHash(password, salt)
   const now = Date.now()
-  // One transaction: a code changes the password once, signs out every device and leaves a mark.
+  // One transaction: a code changes the password once, signs out every device, ends the keys that write steps
+  // and leaves a mark.
   const [changed] = await db.batch([
     db
       .prepare(
@@ -261,6 +262,12 @@ async function resetPassword(request, env) {
          (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
       )
       .bind(id, now, key, now),
+    db
+      .prepare(
+        `DELETE FROM step_keys WHERE owner=? AND EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, key, now),
     db.prepare('DELETE FROM invites WHERE hash=?').bind(key),
   ])
   requireValue(changed.results.length, 'Код или логин не подошёл, либо код истёк.', 403)
@@ -632,7 +639,7 @@ async function route(request, env, url, headers, ctx) {
     case 'POST plan':
       return applyPlan(db, user, request)
     case 'POST ai':
-      return handleAI(request, env, user, () => claudeKey(env))
+      return handleAI(request, env, user, () => claudeKey(env), ctx)
     case 'POST chat':
       return handleChat(request, env, session, () => claudeKey(env), ctx)
     case 'GET ai-cost':

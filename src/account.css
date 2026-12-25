@@ -36,6 +36,13 @@
   border: 2px solid var(--blue);
   border-radius: 16px;
 }
+/* The login stands under the name, not in the narrow column of the face. */
+.question .reader {
+  row-gap: 0;
+}
+.question .reader > span:not(.mate) {
+  grid-column: 2 / -1;
+}
 .question h3 {
   margin: 0;
   grid-column: 2 / -1;

@@ -209,11 +209,12 @@ CREATE TABLE IF NOT EXISTS password_resets (
   PRIMARY KEY (owner, at)
 );
 
--- What a person has agreed to: the date that names the text in src/consent.js, the tick for 18 or older and
--- when. A new text asks again, the old answer stays.
+-- What a person has agreed to: the date that names the text in src/consent.js and the language it was read in,
+-- the tick for 18 or older and when. A new text asks again, the old answer stays.
 CREATE TABLE IF NOT EXISTS consents (
   owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   version TEXT NOT NULL,
+  lang TEXT NOT NULL CHECK (lang IN ('ru','kk')),
   adult INTEGER NOT NULL CHECK (adult = 1),
   at INTEGER NOT NULL,
   PRIMARY KEY (owner, version)

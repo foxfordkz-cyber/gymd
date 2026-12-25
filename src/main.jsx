@@ -90,6 +90,7 @@ import {
   fetchHelper,
   fetchLater,
   fetchRest,
+  forgetPhone,
   forgetTalk,
   pages,
   sheets,
@@ -478,7 +479,6 @@ function Dashboard({ session, exit }) {
   useEffect(() => {
     if (!data || !online || sheet || me.agreed !== null) return
     if (recall('rules-' + user.id, null) === me.rules) return
-    remember('rules-' + user.id, me.rules)
     show({ kind: 'consent' })
   }, [data])
   // Coming back the next morning opens the new day, unless a window is still open or a training of this
@@ -882,8 +882,8 @@ function Dashboard({ session, exit }) {
     try {
       if (!(await pending.logout())) return
       leave(user.id)
-      remember('plan-' + user.id, null)
       forgetTalk(user.id)
+      forgetPhone(user.id)
       forgetShared()
       exit()
     } catch (e) {
@@ -1214,7 +1214,7 @@ function Dashboard({ session, exit }) {
           />
         ))}
         {own && page === 'day' && (wishes.length > 0 || me.resets?.length > 0) && (
-          <Notes id={user.id} resets={me.resets} asks={wishes} open={open} />
+          <Notes {...{ me, open }} asks={wishes} shares={data && directory.shares} />
         )}
         {page === 'day' && relief}
         {!queue.length && morning}
@@ -1840,6 +1840,7 @@ function Dashboard({ session, exit }) {
           )}
           {modal.kind === 'consent' && (
             <ConsentSheet
+              shown={() => remember('rules-' + user.id, me.rules)}
               save={async (body) => {
                 await api('consent', body, 'PUT')
                 profile({ ...me, agreed: Date.now() })
@@ -1856,7 +1857,7 @@ function Dashboard({ session, exit }) {
               left={() => {
                 leave(user.id)
                 forgetTalk(user.id)
-                exit('Дневник удалён. На сайте от него ничего не осталось.')
+                exit('Дневник удалён. В копиях базы он останется, пока их не сменят новые.')
               }}
             />
           )}

@@ -1,6 +1,7 @@
 // Who may read a diary. Only its owner opens it, signed in on an own phone. The administrator can close an
 // access and ask for one, the question waits in share_asks until the owner answers.
-import { TYPES, json, readBody, requireValue, text } from './shared.js'
+import { throttle } from './limits.js'
+import { DAY, TYPES, json, readBody, requireValue, text } from './shared.js'
 
 export const profile = (row) => ({
   id: row.id,
@@ -10,18 +11,24 @@ export const profile = (row) => ({
 })
 const withTypes = (row) => ({ ...row, types: JSON.parse(row.types) })
 
+// Others decide by this name whom they let read. A line break, an invisible sign or one that turns the text
+// around could make it look like somebody else's.
+export const shownName = (value) =>
+  text(typeof value === 'string' ? value.replace(/\s+/g, ' ').replace(/\p{C}/gu, '') : value, 48, false)
+
 // The questions to this person, for the administrator also those that wait for others. The diary opens
 // without them while the table is not there yet.
 async function questions(db, user) {
   try {
     const { results } = await db
       .prepare(
-        `SELECT a.owner,a.viewer,a.types,u.name FROM share_asks a JOIN users u ON u.id=a.viewer
+        `SELECT a.owner,a.viewer,a.types,u.name,u.username,u.admin
+         FROM share_asks a JOIN users u ON u.id=a.viewer
          WHERE a.owner=? OR ?=1 ORDER BY a.created,a.viewer`,
       )
       .bind(user.id, +user.admin)
       .all()
-    return results.map(withTypes)
+    return results.map((row) => ({ ...withTypes(row), admin: Boolean(row.admin) }))
   } catch {
     return []
   }
@@ -46,7 +53,7 @@ export async function people(db, user) {
     ? await db.prepare('SELECT owner,viewer,types FROM shares').all()
     : await db
         .prepare(
-          `SELECT s.owner,s.viewer,s.types,u.name FROM shares s JOIN users u ON u.id=s.viewer
+          `SELECT s.owner,s.viewer,s.types,u.name,u.username FROM shares s JOIN users u ON u.id=s.viewer
            WHERE s.owner=? ORDER BY u.created,u.id`,
         )
         .bind(user.id)
@@ -65,6 +72,14 @@ export async function share(request, db, user) {
     'Проверьте участников и категории доступа.',
   )
   const types = JSON.stringify([...new Set(body.types)])
+  // An answer to a question only adds to what is open now. The page that answers may be hours old, and what was
+  // closed on another phone since then stays closed.
+  const adds = own && body.add === true
+  const answered = db.prepare('DELETE FROM share_asks WHERE owner=? AND viewer=?').bind(owner, viewer)
+  if (adds && !body.types.length) {
+    await answered.run()
+    return json({ ok: true })
+  }
   // A member can only name people who are known already, so nobody can look for others here.
   const known = await db
     .prepare(
@@ -76,7 +91,6 @@ export async function share(request, db, user) {
     .first()
   requireValue(known.n === (user.admin ? 2 : 1), 'Участник не найден.', 404)
 
-  const answered = db.prepare('DELETE FROM share_asks WHERE owner=? AND viewer=?').bind(owner, viewer)
   const empty = db
     .prepare('DELETE FROM shares WHERE owner=? AND viewer=? AND json_array_length(types)=0')
     .bind(owner, viewer)
@@ -85,7 +99,12 @@ export async function share(request, db, user) {
       db
         .prepare(
           `INSERT INTO shares(owner,viewer,types) VALUES (?,?,?)
-           ON CONFLICT(owner,viewer) DO UPDATE SET types=excluded.types`,
+           ON CONFLICT(owner,viewer) DO UPDATE SET types=${
+             adds
+               ? `(SELECT json_group_array(value) FROM (SELECT value FROM json_each(shares.types)
+                    UNION SELECT value FROM json_each(excluded.types)))`
+               : 'excluded.types'
+           }`,
         )
         .bind(owner, viewer, types),
       empty,
@@ -93,6 +112,8 @@ export async function share(request, db, user) {
     ])
     return json({ ok: true })
   }
+  // A no is an answer: the same question cannot come again and again. Closing everything is never held up.
+  if (body.types.length) await throttle(db, [[`ask:${owner}:${viewer}`, 5]], DAY)
   // What somebody else takes out is closed at once. What somebody else adds is only a question.
   const [, , , asked] = await db.batch([
     db
