@@ -34,7 +34,8 @@ export function otherWords(note, ...said) {
       return rest !== part && (rest.match(/\p{L}/gu) ?? []).length <= 9
     })
   return (note ?? '')
-    .split(/(?<=[.,;])\s+/)
+    .replace(/([.,;])\s+/g, '$1\n')
+    .split('\n')
     .filter((part) => !extra(part))
     .join(' ')
     .replace(/[,;]$/, '')
