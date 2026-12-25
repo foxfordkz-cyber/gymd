@@ -15,9 +15,10 @@ const letters = (text) => text.match(/\p{L}/gu)?.length ?? 0
 
 const EMOJI =
   /[\u{1f000}-\u{1faff}\u{2600}-\u{27bf}\u{2b00}-\u{2bff}\u{fe0f}\u{20e3}\u{e0020}-\u{e007f}]/gu
+// Of a longer talk the end counts: the last answer has the whole day. The line that is cut through is left out.
+const newest = (text) => (text.length > LONGEST ? text.slice(-LONGEST).replace(/^[^\n]*\n/, '') : text)
 const even = (text) =>
-  text
-    .slice(0, LONGEST)
+  newest(text)
     .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, '')
     .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ')

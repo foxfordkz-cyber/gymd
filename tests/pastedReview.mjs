@@ -115,3 +115,12 @@ test('a table that begins with an empty cell is a day of food in the talk as wel
     assert.deepEqual(names(way.trim()), ['Плов 540'], JSON.stringify(text))
   }
 })
+
+test('at the end of a long copied talk the day is still found', () => {
+  const talk = 'Вы сказали: расскажи про сон и воду.\nGemini: сон помогает восстановиться.\n'.repeat(400)
+  assert.ok(talk.length > 25000)
+  assert.deepEqual(names(talk + 'Обед:\n- Плов, 200 г — 360 ккал\n- Чай — 5 ккал'), [
+    'Плов 360',
+    'Чай 5',
+  ])
+})
