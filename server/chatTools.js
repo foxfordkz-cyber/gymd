@@ -38,17 +38,16 @@ const clean = (name) =>
     .replace(/\s+/g, ' ')
     .trim()
 const quote = (name) => `«${clean(name).slice(0, 80)}»`
-// A number or control/quote mark in a name is no fact of the diary: Known skips amounts inside «».
-const named = (name) => (numbersIn(name).length || /[«»<>\p{Cc}\p{Cf}]/u.test(name) ? quote(name) : name)
+// The number in a name that Claude has made up is no number of the diary: Known does not count what stands in «».
+const named = (name) => (numbersIn(name).length || clean(name) !== name ? quote(name) : name)
 const foodName = (row) => (row.own ? quote(titleOf(row)) : named(titleOf(row)))
 const KNOWN_LIFTS = new Set([...catalog.map((item) => item.name), ...Object.values(PARTS)])
 const liftName = (name) => (KNOWN_LIFTS.has(name) ? name : quote(name))
-const PLAIN_VOLUME = /^\d+(?:[.,]\d+)?(?:\s*[×xх–—-]\s*\d+(?:[.,]\d+)?){0,2}(?:\s*(?:мин|сек))?$/
-const liftAmount = (lift) => {
-  if (!lift.volume || PLAIN_VOLUME.test(lift.volume)) return amount(lift)
-  if (lift.part) return quote(lift.volume)
-  return `${quote(lift.volume)}${lift.kg ? `, ${String(lift.kg).replace('.', ',')} кг` : ''}`
-}
+// The words of the plan for an amount: «4 × 8, 60 кг», «3 подхода по 30 сек на ногу». Anything else is quoted.
+const AMOUNT =
+  /^(?:[\d .,:×xх*@/()\u00a0–—-]|(?:(?:подход|повтор|раз|сек|мин|кажд|ног|рук|сторон)\p{L}*|по|на|в|с|кг|км|м)(?!\p{L}))+$/iu
+const liftAmount = (lift) =>
+  amount(!lift.volume || AMOUNT.test(lift.volume) ? lift : { ...lift, volume: quote(lift.volume) })
 const macros = (sum) => `${whole(sum.kcal)} ккал, ${n(sum.protein)} г белка`
 const WAITS = 'Карточка на экране, она ждёт касания. Пока ничего не изменено.'
 // One answer has one card.
@@ -289,7 +288,7 @@ function rowsOf(foods, mine, most = 12) {
         within(kcal, 0, 900) &&
         [protein, fat, carbs].every((part) => within(part, 0, 100)) &&
         protein + fat + carbs <= 100.5
-      const safe = clean(name).slice(0, 80)
+      const safe = clean(name)
       if (fits && safe)
         row = {
           id: null,
@@ -710,24 +709,15 @@ async function coachTool(_, diary) {
   const { goals, today, hour } = diary
   const items = await diary.items(75, [...ALL, 'feeling'])
   const start = coachWeek(today, hour)
-  const safeText = (value) => (typeof value === 'string' ? clean(value) : value)
-  const safeItems = items.map((item) => (item.name ? { ...item, name: safeText(item.name) } : item))
-  const safeGoals = {
+  // The sentences of the coach put the names into «» themselves.
+  const tidy = (row) => (row?.name ? { ...row, name: clean(row.name) || '?' } : row)
+  const plain = {
     ...goals,
-    ...(goals.week && {
-      week: goals.week.map(
-        (day) =>
-          day && {
-            ...day,
-            name: safeText(day.name),
-            lifts: day.lifts.map((l) => ({ ...l, name: safeText(l.name) })),
-          },
-      ),
-    }),
-    ...(goals.foods && { foods: goals.foods.map((f) => ({ ...f, name: safeText(f.name) })) }),
-    ...(goals.habits && { habits: goals.habits.map((h) => ({ ...h, name: safeText(h.name) })) }),
+    week: goals.week?.map((day) => day && { ...tidy(day), lifts: day.lifts.map(tidy) }),
+    foods: goals.foods?.map(tidy),
+    habits: goals.habits?.map(tidy),
   }
-  const said = coach(safeItems, safeGoals, start, today)
+  const said = coach(items.map(tidy), plain, start, today)
   const done = days(start, 7).filter((date) => trainingDays(items).has(date)).length
   const weak = muscles(items, goals, today, hour)
   const minor = young(goals.about, Number(today.slice(0, 4)))

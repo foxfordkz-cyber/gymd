@@ -445,6 +445,31 @@ test('member text in diary records stays quoted on one line and never injects nu
   checkQuoted('coach', (await run('coach', {}, diary)).text)
 })
 
+test('the amounts of a plan are numbers that the helper may repeat', async (t) => {
+  const amounts = {
+    '4 × 8, 60 кг': 'Жим 4 × 8, 60 кг.',
+    '3 подхода по 30–45 секунд': 'Планка 3 подхода по 30–45 секунд.',
+    '2 × 20 сек на ногу': 'Стойка 2 × 20 сек на ногу.',
+  }
+  for (const [volume, said] of Object.entries(amounts)) {
+    const week = Array(7).fill(null)
+    week[3] = { name: 'Верх', lifts: [{ name: 'Жим лёжа', sets: 4, reps: 8, volume }] }
+    const { diary } = diaryOf(t, { goals: { ...she.goals, week, weekSince: '2026-12-01' } })
+    const { text } = await run('plan', {}, diary)
+    assert.deepEqual(new Known().add(text).strange(said), [], text)
+  }
+})
+
+test('the coach answers also when a name has nothing but quotes', async (t) => {
+  const week = Array(7).fill(null)
+  week[3] = { name: '«»', lifts: [{ name: '<>', sets: 3, reps: 10 }] }
+  const { diary } = diaryOf(t, {
+    goals: { ...she.goals, week, weekSince: '2026-12-01' },
+    items: [entry('workouts', today, { name: '«»', setsData: [{ kg: 20, reps: 8, done: true }] })],
+  })
+  assert.match((await run('coach', {}, diary)).text, /вывод: /)
+})
+
 test('a line about the world has no number of a body, of a dose or of a day', () => {
   assert.deepEqual(hidden(WORLD), [])
   assert.deepEqual(shown(NO_WORLD), [])
