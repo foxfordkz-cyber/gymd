@@ -23,21 +23,21 @@ const LIMITS = { week: { max_tokens: 12000, timeout: 150000 } }
 const INPUT = { plan: 2000, week: 6000 }
 const round = (n) => Math.round(n * 10) / 10
 
-// Nobody alone can use up the month of everybody.
-const CAPS = { perMinute: 4, allMinute: 12, perDay: 32, perMonth: 300, allMonth: 800 }
-// Reserve all five buckets or none in one SQLite write. Never refund on an
+// Against a loop that runs wild. The month is counted in money, in spend.js: that limit the administrator sees
+// and changes, a second one in requests would stop everybody without anybody knowing why.
+const CAPS = { perMinute: 4, allMinute: 12, perDay: 32 }
+// Reserve all three buckets or none in one SQLite write. Never refund on an
 // ambiguous failure: Anthropic may have received the request before a timeout.
 export async function reserve(db, owner, caps = CAPS, kind = '') {
   const now = Date.now()
   const iso = new Date(now).toISOString()
   const minute = Math.floor(now / 60000)
-  const monthEnd = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7), 1)
   const results = await db.batch([
     db.prepare('DELETE FROM ai_usage WHERE expires <= ?').bind(now),
     db
       .prepare(
         `WITH caps(bucket,cap,expires) AS (
-      VALUES (?,?,?), (?,?,?), (?,?,?), (?,?,?), (?,?,?)
+      VALUES (?,?,?), (?,?,?), (?,?,?)
     )
     INSERT INTO ai_usage(bucket,count,expires)
     SELECT bucket,1,expires FROM caps WHERE NOT EXISTS (
@@ -49,13 +49,11 @@ export async function reserve(db, owner, caps = CAPS, kind = '') {
         ...[`${kind}user:${owner}:m:${minute}`, caps.perMinute, now + DAY],
         ...[`${kind}all:m:${minute}`, caps.allMinute, now + DAY],
         ...[`${kind}user:${owner}:d:${iso.slice(0, 10)}`, caps.perDay, now + 2 * DAY],
-        ...[`${kind}user:${owner}:month:${iso.slice(0, 7)}`, caps.perMonth, monthEnd + DAY],
-        ...[`${kind}all:month:${iso.slice(0, 7)}`, caps.allMonth, monthEnd + DAY],
       ),
   ])
   requireValue(
-    results[1]?.meta?.changes === 5,
-    'Лимит обращений к помощнику исчерпан. Дневник доступен, попробуйте позже.',
+    results[1]?.meta?.changes === 3,
+    'Запросов к Claude сейчас слишком много. Подожди минуту, а если не поможет, попробуй завтра.',
     429,
   )
 }
@@ -593,7 +591,7 @@ const TOO_YOUNG = {
   week: 'До 18 лет план недели через Claude не составляется. Вставь готовый план текстом, сайт разберёт его сам.',
 }
 
-export async function handleAI(request, env, user, apiKey) {
+export async function handleAI(request, env, user, apiKey, ctx) {
   try {
     requireValue(user?.id, 'Войдите в аккаунт.', 401)
     const body = await readBody(request, 1_400_000)
@@ -666,12 +664,18 @@ export async function handleAI(request, env, user, apiKey) {
     const size = tokensOf(rules + prompt) + (body.image ? PICTURE : 0)
     const money = purse(env.DB, user.id, MODEL)
     await money.open(size, [(LIMITS[mode] ?? USUAL).max_tokens])
-    try {
-      await reserve(env.DB, user.id)
-      return json(await respond({ mode, content, key, kazakh, facts: payload.facts, money, size }))
-    } finally {
-      await money.close().catch(() => {})
+    const ask = async () => {
+      try {
+        await reserve(env.DB, user.id)
+        return await respond({ mode, content, key, kazakh, facts: payload.facts, money, size })
+      } finally {
+        await money.close().catch(() => {})
+      }
     }
+    const work = ask()
+    // Whoever closes the page now must not leave the whole booked sum behind.
+    ctx?.waitUntil?.(work.catch(() => {}))
+    return json(await work)
   } catch (e) {
     // Never expose prompts, headers, raw upstream errors, or diary fields.
     if (e instanceof UserError) return json({ error: e.message }, e.status)

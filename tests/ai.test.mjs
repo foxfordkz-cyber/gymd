@@ -82,7 +82,7 @@ function setup(t, withKey = true) {
       JSON.stringify(data),
     )
   }
-  return { db, run, log, mock, add }
+  return { db, env, run, log, mock, add }
 }
 
 test('No key means local plans and summaries, no outbound calls or invented meal', async (t) => {
@@ -339,14 +339,13 @@ test('Concurrent failures retain reservations, no retries or raw errors, all quo
   assert.equal(log.length, 4)
   assert.equal(results.filter((r) => r.status === 429).length, 3)
   assert.doesNotMatch(JSON.stringify(results), /private-error|test-only/)
-  db.exec("UPDATE ai_usage SET count=800 WHERE bucket LIKE 'all:month:%'")
+  db.exec("UPDATE ai_usage SET count=12 WHERE bucket LIKE 'all:m:%'")
   assert.equal((await run({ mode: 'coach' }, 'bob')).status, 429)
-  assert.equal(db.prepare("SELECT count FROM ai_usage WHERE bucket LIKE 'all:m:%'").get().count, 4)
   assert.equal(db.prepare("SELECT count(*) n FROM ai_usage WHERE bucket LIKE 'user:bob:%'").get().n, 0)
   assert.equal(log.length, 4)
 })
 
-test('UTC minute, day and month boundaries release only the matching quota', async (t) => {
+test('UTC minute and day boundaries release only the matching quota', async (t) => {
   const { run, db, log } = setup(t)
   const ask = () => run({ mode: 'coach' })
   const at = (iso) => Date.now.mock.mockImplementation(() => Date.parse(iso))
@@ -360,12 +359,7 @@ test('UTC minute, day and month boundaries release only the matching quota', asy
   assert.equal((await ask()).status, 429)
   at('2026-12-24T00:00:00Z')
   assert.equal((await ask()).status, 200)
-  db.exec("UPDATE ai_usage SET count=800 WHERE bucket LIKE 'all:month:%'")
-  at('2026-12-31T23:59:59Z')
-  assert.equal((await ask()).status, 429)
-  at('2027-01-01T00:00:00Z')
-  assert.equal((await ask()).status, 200)
-  assert.equal(log.length, 4)
+  assert.equal(log.length, 3)
 })
 
 test('If the reservation database fails, the model is never contacted', async (t) => {
@@ -403,6 +397,32 @@ test('a photo or a plan is paid from the same purse as the talk', async (t) => {
   assert.equal(log.length, 2)
 })
 
+test('a page that is closed before the answer gives the booked money back all the same', async (t) => {
+  const { env, db, mock } = setup(t)
+  mock.output = { tasks: [{ name: 'Бег', offset: 0 }], note: '' }
+  mock.usage = { input_tokens: 1000, output_tokens: 200 }
+  const cost = () => db.prepare("SELECT cost FROM ai_costs WHERE owner='alice'").get()?.cost
+  const kept = []
+  let booked
+  const request = new Request('https://example.invalid/api/ai', {
+    method: 'POST',
+    body: JSON.stringify({ date: '2026-12-23', mode: 'plan', text: 'Бег' }),
+  })
+  // Cloudflare stops the answer of a page that is gone and only goes on with what it was asked to wait for.
+  const answer = handleAI(request, env, { id: 'alice' }, () => 'test-only', {
+    waitUntil(work) {
+      booked = cost()
+      kept.push(work)
+    },
+  })
+  answer.catch(() => {})
+  for (let i = 0; i < 1000 && !kept.length; i++) await new Promise((done) => setImmediate(done))
+  assert.equal(kept.length, 1)
+  assert.ok(booked > 20000, 'the longest answer is booked first')
+  await Promise.all(kept)
+  assert.equal(cost(), 4000)
+})
+
 test('under 18 no photo, no plan and no list goes to Claude', async (t) => {
   const { run, db, log, mock } = setup(t)
   const born = (year) =>
@@ -429,15 +449,26 @@ test('under 18 no photo, no plan and no list goes to Claude', async (t) => {
   assert.equal(log.length, 2)
 })
 
-test('one person cannot use up the requests of everybody', async (t) => {
+test('one person cannot use up the month of everybody, and nothing but money limits it', async (t) => {
   const { run, db } = setup(t)
+  // Many cheap requests stop nobody while there is money left, the administrator sees no second limit.
+  for (let day = 1; day <= 22; day++)
+    db.prepare('INSERT INTO ai_costs VALUES (?,?,40,0,0,0,?)').run(
+      'alice',
+      '2026-12-' + String(day).padStart(2, '0'),
+      100000,
+    )
   assert.equal((await run({ mode: 'coach' })).status, 200)
-  const { count } = db
-    .prepare("SELECT count FROM ai_usage WHERE bucket='user:alice:month:2026-12'")
-    .get()
-  assert.equal(count, 1)
-  db.exec("UPDATE ai_usage SET count=300 WHERE bucket='user:alice:month:2026-12'")
-  assert.equal((await run({ mode: 'coach' })).status, 429)
+  const buckets = db.prepare('SELECT bucket FROM ai_usage').all()
+  assert.deepEqual(buckets.map(({ bucket }) => bucket.replace(/\d.*/, '')).sort(), [
+    'all:m:',
+    'user:alice:d:',
+    'user:alice:m:',
+  ])
+  db.exec("UPDATE ai_costs SET cost=cost+800000 WHERE date='2026-12-01'")
+  const { status, body } = await run({ mode: 'coach' })
+  assert.equal(status, 429)
+  assert.match(body.error, /Твой лимит Claude на этот месяц/)
   assert.equal((await run({ mode: 'coach' }, 'bob')).status, 200)
 })
 

@@ -18,7 +18,7 @@ import { UserError, dateKey, readBody, requireValue, text } from './shared.js'
 import { currentDay, safeAccountGoals } from './weight.js'
 
 // Questions, not requests: one question is up to ROUNDS requests, the purse of spend.js watches what they cost.
-export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60, perMonth: 800, allMonth: 2000 }
+export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60 }
 const ROUNDS = 4
 // A new week of trainings is the longest thing that Claude writes, thinking counts as well.
 const MAX_TOKENS = 6000

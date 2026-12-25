@@ -385,7 +385,7 @@ test('a day has a limit in questions and in money, the rest of the site goes on'
   db.prepare('INSERT INTO ai_costs VALUES (?,?,1,120000,0,0,?)').run('she', today, DAY_LIMIT)
   await assert.rejects(ask('ещё вопрос'), {
     ...limited,
-    message: /На сегодня вопросы к Claude закончились/,
+    message: /На сегодня лимит Claude закончился, завтра/,
   })
   assert.equal(sent.length, 0)
   await ask('а мне можно', {}, 'he')
