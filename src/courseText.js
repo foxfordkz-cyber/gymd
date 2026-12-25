@@ -74,6 +74,34 @@ function parse(raw) {
   const level = hashes ?? (bold ? 7 : /\d/.test(mark) ? 8 : mark ? 10 + indent : 8)
   return { raw, text: withUnits(text), level, mark: mark.replace(/\d+/, ''), indent, quote }
 }
+// "Неделя 1: Пн: присед 3×10. Чт: тяга 3×10" is a week with two days in one line.
+const DAY_HEAD = /(^|[;.]\s+|,\s+)([^:;.,–—\d][^:;.–—]{0,40}?)\s*(?::|\s[–—-])\s+(?=\S)/gu
+function daysApart(line) {
+  const { text, raw, quote } = line
+  if (quote || isRow(raw)) return [line]
+  const week = weekLabel(text)
+  const from = week ? week.end : 0
+  const body = text.slice(from).replace(/^[\s:.,–—-]+/, '')
+  const at = text.length - body.length
+  const heads = []
+  for (const found of body.matchAll(DAY_HEAD)) {
+    const [, before, name] = found
+    const start = found.index + before.length
+    // "Пн, Ср: …" is one head. After a comma a new one needs numbers in front of it.
+    if (before.startsWith(',') && !/\d/.test(body.slice(heads.at(-1) ?? 0, start))) continue
+    const others = name
+      .split(/[\s,/+&]+/)
+      .filter((w) => w && !daysIn(w).length && !/^(?:и|and|мен|және|в|on)$/i.test(w))
+    if (dayLabel(name)?.end === name.length || (daysIn(name).length && !others.length)) heads.push(start)
+  }
+  if (heads.length < 2 || heads[0]) return [line]
+  const piece = (words, level) => ({ ...line, raw: words, text: words, level, mark: '' })
+  const days = heads.map((start, i) => tidy(body.slice(start, heads[i + 1])).replace(/[\s;,]+$/, ''))
+  return [
+    ...(week ? [piece(text.slice(0, at).replace(/[\s:.,–—-]+$/, ''), line.level)] : []),
+    ...days.map((words) => piece(words, week ? line.level + 1 : line.level)),
+  ]
+}
 const isRow = (raw) => /\|.*\||\S\t\S/.test(raw.trim()) || /\S\s\|\s\S.*\s\|\s/.test(raw)
 const cellsOf = (raw) =>
   raw
@@ -417,7 +445,7 @@ function namesIn(text) {
   return list.length > 1 && !/\d/.test(text) && known.length > list.length / 2 ? list.map(tidy) : null
 }
 // An exercise, its sets or a pace that stand in the text and nowhere in what was read.
-function unsaid(lines, lifts, words) {
+function unsaid(lines, lifts, words, days) {
   const named = lifts.flatMap((l) => [l.name, l.note, ...(l.moves ?? []).map((m) => m.name)])
   const ids = new Set(named.map((name) => name && findExercise(name)?.id))
   const said = low([...named, ...words, ...lifts.map((l) => l.volume)].filter(Boolean).join(' | '))
@@ -426,6 +454,13 @@ function unsaid(lines, lifts, words) {
   )
   const read = (n) =>
     new RegExp(`(?:^|[^\\d.,])${comma(n)}(?![\\d,]*\\d)`).test(said.replace(/\./g, ','))
+  // The minutes of every walk and of its parts.
+  const long = new Set(
+    lifts.flatMap((l) => {
+      const parts = (l.stages ?? []).map((s) => s.sec)
+      return [(l.minutes ?? 0) * 60, ...parts, parts.reduce((a, b) => a + b, 0)]
+    }),
+  )
   return lines.flatMap(({ raw, text }) => {
     const cells = isRow(raw) ? cellsOf(raw).filter((c) => !empty(c)) : [text]
     const line = tidy(cells.join(' '))
@@ -451,7 +486,16 @@ function unsaid(lines, lifts, words) {
         const item = !drawn && piece.length > 3 && piece.length <= 60 && findExercise(piece)
         return item && !item.cardio && !ids.has(item.id) && !said.includes(low(piece))
       })
-    return sets || way || lost ? [line] : []
+    const times = isWay(line) && !PLUS.test(low(line)) && !turnsIn(line) ? timesOf(line) : []
+    const minutes = times.some((t) => t.sec >= 300 && !long.has(t.sec) && !long.has(t.top))
+    const day =
+      days.length > 0 &&
+      SETS.test(low(line)) &&
+      [...line.matchAll(/\p{L}{2,}/gu)].some(([word]) => {
+        const list = daysIn(word)
+        return list.length === 1 && !days.includes(list[0])
+      })
+    return sets || way || lost || minutes || day ? [line] : []
   })
 }
 
@@ -489,6 +533,7 @@ export function readCourse(source, today) {
     .slice(0, MAX_LINES)
     .map((raw) => (raw.length > MAX_LINE || /\d{7}/.test(raw) ? '' : raw))
     .map(parse)
+    .flatMap(daysApart)
   const kinds = new Map()
   const facts = []
   const steps = []
@@ -747,24 +792,38 @@ export function readCourse(source, today) {
     return day?.rest && kinds.get(day.key).days.length ? [day.rest, { weeks, kind: day.key }] : [text]
   }
 
-  // "Дорожка в понедельник 18 минут, в пятницу 33 минуты": every day has its own number.
+  // "Дорожка в понедельник 18 минут, в пятницу 33 минуты", "15 мин, во вторую тренировку 30 мин": every
+  // day has its own number, and what names no day is for the others.
+  const keysIn = (text) => {
+    const all = [...kinds.values()].filter((k) => k.key !== 'all')
+    const nth = ORDINALS.findIndex(({ source }) =>
+      new RegExp(`${source}\\p{L}*\\s+(?:трениров|день|дня)`, 'u').test(low(text)),
+    )
+    const list = [...text.matchAll(/\p{L}{2,}/gu)].flatMap(([word]) => daysIn(word))
+    const found = list.map((day) => all.find((k) => k.days.includes(day))?.key)
+    return nth >= 0 ? [...found, all[nth]?.key] : found
+  }
   const overDays = (text, at) => {
-    const found = [...text.matchAll(/\p{L}{2,}/gu)].flatMap(({ 0: word, index }) => {
-      const list = daysIn(word)
-      return list.length === 1 ? [{ at: index, end: index + word.length, day: list[0] }] : []
-    })
-    const name = tidy(text.slice(0, found[0]?.at).replace(/\s(?:в|во|on)\s*$/iu, ''))
-    if (found.length < 2 || /\d/.test(name) || !isWay(name)) return false
-    const list = found.map(({ end, day }, i) => ({
-      kind: [...kinds.values()].find((k) => k.days.includes(day))?.key,
-      amount: tidy(
-        text
-          .slice(end, found[i + 1]?.at)
-          .replace(/[\s,;]+(?:в|во|и|on|and|және)?\s*(?:в|во|on)?\s*$/iu, ''),
-      ),
-    }))
-    if (!list.every(({ kind: own, amount }) => own && timesOf(amount).length)) return false
-    for (const { kind: own, amount } of list) content(`${name} ${amount}`, { ...at, kind: own })
+    if (!isWay(text) || /[.!;]\s+\p{L}/u.test(text)) return false
+    const pieces = []
+    for (const piece of text.split(/[,;]\s+/))
+      if (pieces.length && !timesOf(piece).length && Object.keys(paceOf(piece)).length)
+        pieces.push(pieces.pop() + ', ' + piece)
+      else pieces.push(piece)
+    const list = pieces.map((piece) => ({ piece, times: timesOf(piece), keys: keysIn(piece) }))
+    const named = list.flatMap((p) => p.keys)
+    const common = list.filter((p) => !p.keys.length)
+    if (!named.length || !named.every(Boolean) || common.length > 1) return false
+    if (!list.every((p) => p.times.length === 1)) return false
+    const walks = [...kinds.keys()].filter(
+      (key) => !named.includes(key) && facts.some((f) => f.kind === key && f.lift?.part === 'cardio'),
+    )
+    for (const { piece, times, keys } of list) {
+      const { kmh, up } = paceOf(piece)
+      const pace = [kmh && kmh.join('-') + ' км/ч', up && up.join('-') + '%'].filter(Boolean)
+      const line = [`${cardioName(text)} ${piece.slice(times[0].at, times[0].end)}`, ...pace].join(', ')
+      for (const key of keys.length ? keys : walks) content(line, { ...at, kind: key })
+    }
     return true
   }
 
@@ -782,6 +841,15 @@ export function readCourse(source, today) {
       if (stretches) {
         emit(stretches, at)
         return true
+      }
+      // "Отдых и лёгкая ходьба 20 минут": the week has its walk and no exercises.
+      const [resting] =
+        (at.weeks &&
+          /^(?:отдых|демалыс|rest|восстановлени\p{L}*)\s+(?:и|және|мен|and)\s+/iu.exec(text)) ||
+        []
+      if (resting && isWay(text) && timesOf(text).length) {
+        facts.push({ ...at, rest: 'lifts' })
+        return content(text.slice(resting.length), at, { alone })
       }
       if (at.weeks && restIn(text) === 'cardio') return !!facts.push({ ...at, rest: 'cardio' })
       const same = at.weeks && butIn(text)
@@ -951,6 +1019,19 @@ export function readCourse(source, today) {
       if (role && !(role === 'rounds' && findExercise(head))) return role
       return findExercise(head) && cells.some((c) => /\d/.test(c)) ? 'lift' : 'other'
     })
+    // "| Дорожка | 15 мин |" above "| Скорость | 5,5 |" holds the minutes of the treadmill.
+    roles.forEach((role, i) => {
+      // "Тяга в наклоне" is no incline.
+      if ((role === 'up' || role === 'speed') && rows.some((row) => SETS.test(low(row[i] ?? ''))))
+        roles[i] = 'lift'
+    })
+    if ((roles.includes('speed') || roles.includes('up')) && !roles.includes('minutes')) {
+      const minutes = heads.findIndex((head, i) => {
+        const cells = rows.map((row) => row[i]).filter((c) => !empty(c))
+        return isWay(head) && cells.length > 0 && cells.every((c) => timesOf(c).length === 1)
+      })
+      if (minutes >= 0) roles[minutes] = 'minutes'
+    }
     const col = (row, role) => row[roles.indexOf(role)]
     let any = false
     for (const row of rows) {
@@ -1601,7 +1682,12 @@ export function readCourse(source, today) {
   phased.sort((a, b) => (a.days[0] ?? -1) - (b.days[0] ?? -1))
   const all = phased.flatMap((r) => r.lines.map((l) => l.lift))
   skipped.push(
-    ...unsaid(lines, all, [note, ...skipped, ...unread, ...phased.flatMap((r) => [r.name, r.title])]),
+    ...unsaid(
+      lines,
+      all,
+      [note, ...skipped, ...unread, ...phased.flatMap((r) => [r.name, r.title])],
+      phased.flatMap((r) => r.days),
+    ),
   )
   return {
     weeks: total,

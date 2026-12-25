@@ -10,6 +10,7 @@ import { readCourse } from '../src/courseText.js'
 import { shift } from '../src/day.js'
 import words from '../src/kk.js'
 import { calendar } from '../src/kkDates.js'
+import { paceLine } from '../src/guideSteps.js'
 import { exercise, fromPlan, ofWeek, setsNow, targets } from '../src/lifting.js'
 import { aimOf, plannedOn, repsBySet, weekPatch } from '../src/schedule.js'
 import { translator } from '../src/translate.js'
@@ -313,4 +314,41 @@ test('a new incline keeps the speed, also after a week without the treadmill', (
   assert.deepEqual(pace(2), [{ sec: 1500, kmh: [5], up: [4] }])
   assert.equal(pace(3), undefined)
   assert.deepEqual(pace(4), [{ sec: 1800, kmh: [5], up: [5] }])
+})
+
+test('minutes and weekdays that found no place are shown', () => {
+  const plan = 'Неделя 1\nПн: приседания 3х10, дорожка 15 мин\nНеделя 2\n'
+  for (const line of ['Дорожка 20 мин, на выходных 45 мин', 'Приседания 3х12 (в четверг полегче)']) {
+    const { skipped, unread } = readCourse(plan + line, today)
+    assert.match([...skipped, ...unread].join(' | '), /45 мин|четверг/, line)
+  }
+  assert.deepEqual(readCourse(plan + 'Пн: приседания 3х12, дорожка 20 мин', today).skipped, [])
+})
+
+test('two days in the line of a week are two trainings', () => {
+  const { kinds } = readCourse(
+    'Неделя 1: Пн: присед 3х10. Чт: тяга блока 3х10, дорожка 20 мин.\nНеделя 2: Пн: присед 3х12. Чт: тяга блока 3х12, дорожка 25 мин.',
+    today,
+  )
+  assert.deepEqual(
+    kinds.map((kind) => kind.days),
+    [[0], [3]],
+  )
+  assert.deepEqual(names(kinds[0], 2), ['Присед'])
+  assert.deepEqual(names(kinds[1], 2), ['Тяга блока', 'Беговая дорожка'])
+})
+
+test('a treadmill with an incline and no speed can be saved and led through', () => {
+  const goals = put(
+    {},
+    'Неделя 1\nДорожка 20 мин, наклон 4%\nНеделя 2\nДорожка 25 мин, наклон 5%',
+    today,
+    {
+      days: [[0]],
+    },
+  )
+  assert.deepEqual(checked({ course: goals.course }).course, goals.course)
+  const [walk] = plannedOn(live(goals, [], today), today).lifts
+  assert.deepEqual(walk.stages, [{ sec: 1200, up: [4] }])
+  assert.match(paceLine(walk.stages[0]), /4/)
 })
