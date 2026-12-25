@@ -187,7 +187,7 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
         {
           ...{ id: null, key: next(), grams, step: stepFrom(grams) },
           food: { name: draft.name, ...per100(made, grams) },
-          claude: result.note || 'Проверьте размер порции и состав.',
+          claude: result.note || 'Проверь размер порции и состав.',
         },
       ])
       leave([])

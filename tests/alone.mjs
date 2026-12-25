@@ -161,6 +161,8 @@ test('an unknown food is named, a question about something else is not taken for
     'напиши программу на грудь',
     'зачем нужен белок',
     'маған сейсенбіге 20 минут кардио қос',
+    'хочу стать больше в груди',
+    'меня тренер хочет убить, а сникерс можно?',
   ])
     assert.equal(unsure(text, diary), null, text)
 })

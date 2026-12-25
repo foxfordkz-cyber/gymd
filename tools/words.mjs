@@ -92,6 +92,8 @@ const unseen = new Set([
   'sw.js',
   'ai.js',
   'askedAbout.js',
+  'careWords.js',
+  'plain.js',
   'chatRules.js',
   'chatTools.js',
   'eatWords.js',

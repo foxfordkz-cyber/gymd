@@ -1,5 +1,15 @@
-import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Timer, Trash2 } from 'lucide-react'
+import React, { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  Flag,
+  Minus,
+  Plus,
+  Timer,
+  Trash2,
+} from 'lucide-react'
 import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
 import Hold from './Hold'
@@ -20,7 +30,7 @@ import {
   seconds,
   stretch,
 } from './day'
-import { FEEL, passed, setMark, stepMark, tapMark } from './feel.js'
+import { FEEL, passed, setMark, stepMark, tapMark, typeOut } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
@@ -142,6 +152,7 @@ export function Lift({
   guard,
   rest,
   following,
+  last,
   aim,
   careful,
   next: another,
@@ -185,10 +196,14 @@ export function Lift({
     // Does this training have a weight? «Добавить вес» answers 'now'.
     [weighted, weigh] = useState(() => !!initial?.setsData.some((s) => s.kg > 0)),
     [bar, setBar] = useState(() => recall('bar', 20))
-  const [note, annotate] = useState(initial?.note || '')
+  const [note, annotate] = useState(initial?.note || ''),
+    // Marks are saved one after another by the `save` of the first tap. What is typed meanwhile is here.
+    noted = useRef(note)
   // The set whose choice of marks is open. While its rest goes on, coming back opens it again.
   const rested = rest.active && rest.next?.set?.name === name ? rest.next.set.row : null
   const [marking, mark] = useState(rested)
+  // Counts the taps that ask for the choice: on a hill, or the tick of the last set. Only they move the page.
+  const [calls, bringUp] = useReducer((n) => n + 1, 0)
   const id = useRef(crypto.randomUUID()),
     unanswered = useRef(null),
     // The record as the diary holds it now, and the marks that are still on their way there.
@@ -252,6 +267,10 @@ export function Lift({
     })
   })
   const active = current < 0 ? rows.length - 1 : current
+  // The big numbers. A set that gave nothing has 0 there and not the plan.
+  const stopped = rows[active].feel === 'failed'
+  const dialed =
+    stopped && rows[active].reps === '' ? { ...planned[active], reps: '0' } : planned[active]
   const kg = planned[active].kg === '' ? NaN : read(planned[active].kg)
   const loaded = plates(Number.isFinite(kg) ? kg : bar, bar)
 
@@ -307,6 +326,7 @@ export function Lift({
     const parsed = all.map(quietly(timed))
     celebrate(newRecord(items, date, name, parsed, i, inReps))
     const after = all.findIndex((r) => !passed(r))
+    if (after < 0) bringUp()
     if (!goesOn(date) || after < 0) return
     const target = guide[after].suggestion ?? {
       ...parsed[i],
@@ -344,23 +364,30 @@ export function Lift({
       set={quietly(timed)(rows[i])}
       timed={timed}
       busy={busy}
-      say={(feel) => put(i, (set) => tapMark(set, feel, meant[i], timed))}
+      say={(feel) => {
+        put(i, (set) => tapMark(set, feel, meant[i], timed))
+        bringUp()
+      }}
       count={(way) => put(i, (set) => stepMark(set, way, timed))}
     />
   )
   function patch(i, vals) {
-    update(rows.map((r, j) => (i === j ? { ...r, ...vals } : r)))
+    update(rows.map((r, j) => (i === j ? typeOut(r, vals) : r)))
   }
   function step(field, delta) {
-    const now = planned[active]
+    const now = dialed
     if (field === 'reps' && timed) {
       const n = seconds(now.reps)
-      return patch(active, { ...now, reps: tidy(stretch(n > 0 ? n : usual, delta)) })
+      return patch(active, {
+        ...now,
+        reps: tidy(stretch(n > 0 || (stopped && n === 0) ? n : usual, delta)),
+      })
     }
     const value = now[field] === '' ? NaN : read(now[field])
     const start = field === 'reps' ? 8 : kind === 'barbell' ? bar : 0
     const next = Number.isFinite(value) ? Math.round((value + delta) * 1000) / 1000 : start
-    patch(active, { ...now, [field]: display(Math.min(5000, Math.max(field === 'reps' ? 1 : 0, next))) })
+    const least = field === 'reps' && !stopped ? 1 : 0
+    patch(active, { ...now, [field]: display(Math.min(5000, Math.max(least, next))) })
   }
   // The clock works with what the fields show. The tap also allows the sound at the end.
   function start(row = active, total = seconds(planned[row].reps)) {
@@ -410,7 +437,7 @@ export function Lift({
         type: 'workouts',
         date,
         setsData: data,
-        note,
+        note: noted.current,
         minutes: base?.minutes ?? null,
         // Said where the name alone does not tell it, or tells the opposite.
         ...((timed || isTimed(name)) && { sec: timed }),
@@ -467,19 +494,19 @@ export function Lift({
       here.current = false
     }
   }, [])
-  // Under the last set of an exercise the choice may lie behind the button at the bottom.
+  // Under the last set of an exercise the choice may lie behind the button at the bottom. After every other
+  // set the page stays where it is, also when the rest is over: most people go on without a mark.
   const resting = rest.active && rest.big
-  const stopped = rows[marking]?.feel === 'failed'
   useEffect(() => {
-    if (marking !== null && !resting) choice.current?.scrollIntoView({ block: 'nearest' })
-  }, [marking, resting, stopped])
+    if (calls) choice.current?.scrollIntoView({ block: 'nearest' })
+  }, [calls])
   // The button is gone after the tap, the keyboard goes on with the weight.
   useEffect(() => {
     if (weighted === 'now') dial.current?.focus({ preventScroll: true })
   }, [weighted])
-  const length = timed ? seconds(planned[active].reps) : NaN
+  const length = timed ? seconds(dialed.reps) : NaN
   const unit = !timed
-    ? plural(Number(planned[active].reps) || 0, 'повтор', 'повтора', 'повторов')
+    ? plural(Number(dialed.reps) || 0, 'повтор', 'повтора', 'повторов')
     : length >= 60
       ? 'мин'
       : 'сек'
@@ -496,10 +523,10 @@ export function Lift({
       onClick={() => another(name)}
     >
       <span>
-        Следующее упражнение
+        {last ? 'Итог тренировки' : 'Следующее упражнение'}
         {following && <small>{following}</small>}
       </span>
-      <ArrowRight />
+      {last ? <Flag /> : <ArrowRight />}
     </button>
   )
   return (
@@ -536,7 +563,7 @@ export function Lift({
               aria-label={timed ? 'Ввести время' : 'Ввести повторы'}
               onClick={() => type('reps')}
             >
-              <strong>{planned[active].reps || '—'}</strong>
+              <strong>{dialed.reps || '—'}</strong>
               <small>{unit}</small>
             </button>
             <button aria-label={more} onClick={() => step('reps', 1)}>
@@ -595,7 +622,7 @@ export function Lift({
               <Minus />
             </button>
             <span>
-              <strong>{planned[active].reps || '—'}</strong> {unit}
+              <strong>{dialed.reps || '—'}</strong> {unit}
             </span>
             <button aria-label={more} onClick={() => step('reps', 1)}>
               <Plus />
@@ -636,7 +663,10 @@ export function Lift({
                       className="hint said"
                       aria-expanded={marking === i}
                       aria-label={`Как прошёл подход ${i + 1}?` + (said ? ' ' + FEEL[said] : '')}
-                      onClick={() => mark(marking === i ? null : i)}
+                      onClick={() => {
+                        mark(marking === i ? null : i)
+                        bringUp()
+                      }}
                     >
                       {said ? <FeelMark set={quietly(timed)(s)} /> : <i className="feel-open" />}
                       {prior && <span>{label(prior, timed)}</span>}
@@ -766,6 +796,7 @@ export function Lift({
           value={note}
           onChange={(e) => {
             annotate(e.target.value)
+            noted.current = e.target.value
             update(rows)
           }}
         />

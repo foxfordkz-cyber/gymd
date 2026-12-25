@@ -2,7 +2,7 @@
 // is closed. What the site knows is answered at once, everything else goes to Claude and arrives in pieces. The
 // server keeps nothing: the last turns travel with every question.
 import { alone, careFor, dayWith, kindWords, unsure, writeCard } from './alone.js'
-import { careOf, isUrgent, noDeficit, plain } from './askedAbout.js'
+import { careOf, isUrgent, noDeficit } from './askedAbout.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
 import { lang } from './lang.js'
@@ -248,6 +248,8 @@ export function conversation(id, demo) {
       ...(turn.image && { image: turn.image }),
     }
     const on = {
+      // The site has answered on the server, in its own words: the page puts them into the language.
+      care: () => patch(turn.id, { by: null }),
       card: ({ card }) => {
         const own = withDay(card, diary)
         patch(turn.id, { card: own, about: aboutOf(own) })
@@ -308,8 +310,10 @@ export function conversation(id, demo) {
       turns = []
     }
     const last = before(again)
-    const eaten = image || force ? null : readPasted(me, place.diary)
-    const care = image || eaten ? null : careFor(me, plain)
+    const words = careFor(me)
+    const eaten = image || force || isUrgent(words) ? null : readPasted(me, place.diary)
+    // A picture is a question about food and a table is no question, danger to life comes before both.
+    const care = (image || eaten) && !isUrgent(words) ? null : words
     const own = eaten
       ? dayTurn(eaten, place.diary)
       : image || care || force

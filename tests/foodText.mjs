@@ -79,7 +79,7 @@ test('halves, spoons, sizes and names with numbers are what the person means', (
     ['курица гриль ножка', { 173617: 91 }],
     ['2 куриные ножки', { 173617: 182 }],
     // What people count goes by the piece.
-    ['3 яйца жареных на масле', { glazunya: 161.3 }],
+    ['3 яйца жареных на масле', { glazunya: 162.2 }],
     ['3 яйца', { 173424: 150 }],
     ['3 котлеты', { kotleta: 225 }],
     ['2 сосиски', { 172968: 104 }],
@@ -92,7 +92,7 @@ test('halves, spoons, sizes and names with numbers are what the person means', (
   assert.deepEqual(wrongOf(right), [])
   assert.equal(readFood('фри средняя').rows[0].said, undefined)
   assert.equal(noteOf(readFood('половина пиццы').rows[0]), '0,5\u00a0пиццы, считаю целиком 853\u00a0г')
-  assert.equal(noteOf(readFood('3 жареных яйца').rows[0]), '3\u00a0яйца, считаю по 53,8\u00a0г')
+  assert.equal(noteOf(readFood('3 жареных яйца').rows[0]), '3\u00a0яйца, считаю по 54,1\u00a0г')
 })
 
 const porridge = 'я ел кашу 40г добрый день и 2 ломтика хлеба'

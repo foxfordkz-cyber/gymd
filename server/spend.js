@@ -74,6 +74,18 @@ export function purse(db, owner, model) {
           return output
         }
       }
+      // Is it the day that is used up, or only the answers that are still on their way? Those are booked in full.
+      const row = await db
+        .prepare('SELECT input,cached,output FROM ai_costs WHERE owner=? AND date=?')
+        .bind(owner, date)
+        .first()
+      const written = costOf(model, {
+        cache_creation_input_tokens: (row?.input ?? 0) + input,
+        cache_read_input_tokens: row?.cached ?? 0,
+        output_tokens: (row?.output ?? 0) + sizes.at(-1),
+      })
+      if (row && written + paid() <= DAY_LIMIT)
+        throw new UserError('Прошлые ответы ещё пишутся. Дождись их и спроси ещё раз.', 429)
       throw new UserError(
         'На сегодня вопросы к Claude закончились. Готовые вопросы и «можно ещё» работают и без него.',
         429,

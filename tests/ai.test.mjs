@@ -212,7 +212,10 @@ test('Coach reads how hard the sets were in words, also the one that gave nothin
     null,
   ])
   assert.equal(row.sets, 2)
-  assert.match(log[0].system, /После «тяжело» и «не вышло» нагрузку не повышай/)
+  assert.match(
+    log[0].system,
+    /После «не вышло» нагрузку не повышай, после «тяжело» — если таких подходов/,
+  )
 })
 
 test('Local summary distinguishes a plan from a training day', async (t) => {

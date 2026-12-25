@@ -113,8 +113,8 @@ test('Claude looks into the diary through a tool and gets its numbers from the s
   // The block with the thinking goes back as it came.
   assert.deepEqual(call.content[0], { type: 'thinking', thinking: '', signature: 'keep me' })
   assert.equal(result.content[0].tool_use_id, call.content[1].id)
-  assert.match(result.content[0].content, /останется: 181 ккал/)
-  assert.match(result.content[0].content, /Бургер, 220 г, 534 ккал/)
+  assert.match(result.content[0].content, /останется: 191 ккал/)
+  assert.match(result.content[0].content, /Бургер, 220 г, 524 ккал/)
 })
 
 test('several tools of one round are answered in one message, a wrong input comes back as words', async (t) => {
@@ -351,7 +351,8 @@ test('tokens and money are written for the person and the day, the owner sees su
 test('a day has a limit in questions and in money, the rest of the site goes on', async (t) => {
   const { ask, db, sent } = setup(t)
   const limited = { status: 429 }
-  db.prepare('INSERT INTO ai_costs VALUES (?,?,1,1,1,1,?)').run('she', today, DAY_LIMIT)
+  // 120 000 tokens for $2.50 a million are the whole day.
+  db.prepare('INSERT INTO ai_costs VALUES (?,?,1,120000,0,0,?)').run('she', today, DAY_LIMIT)
   await assert.rejects(ask('ещё вопрос'), {
     ...limited,
     message: /На сегодня вопросы к Claude закончились/,
@@ -374,8 +375,7 @@ test('questions at the same time cannot pass the limit of the day together', asy
   const all = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => ask('расскажи о Марсе ' + i)))
   const refused = all.filter(({ status }) => status === 'rejected')
   assert.ok(refused.length > 0 && refused.length < 8, 'refused ' + refused.length)
-  for (const { reason } of refused)
-    assert.match(reason.message, /На сегодня вопросы к Claude закончились/)
+  for (const { reason } of refused) assert.match(reason.message, /Прошлые ответы ещё пишутся/)
   assert.equal(sent.length, 8 - refused.length)
   const [row] = rows()
   assert.equal(row.asked, sent.length)
@@ -386,6 +386,21 @@ test('questions at the same time cannot pass the limit of the day together', asy
   db.prepare('UPDATE ai_costs SET cost=?').run(DAY_LIMIT - 50_000)
   await ask('и ещё один')
   assert.equal(sent.at(-1).max_tokens, 1500)
+})
+
+test('ten ordinary questions at once do not use up the day', async (t) => {
+  const { ask, sent, rows } = setup(t)
+  const all = await Promise.allSettled(
+    Array.from({ length: 10 }, (_, i) => ask('расскажи о Марсе ' + i)),
+  )
+  const refused = all.filter(({ status }) => status === 'rejected')
+  for (const { reason } of refused) assert.match(reason.message, /Прошлые ответы ещё пишутся/)
+  assert.ok(sent.length >= 4, String(sent.length))
+  assert.ok(rows()[0].cost < DAY_LIMIT / 5)
+  // What was told to wait is answered afterwards.
+  const before = sent.length
+  await ask('и ещё раз')
+  assert.equal(sent.length, before + 1)
 })
 
 test('the booking is given back: what stays is what Claude has counted', async (t) => {

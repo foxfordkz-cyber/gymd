@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
@@ -16,14 +16,16 @@ export const Logo = () => (
 
 // A link like /#invite=code opens registration with the code filled in.
 // Browsers do not send the part after # to any server.
-const invited = /^#invite=([\w-]{16,256})$/.exec(location.hash)?.[1]
+const LINK = /^#invite=([\w-]{16,256})$/
+const invited = LINK.exec(location.hash)?.[1]
 if (invited) history.replaceState(null, '', location.pathname + location.search)
 
 export default function Auth({ enter, warning }) {
   const [mode, setMode] = useState(invited ? 'register' : 'login'),
     [error, err] = useState(warning),
     [notice, tell] = useState(''),
-    [busy, set] = useState(false)
+    [busy, set] = useState(false),
+    form = useRef(null)
   // Something was shared from another app. It stays on this phone until the sign-in.
   const [waits, wait] = useState(false)
   useEffect(() => {
@@ -35,6 +37,11 @@ export default function Auth({ enter, warning }) {
     setMode(next)
     err('')
     tell('')
+  }
+  // The other language opens the page anew, the invitation has to be there again.
+  function keepCode() {
+    const link = '#invite=' + form.current?.elements.invite?.value.trim()
+    if (LINK.test(link)) history.replaceState(null, '', link)
   }
   async function submit(e) {
     e.preventDefault()
@@ -59,7 +66,10 @@ export default function Auth({ enter, warning }) {
   return (
     <main className="auth">
       <section className="poster">
-        <Logo />
+        <header>
+          <Logo />
+          <Language before={keepCode} />
+        </header>
         <h1>
           Дневник <br />
           тренировок
@@ -87,7 +97,7 @@ export default function Auth({ enter, warning }) {
               </button>
             ))}
           </div>
-          <form className="stack" onSubmit={submit} key={mode}>
+          <form className="stack" onSubmit={submit} key={mode} ref={form}>
             {(register || reset) && (
               <label>
                 {reset ? 'Код для сброса' : 'Код приглашения'}
@@ -140,7 +150,7 @@ export default function Auth({ enter, warning }) {
             <ErrorMsg value={error} />
             {notice && <p role="status">{notice}</p>}
             <button className="primary" disabled={busy}>
-              {busy ? 'Подождите…' : register ? 'Создать дневник' : reset ? 'Сохранить пароль' : 'Войти'}
+              {busy ? 'Подожди…' : register ? 'Создать дневник' : reset ? 'Сохранить пароль' : 'Войти'}
               <ArrowRight />
             </button>
           </form>
@@ -154,7 +164,6 @@ export default function Auth({ enter, warning }) {
             <BookOpen />
             Попробовать демо без входа
           </button>
-          <Language />
         </div>
       </section>
     </main>

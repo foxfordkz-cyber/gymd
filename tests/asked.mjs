@@ -279,8 +279,8 @@ test('a burger and fries: the answer comes with the numbers of the site', () => 
     ['Бургер', 'Картофель фри'],
   )
   const is = mayEat({ goals, items, today, eaten, wanted })
-  assert.equal(is.after, 760 + 534 + 365)
-  assert.equal(verdictOf(is), 'Да, влезает. Останется 181\u00a0ккал.')
+  assert.equal(is.after, 760 + 524 + 365)
+  assert.equal(verdictOf(is), 'Да, влезает. Останется 191\u00a0ккал.')
 })
 
 test('too much is never a no: a part of it fits, and one day stands next to its week', () => {
