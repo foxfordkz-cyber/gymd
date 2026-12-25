@@ -80,6 +80,25 @@ test('two cards, a name and one of the people make a pet', async ({ page }) => {
   await expect(card(page)).toContainText('Булка')
 })
 
+test('who has nobody in the diary gets a pet alone and reads nothing about another person', async ({
+  page,
+}) => {
+  const server = petServer()
+  await signIn(page, { pet: server.answer })
+  await page.getByRole('button', { name: 'Завести питомца' }).click()
+  await button(page, /Котёнок/).click()
+  await sheet(page).getByLabel('Имя питомца').fill('Тучка')
+  await button(page, 'Дальше').click()
+  await expect(button(page, 'Пока без пары')).toBeVisible()
+  await expect(sheet(page).getByText('Что увидит другой человек')).toHaveCount(0)
+  await button(page, 'Пока без пары').click()
+  await expect(sheet(page)).toHaveAccessibleName('Тучка')
+  expect(posts(server, 'pet')[0].invite).toBeUndefined()
+  for (const name of [/Что видно другому/, /Растить вдвоём/, /Дальше по отдельности/])
+    await expect(button(page, name)).toHaveCount(0)
+  await expect(button(page, 'Отпустить питомца')).toBeVisible()
+})
+
 test('the quiet row can be put away for good, the profile still leads to it', async ({ page }) => {
   await signIn(page, { pet: petServer().answer })
   await page.getByRole('button', { name: 'Больше не предлагать питомца' }).click()

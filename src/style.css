@@ -510,6 +510,10 @@ main > h1 {
 .week ~ .columns:has(> .col > :is(.pet-card, .pet-none):first-child) {
   margin-top: 12px;
 }
+/* The heading gives up its space right under the question to the helper, under the pet it needs it. */
+.talk-bar + .columns :is(.pet-card, .pet-none) + .hero {
+  padding-top: 20px;
+}
 
 /* Week strip */
 .week {
