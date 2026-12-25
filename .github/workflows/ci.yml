@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-  # Every project of playwright.config.mjs stands in exactly one line of this list.
+  # Every project of playwright.config.mjs stands here once, a long one in two halves.
   phone:
     name: phone (${{ matrix.part.name }})
     runs-on: ubuntu-latest
@@ -31,7 +31,9 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: iphone, projects: --project=iphone --project=accounts }
+          - { name: iphone 1, projects: --project=iphone --shard=1/2 }
+          - { name: iphone 2, projects: --project=iphone --shard=2/2 }
+          - { name: accounts, projects: --project=accounts }
           - { name: pixel 1, projects: --project=pixel --shard=1/2 }
           - { name: pixel 2, projects: --project=pixel --shard=2/2 }
     steps:
@@ -55,8 +57,13 @@ jobs:
           path: test-results
           retention-days: 5
   phone-webkit:
+    name: phone-webkit (${{ matrix.half }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,10 +77,10 @@ jobs:
           key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps webkit
       - run: npm run build
-      - run: npm run test:webkit
+      - run: npm run test:webkit -- --shard=${{ matrix.half }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: webkit-test-results
+          name: webkit-test-results-${{ matrix.half }}
           path: test-results
           retention-days: 5
