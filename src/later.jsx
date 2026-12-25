@@ -199,6 +199,9 @@ export function forgetTalk(id) {
   remember('talk-' + id, null)
 }
 
+// Everything else of the person. Its file is there: the button to sign out comes with it.
+export const forgetPhone = (id) => account.parts?.forgetPhone(id)
+
 // The rules of the coach. Undefined while they are on their way, null when nobody needs them.
 export function useCoachRules(wanted) {
   const [failed, fail] = useState(false)

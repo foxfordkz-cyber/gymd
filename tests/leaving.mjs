@@ -2,7 +2,7 @@
 // has to get a row of the person in `fill` below, and the test fails when that row is still there at the end.
 import assert from 'node:assert/strict'
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { reserve } from '../server/ai.js'
@@ -17,7 +17,7 @@ const site = 'https://example.test'
 const code = 'synthetic code for this test'
 const password = 'just-for-local-tests'
 // Both ticks of the registration.
-const yes = { adult: true, agree: true, consent: CONSENT }
+const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
 const day = '2026-12-23'
 // Stands in everything that the person writes.
 const word = 'Марципан'
@@ -109,13 +109,13 @@ async function fill({ db, env }, guest, owner) {
   await guest.call('feeling', 'PUT', { date: day, pain: 'knee' })
   await guest.call('steps', 'PUT', { date: day, count: 4000 })
   await guest.call('goals', 'PUT', { goal: word })
-  const { key } = await guest.call('steps/keys', 'POST', { name: word })
   await owner.call('shares', 'POST', { owner: owner.id, viewer: guest.id, types: ['meals'] })
   await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['sleep'] })
   const again = (await owner.call('resets', 'POST', { user: guest.id })).code
   await guest.call('reset', 'POST', { username: 'lola', code: again, password })
   await guest.call('login', 'POST', { username: 'lola', password })
   await owner.call('resets', 'POST', { user: guest.id })
+  const { key } = await guest.call('steps/keys', 'POST', { name: word })
   const { hash } = db.prepare('SELECT hash FROM sessions WHERE owner=?').get(guest.id)
   db.prepare(
     'INSERT INTO devices(id,owner,session,endpoint,site,lang,zone,created) VALUES (?,?,?,?,?,?,?,?)',
@@ -213,28 +213,54 @@ test('the only administrator stays while there is anybody else', async (t) => {
   assert.equal((await (await person().join('owner')).call('me')).user.admin, true)
 })
 
-test('the phone forgets the deleted diary and keeps the one of somebody else', () => {
+// Every name under which src/ keeps something on the phone, so that a new one cannot be forgotten here.
+const NAMES = (() => {
+  const dir = new URL('../src/', import.meta.url)
+  const found = new Set()
+  for (const file of readdirSync(dir).filter((name) => /\.jsx?$/.test(name))) {
+    const source = readFileSync(new URL(file, dir), 'utf8')
+    for (const [, name] of source.matchAll(/(?:recall|remember)\(\s*'([a-z-]+)'/g)) found.add(name)
+    for (const [, name] of source.matchAll(/(?:KEY|key) = '([a-z-]+)'/g)) found.add(name)
+    for (const [, name] of source.matchAll(/'gymd-([a-z]+-?)'/g)) found.add(name)
+  }
+  // Boxes of the service worker, no keys: the thing that was shared goes at the sign-out, the other is a language.
+  for (const box of ['shared', 'words']) found.delete(box)
+  return [...found]
+})()
+
+test('the phone forgets who signs out and who deletes the diary, and keeps the diary of somebody else', () => {
   const [mine, other] = [crypto.randomUUID(), crypto.randomUUID()]
-  const kept = new Map(
-    [
-      ...['active', 'lang', 'part-timer', 'pages', 'bar'],
-      ...[mine, other].flatMap((id) => ['outbox-' + id, 'talk-' + id, 'plan-' + id]),
-    ].map((key) => ['gymd-' + key, 'x']),
-  )
-  kept.set('of another site', 'x')
-  forgetPhone(mine, {
-    get length() {
-      return kept.size
-    },
-    key: (i) => [...kept.keys()][i],
-    removeItem: (key) => kept.delete(key),
-  })
-  assert.deepEqual(
-    [...kept.keys()],
-    [
-      'gymd-lang',
-      ...['outbox-', 'talk-', 'plan-'].map((key) => 'gymd-' + key + other),
-      'of another site',
-    ],
-  )
+  // The advice of the coach, the card about a rest with the place that hurts, words that were put aside, timers.
+  for (const name of ['coach-', 'relief-', 'later-', 'talk-', 'plan-', 'course-', 'outbox-'])
+    assert.ok(NAMES.includes(name), name)
+  for (const name of ['part-timer', 'guide-timer', 'signout', 'active']) assert.ok(NAMES.includes(name))
+  const own = (name) => name.endsWith('-')
+  const phone = (options, active = mine) => {
+    const kept = new Map([['of another site', 'x']])
+    for (const name of NAMES)
+      for (const id of own(name) ? [mine, other] : ['']) kept.set('gymd-' + name + id, 'x')
+    kept.set('gymd-active', active)
+    const storage = {
+      get length() {
+        return kept.size
+      },
+      key: (i) => [...kept.keys()][i],
+      getItem: (key) => kept.get(key) ?? null,
+      removeItem: (key) => kept.delete(key),
+    }
+    forgetPhone(mine, { ...options, storage })
+    const left = [...kept.keys()].filter((key) => !key.endsWith(other))
+    // Nothing of the other person is touched but what the pet has shown, that has no name of a person.
+    assert.equal(
+      kept.size - left.length,
+      NAMES.filter((n) => own(n) && !/^pet-(seen|finds)-/.test(n)).length,
+    )
+    return left.map((key) => key.replace(/^gymd-/, '').replace(mine, '')).sort()
+  }
+  const settings = ['bar', 'lang', 'of another site', 'pages', 'rest', 'rest-big']
+  // A sign-out without a network is finished later, `signout` has to stay for that.
+  assert.deepEqual(phone(), [...settings, 'resets-', 'rules-', 'signout'].sort())
+  assert.deepEqual(phone({ deleted: true }), [...settings, 'signout'].sort())
+  // Another tab has signed somebody else in meanwhile.
+  assert.ok(phone({}, other).includes('active'))
 })
