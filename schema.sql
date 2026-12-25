@@ -134,3 +134,22 @@ CREATE TABLE IF NOT EXISTS ai_costs (
   cost INTEGER NOT NULL,
   PRIMARY KEY (owner, date)
 );
+
+-- A question to the owner of a diary: may this viewer read it? Nothing is open before the owner says yes on
+-- an own phone, and every answer takes the row away.
+CREATE TABLE IF NOT EXISTS share_asks (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewer TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  types TEXT NOT NULL CHECK (json_valid(types) AND json_type(types) = 'array'),
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, viewer),
+  CHECK (owner <> viewer)
+);
+CREATE INDEX IF NOT EXISTS share_asks_by_viewer ON share_asks(viewer);
+
+-- When a code of the administrator has changed the password. The person sees it at the next sign-in.
+CREATE TABLE IF NOT EXISTS password_resets (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (owner, at)
+);

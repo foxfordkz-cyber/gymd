@@ -154,6 +154,7 @@ export const Account = screen(account, 'Account')
 export const Access = screen(account, 'Access')
 export const Password = screen(account, 'Password')
 export const Leave = screen(account, 'Leave')
+export const Notes = screen(account, 'Notes', true)
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)

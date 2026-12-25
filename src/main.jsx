@@ -55,6 +55,7 @@ import {
   Leave,
   Money,
   Month,
+  Notes,
   Password,
   Product,
   Progress,
@@ -805,6 +806,7 @@ function Dashboard({ session, exit }) {
       close()
     }
   }
+  const wishes = directory.asks?.filter((ask) => ask.owner === user.id) ?? []
   const filtered = directory.people.filter((p) => p.id === user.id || p.types?.length)
   const titles = {
     pickExercise: 'Выбери упражнение',
@@ -1118,6 +1120,9 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
+        {own && page === 'day' && (wishes.length > 0 || me.resets?.length > 0) && (
+          <Notes id={user.id} resets={me.resets} asks={wishes} open={open} />
+        )}
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}

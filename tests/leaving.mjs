@@ -105,6 +105,10 @@ async function fill({ db, env }, guest, owner) {
   await guest.call('goals', 'PUT', { goal: word })
   const { key } = await guest.call('steps/keys', 'POST', { name: word })
   await owner.call('shares', 'POST', { owner: owner.id, viewer: guest.id, types: ['meals'] })
+  await owner.call('shares', 'POST', { owner: guest.id, viewer: owner.id, types: ['sleep'] })
+  const again = (await owner.call('resets', 'POST', { user: guest.id })).code
+  await guest.call('reset', 'POST', { username: 'lola', code: again, password })
+  await guest.call('login', 'POST', { username: 'lola', password })
   await owner.call('resets', 'POST', { user: guest.id })
   const { hash } = db.prepare('SELECT hash FROM sessions WHERE owner=?').get(guest.id)
   db.prepare(

@@ -262,14 +262,33 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   expect(saved.entries.find((e) => e.type === 'workouts').setsData[1].reps).toBe(7)
   await close(guest)
 
-  // Nothing is visible until access is granted, then only the chosen categories.
+  // The administrator can only ask. Nothing is visible before the guest says yes on the own phone, then only
+  // the chosen categories.
   await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
   await owner.reload()
   await openAccess(owner)
   await dialog(owner).getByLabel('Чей дневник').selectOption({ label: 'Борис (@boris)' })
   await dialog(owner).getByLabel('Тренировки').check()
-  await dialog(owner).getByRole('button', { name: 'Сохранить доступ' }).click()
+  await dialog(owner).getByLabel('Вес и замеры').check()
+  await dialog(owner).getByRole('button', { name: 'Отправить запрос' }).click()
+  await expect(dialog(owner).getByRole('status')).toContainText('Запрос отправлен')
+  await expect(dialog(owner).locator('.waits')).toContainText('Борис → Аня · Вес и замеры, Тренировки')
+  await owner.reload()
+  await expect(owner.locator('.session-line, .hero').first()).toBeVisible()
+  await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
+  await guest.reload()
+  await guest
+    .getByRole('region', { name: 'Запрос на доступ · Аня' })
+    .getByRole('button', { name: 'Ответить' })
+    .click()
+  await dialog(guest).getByLabel('Вес и замеры').uncheck()
+  await dialog(guest).getByRole('button', { name: 'Открыть доступ' }).click()
+  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await close(guest)
+  await expect(guest.getByRole('region', { name: 'Запрос на доступ · Аня' })).toHaveCount(0)
+  await openAccess(owner)
   await expect(dialog(owner).getByText('Борис → Аня · Тренировки')).toBeVisible()
+  await dialog(owner).getByLabel('Чей дневник').selectOption({ label: 'Борис (@boris)' })
   await dialog(owner).getByRole('button', { name: 'Поменять местами' }).click()
   await dialog(owner).getByLabel('Питание').check()
   await dialog(owner).getByRole('button', { name: 'Сохранить доступ' }).click()
@@ -302,7 +321,14 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await openAccess(guest)
   await expect(dialog(guest).getByRole('heading', { name: 'Кто видит твой дневник' })).toBeVisible()
   await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  // One tap of the guest closes it, the administrator is not needed for that.
+  await dialog(guest).getByRole('button', { name: 'Закрыть доступ · Аня' }).click()
+  await expect(dialog(guest).getByText('Сейчас никто.')).toBeVisible()
   await close(guest)
+  await owner.reload()
+  await expect(owner.locator('.session-line, .hero').first()).toBeVisible()
+  await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
+  await openAccess(owner)
 
   // The guest forgets the password. The owner's code works once and signs the old session out.
   await dialog(owner).getByRole('button', { name: 'Код для сброса · Борис' }).click()
@@ -319,6 +345,14 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(phone.getByRole('alert')).toContainText('Неверный логин или пароль')
   await login(phone, 'boris', 'a-new-local-password')
   await expect(phone.locator('.session-line')).toContainText('Присед')
+  // Whoever signs in after a reset is told about it, once on every phone.
+  const told = phone.getByRole('region', { name: 'Смена пароля по коду' })
+  await expect(told).toContainText('Если код вводил кто-то другой')
+  await told.getByRole('button', { name: 'Это моя смена пароля' }).click()
+  await expect(told).toHaveCount(0)
+  await phone.reload()
+  await expect(phone.locator('.session-line')).toContainText('Присед')
+  await expect(told).toHaveCount(0)
   await guest.reload()
   await expect(guest.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
 

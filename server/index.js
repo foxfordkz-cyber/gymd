@@ -19,7 +19,8 @@ import {
   feelingData,
   readBody,
 } from './shared.js'
-import { deleteAccount } from './account.js'
+import { people, profile, share } from './access.js'
+import { deleteAccount, standing } from './account.js'
 import { digest, network, random, throttle } from './limits.js'
 import { equalHash, newPassword, passwordHash, provenPassword } from './password.js'
 import { pushKeys } from './push.js'
@@ -35,12 +36,6 @@ const SESSION_MS = 14 * DAY
 const invalidInvite = 'Приглашение недействительно или истекло.'
 const notFound = 'Запись не найдена.'
 const denied = 'Нет доступа.'
-const profile = (row) => ({
-  id: row.id,
-  username: row.username,
-  name: row.name,
-  admin: Boolean(row.admin),
-})
 // `inReps` is not stored. It tells the screens that an old record of an exercise that is counted in
 // seconds now still holds repetitions. A record with `sec` says itself what it holds.
 function entry(row) {
@@ -87,7 +82,10 @@ async function accountResponse(env, user, accountGoals, headers) {
   accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
   const pushKey = (await pushKeys(env))?.open ?? null
   return json(
-    { user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+    {
+      ...{ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+      ...(await standing(env.DB, user.id)),
+    },
     200,
     headers,
   )
@@ -237,7 +235,7 @@ async function resetPassword(request, env) {
   const salt = random()
   const hash = await passwordHash(password, salt)
   const now = Date.now()
-  // One transaction: a code changes the password once and signs out every device.
+  // One transaction: a code changes the password once, signs out every device and leaves a mark.
   const [changed] = await db.batch([
     db
       .prepare(
@@ -251,74 +249,30 @@ async function resetPassword(request, env) {
          (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
       )
       .bind(id, key, now),
+    // The person is told at the next sign-in, see `standing`. Whoever has the code could have read the diary.
+    db
+      .prepare(
+        `INSERT INTO password_resets(owner,at) SELECT ?,? WHERE EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, now, key, now),
     db.prepare('DELETE FROM invites WHERE hash=?').bind(key),
   ])
   requireValue(changed.results.length, 'Код или логин не подошёл, либо код истёк.', 403)
   return json({ ok: true })
 }
 
-async function people(db, user) {
-  const rows = await db
-    .prepare(
-      `SELECT u.id,u.username,u.name,u.admin,s.types FROM users u
-    LEFT JOIN shares s ON s.owner=u.id AND s.viewer=?
-    WHERE u.id=? OR ?=1 OR s.types IS NOT NULL
-    ORDER BY u.id=? DESC, u.created, u.id`,
-    )
-    .bind(user.id, user.id, +user.admin, user.id)
-    .all()
-  const people = rows.results.map((row) => ({
-    ...profile(row),
-    types: row.id === user.id ? TYPES : JSON.parse(row.types || '[]'),
-  }))
-  // The administrator arranges the access, everybody else sees who may read the own diary.
-  const { results: permissions } = user.admin
-    ? await db.prepare('SELECT owner,viewer,types FROM shares').all()
-    : await db
-        .prepare(
-          `SELECT s.owner,s.viewer,s.types,u.name FROM shares s JOIN users u ON u.id=s.viewer
-           WHERE s.owner=? ORDER BY u.created,u.id`,
-        )
-        .bind(user.id)
-        .all()
-  return json({ people, shares: permissions.map((s) => ({ ...s, types: JSON.parse(s.types) })) })
-}
-
-async function administrator(path, request, db, user) {
+async function createInvite(db, user) {
   requireValue(user.admin, denied, 403)
-  const body = await readBody(request)
-  if (path === 'invites') {
-    await throttle(db, [[`invites:${user.id}`, 30]], 3600000)
-    const invite = random()
-    const now = Date.now()
-    const expiry = now + DAY
-    await db.batch([
-      db.prepare('DELETE FROM invites WHERE expires<=?').bind(now),
-      db.prepare('INSERT INTO invites(hash, expires) VALUES (?, ?)').bind(await digest(invite), expiry),
-    ])
-    return json({ invite, expiresAt: new Date(expiry).toISOString() })
-  }
-  const owner = text(body.owner, 36)
-  const viewer = text(body.viewer, 36)
-  const types = body.types
-  requireValue(
-    Array.isArray(types) && types.every((t) => TYPES.includes(t)) && owner !== viewer,
-    'Проверьте участников и категории доступа.',
-  )
-  const users = await db.prepare('SELECT id FROM users WHERE id IN (?,?)').bind(owner, viewer).all()
-  requireValue(users.results.length === 2, 'Участник не найден.', 404)
-  if (types.length) {
-    await db
-      .prepare(
-        `INSERT INTO shares(owner,viewer,types) VALUES (?,?,?)
-      ON CONFLICT(owner,viewer) DO UPDATE SET types=excluded.types`,
-      )
-      .bind(owner, viewer, JSON.stringify([...new Set(types)]))
-      .run()
-  } else {
-    await db.prepare('DELETE FROM shares WHERE owner=? AND viewer=?').bind(owner, viewer).run()
-  }
-  return json({ ok: true })
+  await throttle(db, [[`invites:${user.id}`, 30]], 3600000)
+  const invite = random()
+  const now = Date.now()
+  const expiry = now + DAY
+  await db.batch([
+    db.prepare('DELETE FROM invites WHERE expires<=?').bind(now),
+    db.prepare('INSERT INTO invites(hash, expires) VALUES (?, ?)').bind(await digest(invite), expiry),
+  ])
+  return json({ invite, expiresAt: new Date(expiry).toISOString() })
 }
 
 async function history(db, user, path, query) {
@@ -693,8 +647,9 @@ async function route(request, env, url, headers, ctx) {
     case 'PUT password':
       return changePassword(request, db, session)
     case 'POST invites':
+      return createInvite(db, user)
     case 'POST shares':
-      return administrator(path, request, db, user)
+      return share(request, db, user)
     case 'GET history':
     case 'GET day':
       return history(db, user, path, url.searchParams)

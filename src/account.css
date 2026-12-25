@@ -15,3 +15,53 @@
   height: 24px;
   color: var(--red);
 }
+.reader {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.reader .mate {
+  background: var(--blue);
+}
+.reader > span:not(.mate) {
+  overflow-wrap: anywhere;
+}
+.reader .secondary {
+  width: auto;
+  padding: 0 14px;
+}
+.question {
+  padding: 16px;
+  border: 2px solid var(--blue);
+  border-radius: 16px;
+}
+.question h3 {
+  margin: 0;
+  grid-column: 2 / -1;
+}
+.waits small {
+  display: block;
+}
+.notice {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.notice h2 {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.notice h2 svg {
+  flex: none;
+  width: 20px;
+  height: 24px;
+  color: var(--blue);
+}
+.notice p {
+  color: var(--mute);
+}
+.notice li {
+  font-weight: 600;
+}

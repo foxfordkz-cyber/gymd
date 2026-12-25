@@ -13,7 +13,6 @@ import {
 import ExportData from './Export'
 import { forgetPhone } from './forgetPhone'
 import { ErrorMsg } from './Tools'
-import './account.css'
 
 const GOES = [
   [Utensils, 'Еда, траты и свои продукты'],

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowLeftRight, Copy, KeyRound, UserPlus } from 'lucide-react'
+import { ArrowLeftRight, Copy, KeyRound, Lock, LockOpen, Send, UserPlus } from 'lucide-react'
 import { labels } from './day'
 import { ErrorMsg } from './Tools'
+
+const KINDS = ['meals', 'sleep', 'weight', 'workouts', 'steps']
+const named = (types) => types.map((k) => labels[k]).join(', ')
 
 function OneTimeCode({ code, note, link }) {
   const [copied, mark] = useState('')
@@ -28,18 +31,69 @@ function OneTimeCode({ code, note, link }) {
   )
 }
 
+const Kinds = ({ list, chosen, change, busy }) => (
+  <div className="two">
+    {list.map((k) => (
+      <label key={k} className="check">
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={chosen.includes(k)}
+          onChange={(e) => change(e.target.checked ? [...chosen, k] : chosen.filter((x) => x !== k))}
+        />
+        {labels[k]}
+      </label>
+    ))}
+  </div>
+)
+
+const Face = ({ name }) => (
+  <span className="mate" aria-hidden="true" translate="no">
+    {[...name][0]?.toUpperCase()}
+  </span>
+)
+
+// The only way to open a diary: its owner reads who asks for what and says yes here.
+function Question({ name, types, busy, answer }) {
+  const [chosen, choose] = useState(types)
+  return (
+    <section className="question stack" aria-label={`Запрос на доступ · ${name}`}>
+      <div className="reader">
+        <Face name={name} />
+        <h3>Запрос на доступ · {name}</h3>
+      </div>
+      <p>
+        Администратор просит открыть этому человеку твои записи за все дни. Он сможет читать отмеченное,
+        но не менять. Закрыть доступ можно здесь в любой день.
+      </p>
+      <Kinds list={types} chosen={chosen} change={choose} busy={busy} />
+      <button className="primary" disabled={busy || !chosen.length} onClick={() => answer(chosen)}>
+        <LockOpen />
+        Открыть доступ
+      </button>
+      <button className="secondary" disabled={busy} onClick={() => answer([])}>
+        <Lock />
+        Не открывать
+      </button>
+    </section>
+  )
+}
+
 export default function Access({ api, me, directory, reload }) {
-  const { people, shares } = directory
+  const { people, shares, asks = [] } = directory
+  const self = me.user.id
+  const nameOf = (id) => people.find((p) => p.id === id)?.name
   const [invite, setInvite] = useState(null),
     [reset, setReset] = useState(null)
-  const [owner, setOwner] = useState(me.user.id),
+  const [owner, setOwner] = useState(self),
     [selected, setViewer] = useState(null)
   const viewer =
     people.find((p) => p.id === selected && p.id !== owner)?.id ?? people.find((p) => p.id !== owner)?.id
   const [busy, set] = useState(false),
     [error, err] = useState(''),
     [message, msg] = useState('')
-  const current = shares.find((p) => p.owner === owner && p.viewer === viewer)?.types || []
+  const open = (from, to) => shares.find((p) => p.owner === from && p.viewer === to)?.types ?? []
+  const current = open(owner, viewer)
   const [choices, choose] = useState(current)
   const saved = JSON.stringify(current)
   useEffect(() => {
@@ -61,11 +115,18 @@ export default function Access({ api, me, directory, reload }) {
       set(false)
     }
   }
-  const open = ({ id, viewer, name, types }) => (
-    <div className="tip" key={id ?? viewer}>
-      {name} · {types.map((k) => labels[k]).join(', ')}
-    </div>
-  )
+  const save = (body, done) =>
+    run(async () => {
+      const { asked } = await api('shares', body)
+      await reload()
+      msg(
+        asked?.length
+          ? 'Запрос отправлен. Доступ откроется, когда хозяин дневника согласится на своём телефоне.'
+          : done,
+      )
+    })
+  const readers = shares.filter((p) => p.owner === self && p.types.length)
+  const more = owner !== self && choices.some((k) => !current.includes(k))
   function options(except) {
     return people
       .filter((p) => p.id !== except)
@@ -77,36 +138,79 @@ export default function Access({ api, me, directory, reload }) {
   }
   return (
     <div className="stack">
-      <p>
-        Доступ только для чтения. Каждый видит свой план и цели только в личном дневнике. Администратор
-        управляет доступом к остальным разделам за все дни.
-      </p>
-      <p>Отметки подходов видишь только ты.</p>
-      {me.user.admin ? (
-        <>
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() =>
-              run(async () => {
-                setInvite(await api('invites', {}))
-              })
+      {asks
+        .filter((ask) => ask.owner === self)
+        .map(({ viewer: who, name, types }) => (
+          <Question
+            key={who + types}
+            {...{ name, types, busy }}
+            answer={(chosen) =>
+              save(
+                { owner: self, viewer: who, types: [...open(self, who), ...chosen] },
+                chosen.length ? 'Доступ открыт' : 'Запрос отклонён',
+              )
             }
+          />
+        ))}
+      <h3>Кто видит твой дневник</h3>
+      {readers.length === 0 && <p>Сейчас никто.</p>}
+      {readers.map(({ viewer: who, name = nameOf(who), types }) => (
+        <div className="reader" key={who}>
+          <Face name={name} />
+          <span>
+            {name} · {named(types)}
+          </span>
+          <button
+            className="secondary"
+            aria-label={`Закрыть доступ · ${name}`}
+            disabled={busy}
+            onClick={() => save({ owner: self, viewer: who, types: [] }, 'Доступ закрыт')}
           >
-            <UserPlus />
-            Создать приглашение
+            <Lock />
+            Закрыть
           </button>
-          {invite && (
-            <OneTimeCode
-              key={invite.invite}
-              code={invite.invite}
-              link={`${location.origin}/#invite=${invite.invite}`}
-              note="Передай код или ссылку лично. Они действуют одни сутки для одной регистрации."
-            />
-          )}
-          {people.length > 1 ? (
+        </div>
+      ))}
+      <p>
+        Дневник открывает только его хозяин. Другие могут читать, но не менять. План, цели, дела, траты,
+        заметки, самочувствие и отметки подходов видишь только ты.
+      </p>
+      {!me.user.admin && (
+        <>
+          {people.length > 1 && <h3>Чьи дневники открыты тебе</h3>}
+          {people
+            .filter((p) => p.id !== self)
+            .map(({ id, name, types }) => (
+              <div className="reader" key={id}>
+                <Face name={name} />
+                <span>
+                  {name} · {named(types)}
+                </span>
+              </div>
+            ))}
+          <p>Чтобы показать дневник ещё кому-то, попроси администратора прислать тебе запрос.</p>
+        </>
+      )}
+      {me.user.admin && (
+        <>
+          {people.length > 1 && (
             <>
               <h3>Кто что видит</h3>
+              {shares
+                .filter((p) => p.types.length)
+                .map((p) => (
+                  <div key={p.owner + p.viewer} className="tip">
+                    {nameOf(p.owner)} → {nameOf(p.viewer)} · {named(p.types)}
+                  </div>
+                ))}
+              {asks
+                .filter((p) => p.owner !== self)
+                .map((p) => (
+                  <div key={'ask' + p.owner + p.viewer} className="tip waits">
+                    {nameOf(p.owner)} → {p.name} · {named(p.types)}
+                    <small>Ждёт ответа хозяина</small>
+                  </div>
+                ))}
               <label>
                 Чей дневник
                 <select
@@ -137,50 +241,50 @@ export default function Access({ api, me, directory, reload }) {
                   {options(owner)}
                 </select>
               </label>
-              <div className="two">
-                {['meals', 'sleep', 'weight', 'workouts', 'steps'].map((k) => (
-                  <label key={k} className="check">
-                    <input
-                      type="checkbox"
-                      disabled={busy}
-                      checked={choices.includes(k)}
-                      onChange={(e) =>
-                        choose(e.target.checked ? [...choices, k] : choices.filter((x) => x !== k))
-                      }
-                    />
-                    {labels[k]}
-                  </label>
-                ))}
-              </div>
-              <p>
-                Согласуй доступ со вторым человеком. Для взаимного просмотра настрой оба направления.
-                Чтобы закрыть доступ, сними все отметки.
-              </p>
+              <Kinds list={KINDS} chosen={choices} change={choose} busy={busy} />
+              {owner !== self && (
+                <p>
+                  Это чужой дневник. Закрыть его можно сразу, открыть может только хозяин: на его телефон
+                  придёт запрос.
+                </p>
+              )}
               <button
                 className="primary"
                 disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api('shares', { owner, viewer, types: choices })
-                    await reload()
-                    msg('Настройки обновлены')
-                  })
-                }
+                onClick={() => save({ owner, viewer, types: choices }, 'Настройки обновлены')}
               >
-                Сохранить доступ
+                {more && <Send />}
+                {more ? 'Отправить запрос' : 'Сохранить доступ'}
               </button>
-              {shares
-                .filter((p) => p.types.length)
-                .map((p) => (
-                  <div key={p.owner + p.viewer} className="tip">
-                    {people.find((x) => x.id === p.owner)?.name} →{' '}
-                    {people.find((x) => x.id === p.viewer)?.name} ·{' '}
-                    {p.types.map((k) => labels[k]).join(', ')}
-                  </div>
-                ))}
+            </>
+          )}
+          <h3>Новый человек</h3>
+          <button
+            disabled={busy}
+            className={people.length > 1 ? 'secondary' : 'primary'}
+            onClick={() =>
+              run(async () => {
+                setInvite(await api('invites', {}))
+              })
+            }
+          >
+            <UserPlus />
+            Создать приглашение
+          </button>
+          {invite && (
+            <OneTimeCode
+              key={invite.invite}
+              code={invite.invite}
+              link={`${location.origin}/#invite=${invite.invite}`}
+              note="Передай код или ссылку лично. Они действуют одни сутки для одной регистрации."
+            />
+          )}
+          {people.length > 1 && (
+            <>
               <h3>Забытый пароль</h3>
+              <p>После сброса человек увидит при входе, что пароль сменили по твоему коду.</p>
               {people
-                .filter((p) => p.id !== me.user.id)
+                .filter((p) => p.id !== self)
                 .map((p) => (
                   <button
                     key={p.id}
@@ -205,17 +309,7 @@ export default function Access({ api, me, directory, reload }) {
                 />
               )}
             </>
-          ) : (
-            <p>После регистрации второго участника здесь появятся настройки доступа.</p>
           )}
-        </>
-      ) : (
-        <>
-          <h3>Кто видит твой дневник</h3>
-          {shares.length === 0 && <p>Сейчас никто.</p>}
-          {shares.map(open)}
-          {people.length > 1 && <h3>Чьи дневники открыты тебе</h3>}
-          {people.filter((p) => p.id !== me.user.id).map(open)}
         </>
       )}
       <ErrorMsg value={error} />

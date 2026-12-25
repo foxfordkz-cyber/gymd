@@ -1,7 +1,25 @@
-// The end of an account.
+// What an account has to be told, and its end.
 import { throttle } from './limits.js'
 import { provenPassword } from './password.js'
-import { json, readBody, requireValue } from './shared.js'
+import { DAY, json, readBody, requireValue } from './shared.js'
+
+// How long a reset of the password is shown to whoever signs in.
+const TOLD = 90 * DAY
+
+// A phone remembers what it has shown, the server only says what has happened. So nobody who came in with a
+// code can take the message away from the owner of the diary.
+export async function standing(db, id) {
+  try {
+    const resets = await db
+      .prepare('SELECT at FROM password_resets WHERE owner=? AND at>? ORDER BY at')
+      .bind(id, Date.now() - TOLD)
+      .all()
+    return { resets: resets.results.map(({ at }) => at) }
+  } catch {
+    // The table comes with the next schema.sql, the diary opens all the same.
+    return {}
+  }
+}
 
 // Every table of a person names users(id) with ON DELETE CASCADE, so one row takes all of them along. The
 // tables without such a column are cleaned here by hand. tests/leaving.mjs walks through schema.sql and fails
