@@ -152,7 +152,8 @@ export async function remind(env, now = Date.now()) {
          json_extract(u.goals,'$.reminders') reminders,json_extract(u.goals,'$.kcal') kcal,
          json_extract(u.goals,'$.steps') steps,json_extract(u.goals,'$.week') week,
          json_extract(u.goals,'$.weekSince') weekSince,json_extract(u.goals,'$.foodDays') foodDays,
-         json_extract(u.goals,'$.ease') ease,m.pet,m.foodless,m.seen,p.rests
+         json_extract(u.goals,'$.ease') ease,
+         json_extract(u.goals,'$.course') course,m.pet,m.foodless,m.seen,p.rests
        FROM devices d JOIN sessions s ON s.hash=d.session JOIN users u ON u.id=d.owner
          LEFT JOIN pet_parents m ON m.owner=d.owner LEFT JOIN pets p ON p.id=m.pet
        WHERE s.expires>? AND json_extract(u.goals,'$.reminders') IS NOT NULL
@@ -250,6 +251,7 @@ export async function remind(env, now = Date.now()) {
       reminders: phone.reminders,
       week: phone.week && JSON.parse(phone.week),
       ease: phone.ease && JSON.parse(phone.ease),
+      course: phone.course && JSON.parse(phone.course),
     }
     let show = phone.kinds.filter((kind) => kind !== 'pet' && wanted(kind, goals, day, date))
     show = show.slice(0, phone.left)

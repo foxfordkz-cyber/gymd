@@ -24,6 +24,7 @@ const dishes = file(() => import('./later/dishes'))
 const food = file(() => import('./later/food'))
 const body = file(() => import('./later/body'))
 const plan = file(() => import('./later/plan'))
+const guide = file(() => import('./later/guide'))
 const results = file(() => import('./later/results'))
 const more = file(() => import('./later/more'))
 const pet = file(() => import('./later/pet'))
@@ -37,6 +38,8 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  ...{ password: [more], access: [more] },
+  part: [guide],
   pet: [pet],
 }
 
@@ -61,7 +64,7 @@ export async function fetchLater() {
   if (started) return
   started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
-  for (const { get } of [food, body, plan, results, more, pet]) {
+  for (const { get } of [food, body, plan, guide, results, more, pet]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
     await get().catch(() => {})
   }
@@ -153,6 +156,9 @@ export const WeekMaker = screen(plan, 'WeekMaker')
 export const WeekPage = screen(plan, 'WeekPage')
 export const Setup = screen(plan, 'Setup')
 export const EaseLine = screen(plan, 'EaseLine')
+export const Guide = screen(guide, 'Guide')
+export const PartForm = screen(guide, 'PartForm')
+export const FirstStretch = screen(guide, 'FirstStretch', true)
 export const Progress = screen(results, 'Progress')
 export const Month = screen(results, 'Month')
 export const Story = screen(results, 'Story')
@@ -165,6 +171,8 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const Password = screen(more, 'Password')
+export const Privacy = screen(more, 'Privacy')
 export const Pet = safe(screen(pet, 'Pet', false, PetWait))
 export const PetCard = safe(screen(pet, 'PetCard', true, PetPlace))
 export const ClaudeCost = screen(more, 'ClaudeCost', true)

@@ -33,7 +33,15 @@ import {
 import { FEEL, passed, setMark, stepMark, tapMark, typeOut } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
-import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
+import {
+  fromPlan,
+  nextInSeconds,
+  ofWeek,
+  sameExercise,
+  setsNow,
+  strengthSummary,
+  targets,
+} from './lifting'
 import { useOutfit } from './outfit'
 import { repsBySet } from './schedule'
 
@@ -181,7 +189,15 @@ export function Lift({
           reps: shown(s.reps),
           goal: timed && s.reps < quota?.reps ? quota.reps : null,
         }))
-      : Array.from({ length: aim?.sets ?? item?.aim?.[0] ?? 3 }, fresh),
+      : Array.from(
+          {
+            length:
+              aim?.leads !== undefined
+                ? setsNow(items, date, name, aim, careful)
+                : (aim?.sets ?? item?.aim?.[0] ?? 3),
+          },
+          fresh,
+        ),
   )
   // The set that is being timed: { row, from, total } and `held` after the end.
   const [hold, time] = useState(null)
@@ -221,14 +237,13 @@ export function Lift({
 
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
-  const guide = useMemo(
-    () =>
-      fromPlan(
-        targets(items, date, name, rows.length, inReps, careful),
-        ...[items, date, name, quota, careful],
-      ),
-    [items, date, name, rows.length, inReps, quota, careful],
-  )
+  const guide = useMemo(() => {
+    const own = fromPlan(
+      targets(items, date, name, rows.length, inReps, careful),
+      ...[items, date, name, quota, careful],
+    )
+    return quota?.leads !== undefined ? ofWeek(own, quota, repsBySet(quota), careful) : own
+  }, [items, date, name, rows.length, inReps, quota, careful])
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
     (e) =>
@@ -240,7 +255,7 @@ export function Lift({
   const later = inReps && nextInSeconds(items, date, name, aim)
   const info = strengthSummary(rows.map(quietly(timed)))
   const told = guide.find((s) => s.by)
-  const canStep = !told && guide.some((s) => s.suggestion?.reps > s.prior?.reps)
+  const canStep = !told && quota?.leads !== true && guide.some((s) => s.suggestion?.reps > s.prior?.reps)
   const current = rows.findIndex((s) => !passed(s))
   const best = useMemo(() => {
     const parsed = rows.map(quietly(timed))
