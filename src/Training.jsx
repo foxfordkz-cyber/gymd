@@ -18,7 +18,7 @@ import {
   tires,
 } from './catalog'
 import { fmt, lasting, num } from './day'
-import { passed } from './feel.js'
+import { passed, workingSets } from './feel.js'
 import { groupNames, openWork, plural, recovery } from './gym'
 import { PartLine, PartThumb } from './Part'
 import {
@@ -122,7 +122,8 @@ export function Session({
               e.kg != null && display(e.kg) + ' кг',
             ]
         const part = partOf(e)
-        const all = part || (summary.completed > 0 && e.setsData.every(passed))
+        const warm = e.setsData?.filter((s) => s.warm && passed(s)).length
+        const all = part || (summary.completed > 0 && workingSets(e).every(passed))
         const Wrapper = own ? 'button' : 'div'
         return (
           <Wrapper key={e.id} className="session-line" onClick={own ? () => edit(e) : undefined}>
@@ -139,7 +140,8 @@ export function Session({
               </small>
               {e.setsData && (
                 <span className="set-tags">
-                  {e.setsData.map((s, i) => (
+                  {warm > 0 && <span>{'разминка ' + warm}</span>}
+                  {workingSets(e).map((s, i) => (
                     <span className={passed(s) ? 'finished' : ''} key={i}>
                       {passed(s) ? came(s, inSeconds(e)) : 'подход ' + (i + 1)}
                       <FeelMark set={s} />
@@ -168,7 +170,9 @@ export function Session({
                 <Thumb item={findExercise(name)} name={name} />
                 <span>
                   <b>{name}</b>
-                  {aim?.(name) && <small>{amount(aim(name))}</small>}
+                  {aim?.(name) && (
+                    <small>{amount(aim(name)) + (aim(name).pair ? ', суперсет' : '')}</small>
+                  )}
                 </span>
               </button>
               {!replan && (

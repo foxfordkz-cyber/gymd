@@ -9,7 +9,7 @@ import { LONGEST, days, lasting, monday, shift, total } from '../src/day.js'
 import { foodCalled, mealFrom, numbersOf, ownFood, titleOf } from '../src/foodSaid.js'
 import { changeGoals } from '../src/goalChanges.js'
 import { inWords } from '../src/deadline.js'
-import { FEEL, outOf, passed, setMark } from '../src/feel.js'
+import { FEEL, outOf, passed, setMark, workingSets } from '../src/feel.js'
 import { standing } from '../src/standing.js'
 import { wish } from '../src/goalTalk.js'
 import { trainingDays } from '../src/gym.js'
@@ -559,7 +559,7 @@ async function planTool({ exercise }, diary) {
               .slice(-8)
               .map(
                 (row) =>
-                  `${row.date}: ${(row.setsData?.some(setMark) ? row.setsData.filter(passed).map(marked) : completedSets(row).map(set)).join(', ') || 'подходы не отмечены'}`,
+                  `${row.date}: ${(row.setsData?.some(setMark) ? workingSets(row).filter(passed).map(marked) : completedSets(row).map(set)).join(', ') || 'подходы не отмечены'}`,
               ),
             best && `лучший подход: ${set(best.best)}, ${best.date}`,
             sessions.length > 1 && `впервые в этом окне: ${set(sessions[0].best)}, ${sessions[0].date}`,

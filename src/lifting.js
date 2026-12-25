@@ -1,6 +1,6 @@
 import { inSeconds, isTimed, plannedInSeconds, weighed } from './catalog.js'
 import { shift, stretch } from './day.js'
-import { byMarks, passed, whyMarks } from './feel.js'
+import { byMarks, passed, whyMarks, workingSets } from './feel.js'
 import { exercise } from './names.js'
 
 export { exercise }
@@ -21,6 +21,7 @@ export function remembered(ask) {
 function completed(set) {
   return (
     set?.done === true &&
+    !set.warm &&
     Number.isFinite(set.kg) &&
     set.kg >= 0 &&
     Number.isInteger(set.reps) &&
@@ -40,11 +41,12 @@ export function strengthSummary(setsData) {
   return totals
 }
 
-// Preserve original set positions, including unfinished ones. A legacy record
-// describes identical sets without an explicit completion flag.
+// Preserve original set positions, including unfinished ones. Warm-up sets have none: the first working
+// set stays the first. A legacy record describes identical sets without an explicit completion flag.
 function session(row) {
   if (Array.isArray(row.setsData)) {
-    return { date: row.date, count: row.setsData.length, at: (i) => row.setsData[i] }
+    const sets = workingSets(row)
+    return { date: row.date, count: sets.length, at: (i) => sets[i] }
   }
   const count = Number.isInteger(row.sets) && row.sets > 0 && row.sets <= 10000 ? row.sets : 0
   const set = { kg: row.kg, reps: row.reps, done: true }

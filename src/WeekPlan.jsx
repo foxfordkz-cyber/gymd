@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   Dumbbell,
+  Link2,
   Minus,
   Pencil,
   Play,
@@ -26,6 +27,7 @@ import { groupNames, plural, trainingDays } from './gym'
 import { sameExercise } from './lifting'
 import { MinuteStepper, PartKeys, PartThumb } from './Part'
 import { useOutfit } from './outfit'
+import { tidyPairs, tie, tied } from './pairs.js'
 import { addExercise, addPart, exercises, partNamed, partsLine } from './parts'
 import {
   MAX_LIFTS,
@@ -378,12 +380,14 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
     // Other weekdays that get the same training.
     [more, copy] = useState([]),
     [picking, pick] = useState(false),
+    // Between the exercises stand the keys that tie two of them to a superset.
+    [tying, join] = useState(false),
     [group, choose] = useState(null),
     [dirty, touch] = useState(false),
     [error, err] = useState(''),
     [busy, lock] = useState(false)
   const update = (next) => {
-    setLifts(next)
+    setLifts(tidyPairs(next))
     touch(true)
     guard.current = 'dirty'
     err('')
@@ -458,8 +462,22 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
           {lifts.map((lift, i) => {
             const item = findExercise(lift.name)
             const timed = plannedInSeconds(lift)
+            const joined = tied(lifts, i)
+            const able = i > 0 && !lift.part && !lifts[i - 1].part
             return (
               <li key={lift.name}>
+                {(joined || (tying && able)) && (
+                  <button
+                    type="button"
+                    className="lift-tie"
+                    aria-pressed={joined}
+                    aria-label={`Суперсет · ${lifts[i - 1].name}, ${lift.name}`}
+                    onClick={() => update(tie(lifts, i))}
+                  >
+                    <Link2 />
+                    {joined ? 'Суперсет с верхним' : 'Соединить с верхним'}
+                  </button>
+                )}
                 {lift.part ? (
                   <PartThumb kind={lift.part} name={lift.name} />
                 ) : (
@@ -542,6 +560,13 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
         <Plus />
         Добавить упражнение
       </button>
+      {exercises(lifts).length > 1 && (
+        <button className="secondary" onClick={() => join(!tying)}>
+          <Link2 />
+          {tying ? 'Готово' : 'Собрать суперсет'}
+        </button>
+      )}
+      {tying && <p>Два упражнения по очереди, отдых один на оба. Соедини соседние в списке.</p>}
       <PartKeys lifts={lifts} change={update} />
       <div className="other-days">
         <h3>Поставить и на другие дни</h3>

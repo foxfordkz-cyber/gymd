@@ -126,8 +126,13 @@ export function useRest() {
 }
 
 // `children` ask how the set was that has just ended.
-export function RestScreen({ rest, children }) {
+// `onward` opens the other exercise of a superset.
+export function RestScreen({ rest, children, onward }) {
   const over = rest.left === 0
+  const go = () => {
+    rest.stop()
+    onward?.()
+  }
   return (
     <section
       className={'rest-screen' + (over ? ' over' : '') + (children ? ' asks' : '')}
@@ -145,14 +150,14 @@ export function RestScreen({ rest, children }) {
         <button onClick={() => rest.add(-15)} disabled={over}>
           −15
         </button>
-        <button aria-label="Закончить отдых" className="skip" onClick={rest.stop}>
+        <button aria-label="Закончить отдых" className="skip" onClick={go}>
           <SkipForward />
         </button>
         <button onClick={() => rest.add(15)}>+15</button>
       </div>
       {children}
       {rest.next && (
-        <button className="rest-next" onClick={rest.stop}>
+        <button className="rest-next" onClick={go}>
           <small>{rest.next.label}</small>
           <b>{rest.next.text}</b>
           {rest.next.was && <small>{rest.next.was}</small>}

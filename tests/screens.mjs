@@ -373,6 +373,83 @@ async function firstTick(t, props) {
   assert.equal(done, true)
   return { kg, reps }
 }
+test('a warm-up set of the plan stands above the sets and is saved as one, without a rest', async (t) => {
+  let saved
+  const started = []
+  const props = {
+    pending: { rows: [] },
+    items: [
+      { id: 'old', type: 'workouts', date: '2026-12-25', name: 'Жим лёжа', kg: 60, sets: 2, reps: 8 },
+    ],
+    date,
+    name: 'Жим лёжа',
+    aim: { sets: 2, reps: 8, kg: 60, note: '2 разминочных подхода, RIR 2' },
+    guard: {},
+    reload: () => {},
+    rest: { start: (next) => started.push(next) },
+    store: (entry) => (saved = entry),
+    api: async (_, body) => ({ entry: { ...body, id: '1' } }),
+  }
+  const read = await mount(t, () => Lift(props))
+  const page = () => renderToStaticMarkup(read()).replace(/<[^>]+>/g, ' ')
+  assert.match(page(), /сил осталось ещё на 2 повтора/)
+  assert.match(page(), /Разминочный подход готов/)
+  const tap = () =>
+    React.act(async () => {
+      await find(read(), (p) => p.className === 'done').props.onClick()
+    })
+  await tap()
+  await tap()
+  assert.match(page(), /Подход\s+1\s+готов/)
+  assert.deepEqual(
+    saved.setsData.map((s) => [!!s.warm, s.done]),
+    [
+      [true, true],
+      [true, true],
+      [false, false],
+      [false, false],
+    ],
+  )
+  // Lighter than the working weight and growing towards it.
+  const [first, second] = saved.setsData
+  assert.ok(first.kg < second.kg && second.kg < 60, JSON.stringify(saved.setsData))
+  assert.deepEqual(started, [])
+})
+test('in a superset the button leads to the other exercise, the rest comes after both', async (t) => {
+  const started = []
+  const went = []
+  const props = {
+    pending: { rows: [] },
+    items: [],
+    date: new Date().toLocaleDateString('sv'),
+    name: 'Отжимания',
+    aim: { sets: 2, reps: 10 },
+    guard: {},
+    rest: { start: (next) => started.push(next.label + ' ' + next.text) },
+    store: () => {},
+    api: async (_, body) => ({ entry: { ...body, id: '1' } }),
+    turnTo: (name) => went.push(name),
+    pair: [
+      { name: 'Отжимания', sets: 2, done: 0 },
+      { name: 'Скручивания', sets: 2, done: 0 },
+    ],
+  }
+  const read = await mount(t, () => Lift(props))
+  const tap = () =>
+    React.act(async () => {
+      await find(read(), (p) => p.className === 'done').props.onClick()
+    })
+  await tap()
+  // The other one has done nothing yet: straight on, without a pause.
+  assert.deepEqual([went, started], [['Скручивания'], []])
+  const other = renderToStaticMarkup(find(read(), (p) => p.className === 'onward primary'))
+  assert.match(other, /Дальше подход 1<small>Скручивания/)
+  // The other one has had its turn, and one more: now there is a pause before it is due again.
+  props.pair[1].done = 1
+  await read.refresh()
+  await tap()
+  assert.equal(went.length, 2)
+})
 test('explicitly unloaded squats start at zero kg', async (t) => {
   globalThis.matchMedia = () => ({ matches: false })
   t.after(() => {

@@ -5,7 +5,8 @@ import { Minus, Plus } from 'lucide-react'
 import { Somebody } from './Feeling'
 import { inSeconds } from './catalog'
 import { lasting } from './day'
-import { FEEL, outOf, setMark } from './feel.js'
+import { plural } from './gym'
+import { FEEL, LEFT, leftOf, outOf, setMark, workingSets } from './feel.js'
 import './setFeel.css'
 
 // `at` is where the person stands or sits, `flag` where the way ends.
@@ -84,7 +85,7 @@ export function MarkedSets({ rows }) {
     <section className="marked-sets" aria-label="Как прошли подходы">
       <ul>
         {rows.map((row) => {
-          const stopped = row.setsData.filter((set) => setMark(set) === 'failed')
+          const stopped = workingSets(row).filter((set) => setMark(set) === 'failed')
           return (
             <li key={row.id}>
               <span>
@@ -94,7 +95,7 @@ export function MarkedSets({ rows }) {
                 )}
               </span>
               <span className="feel-marks">
-                {row.setsData.map((set, i) =>
+                {workingSets(row).map((set, i) =>
                   setMark(set) ? <FeelMark key={i} set={set} /> : set.done && <i key={i} />,
                 )}
               </span>
@@ -107,20 +108,47 @@ export function MarkedSets({ rows }) {
   )
 }
 
+// "0–1", "2–3", "4+": how many more repetitions a mark stands for.
+const range = (mark) => (mark === 'easy' ? '4+' : LEFT[mark].join('–'))
+
 // Four answers under a set and on the screen of the rest. Nobody has to tap here. `set` holds numbers,
-// `say` gets the mark, `count` one step of «Сколько вышло».
-export function SetFeel({ index, set, timed, busy, say, count, children }) {
+// `say` gets the mark, `count` one step of «Сколько вышло», `more` one of «Ещё смогу».
+export function SetFeel({ index, set, timed, busy, say, count, more, children }) {
   const mark = setMark(set)
+  const left = leftOf(set)
+  const unsure = !timed && LEFT[mark]
   return (
     <section className="set-feel" aria-label={`Как прошёл подход ${index + 1}?`}>
       <div className="feel-choice">
         {Object.entries(FEEL).map(([id, name]) => (
-          <button key={id} disabled={busy} aria-pressed={mark === id} onClick={() => say(id)}>
+          <button
+            key={id}
+            disabled={busy}
+            aria-pressed={mark === id}
+            aria-description={!timed && LEFT[id] ? `Можно было ещё ${range(id)}` : undefined}
+            onClick={() => say(id)}
+          >
             <FeelArt of={id} />
             {name}
+            {!timed && LEFT[id] && <small aria-hidden="true">ещё {range(id)}</small>}
           </button>
         ))}
       </div>
+      {unsure && (
+        <div className="feel-count" role="group" aria-label="Сколько ещё можно было">
+          <span>Можно было ещё</span>
+          <button aria-label="Меньше" disabled={busy || left === 0} onClick={() => more(-1)}>
+            <Minus />
+          </button>
+          <output>
+            <strong>{left ?? range(mark)}</strong>
+            <small>{plural(left ?? 5, 'повтор', 'повтора', 'повторов')}</small>
+          </output>
+          <button aria-label="Больше" disabled={busy || left === 10} onClick={() => more(1)}>
+            <Plus />
+          </button>
+        </div>
+      )}
       {mark === 'failed' && (
         <div className="feel-count" role="group" aria-label="Сколько вышло">
           <span>Сколько вышло</span>

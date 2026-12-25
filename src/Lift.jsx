@@ -12,29 +12,19 @@ import {
 } from 'lucide-react'
 import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
-import Hold from './Hold'
 import { RestBar, RestScreen, prepareSound, useAwake } from './Rest'
 import { FeelMark, SetFeel, howFar } from './SetFeel'
-import Technique from './Technique'
 import { ErrorMsg } from './Tools'
 import { inSeconds, isTimed, plannedInSeconds, wasUnknown, weighed } from './catalog'
-import {
-  LONGEST,
-  clock,
-  fmt,
-  goesOn,
-  lasting,
-  num,
-  recall,
-  remember as keep,
-  seconds,
-  stretch,
-} from './day'
-import { FEEL, passed, setMark, stepMark, tapMark, typeOut } from './feel.js'
+import { LONGEST, clock, goesOn, lasting, num, recall, remember as keep, seconds, stretch } from './day'
+import { FEEL, leftOf, passed, setMark, stepLeft, stepMark, tapMark, typeOut } from './feel.js'
 import { unloaded } from './gear'
 import { inWords, newRecord, plates, plural, warmup } from './gym'
+import { Hold, RecordScreen, Technique, Warmup } from './later'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
 import { useOutfit } from './outfit'
+import { nextTurn } from './pairs.js'
+import { askedLeft, askedWarm } from './planWords.js'
 import { repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
@@ -52,6 +42,8 @@ const tidy = (value) => {
 }
 const read = (value) => Number(String(value).replace(',', '.'))
 const fresh = () => ({ kg: '', reps: '', done: false })
+const warming = () => ({ ...fresh(), warm: true })
+const NOTHING = { prior: null, suggestion: null }
 
 // What the weight field means. The words in the name win over the usual equipment.
 function equipment(name, item, planned) {
@@ -86,7 +78,9 @@ function parseRow(row, timed) {
   const set = { kg: kg ? Number(kg) : null, reps: reps ? Number(reps) : null, done: row.done }
   // Every set says its mark, `null` for none: the server keeps the marks that an older page leaves out.
   const marked = { ...set, feel: row.feel, ...(row.feel === 'failed' && { aim: row.aim }) }
-  return setMark(marked) ? marked : { ...set, feel: null }
+  if (row.warm) return { ...set, feel: null, warm: true }
+  const left = leftOf({ ...marked, left: row.left })
+  return setMark(marked) ? { ...marked, ...(left !== null && { left }) } : { ...set, feel: null }
 }
 const quietly = (timed) => (row) => {
   try {
@@ -94,49 +88,6 @@ const quietly = (timed) => (row) => {
   } catch {
     return { kg: null, reps: null, done: false }
   }
-}
-
-function RecordScreen({ win, name, bar, rest, timed, close }) {
-  return (
-    <section className="record-screen" aria-label="Новый рекорд">
-      <p>{name}</p>
-      <h3>Новый рекорд</h3>
-      {bar && win.now.kg >= bar ? <Barbell kg={win.now.kg} bar={bar} /> : <div className="record-gap" />}
-      <strong>{inWords(win.now, timed)}</strong>
-      <p>
-        Было {label(win.was, timed)}, {fmt(win.date)}
-      </p>
-      <button className="primary" onClick={close}>
-        {rest.active && rest.big && rest.left > 0 ? 'К отдыху · ' + clock(rest.left) : 'Дальше'}
-      </button>
-    </section>
-  )
-}
-
-function Warmup({ kg, bar }) {
-  const sets = warmup(kg, bar)
-  if (!sets.length) return null
-  return (
-    <details className="fold">
-      <summary>
-        Разминка
-        <small>
-          {sets.length} {plural(sets.length, 'подход', 'подхода', 'подходов')} до {display(kg)} кг
-        </small>
-      </summary>
-      <ol className="warmup">
-        {sets.map((set) => {
-          const { list } = plates(set.kg, bar)
-          return (
-            <li key={set.kg}>
-              <b>{label(set)}</b>
-              <small>{list.length ? 'на сторону ' + sideText(list) : 'пустой гриф'}</small>
-            </li>
-          )
-        })}
-      </ol>
-    </details>
-  )
 }
 
 export function Lift({
@@ -156,6 +107,9 @@ export function Lift({
   aim,
   careful,
   next: another,
+  // The exercises of the superset with their sets, and the way to one of them.
+  pair = [],
+  turnTo,
 }) {
   // A set with a weight must not change the drawing in the middle of the training.
   const look = useOutfit()
@@ -181,8 +135,14 @@ export function Lift({
           reps: shown(s.reps),
           goal: timed && s.reps < quota?.reps ? quota.reps : null,
         }))
-      : Array.from({ length: aim?.sets ?? item?.aim?.[0] ?? 3 }, fresh),
+      : [
+          ...Array.from({ length: askedWarm(aim) }, warming),
+          ...Array.from({ length: aim?.sets ?? item?.aim?.[0] ?? 3 }, fresh),
+        ],
   )
+  // Warm-up sets stand above and are not counted: `place` is the number of a working set, from 0.
+  const working = rows.filter((s) => !s.warm).length
+  const place = (i) => (rows[i].warm ? -1 : rows.slice(0, i).filter((s) => !s.warm).length)
   // The set that is being timed: { row, from, total } and `held` after the end.
   const [hold, time] = useState(null)
   const [record, setRecord] = useState(initial),
@@ -224,11 +184,12 @@ export function Lift({
   const guide = useMemo(
     () =>
       fromPlan(
-        targets(items, date, name, rows.length, inReps, careful),
+        targets(items, date, name, working, inReps, careful),
         ...[items, date, name, quota, careful],
       ),
-    [items, date, name, rows.length, inReps, quota, careful],
+    [items, date, name, working, inReps, quota, careful],
   )
+  const guideOf = (i) => guide[place(i)] ?? NOTHING
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
     (e) =>
@@ -237,11 +198,14 @@ export function Lift({
       e.date <= date &&
       sameExercise(e.name, name),
   )
+  // "RIR 1-2" of a plan in plain words. The same number twice is said once.
+  const spare = [...new Set((inReps && askedLeft(aim)) || [])]
   const later = inReps && nextInSeconds(items, date, name, aim)
   const info = strengthSummary(rows.map(quietly(timed)))
   const told = guide.find((s) => s.by)
   const canStep = !told && guide.some((s) => s.suggestion?.reps > s.prior?.reps)
-  const current = rows.findIndex((s) => !passed(s))
+  // A warm-up that was left out stays behind once the real sets have begun.
+  const current = rows.findIndex((s, i) => !passed(s) && !(s.warm && rows.slice(i).some(passed)))
   const best = useMemo(() => {
     const parsed = rows.map(quietly(timed))
     return rows.map((row, i) => row.done && newRecord(items, date, name, parsed, i, inReps))
@@ -253,9 +217,10 @@ export function Lift({
     // What a set is meant to be, whatever is written in its field.
     meant = [],
     ladder = quota ? repsBySet(quota) : []
+  const before = (i) => (rows[i - 1]?.warm ? undefined : i - 1)
   rows.forEach((row, i) => {
-    const reps = ladder[i] || rows[i - 1]?.goal
-    const hint = guide[i].suggestion ?? { ...planned[i - 1], ...(reps && { reps }) }
+    const reps = ladder[place(i)] || rows[before(i)]?.goal
+    const hint = guideOf(i).suggestion ?? { ...planned[before(i)], ...(reps && { reps }) }
     const target = hint?.reps || quota?.reps || usual
     meant.push(row.goal || (timed ? seconds(target) : Number(target)) || 0)
     planned.push({
@@ -265,6 +230,23 @@ export function Lift({
           : display(hint?.kg ?? (kind === 'body' || (timed && !weighed(name)) ? 0 : null)),
       reps: row.reps !== '' ? row.reps : shown(target),
     })
+  })
+  // Half, 70 and 85 per cent of the first working set, for the barbell with plates that can be put on.
+  const heavy = rows.findIndex((s) => !s.warm)
+  const lighter = read(planned[heavy].kg)
+  const easier = kind === 'barbell' ? warmup(lighter, bar) : warmup(lighter, 0).slice(1)
+  const warms = rows.filter((s) => s.warm).length
+  rows.forEach((row, i) => {
+    if (!row.warm) return
+    const { kg, reps } = easier[Math.floor((i * easier.length) / warms)] ?? {
+      kg: kind === 'barbell' ? bar : kind === 'body' || (timed && !weighed(name)) ? 0 : null,
+      reps: Math.ceil((meant[heavy] || 10) / 2),
+    }
+    meant[i] = 0
+    planned[i] = {
+      kg: row.kg !== '' ? row.kg : display(kg),
+      reps: row.reps !== '' ? row.reps : timed ? shown(Math.ceil(meant[heavy] / 2)) : display(reps),
+    }
   })
   const active = current < 0 ? rows.length - 1 : current
   // The big numbers. A set that gave nothing has 0 there and not the plan.
@@ -315,31 +297,58 @@ export function Lift({
     prepareSound()
     const { kg, reps } = planned[i]
     const plain = { ...row, feel: null, aim: null, kept: null }
+    if (plain.left != null) plain.left = null
     const next = row.done
       ? { ...plain, done: false }
       : { ...plain, kg, reps: timed ? tidy(reps) : reps, done: true }
     const all = rows.map((r, j) => (i === j ? next : r))
     if (!(await save(all))) return
-    mark(next.done ? i : null)
+    mark(next.done && !next.warm ? i : null)
     if (!next.done) return
     ticked.current = Date.now()
+    // The bar gets its next plates now, that is rest enough.
+    if (next.warm) return
     const parsed = all.map(quietly(timed))
-    celebrate(newRecord(items, date, name, parsed, i, inReps))
-    const after = all.findIndex((r) => !passed(r))
+    const best = newRecord(items, date, name, parsed, i, inReps)
+    celebrate(best)
+    const turn = turnAfter(all)
+    if (turn && turn.name !== name) {
+      if (!turn.rest) return best ? undefined : turning.current(turn.name)
+      if (goesOn(date))
+        rest.start({
+          label: `Дальше подход ${turn.set}`,
+          text: turn.name,
+          set: { name, row: i },
+        })
+      return
+    }
+    const after = all.findIndex((r) => !passed(r) && !r.warm)
     if (after < 0) bringUp()
     if (!goesOn(date) || after < 0) return
-    const target = guide[after].suggestion ?? {
+    const target = guideOf(after).suggestion ?? {
       ...parsed[i],
-      reps: ladder[after] || next.goal || parsed[i].reps,
+      reps: ladder[place(after)] || next.goal || parsed[i].reps,
     }
-    const was = guide[after].prior
+    const was = guideOf(after).prior
     rest.start({
-      label: `Дальше подход ${after + 1} из ${all.length}`,
+      label: `Дальше подход ${place(after) + 1} из ${working}`,
       text: inWords(target, timed),
       was: was && 'В прошлый раз ' + label(was, timed),
       set: { name, row: i },
     })
   }
+  // Whose set comes next in the superset. The own sets are those on the screen.
+  const turnAfter = (all) => {
+    const own = all.filter((s) => !s.warm)
+    const mine = { name, sets: own.length, done: own.filter(passed).length }
+    return nextTurn(
+      pair.map((m) => (sameExercise(m.name, name) ? mine : m)),
+      name,
+    )
+  }
+  const turn = !dirty && !rows[active].warm && turnAfter(rows)
+  // Before the first set it does not matter who begins.
+  const other = turn && turn.name !== name && rows.some((s) => !s.warm && passed(s)) ? turn : null
   // A mark is seen at once and saved behind it. Of quick taps only the last one travels.
   const count = (row) => (timed ? seconds(row.reps) : Number(row.reps)) || 0
   function put(i, change) {
@@ -360,7 +369,7 @@ export function Lift({
   }
   const feelOf = (i) => (
     <SetFeel
-      index={i}
+      index={place(i)}
       set={quietly(timed)(rows[i])}
       timed={timed}
       busy={busy}
@@ -369,6 +378,7 @@ export function Lift({
         bringUp()
       }}
       count={(way) => put(i, (set) => stepMark(set, way, timed))}
+      more={(way) => put(i, (set) => stepLeft(set, way))}
     />
   )
   function patch(i, vals) {
@@ -414,7 +424,11 @@ export function Lift({
     tell('')
     const typed = typing.current
     try {
-      const data = next.map((row) => parseRow(row, timed))
+      let data = next.map((row) => parseRow(row, timed))
+      // Once a record has warm-up sets or «Ещё смогу», every set says both, or the server would think that
+      // a page from before has forgotten them.
+      if ([...data, ...(stored.current?.setsData ?? [])].some((s) => s.warm || s.left != null))
+        data = data.map((s) => ({ ...s, warm: !!s.warm, left: s.left ?? null }))
       if (!data.some((r) => r.reps != null || r.kg != null))
         throw Error(
           `Введи ${light ? '' : 'вес или '}${timed ? 'время' : 'повторы'} хотя бы для одного подхода.`,
@@ -484,10 +498,16 @@ export function Lift({
       lock(false)
     }
   }
+  const addWarm = (count) =>
+    update([...rows.slice(0, warms), ...Array.from({ length: count }, warming), ...rows.slice(warms)])
+  // The next warm-up set goes first, then the last working one.
+  const extra = rows[active].warm && !rows[active].done ? active : rows.length - 1
   const type = (field) => table.current?.querySelectorAll(`input[data-field=${field}]`)[active]?.focus()
   // With the own weight alone the repetitions or the time take the big numbers. A weight that was
   // written down now or last time brings the kilograms back.
   const light = kind === 'body' && !weighted && !guide.some(({ prior }) => prior?.kg > 0)
+  const turning = useRef(turnTo)
+  turning.current = turnTo
   useEffect(() => {
     here.current = true
     return () => {
@@ -550,6 +570,18 @@ export function Lift({
         <p className="tip lift-plan">
           {aim.volume && <b>{aim.volume}</b>}
           {aim.note}
+        </p>
+      )}
+      {spare.length > 0 && (
+        <p className="tip lift-plan">
+          {spare.at(-1)
+            ? `Заканчивай подход, когда сил осталось ещё на ${spare.join('–')} ${plural(spare.at(-1), 'повтор', 'повтора', 'повторов')}.`
+            : 'Делай повторы, пока получается.'}
+        </p>
+      )}
+      {pair.length > 0 && (
+        <p className="tip lift-plan">
+          Суперсет: {pair.map((m) => m.name).join(', ')}. Подходы по очереди, отдых один на всех.
         </p>
       )}
       <fieldset disabled={busy}>
@@ -651,18 +683,20 @@ export function Lift({
             <span />
           </div>
           {rows.map((s, i) => {
-            const { prior, suggestion } = guide[i]
+            const { prior, suggestion } = guideOf(i)
             const over = passed(s)
             const said = over && setMark(quietly(timed)(s))
             return (
               <Fragment key={i}>
                 <div className={'lift-grid ' + (over ? 'logged' : current === i ? 'next-set' : '')}>
-                  <b>{i + 1}</b>
-                  {over ? (
+                  <b>{s.warm ? 'Р' : place(i) + 1}</b>
+                  {s.warm ? (
+                    <span className="hint">Разминка</span>
+                  ) : over ? (
                     <button
                       className="hint said"
                       aria-expanded={marking === i}
-                      aria-label={`Как прошёл подход ${i + 1}?` + (said ? ' ' + FEEL[said] : '')}
+                      aria-label={`Как прошёл подход ${place(i) + 1}?` + (said ? ' ' + FEEL[said] : '')}
                       onClick={() => {
                         mark(marking === i ? null : i)
                         bringUp()
@@ -676,7 +710,10 @@ export function Lift({
                     <button
                       className="hint"
                       aria-label={
-                        'Подставить ориентир ' + label(suggestion, timed) + ' для подхода ' + (i + 1)
+                        'Подставить ориентир ' +
+                        label(suggestion, timed) +
+                        ' для подхода ' +
+                        (place(i) + 1)
                       }
                       onClick={() =>
                         patch(i, {
@@ -731,7 +768,7 @@ export function Lift({
                     <Check />
                   </button>
                 </div>
-                {over && marking === i && !resting && (
+                {over && !s.warm && marking === i && !resting && (
                   <div className="feel-under" ref={choice}>
                     {feelOf(i)}
                   </div>
@@ -745,11 +782,18 @@ export function Lift({
               Подход
             </button>
             <button
-              disabled={rows.length === 1 || passed(rows.at(-1))}
-              onClick={() => update(rows.slice(0, -1))}
+              disabled={extra === rows.length - 1 && (working === 1 || passed(rows.at(-1)))}
+              onClick={() => update(rows.filter((_, i) => i !== extra))}
             >
               <Minus />
               Убрать
+            </button>
+            <button
+              disabled={rows.length >= 20 || rows.some((s) => !s.warm && passed(s))}
+              onClick={() => addWarm(1)}
+            >
+              <Plus />
+              Разминка
             </button>
             <small role="status">
               {busy
@@ -784,7 +828,13 @@ export function Lift({
             : ' Раньше здесь записывалось время. Оно осталось в дневнике, но в ориентир не идёт.')}
         {later && ' Эта запись сделана в повторах, время считается со следующей тренировки.'}
       </p>
-      {kind === 'barbell' && <Warmup kg={kg} bar={bar} />}
+      {kind === 'barbell' && (
+        <Warmup
+          kg={rows[active].warm ? lighter : kg}
+          bar={bar}
+          add={!warms && !rows.some(passed) && rows.length <= 16 ? addWarm : null}
+        />
+      )}
       <details className="fold">
         <summary>Заметка{record && ' и удаление'}</summary>
         <textarea
@@ -807,22 +857,32 @@ export function Lift({
           </button>
         )}
       </details>
-      {current >= 0 && onward}
+      {current >= 0 && !other && onward}
       <div className="lift-save">
         {rest.active && !rest.big && <RestBar rest={rest} open={() => rest.resize(true)} />}
         <ErrorMsg value={error} />
-        {current >= 0 && (
-          <button className="done" disabled={busy} onClick={() => toggle(current)}>
-            <Check />
-            Подход {current + 1} готов
+        {other ? (
+          <button className="onward primary" disabled={busy} onClick={() => turnTo(other.name)}>
+            <span>
+              Дальше подход {other.set}
+              <small>{other.name}</small>
+            </span>
+            <ArrowRight />
           </button>
+        ) : (
+          current >= 0 && (
+            <button className="done" disabled={busy} onClick={() => toggle(current)}>
+              <Check />
+              {rows[current].warm ? 'Разминочный подход готов' : <>Подход {place(current) + 1} готов</>}
+            </button>
+          )
         )}
         {dirty && (
           <button className="secondary" disabled={busy} onClick={() => save(rows, true)}>
             Сохранить и закрыть
           </button>
         )}
-        {current < 0 && onward}
+        {current < 0 && !other && onward}
       </div>
       {lesson && (
         <section className="lesson-screen" aria-label={'Техника · ' + item.name}>
@@ -837,7 +897,9 @@ export function Lift({
       {hold && (
         <Hold
           hold={hold}
-          label={`Подход ${hold.row + 1} из ${rows.length}`}
+          label={
+            rows[hold.row].warm ? 'Разминочный подход' : `Подход ${place(hold.row) + 1} из ${working}`
+          }
           end={stop}
           again={() => start(hold.row, hold.total)}
           save={() => {
@@ -854,11 +916,14 @@ export function Lift({
           name={name}
           bar={kind === 'barbell' && bar}
           rest={rest}
-          close={() => celebrate(null)}
+          close={() => {
+            celebrate(null)
+            if (other && !other.rest) turnTo(other.name)
+          }}
         />
       ) : (
         resting && (
-          <RestScreen rest={rest}>
+          <RestScreen rest={rest} onward={other && (() => turnTo(other.name))}>
             {rested !== null && rows[rested] && passed(rows[rested]) && (
               <>
                 {feelOf(rested)}

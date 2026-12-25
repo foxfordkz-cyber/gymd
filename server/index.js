@@ -409,6 +409,7 @@ async function history(db, user, path, query) {
       for (const set of item.setsData ?? []) {
         delete set.feel
         delete set.aim
+        delete set.left
       }
     }
   return json({

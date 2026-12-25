@@ -28,6 +28,8 @@ import {
   shortDays,
   weekPatch,
 } from './schedule.js'
+import { WARM_SETS } from './planWords.js'
+import { tidyPairs } from './pairs.js'
 import { evenTimes } from './times.js'
 
 // The field for a pasted plan holds as much. No plan for a week is longer, and no line of one is.
@@ -258,10 +260,13 @@ function naming(before, after) {
 const ENDS = /^(\s*(?:повт[а-я]*|раза?|рет(?:тен)?|[қк]айталау[а-я]*|reps?))\.?\s+(?=(\S))/i
 const parted = (after) => after.replace(ENDS, (all, word, next) => (/\p{Lu}/u.test(next) ? '. ' : all))
 
+// "RPE 8" and "RIR 1-2" right behind the numbers say how hard, not how much.
+const HOW_HARD = /[\s,(@]*((?:RPE|RIR)\s*[:=]?\s*\d{1,2}(?:[.,]5)?(?:\s*[-–—]\s*\d{1,2}(?:[.,]5)?)?)\)?/i
 // `volume` keeps the words of the plan where a pair of numbers is not enough, `note` what else the line
 // says: "2–3 × 10–20 на руку", "отдых 2 мин".
 function wording(line, numbers, after, loaded) {
-  const text = inOrder(parted(after))
+  const hard = HOW_HARD.exec(after)
+  const text = inOrder(parted(hard ? after.replace(hard[0], ' ') : after))
   // The amount ends at the first sign, and the rest keeps its own commas.
   const [first, sign = '', ...more] = text.split(/(\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\()/)
   const words = inOrder(numbers + (/^\s/.test(after) ? ' ' : '') + first)
@@ -269,7 +274,7 @@ function wording(line, numbers, after, loaded) {
   const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
   const rest = more.join('').replace(/\s*\|\s*/g, '. ')
   const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).match(/.*?[;,.]\s|.+$/g) ?? []
-  const note = joined(pieces.filter((m) => trimmed(m) || !kg).join(''))
+  const note = joined(hard?.[1], pieces.filter((m) => trimmed(m) || !kg).join(''))
   return { ...((loaded || SPECIAL.test(volume)) && { volume }), ...(note && { note }) }
 }
 
@@ -581,6 +586,23 @@ function inSuperset(line) {
   return pieces.map((piece, i) => (i < pieces.length - 1 ? `${piece} ${amount}` : piece)).join(' + ')
 }
 
+// "Становая тяга 2 разминочных подхода, затем 4x6", "Жим лёжа: разминка 2x10, рабочие 4x8": the warm-up sets
+// go into the note and the working ones stay the numbers of the exercise.
+const WARM_PIECE =
+  /[\s,;:(+]*((?:\d\s*(?:[-–—]\s*\d\s*)?)?(?:разминочн\p{L}*(?:\s+(?:подход|сет)\p{L}*)?|warm[\s-]?up\s+sets?|разминк\p{L}*(?=[\s:]*\d{1,2}\s*[xх×*]))(?:[\s:–—-]*\d{1,2}\s*[xх×*]\s*\d{1,3})?(?:\s+по\s+\d{1,3})?)\s*(?:[,;+)]\s*|(?:затем|потом|then|и)\s)+(?:(?:затем|потом|then)\s+)?(?:рабоч\p{L}*(?:\s+(?:подход|сет)\p{L}*)?[\s:–—-]*)?/iu
+function withoutWarm(line) {
+  const found = WARM_PIECE.exec(line)
+  if (!found || !/\p{L}{3}/u.test(line.slice(0, found.index))) return { line }
+  const rest = line.slice(0, found.index) + ' ' + line.slice(found.index + found[0].length)
+  return readLift(rest) ? { line: rest, warm: found[1].trim() } : { line }
+}
+// "A1.", "B2)" before an exercise: the same letter is done in turn.
+const LETTER = /^[\s>*_•·▪–—-]*([A-FА-Е])(\d?)\s*[.):]\s*(?=[*_\s]*\p{L}{2})/u
+const SUPERSET_OF = [
+  [/^(?:три|tri)/i, 3],
+  [/^giant/i, 6],
+]
+
 // The lines that can be read, and those that are too long or hold a number that no plan has.
 function prepare(text) {
   const lost = []
@@ -663,6 +685,11 @@ export function readWeek(text) {
   let table = null
   // The line "Суперсет (3 подхода):" whose exercises are counted for one round.
   let superset = null
+  // The exercises that are done in turn: { id, most, count, letter }. `add` gives them the number.
+  let group = null
+  let groups = 0
+  const lettered = new Set()
+  const together = (most, letter) => (group = { id: ++groups, most, count: 0, letter })
   // "3 круга" of the training, and the exercises that were read for one round.
   let rounds = 0
   const once = new Set()
@@ -710,6 +737,7 @@ export function readWeek(text) {
     const twin = lifts.find((l) => exercise(l.name) === exercise(lift.name))
     if (twin && amount(twin) !== amount(lift)) skipped.push(lift.name + ' ' + amount(lift))
     if (!twin) {
+      if (group && group.count++ < group.most) lift.pair = group.id
       if (exercises(lifts).length < MAX_LIFTS) lifts.push(lift)
       else skipped.push(lift.name)
     }
@@ -767,6 +795,7 @@ export function readWeek(text) {
   }
   const open = ({ list, label, rest, full, many, range, home: atHome }) => {
     reading.end()
+    group = null
     byName = false
     // "Тренировка: ноги" and "Четверг" below it.
     if (
@@ -892,6 +921,22 @@ export function readWeek(text) {
       close()
       continue
     }
+    const letter = LETTER.exec(raw)
+    if (letter?.[2]) {
+      if (group?.letter !== letter[1]) lettered.add(together(6, letter[1]).id)
+    } else {
+      if (group?.letter) group = null
+      // "C. Планка" after "A1" and "B2" stands alone.
+      if (letter && lettered.size) line = line.replace(/^\p{L}\s*[.):]\s*/u, '')
+    }
+    // "(перед этим 2 разминочных подхода по 10)" and "Разминочные подходы: 2x10" are about the exercise above.
+    const bare = trimmed(line)
+    if (last && WARM_SETS.test(bare) && !findExercise(bare.replace(WARM_SETS, ''))) {
+      last.lift.note = joined(last.lift.note, line)
+      continue
+    }
+    const cleaned = withoutWarm(line)
+    line = cleaned.line
     const marked = !!marker
     const bold = /^\s*(?:#|\*\*|__)/.test(raw)
     // Only the first week of a longer program fits a week that repeats.
@@ -927,6 +972,7 @@ export function readWeek(text) {
     if (label) {
       const rest = line.slice(label.length)
       const shared = SHARED.exec(rest)
+      together(SUPERSET_OF.find(([words]) => words.test(label))?.[1] ?? (shared ? 6 : 2))
       if (shared) {
         reading.end()
         rounds = within(shared[1], 20)
@@ -934,12 +980,19 @@ export function readWeek(text) {
         last = null
         continue
       }
-      line = inSuperset(rest.replace(/^[\s:.–—-]+/, '')) || line
+      const inside = rest.replace(/^[\s:.–—-]+/, '')
+      // "Суперсет:" above its exercises.
+      if (!inside) {
+        reading.end()
+        last = null
+        continue
+      }
+      line = inSuperset(inside) || line
     }
     // The next point of the list stands outside the superset.
     if (superset && marker === superset.marker && indent <= superset.indent) {
       rounds = 0
-      superset = null
+      superset = group = null
     }
     const dated = readLift(line) ? null : DAYS_LAST.exec(line)
     if (dated && !REST.test(dated[1]) && !kindOf(dated[1])) {
@@ -998,6 +1051,7 @@ export function readWeek(text) {
     const lift = lone ? null : put(line)
     if (lift) {
       if (pause) lift.note = joined(lift.note, pause)
+      if (cleaned.warm) lift.note = joined(cleaned.warm, lift.note)
       last = { lift, marked, indent }
       continue
     }
@@ -1057,6 +1111,14 @@ export function readWeek(text) {
     days.splice(days.indexOf(day), 1)
   }
   for (const day of days) delete day.timetable
+  // "A1" to "A5" in a training A are only numbers. Two or three with one letter are done in turn.
+  for (const { lifts } of days)
+    for (const id of new Set(lifts.map((lift) => lift.pair))) {
+      const own = lifts.filter((lift) => lift.pair === id)
+      const counted = lettered.has(id) && (own.length > 3 || own.length === exercises(lifts).length)
+      if (counted && own.length > 2) for (const lift of own) delete lift.pair
+    }
+  for (const day of days) day.lifts = tidyPairs(day.lifts)
   // "Ежедневно: пей больше воды" is no training.
   for (const day of days.filter((d) => d.many && !d.lifts.length && !d.extra)) {
     skipped.push(day.full ?? '')
@@ -1234,6 +1296,8 @@ export function askWeek({ goals, items, date, days, place, wish }) {
         : `\n\n${dayNames[two]}: Верх\nРазминка 5 минут\nЖим лёжа 4x8\nКардио 15 минут`),
     'В строке упражнения одно название, подходы и повторы. Разминку, кардио и заминку пиши отдельными строками с минутами. До 8 упражнений в день, без рекордных нагрузок. ' +
       `На время, а не на повторы: ${timedNames}. Там пиши «3x40 сек». ` +
+      'Если даёшь суперсет, начни строки его упражнений с «A1.» и «A2.», следующего с «B1.» и «B2.». ' +
+      'Запас сил и разминочные подходы добавь в ту же строку: «Жим лёжа 4x8, запас 2, 2 разминочных подхода». ' +
       'Если упражнение есть в списке, пиши его точно так: ' +
       catalog.map((x) => x.name).join(', ') +
       '.',

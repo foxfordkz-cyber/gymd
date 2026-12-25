@@ -68,6 +68,7 @@ import {
   Suggest,
   Summer,
   TaskList,
+  Technique,
   Usual,
   Vitamins,
   WeekImport,
@@ -105,7 +106,6 @@ import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
 import Tasks from './Tasks'
-import Technique from './Technique'
 import AddMenu from './AddMenu'
 import AskBar from './AskBar'
 import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
@@ -113,6 +113,7 @@ import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
 import { activeAccount, useSession, cachePacks } from './offlineSession'
 import { putPack } from './barcode'
+import { inTurn } from './pairs'
 import { useOutbox } from './useOutbox'
 import { overlay } from './outbox'
 import { feelingOn, mustRest } from './wellbeing'
@@ -132,7 +133,7 @@ import {
   shift,
   total,
 } from './day'
-import { passed } from './feel.js'
+import { passed, workingSets } from './feel.js'
 import { groupNames, mostRested, nextWorkout, plural, streak, trainingDays, weekTraining } from './gym'
 import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
@@ -321,7 +322,7 @@ function Dashboard({ session, exit }) {
   const [later, postpone] = useState(() => !me.demo && recall('later-' + user.id, false))
   const finished = (name) => {
     const row = list('workouts').find((e) => sameExercise(e.name, name))
-    return row && (!row.setsData || row.setsData.some(passed))
+    return row && (!row.setsData || workingSets(row).some(passed))
   }
   // The next planned exercise after `name`, or the first one that is still untouched.
   const following = (name) => {
@@ -1466,7 +1467,7 @@ function Dashboard({ session, exit }) {
           <RestBar
             rest={rest}
             open={() => {
-              const row = workouts.find((e) => e.setsData?.some((s) => !passed(s))) ?? workouts.at(-1)
+              const row = workouts.find((e) => workingSets(e).some((s) => !passed(s))) ?? workouts.at(-1)
               if (row) {
                 rest.resize(true)
                 editWorkout(row)
@@ -1591,6 +1592,8 @@ function Dashboard({ session, exit }) {
               last={queue.length > 0 && !following(modal.name)}
               careful={mustRest(history, goals.ease, date)}
               aim={partIn(modal.name) ? asLift(partIn(modal.name)) : aim(modal.name)}
+              pair={inTurn(picked?.lifts ?? planned?.lifts, list('workouts'), modal.name)}
+              turnTo={launch}
               next={(name) => {
                 const planned = following(name)
                 if (planned) launch(planned)

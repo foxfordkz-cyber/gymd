@@ -25,26 +25,50 @@ export const FEEL = {
 }
 const MOST = 10000
 
+// A warm-up set, { kg: 20, reps: 10, done: true, warm: true }, only prepares for the others. It is no record,
+// no volume and has no mark, and the next training is counted without it.
+export const workingSets = (row) => (row.setsData ?? []).filter((set) => !set?.warm)
+
 // The mark of a set, or null. A mark that cannot be true counts as none.
 export function setMark(set) {
-  if (typeof set?.feel !== 'string' || !Object.hasOwn(FEEL, set.feel)) return null
+  if (set?.warm || typeof set?.feel !== 'string' || !Object.hasOwn(FEEL, set.feel)) return null
   if (set.feel !== 'failed') return set.done === true && set.aim == null ? set.feel : null
   const { aim, reps, done } = set
   if (!Number.isInteger(aim) || aim < 1 || aim > MOST) return null
   return (done ? reps > 0 && reps < aim : reps == null) ? 'failed' : null
 }
 
+// How many more repetitions could have been done. This is a finer word for the same mark and never says
+// something else: `left` 0 and 1 is hard, 2 and 3 is right, from 4 on it was easy. docs/coach.md
+export const LEFT = { easy: [4, 10], right: [2, 3], hard: [0, 1] }
+export const leftOf = (set) => {
+  const [from, to] = LEFT[setMark(set)] ?? []
+  return Number.isInteger(set?.left) && set.left >= from && set.left <= to ? set.left : null
+}
+// One step of «Ещё смогу». Over the edge of a mark the next one begins.
+export function stepLeft(set, way) {
+  const [from, to] = LEFT[setMark(set)]
+  const now = leftOf(set)
+  const left =
+    now === null ? (way < 0 ? from : Math.min(to, from + 1)) : Math.min(10, Math.max(0, now + way))
+  return { ...set, left, feel: Object.keys(LEFT).find((id) => left >= LEFT[id][0]) }
+}
+
 // Nothing is left to do in this set.
 export const passed = (set) => set.done === true || set.feel === 'failed'
 
 // What a page from before the marks sends has no word about them. The marks of the record it began with
-// stay where they can still be true. The new page names every set, there `null` means "no mark".
+// stay where they can still be true. The new page names every set, there `null` means "no mark". The same
+// goes for the warm-up sets and for how many more could have been done.
 export const withMarks = (sets, before) =>
   sets.map((set, i) => {
-    const { feel, aim } = before?.[i] ?? {}
-    if (!set || set.feel !== undefined || !feel) return set
+    const { feel, aim, warm, left } = before?.[i] ?? {}
+    if (!set) return set
+    if (warm && set.warm === undefined) return { ...set, warm, feel: null, aim: null }
     const marked = { ...set, feel, ...(aim != null && { aim }) }
-    return setMark(marked) ? marked : set
+    const known = set.feel === undefined && feel && setMark(marked) ? marked : set
+    const finer = { ...known, left }
+    return left != null && set.left === undefined && leftOf(finer) === left ? finer : known
   })
 
 // One tap on a mark. `plan` is what the set was meant to be. A second tap on the same mark takes it back,
@@ -53,7 +77,7 @@ export function tapMark({ kept, ...set }, feel, plan, timed) {
   // As many typed as were planned: the mark is no longer true, see `typeOut`.
   const now = setMark({ ...set, reps: set.reps || null })
   const own = now === 'failed' && kept ? { ...set, reps: kept, done: true } : set
-  const plain = { ...own, feel: null, aim: null }
+  const plain = { ...own, feel: null, aim: null, ...(own.left != null && { left: null }) }
   if (feel === now) return plain
   if (feel !== 'failed') return { ...plain, done: true, reps: plain.done ? own.reps : set.aim, feel }
   // A number that is not the one of the plan was typed: that is what came out, the aim was higher.
@@ -170,14 +194,14 @@ export function whyMarks({ by, tired, loaded }, timed) {
     : 'Вышло не всё два раза подряд, поэтому оставь немного в запасе.'
 }
 
-const marksOf = (rows) => rows.flatMap((row) => (row.setsData ?? []).map(setMark)).filter(Boolean)
+const marksOf = (rows) => rows.flatMap((row) => workingSets(row).map(setMark)).filter(Boolean)
 
 // How the training went by its marks: "hard" when half of all sets were hard or did not work out, "easy"
 // when more than half were easy, otherwise "right". `rows` are all exercises of the day. Null when fewer
 // than half of the sets have a mark: they do not speak for the others.
 export function guessAfter(rows) {
   const marks = marksOf(rows)
-  const all = rows.flatMap((row) => (row.setsData ?? []).filter(passed)).length
+  const all = rows.flatMap((row) => workingSets(row).filter(passed)).length
   if (!marks.length || marks.length < all / 2) return null
   const share = (...list) => marks.filter((mark) => list.includes(mark)).length / all
   return share('easy') > 0.5 ? 'easy' : share('hard', 'failed') >= 0.5 ? 'hard' : 'right'
@@ -192,7 +216,7 @@ export function effort(items, name, today, trainings = 3) {
   const byDate = new Map()
   for (const row of items)
     if (row.type === 'workouts' && row.date <= today && key && exercise(row.name) === key) {
-      const sets = (row.setsData ?? []).filter(passed)
+      const sets = workingSets(row).filter(passed)
       if (sets.length) byDate.set(row.date, [...(byDate.get(row.date) ?? []), ...sets])
     }
   const all = [...byDate].sort(([a], [b]) => b.localeCompare(a))
