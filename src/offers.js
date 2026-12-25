@@ -5,7 +5,7 @@
 import { catalog, findExercise, groupOf, inSeconds, plannedInSeconds } from './catalog.js'
 import { days, fmt, monday, num, shift } from './day.js'
 import { EASY_DAYS, loads } from './easier.js'
-import { effort, lighterKg, outOf, stepKg } from './feel.js'
+import { effort, LEAST_REPS, lighterKg, outOf, stepKg } from './feel.js'
 import { trainingDays } from './gym.js'
 import { completedSets, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { enoughProtein } from './norms.js'
@@ -38,7 +38,6 @@ const MADE = 0.7
 const MEALS = 10
 const NIGHTS = 12
 const MOST_SETS = 5
-const LEAST_REPS = 5
 const ROOM = 8
 
 const mean = (list) => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : null)
@@ -479,7 +478,10 @@ function easier(goals, lift, { did, aim, kg }) {
   if (lighter)
     return lift.kg < kg
       ? null
-      : [{ reps, kg: lighter }, `${less}: вес на шаг меньше, подходов столько же.`]
+      : [
+          { reps: Math.max(reps, Math.min(LEAST_REPS, lift.reps)), kg: lighter },
+          `${less}: вес на шаг меньше, подходов столько же.`,
+        ]
   if (lift.reps <= did) return null
   const name = !kg && EASIER[findExercise(lift.name)?.id]
   const light = /с колен|от стены|от опоры|knee|wall|incline/i.test(lift.name)
