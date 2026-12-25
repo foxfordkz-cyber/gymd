@@ -72,6 +72,20 @@ test('after a training one tap says how it went, a second one takes it back, nob
   }
   await answer('Колено').click()
   await expect(finish.locator('.places .hurts')).toHaveCount(2)
+  // How strong it is may be said with one more tap. Until then the careful sentence stands there.
+  const levels = finish.getByRole('group', { name: 'Насколько сильно болит?' })
+  await expect(levels.getByRole('button')).toHaveCount(11)
+  await expect(finish).toContainText('Пока ответа нет, это место не нагружай.')
+  await levels.getByRole('button', { name: '8', exact: true }).click()
+  await expect(finish).toContainText('Колено болит сильно, 8 из 10.')
+  await expect(finish).toContainText('Пока без тренировок, и покажись врачу сегодня.')
+  await levels.getByRole('button', { name: '3', exact: true }).click()
+  await expect(finish).not.toContainText('покажись врачу сегодня')
+  expect(sent.slice(-3)).toEqual([
+    { date, pain: 'knee', painLevel: null },
+    { date, painLevel: 8 },
+    { date, painLevel: 3 },
+  ])
   // The offer stands under the answer, squats are on Tuesday next week.
   const offer = finish.getByRole('region', { name: 'Отдых' })
   await expect(offer).toContainText('Колено болит, а в плане недели 1 упражнение на колено.')

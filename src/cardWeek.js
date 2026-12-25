@@ -16,6 +16,8 @@ export const SLOTS = ['training', 'food']
 // A card does not come back for four weeks unless the person asks.
 export const REST_OF_CARD = 28
 const PAST = 40
+// «Ask your doctor how much you may do»: one repetition more beside it would say the opposite.
+const ASK_FIRST = ['recovery-illness-start']
 
 // Training cards that ask for no more than before. They may stay while the body rests, for teenagers and
 // for a low weight.
@@ -279,7 +281,8 @@ export function offers({ items, saved, today, files, told, kept }) {
   const place = ({ card: { id } }) => (worth.includes(id) ? worth.indexOf(id) : worth.length)
   let food = find('food')
   // When the body needs rest or a doctor, no training stands beside it.
-  let training = food && needsRest(food.card) ? null : find('training')
+  const first = food && (needsRest(food.card) || ASK_FIRST.includes(food.card.id))
+  let training = first ? null : find('training')
   // Two tasks about trainings would speak over each other: the one that wins stays. In Ramadan that is
   // «Ораза: тренировка после ифтара», not one more repetition.
   if (training && food?.card.task.kind === 'training') {

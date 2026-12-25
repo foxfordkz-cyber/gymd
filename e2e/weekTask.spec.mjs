@@ -79,17 +79,28 @@ test('another card with one tap, and no card with another one, also after openin
   const title = tasks(page).getByRole('heading', { level: 3 })
   await expect(title).toHaveText('Плюс один повтор')
   await button(tasks(page), 'Другая').click()
-  await expect(title).toHaveText('Живот: как любая мышца')
+  await expect(title).toHaveText('Две порции овощей в день')
   await page.reload()
-  await expect(title).toHaveText('Живот: как любая мышца')
-  // The day has room for one card, both stand under «Прогресс».
+  await expect(title).toHaveText('Две порции овощей в день')
+  // One card at a time, also under «Прогресс». The second one comes when it is asked for, and it stays.
+  const more = button(page, 'Ещё одна задача')
   await tab(page, 'Тело')
-  await expect(title).toHaveText(['Живот: как любая мышца', 'Две порции овощей в день'])
+  await expect(title).toHaveCount(1)
+  await more.click()
+  await expect(title).toHaveText(['Две порции овощей в день', 'Живот: как любая мышца'])
+  await expect(more).toHaveCount(0)
+  await page.reload()
+  await tab(page, 'Тело')
+  await expect(title).toHaveCount(2)
+  // A card that is put away does not bring the next one.
   await button(tasks(page).first(), 'Убрать').click()
-  await expect(title).toHaveText('Две порции овощей в день')
+  await expect(title).toHaveText('Живот: как любая мышца')
+  await button(tasks(page), 'Убрать').click()
+  await expect(title).toHaveCount(0)
   await page.reload()
   await tab(page, 'Тело')
-  await expect(title).toHaveText('Две порции овощей в день')
+  await expect(page.locator('.week-tasks')).toBeAttached()
+  await expect(title).toHaveCount(0)
 })
 
 test('the end is said plainly, with the numbers of before and now and the next step', async ({
@@ -125,17 +136,137 @@ test('to lose weight below the healthy weight: a word about the doctor and no fo
   const { about } = people.losing.goals
   await open(page, 'losing', { about: { ...about, height: 195 } })
   await tab(page, 'Тело')
-  await expect(page.getByText('Про еду и вес сейчас лучше спросить врача')).toBeVisible()
-  await expect(tasks(page).locator('.night-disc, .task-goal')).toHaveCount(1)
+  const card = tasks(page)
+  await expect(card.getByRole('heading', { level: 3 })).toHaveText('Сейчас вес не снижаем')
+  await expect(card).toContainText('врач')
+  // Nothing to take and nothing to count.
+  await expect(card.locator('.task-goal')).toHaveCount(0)
+  await expect(button(card, 'Взять в план')).toHaveCount(0)
   await expect(page.locator('.week-tasks')).not.toContainText(/овощ|клетчат|ккал/i)
+  await button(card, 'Понятно').click()
+  await expect(card).toHaveCount(0)
 })
 
-test('with pain no training stands beside the coach', async ({ page }) => {
+test('with pain the strength is asked first, one tap brings the card, strong pain stops everything', async ({
+  page,
+}) => {
+  const said = []
+  page.on('request', (r) => r.url().endsWith('/api/feeling') && said.push(r.postDataJSON()))
   await open(page, 'shoulder')
   await tab(page, 'Тело')
-  await expect(tasks(page).getByRole('heading', { level: 3 })).toHaveText(
-    'Клетчатка: три шага, три недели',
-  )
+  const title = tasks(page).getByRole('heading', { level: 3 })
+  await expect(title).toHaveText('Плечо: насколько сильно болит?')
+  // Without an answer the careful sentence stands there.
+  await expect(tasks(page)).toContainText('Пока ответа нет, это место не нагружай.')
+  await expect(tasks(page).getByRole('button')).toHaveCount(11)
+  await button(tasks(page), '4').click()
+  await expect(title).toHaveText(/^Плечо: /)
+  await expect(title).not.toHaveText(/насколько/)
+  expect(said).toEqual([{ date: '2026-12-19', painLevel: 4 }])
+  await open(page, 'shoulder')
+  await tab(page, 'Тело')
+  await button(tasks(page), '8').click()
+  await expect(title).toHaveText('Сильная боль: стоп')
+  await expect(page.getByText('Плечо болит сильно, 8 из 10.')).toBeVisible()
+  await expect(button(page, 'Ещё одна задача')).toHaveCount(0)
+})
+
+// A woman with the diary of «good». The first card is not for a pregnancy.
+const woman = { about: { ...people.good.goals.about, sex: 'f' } }
+const health = async (page) => {
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await button(page, 'Здоровье и Ораза').click()
+  return page.getByRole('dialog')
+}
+test('the health is asked once, before a card that is not for everybody, and the answer can be deleted', async ({
+  page,
+}) => {
+  const sent = await open(page, 'good', woman)
+  const title = tasks(page).getByRole('heading', { level: 3 })
+  await expect(title).toHaveText('Плюс один повтор')
+  await expect(page.getByText('Есть что-то из этого?')).toHaveCount(0)
+  await button(tasks(page), 'Взять в план').click()
+  await expect(page.getByText('Есть что-то из этого?')).toBeVisible()
+  expect(sent).toEqual([])
+  const choices = tasks(page).getByRole('group', { name: 'Здоровье' })
+  await expect(choices.getByRole('button')).toHaveText([
+    ...['Беременность', 'Кормлю грудью', 'Хроническая болезнь', 'Расстройство питания'],
+  ])
+  await button(choices, 'Беременность').click()
+  await button(tasks(page), 'Готово').click()
+  // The card is not taken any more, the one for her comes.
+  await expect(title).toHaveText('Беременность: ходьба')
+  expect(sent).toEqual([{ health: { has: ['pregnancy'], date: today } }])
+  const sheet = await health(page)
+  await expect(button(sheet, 'Беременность')).toHaveAttribute('aria-pressed', 'true')
+  await button(sheet, 'Удалить ответ').click()
+  await expect(button(sheet, 'Беременность')).toHaveAttribute('aria-pressed', 'false')
+  await expect(button(sheet, 'Удалить ответ')).toHaveCount(0)
+  expect(sent.at(-1)).toEqual({ health: { skip: true, date: today } })
+  await button(sheet, 'Закрыть').click()
+  // Nobody asks a second time.
+  await page.reload()
+  await expect(title).toHaveText('Плюс один повтор')
+  await button(tasks(page), 'Взять в план').click()
+  await expect(tasks(page).locator('.task-count')).toBeVisible()
+  await expect(page.getByText('Есть что-то из этого?')).toHaveCount(0)
+})
+
+test('who does not want to answer gets the card at once, a man is not asked about a pregnancy', async ({
+  page,
+}) => {
+  // Creatine and other cards name a chronic illness, so a man is asked too.
+  const own = { ...people.good.goals, cards: { on: [], past: [] } }
+  const sent = await open(page, 'good', own)
+  await tab(page, 'Тело')
+  await button(tasks(page), 'Другая').click()
+  await expect(tasks(page).getByRole('heading', { level: 3 })).toHaveText('Две порции овощей в день')
+  await button(tasks(page), 'Взять в план').click()
+  const choices = tasks(page).getByRole('group', { name: 'Здоровье' })
+  await expect(choices.getByRole('button')).toHaveText(['Хроническая болезнь', 'Расстройство питания'])
+  await button(tasks(page), 'Не хочу отвечать').click()
+  await expect(tasks(page).locator('.task-count')).toBeVisible()
+  expect(sent.at(-1)).toMatchObject({
+    health: { skip: true, date: today },
+    cards: { on: [{ id: 'food-vegetables-300' }] },
+  })
+})
+
+test('Ramadan is a switch with a last day, by day no card speaks of meals', async ({ page }) => {
+  const sent = await open(page, 'good')
+  const title = tasks(page).getByRole('heading', { level: 3 })
+  await expect(title).toHaveText('Плюс один повтор')
+  const sheet = await health(page)
+  const turn = sheet.getByRole('switch', { name: 'Держу Оразу' })
+  await expect(turn).toHaveAttribute('aria-checked', 'false')
+  await turn.click()
+  await expect(turn).toHaveAttribute('aria-checked', 'true')
+  expect(sent).toEqual([{ fasting: { since: today, until: '2027-01-21' } }])
+  await sheet.getByLabel('Последний день').fill('2027-01-10')
+  await expect.poll(() => sent.at(-1)).toEqual({ fasting: { since: today, until: '2027-01-10' } })
+  await button(sheet, 'Закрыть').click()
+  await expect(title).toHaveText('Ораза: силовая после ифтара')
+  // It ends by itself.
+  await page.clock.setFixedTime(new Date('2027-01-11T10:00:00'))
+  await page.reload()
+  await expect(page.getByRole('navigation')).toBeVisible()
+  await (await health(page)).getByRole('switch').click()
+  expect(sent.at(-1).fasting.since).toBe('2027-01-11')
+})
+
+test('in the month of Ramadan the day asks once, «no» is kept', async ({ page }) => {
+  const sent = await open(page, 'good')
+  await page.clock.setFixedTime(new Date('2027-02-10T10:00:00'))
+  await page.reload()
+  const ask = page.getByRole('region', { name: 'Держишь Оразу?' })
+  await expect(ask).toContainText('До 8 марта')
+  await button(ask, 'Нет').click()
+  await expect(ask).toHaveCount(0)
+  expect(sent).toEqual([{ fasting: { since: '2027-02-10', until: '2027-03-08', off: true } }])
+  await page.reload()
+  await expect(page.getByRole('navigation')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(ask).toHaveCount(0)
 })
 
 test('the sources open with a tap and say no more than the card can prove', async ({ page }) => {
@@ -196,10 +327,7 @@ test('a task from an answer goes to the day with one tap', async ({ page }) => {
   await expect(answer.getByText('Теперь это задача недели')).toBeVisible()
   expect(sent.at(-1).cards.on).toMatchObject([{ id: 'training-pullup-hang' }])
   await page.reload()
-  await expect(tasks(page).getByRole('heading', { level: 3 })).toHaveText([
-    'Первое подтягивание: шаг 1',
-    'Две порции овощей в день',
-  ])
+  await expect(tasks(page).getByRole('heading', { level: 3 })).toHaveText('Первое подтягивание: шаг 1')
 })
 
 for (const lang of ['ru', 'kk'])
@@ -210,6 +338,8 @@ for (const lang of ['ru', 'kk'])
       globalThis.untranslated = new Set()
     }, lang)
     await open(page, 'hungry', on('recovery-sleep-30-minutes', '2026-12-21'))
+    await expect(tasks(page)).toHaveCount(1)
+    await button(page, lang === 'kk' ? 'Тағы бір тапсырма' : 'Ещё одна задача').click()
     await expect(tasks(page)).toHaveCount(2)
     for (const summary of await tasks(page).locator('summary').all()) await summary.click()
     expect(await outside(page)).toEqual([0])
@@ -229,4 +359,43 @@ for (const lang of ['ru', 'kk'])
       expect(texts.length).toBeGreaterThan(8)
       for (const text of texts) expect(text).not.toMatch(/[ыэ]й |ться|ешь |каждый/)
     }
+  })
+
+// The account button, the row of the menu, and the switch.
+const HEALTH = {
+  ru: ['Профиль и доступ', 'Здоровье и Ораза', 'Держу Оразу'],
+  kk: ['Профиль мен рұқсат', 'Денсаулық пен Ораза', 'Ораза ұстаймын'],
+}
+for (const lang of ['ru', 'kk'])
+  test(`the questions about pain and health fit into 320 px: ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.addInitScript((lang) => {
+      localStorage.setItem('gymd-lang', JSON.stringify(lang))
+      globalThis.untranslated = new Set()
+    }, lang)
+    await open(page, 'shoulder', { about: { ...people.shoulder.goals.about, sex: 'f' } })
+    const levels = tasks(page).locator('.levels button')
+    await expect(levels).toHaveCount(11)
+    // A finger hits every number.
+    for (const box of await levels.evaluateAll((all) =>
+      all.map((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]),
+    ))
+      expect(Math.min(...box)).toBeGreaterThanOrEqual(36)
+    expect(await outside(page)).toEqual([0])
+    const [menu, row, fast] = HEALTH[lang]
+    await page.getByRole('button', { name: menu }).click()
+    const sheet = page.getByRole('dialog')
+    await button(sheet, row).click()
+    const turn = sheet.getByRole('switch', { name: fast })
+    await turn.click()
+    await expect(turn).toHaveAttribute('aria-checked', 'true')
+    await expect(sheet.locator('input[type="date"]')).toBeVisible()
+    const low = await sheet.locator('.health').evaluate((box) => {
+      const inner = box.closest('.inner')
+      const all = [...box.querySelectorAll('button, input')]
+      const small = all.filter((el) => el.getBoundingClientRect().height < 44)
+      return [inner.scrollWidth - inner.clientWidth, small.map((el) => el.textContent)]
+    })
+    expect(low).toEqual([0, []])
+    if (lang === 'kk') expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
   })
