@@ -10,5 +10,9 @@
   Cache-Control: no-cache
 /start.js
   Cache-Control: no-cache
+/steps-app.js
+  Cache-Control: no-cache
+/gymd-steps.apk
+  Cache-Control: no-cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

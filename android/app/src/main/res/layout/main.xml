@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/sand">
+
+            <io.github.foxfordkz_cyber.gymd.RoadView
+                android:id="@+id/road"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:importantForAccessibility="no"
+                android:minHeight="224dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/Text"
+                    android:text="@string/today" />
+
+                <TextView
+                    android:id="@+id/count"
+                    style="@style/Text.Heading"
+                    android:accessibilityHeading="false"
+                    android:text="@string/none"
+                    android:textSize="56sp" />
+
+                <TextView
+                    android:id="@+id/flag"
+                    style="@style/Text.Small" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/Text.Heading"
+            android:layout_marginTop="20dp"
+            android:accessibilityLiveRegion="polite" />
+
+        <TextView
+            android:id="@+id/text"
+            style="@style/Text"
+            android:layout_marginTop="8dp" />
+
+        <Button
+            android:id="@+id/press"
+            style="@style/Press"
+            android:layout_marginTop="16dp" />
+
+        <LinearLayout
+            android:id="@+id/background"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/card"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/Text"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/background_title"
+                android:textSize="18sp" />
+
+            <TextView
+                style="@style/Text"
+                android:layout_marginTop="4dp"
+                android:text="@string/background_text" />
+
+            <Button
+                android:id="@+id/background_press"
+                style="@style/Press.Second"
+                android:layout_marginTop="12dp"
+                android:text="@string/background_press" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/leaves"
+            style="@style/Text.Small"
+            android:layout_marginTop="16dp" />
+    </LinearLayout>
+</ScrollView>

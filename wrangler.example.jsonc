@@ -17,6 +17,8 @@
       "database_id": "YOUR_D1_DATABASE_ID",
     },
   ],
+  // For the Android app from android/: the SHA-256 fingerprint of the certificate that signs it.
+  // "vars": { "STEPS_APP_FINGERPRINT": "AA:BB:…" },
   // The clock of the reminders, it wakes every quarter of an hour. Nothing is sent without VAPID_PRIVATE_KEY.
   "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
   "migrations": [{ "tag": "clock", "new_sqlite_classes": ["Clock"] }],

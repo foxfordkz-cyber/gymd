@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Russian, also for phones in any other language than Kazakh. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="ru">
+    <string name="app">Шаги Gymd</string>
+    <string name="today">Сегодня</string>
+    <string name="none">—</string>
+    <string name="flag">Флаг: %s шагов</string>
+
+    <string name="look_title">Смотрю шаги</string>
+    <string name="sent_title">Шаги приходят</string>
+
+    <string name="link_title">Телефон не подключён</string>
+    <string name="link_text">В Gymd открой «Прогресс», «Тело» и на карточке «Шаги» нажми «Подключить телефон».</string>
+    <string name="refused_title">Gymd не узнаёт этот телефон</string>
+    <string name="refused_text">Ключ отозван, шаги больше не уходят. В Gymd нажми «Подключить телефон» ещё раз.</string>
+    <string name="open_gymd">Открыть Gymd</string>
+    <string name="broken_link">Ссылка неполная. В Gymd нажми «Подключить телефон» ещё раз.</string>
+
+    <string name="health_title">Нужен Health Connect</string>
+    <string name="health_text">Это бесплатное приложение Google, в нём телефон хранит шаги. Установи его и вернись сюда.</string>
+    <string name="health_press">Установить Health Connect</string>
+    <string name="unsupported_title">Здесь нет Health Connect</string>
+    <string name="unsupported_text">Этот телефон не отдаёт шаги приложениям. Записывай их в Gymd вручную.</string>
+
+    <string name="allow_title">Разреши читать шаги</string>
+    <string name="allow_text">Health Connect спросит один раз. Нужны только шаги.</string>
+    <string name="allow_press">Разрешить</string>
+
+    <string name="empty_title">Шагов пока нет</string>
+    <string name="counting_text">Телефон только начал их считать. Пройдись и открой приложение ещё раз.</string>
+    <string name="source_text">Этот телефон сам шаги не записывает. Установи %s и включи в нём Health Connect.</string>
+    <string name="source_press">Установить %s</string>
+
+    <string name="unread_title">Шаги не прочитались</string>
+    <string name="unread_text">Health Connect не ответил. Попробуй ещё раз.</string>
+    <string name="offline_title">Нет связи</string>
+    <string name="offline_text">Проверь интернет. Шаги остались в телефоне.</string>
+    <string name="busy_title">Gymd просит подождать</string>
+    <string name="busy_text">Слишком много отправок подряд. Попробуй через 15 минут.</string>
+    <string name="down_title">Gymd не отвечает</string>
+    <string name="down_text">Шаги остались в телефоне. Попробуй позже.</string>
+    <string name="rejected_title">Gymd не принял шаги</string>
+    <string name="rejected_text">Ошибка %d. Проверь дату на телефоне и обнови приложение.</string>
+    <string name="again">Повторить</string>
+
+    <string name="background_title">Отправлять без открытия</string>
+    <string name="background_text">Раз в час, даже когда приложение закрыто. Телефон спросит об этом отдельно.</string>
+    <string name="background_press">Разрешить в фоне</string>
+    <string name="background_on">Шаги уходят сами раз в час. После перезагрузки телефона открой приложение один раз.</string>
+    <string name="background_none">Этот телефон не даёт читать шаги в фоне. Открывай приложение раз в день.</string>
+
+    <string name="leaves">С телефона уходят только даты и число шагов, и только на %s. Отозвать доступ можно в Gymd.</string>
+
+    <string name="other_title">Подключить другой дневник?</string>
+    <string name="other_text">Шаги этого телефона пойдут в тот дневник, где нажата кнопка.</string>
+    <string name="other_yes">Подключить</string>
+    <string name="other_no">Оставить как есть</string>
+</resources>

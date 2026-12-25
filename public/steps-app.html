@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- The page behind /steps-app. A phone that has the Android app opens the app instead. -->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#e6e8eb" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/icon.svg" />
+    <title>Gymd: приложение для шагов</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html:lang(ru) [lang='kk'],
+      html:lang(kk) [lang='ru'],
+      html:not([data-key]) .with-key,
+      html[data-key] .without-key,
+      html:not([data-missing]) .missing {
+        display: none;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 480px;
+        padding: 16px;
+        display: grid;
+        gap: 16px;
+        color: #17181b;
+        background: #e6e8eb;
+        font:
+          400 16px/24px system-ui,
+          sans-serif;
+      }
+      .road {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 16px;
+        background: #fae3c6;
+      }
+      h1 {
+        margin: 0;
+        font:
+          700 46px/44px sans-serif-condensed,
+          'Arial Narrow',
+          sans-serif;
+        text-wrap: balance;
+      }
+      p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      a {
+        display: grid;
+        place-content: center;
+        min-height: 56px;
+        padding: 8px 20px;
+        border-radius: 14px;
+        color: inherit;
+        background: #fff;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+      }
+      a.first {
+        color: #fff;
+        background: #17181b;
+      }
+      .missing {
+        color: #c8202d;
+      }
+    </style>
+    <script src="/steps-app.js"></script>
+  </head>
+  <body>
+    <svg class="road" viewBox="0 -28 350 168" aria-hidden="true">
+      <circle cx="214" cy="40" r="17" fill="#f7b04a" />
+      <path d="M92 108l46-32 26 8 44-62 48 48 30-28 74 50v48H92z" fill="#9db4d6" />
+      <path d="M208 22l48 48 30-28 74 50v48H214c14-40 10-80-6-118z" fill="#86a1ca" />
+      <path d="M208 22l19 19-9 7-8-6-9 8-9-9zM286 42l19 13-10 5-9-5-8 4-7-5z" fill="#fff" />
+      <path d="M-10 100c60-26 110-18 160-2s130-34 210-22v80H-10z" fill="#dc9a5e" />
+      <path d="M-10 122c70-18 120-6 180 2s110-18 190-14v40H-10z" fill="#c67f43" />
+      <g fill="none" stroke-linecap="round">
+        <path
+          d="M-6 128C60 134 70 98 132 104C194 110 186 128 246 116C296 106 250 84 312 74"
+          stroke="#a5622d"
+          stroke-width="13"
+        />
+        <path
+          d="M-6 128C60 134 70 98 132 104C194 110 186 128 246 116C296 106 250 84 312 74"
+          stroke="#e9b98a"
+          stroke-width="9"
+        />
+        <path d="M322 72V36" stroke="#17181b" stroke-width="3" />
+      </g>
+      <path d="M323 36l20 7-20 8z" fill="#d9303c" />
+    </svg>
+
+    <h1 lang="ru">Шаги приходят сами</h1>
+    <p lang="ru">
+      Скачай приложение и установи его: телефон попросит разрешить установку из браузера.
+      <span class="with-key">Потом вернись сюда и нажми «Открыть приложение».</span>
+      <span class="without-key">Потом нажми в Gymd «Подключить телефон».</span>
+    </p>
+    <h1 lang="kk">Қадам өзі келеді</h1>
+    <p lang="kk">
+      Қолданбаны жүктеп, орнат: телефон браузерден орнатуға рұқсат сұрайды.
+      <span class="with-key">Содан кейін осында оралып, «Қолданбаны ашу» түймесін бас.</span>
+      <span class="without-key">Содан кейін Gymd ішінде «Телефонды қосу» түймесін бас.</span>
+    </p>
+
+    <a class="first" href="/gymd-steps.apk" download>
+      <span lang="ru">Скачать приложение</span>
+      <span lang="kk">Қолданбаны жүктеу</span>
+    </a>
+    <a class="with-key" id="open" href="/">
+      <span lang="ru">Открыть приложение</span>
+      <span lang="kk">Қолданбаны ашу</span>
+    </a>
+    <p class="missing" role="status">
+      <span lang="ru">Приложения на телефоне пока нет. Сначала скачай и установи его.</span>
+      <span lang="kk">Телефонда қолданба әлі жоқ. Алдымен оны жүктеп, орнат.</span>
+    </p>
+    <a class="without-key" href="/">
+      <span lang="ru">Вернуться в Gymd</span>
+      <span lang="kk">Gymd-қа оралу</span>
+    </a>
+  </body>
+</html>
