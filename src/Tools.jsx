@@ -2,6 +2,7 @@ import React, { useState, useLayoutEffect, useRef } from 'react'
 import { X, ChevronLeft, Footprints, Target } from 'lucide-react'
 import { fields, num } from './day'
 import { read } from './Drag'
+import Fence from './Fence'
 import { Food } from './foodArt'
 import { number } from './nutrition'
 import { Dial, Glass, Moon, NormPlate } from './Scenes'
@@ -47,7 +48,7 @@ export function Modal({ title, above, full, back, close, id = 'heading', childre
             <X />
           </button>
         </div>
-        {children}
+        <Fence>{children}</Fence>
       </div>
     </dialog>
   )

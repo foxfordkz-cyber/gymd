@@ -12,6 +12,10 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | POST login | `{username,password}` → signed-in session |
 | GET me | `{user,goals,aiConfigured,pushKey,resets,rules,agreed}` when signed in, otherwise `{user:null}`. `pushKey` is the public key for reminders, `null` when the site has no `VAPID_PRIVATE_KEY`. `resets` are the times of the last 90 days when a code changed the password, `rules` is the date of the valid text, `agreed` the time of the consent or `null` |
 | PUT consent | `{adult:true,agree:true,consent}` → `{ok:true}`. For members from before the rules. The first answer to a text is kept with its time |
+| POST faults | `{kind,screen,version,browser}` → `{ok:true}`. A fault of the site itself, in the few words of `src/faultWords.js`. Anything else returns 400. 20 a day for one member |
+| POST problems | `{words,version,browser}` → `{ok:true}`. Up to 600 characters in the member's own words, five a day |
+| GET faults | Admin only. `{problems,faults}`. A message has `{id,name,at,words,version,browser}` and stays 90 days, a fault `{date,kind,screen,version,browser,count}` without a person, 30 days |
+| DELETE problems | Admin only. `{id}` → `{ok:true}` |
 | DELETE account | `{password}` → `{ok:true}`. Deletes the member with every record, share, key, device and session. A wrong password returns 403, the only administrator with other members 409 |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |

@@ -1,5 +1,16 @@
 import React from 'react'
-import { Bell, KeyRound, LogOut, ShieldCheck, Sparkles, Target, Trash2, Users } from 'lucide-react'
+import {
+  Bell,
+  KeyRound,
+  LogOut,
+  MessageSquareWarning,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Trash2,
+  Users,
+  Wrench,
+} from 'lucide-react'
 import { needConnection } from './api'
 import ExportData from './Export'
 import Language from './Language'
@@ -30,6 +41,9 @@ export default function Account({ api, me, claude, online, open, logout, childre
           {user.admin && button('claude', Sparkles, claude ? 'Ключ Claude' : 'Подключить Claude')}
           {button('password', KeyRound, 'Сменить пароль')}
           <ExportData api={api} />
+          {button('report', MessageSquareWarning, 'Сообщить о проблеме')}
+          {user.admin &&
+            button('faults', Wrench, me.problems ? `Неполадки · ${me.problems}` : 'Неполадки')}
         </>
       )}
       <button className="secondary" onClick={logout}>

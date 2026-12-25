@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +37,25 @@ ${source}`,
   }
 }
 
+// Which version a phone shows, for a message about a fault. It stands in the page and not in a script, so a
+// script that has not changed keeps its name and the phone keeps the file.
+function version() {
+  let content = 'dev'
+  try {
+    content = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    // Built from an archive without git.
+  }
+  return {
+    name: 'gymd-version',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'version', content }, injectTo: 'head' }],
+  }
+}
+
 // Inlined data: URLs would need a weaker Content-Security-Policy than public/_headers sets.
 // Elements are made by src/jsx, which spells their texts in the chosen language.
 const text = fileURLToPath(new URL('src/jsx', import.meta.url))
@@ -57,5 +77,5 @@ export default {
   },
   oxc: { jsx: { runtime: 'automatic', importSource: 'gymd-text' } },
   resolve: { alias: { 'gymd-text': text } },
-  plugins: [serviceWorker()],
+  plugins: [version(), serviceWorker()],
 }

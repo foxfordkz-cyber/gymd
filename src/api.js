@@ -3,6 +3,7 @@ import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
 import { changeGoals } from './goalChanges.js'
 import { validCode, putPack } from './barcode.js'
+import { badAnswer } from './faults.js'
 import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
 // What public/start.js has already asked for. An answer is used once and only for the same account.
@@ -40,6 +41,7 @@ export async function request(path, body, method = body ? 'POST' : 'GET', accoun
   const data = await response.json().catch(() => null)
   if (path.startsWith('barcode?') && response.status === 404 && data?.status === 0) return data
   if (!response.ok || !data) {
+    if (!data || response.status === 500) badAnswer(method, path, response.status)
     if (response.status === 401 && account)
       window.dispatchEvent(new CustomEvent('expired', { detail: account }))
     const error = new Error(data?.error || 'Сервер не ответил. Попробуй ещё раз.')

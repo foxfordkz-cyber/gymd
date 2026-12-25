@@ -25,6 +25,7 @@ const word = 'Марципан'
 // Tables without a row of a person, and why.
 const NOBODY = {
   settings: 'the key of Claude and other settings of the installation',
+  faults: 'what broke on which screen, without a person. tests/faults.mjs looks at its columns',
   request_limits: 'digests that name nobody and are deleted within a day',
 }
 
@@ -119,6 +120,7 @@ async function fill({ db, env }, guest, owner) {
   db.prepare(
     'INSERT INTO devices(id,owner,session,endpoint,site,lang,zone,created) VALUES (?,?,?,?,?,?,?,?)',
   ).run(...['phone', guest.id, hash, 'https://push.example/' + word, site, 'ru', 'Asia/Almaty', 1])
+  await guest.call('problems', 'POST', { words: word, version: 'dev', browser: 'Safari 18, iOS 18' })
   await reserve(env.DB, guest.id)
   await reserve(env.DB, guest.id, undefined, 'chat:')
   const money = purse(env.DB, guest.id, 'claude-sonnet-5-6')

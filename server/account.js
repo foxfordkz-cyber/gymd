@@ -36,18 +36,21 @@ export async function saveConsent(request, db, id) {
 // What the page has to say at the sign-in. `agreed` is null for whoever has not answered the text of today.
 // A phone remembers which resets it has shown, the server only says what has happened: so nobody who came in
 // with a code can take the message away from the owner of the diary.
-export async function standing(db, id) {
+export async function standing(db, { id, admin }) {
   try {
-    const [resets, answers] = await db.batch([
+    const [resets, answers, problems] = await db.batch([
       db
         .prepare('SELECT at FROM password_resets WHERE owner=? AND at>? ORDER BY at')
         .bind(id, Date.now() - TOLD),
       db.prepare('SELECT at FROM consents WHERE owner=? AND version=?').bind(id, CONSENT),
+      ...(admin ? [db.prepare('SELECT COUNT(*) n FROM problems')] : []),
     ])
     return {
       resets: resets.results.map(({ at }) => at),
       rules: CONSENT,
       agreed: answers.results[0]?.at ?? null,
+      // How many messages about problems wait for the administrator.
+      ...(admin && { problems: problems.results[0].n }),
     }
   } catch {
     // The tables come with the next schema.sql, the diary opens all the same.

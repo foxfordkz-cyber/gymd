@@ -34,6 +34,8 @@ import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
 import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
+import { at, listen } from './faults'
+import Fence from './Fence'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
 import { Morning } from './Feeling'
@@ -50,6 +52,7 @@ import {
   DayPlan,
   EaseLine,
   Editor,
+  Faults,
   Finish,
   FoodMark,
   GoalNote,
@@ -64,6 +67,7 @@ import {
   Protein,
   Relief,
   ReminderSheet,
+  Report,
   Rules,
   Setup,
   Story,
@@ -527,6 +531,7 @@ function Dashboard({ session, exit }) {
   // Under 18 nothing goes to Claude: no photo, no plan, no list. The server refuses it as well.
   const minor = young(goals.about)
   const asksClaude = claude && !minor
+  at(me.demo ? null : page + (modal ? ' ' + modal.kind : ''))
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
@@ -848,6 +853,8 @@ function Dashboard({ session, exit }) {
     reminders: 'Напоминания',
     claude: 'Ключ Claude',
     limits: 'Лимиты Claude',
+    report: 'Сообщить о проблеме',
+    faults: 'Неполадки',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
   }
@@ -1064,7 +1071,7 @@ function Dashboard({ session, exit }) {
           </div>
         </div>
       </header>
-      <main className={'wrap page-' + page}>
+      <Fence page={page}>
         {me.demo && (
           <div className="note-line">
             Демо, изменения временные
@@ -1469,7 +1476,7 @@ function Dashboard({ session, exit }) {
             }}
           />
         )}
-      </main>
+      </Fence>
       {told && (
         <Story
           key={told}
@@ -1675,7 +1682,8 @@ function Dashboard({ session, exit }) {
           {!online &&
             !me.demo &&
             [
-              ...['plan', 'access', 'password', 'claude', 'leave', 'consent', 'limits'],
+              ...['plan', 'access', 'password', 'claude', 'leave', 'consent'],
+              ...['limits', 'report', 'faults'],
               ...['goals', 'norm', 'setup', 'reminders'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
@@ -1698,6 +1706,17 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
+          {modal.kind === 'faults' && <Faults api={api} />}
+          {modal.kind === 'report' && (
+            <Report
+              api={api}
+              name={user.name}
+              sent={() => {
+                close()
+                say('Сообщение отправлено')
+              }}
+            />
+          )}
           {modal.kind === 'limits' && (
             <ClaudeLimits
               api={api}
@@ -1876,6 +1895,8 @@ function App() {
   useEffect(() => {
     if (session === null) fetchLater()
   }, [session])
+  // Dashboard says which screen it draws. The first page sends nothing about itself.
+  if (!session) at(null)
   if (session === undefined)
     return (
       <div className="loading">
@@ -1915,7 +1936,14 @@ function App() {
   )
 }
 fetchDishes()
+listen()
 const root = createRoot(document.getElementById('root'))
 prepare()
   .catch(() => {})
-  .finally(() => root.render(<App />))
+  .finally(() =>
+    root.render(
+      <Fence>
+        <App />
+      </Fence>,
+    ),
+  )

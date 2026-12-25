@@ -21,6 +21,7 @@ import {
 } from './shared.js'
 import { people, profile, share } from './access.js'
 import { checkConsent, consentOf, deleteAccount, saveConsent, standing } from './account.js'
+import { dropProblem, listFaults, saveFault, saveProblem, tidy } from './faults.js'
 import { digest, network, random, throttle } from './limits.js'
 import { equalHash, newPassword, passwordHash, provenPassword } from './password.js'
 import { pushKeys } from './push.js'
@@ -76,6 +77,7 @@ async function extendSession(db, session, headers) {
     .bind(now + SESSION_MS, session.hash)
     .run()
   headers.set('Set-Cookie', sessionCookie(session.token))
+  await tidy(db)
 }
 
 async function accountResponse(env, user, accountGoals, headers) {
@@ -84,7 +86,7 @@ async function accountResponse(env, user, accountGoals, headers) {
   return json(
     {
       ...{ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
-      ...(await standing(env.DB, user.id)),
+      ...(await standing(env.DB, user)),
     },
     200,
     headers,
@@ -646,6 +648,14 @@ async function route(request, env, url, headers, ctx) {
       return people(db, user)
     case 'POST resets':
       return createReset(request, db, user)
+    case 'POST faults':
+      return saveFault(request, db, user)
+    case 'GET faults':
+      return listFaults(db, user)
+    case 'POST problems':
+      return saveProblem(request, db, user)
+    case 'DELETE problems':
+      return dropProblem(request, db, user)
     case 'PUT consent':
       return saveConsent(request, db, user.id)
     case 'DELETE account':

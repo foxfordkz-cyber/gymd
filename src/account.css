@@ -147,3 +147,53 @@
   height: auto;
   margin: 0 auto;
 }
+.letter {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.letter h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.letter h3 > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.letter blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--red);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.letter dl {
+  margin: 0;
+}
+.letter dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.letter dt {
+  color: var(--mute);
+}
+.letter dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.faults li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.faults li + li {
+  border-top: 1px solid var(--line);
+}

@@ -156,6 +156,7 @@ test('a new tool, a new type of record or a new table has to be looked at here',
     'share_asks',
     'password_resets',
     'consents',
+    'problems',
   ]
   const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')
   const own = [...schema.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([^;]*)\);/g)]

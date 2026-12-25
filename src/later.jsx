@@ -37,7 +37,7 @@ export const sheets = {
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
   ...{ account: [account, more], access: [account], password: [account], leave: [account] },
-  ...{ consent: [account], limits: [account] },
+  ...{ consent: [account], limits: [account], report: [account], faults: [account] },
 }
 
 // Dishes may lie on the plate of the day. Their small file is asked for before the fonts are, so the plate
@@ -168,6 +168,8 @@ export const Consent = screen(account, 'Consent')
 export const ConsentSheet = screen(account, 'ConsentSheet')
 export const Rules = screen(account, 'Rules')
 export const ClaudeLimits = screen(account, 'ClaudeLimits')
+export const Report = screen(account, 'Report')
+export const Faults = screen(account, 'Faults')
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)

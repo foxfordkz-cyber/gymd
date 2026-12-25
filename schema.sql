@@ -165,3 +165,26 @@ CREATE TABLE IF NOT EXISTS consents (
   at INTEGER NOT NULL,
   PRIMARY KEY (owner, version)
 );
+
+-- Faults of the site itself. What kind, on which screen, in which version and browser, and how often on that
+-- day. Nobody is named, and no word, food or number of a diary is here.
+CREATE TABLE IF NOT EXISTS faults (
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  screen TEXT NOT NULL,
+  version TEXT NOT NULL,
+  browser TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (date, kind, screen, version, browser)
+);
+
+-- «Сообщить о проблеме»: the own words of a person, sent on purpose.
+CREATE TABLE IF NOT EXISTS problems (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  words TEXT NOT NULL,
+  version TEXT NOT NULL,
+  browser TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS problems_by_owner ON problems(owner);
