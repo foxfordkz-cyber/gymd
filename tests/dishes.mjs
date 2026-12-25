@@ -86,8 +86,7 @@ test('the first weight of a food is one portion that people eat', () => {
   // 940 kcal are left: a burger and medium fries fit.
   const burger = dishNames.find(({ name }) => name === 'Бургер').id
   assert.ok(kcal(burger) + kcal(170698) < 940)
-  const big = [...dishNames, ...foodNames]
-    .filter(({ id }) => id && kcal(id) > 650)
-    .map(({ name }) => name)
-  assert.deepEqual(big, ['Донер'])
+  const big = [...dishNames, ...foodNames].filter(({ id }) => id && kcal(id) > 650).map(({ id }) => id)
+  // Both have a reason in tools/portionSources.mjs: a whole doner, five manty as every café serves them.
+  assert.deepEqual(big, ['manty', 'doner'])
 })

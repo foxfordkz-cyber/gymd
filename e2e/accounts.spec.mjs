@@ -523,6 +523,55 @@ test('answers about a training wait without a network, reach the server together
   expect(feelings).toEqual([{ date: expect.any(String), pain: 'shoulder' }])
 })
 
+test('how hard a set was waits offline with the set and is there after a reload', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  await newPhone(page, browser, 'marks_offline')
+  await tab(page, 'Зал')
+  await page.getByPlaceholder('Найти или ввести своё').fill('Жим в подвале')
+  await page.getByRole('button', { name: 'Добавить «Жим в подвале»' }).click()
+  const mark = (n, name) =>
+    page
+      .getByRole('region', { name: `Как прошёл подход ${n}?`, exact: true })
+      .getByRole('button', { name, exact: true })
+  const line = page.locator('.session-line').filter({ hasText: 'Жим в подвале' })
+  await tick(page, 1)
+  await mark(1, 'Легко').click()
+  await dialog(page).getByRole('button', { name: 'К подходам' }).click()
+  await expect(dialog(page).getByText('Сохранено')).toBeVisible()
+  await context.setOffline(true)
+  await tick(page, 2)
+  await mark(2, 'Не вышло').click()
+  await mark(2, 'Меньше').click()
+  await expect(dialog(page).getByText('Ждёт отправки')).toBeVisible()
+  await close(page)
+  await page.reload()
+  await waiting(page).click()
+  await expect(page.locator('.outbox')).toContainText(/\d из \d/)
+  await waiting(page).click()
+  await expect(line.getByRole('img', { name: 'Легко' })).toHaveCount(1)
+  await expect(line.getByRole('img', { name: 'Не вышло' })).toHaveCount(1)
+  // The mark of the first set is changed without a network, after the reload.
+  await line.click()
+  await dialog(page).getByRole('button', { name: 'Как прошёл подход 1? Легко' }).click()
+  await mark(1, 'Тяжело').click()
+  await expect(mark(1, 'Тяжело')).toHaveAttribute('aria-pressed', 'true')
+  await close(page)
+  await expect(waiting(page)).toContainText('Ждут отправки · 1')
+  await context.setOffline(false)
+  await expect(waiting(page)).toHaveCount(0)
+  await page.reload()
+  await expect(line.getByRole('img', { name: 'Тяжело' })).toHaveCount(1)
+  const { entries } = await page.evaluate(async () => (await fetch('/api/export')).json())
+  const [first, second] = entries[0].setsData
+  expect(first).toMatchObject({ kg: 55, done: true, feel: 'hard' })
+  expect(second).toMatchObject({ kg: 55, done: true, feel: 'failed' })
+  expect(second.reps).toBeLessThan(second.aim)
+})
+
 test('seconds stay seconds in the offline queue and on the server', async ({
   page,
   context,
