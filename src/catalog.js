@@ -694,7 +694,8 @@ const gym = [
   {
     id: 'climber',
     name: 'Скалолаз',
-    match: /скалолаз(?!ан)|альпинист|бег в (планк|упор)|mountain.?climber/,
+    match:
+      /скалолаз(?!ан)|альпинист|бег в (планк|упор)|планк.*подтягив\S* (колен|ног)|mountain.?climber/,
     main: ['abs'],
     help: ['obliques', 'deltoids', 'quadriceps'],
     load: 'body',

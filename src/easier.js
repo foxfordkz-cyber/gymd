@@ -2,6 +2,7 @@
 // the plan itself is never rewritten: with the last day, or with one tap, everything is as before.
 import { findExercise } from './catalog.js'
 import { remembered } from './lifting.js'
+import { exercise } from './names.js'
 
 export const EASY_DAYS = 7
 
@@ -30,6 +31,24 @@ const ALSO = {
 }
 // A full sit-up pulls at the back, a crunch leaves it on the floor. Both are one exercise here.
 const SITUPS = /(^|[^а-яё])сит.?ап|sit.?up/i
+// Exercises of many plans that the catalogue does not have: what they work with, by the same pages.
+const BESIDE = [
+  [/тяг\S* .*к подбородк|протяжк|upright row/, ['deltoids'], ['trapezius', 'biceps']],
+  [/жим\S* арнольд|arnold/, ['deltoids'], ['triceps']],
+  [/(мах|подъем|фронтальн).*перед собой|фронтальн\S* (мах|подъем)|front raise/, ['deltoids'], []],
+  [/пул.?овер|pull.?over/, ['chest'], ['upper-back']],
+  [/трастер|thruster/, ['quadriceps', 'gluteal', 'deltoids'], ['lower-back', 'triceps', 'calves']],
+  [/гуд.?морнинг|доброе утро|good.?morning/, ['gluteal', 'hamstring', 'lower-back'], []],
+  [/пистолетик|pistol/, ['quadriceps', 'gluteal'], ['hamstring']],
+  [/подъем\S* (прямых )?ног (лежа|из положения лежа)|lying leg raise/, ['abs'], [], ['hip', 'back']],
+  // On all fours the weight stands on the knee.
+  [/разгиб\S* (ног|бедр).*(колен|четверен)|donkey kick/, ['gluteal'], ['hamstring'], ['knee']],
+]
+function beside(name) {
+  const key = exercise(name)
+  const [, main, help, also = []] = BESIDE.find(([names]) => names.test(key)) ?? []
+  return main && { main, help, also }
+}
 // Running and jumping hit the foot, the knee and the hip. A bicycle does not.
 const JUMPS =
   /бег|дорож|пробеж|спринт|скакал|пры[жг]|джамп|бёрпи|берпи|футбол|баскетбол|волейбол|ж[үу]г[іи]р|сек[іи]р|\brun|sprint|\bjog|jump|skip|^rope$|treadmill|burpee|football|basketball/i
@@ -39,8 +58,8 @@ const LEGS = ['hip', 'knee', 'ankle']
 export function loads(name, place) {
   if (LEGS.includes(place) && JUMPS.test(name)) return true
   if (place === 'back' && SITUPS.test(name)) return true
-  const item = findExercise(name)
-  if (ALSO[place]?.includes(item?.id)) return true
+  const item = findExercise(name) ?? beside(name)
+  if (ALSO[place]?.includes(item?.id) || item?.also?.includes(place)) return true
   if (!item || item.cardio) return false
   const { main, help } = WORK[place]
   // Holding the trunk is no work for the legs.

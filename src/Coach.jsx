@@ -1,107 +1,23 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { Check, Target } from 'lucide-react'
 import Body from './Body'
 import { Back, Turn, UndoLine } from './Change'
 import Forecast from './Forecast'
 import { Filling, FoodPic, SmallPlate } from './Plate'
-import { Dial, Moon, NormPlate, Peak, Person, TapeBody } from './Scenes'
+import { Dial, Moon, NormPlate, Peak, Person } from './Scenes'
+import { TapeBody } from './TapeBody'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { findExercise, groupOf } from './catalog'
 // With the extension: Windows takes "./coach" for this very file.
-import { SETS, SMALL, coach, coachWeek, wayToSummer } from './coach.js'
-import { days, fmt, num, recall, remember, shift } from './day'
-import { plural, trainingDays } from './gym'
-import { mealDraft, mealNow } from './nutrition'
-import { takeBack, undoable } from './undo'
+import { SETS, SMALL, coach, wayToSummer } from './coach.js'
+import { days, fmt, num, shift } from './day'
+import { dayName } from './deadline'
+import { plural } from './gym'
+import { AT_ONCE } from './useCoach'
 import { assessment } from './weight'
 import { span } from './weekStory'
 import './coach.css'
-
-// What the button of a step does. `hands` are the functions of the page. The answer is what `takeBack`
-// needs, for the steps that can be taken back.
-async function follow(step, today, goals, hands) {
-  const { kind } = step
-  if (kind === 'week') {
-    await hands.saveWeek(step.week)
-    return { kind, week: goals.week, since: goals.weekSince, now: step.week }
-  }
-  if (kind === 'norm') {
-    await hands.saveGoals({ decision: step.decision })
-    return { kind }
-  }
-  if (kind === 'ease') {
-    await hands.saveGoals({ ease: step.ease })
-    return { kind }
-  }
-  if (kind === 'habit') {
-    const habit = { ...step.habit, id: crypto.randomUUID(), since: today }
-    await hands.saveGoals({ habits: [...hands.habits, habit] })
-    return { kind, id: habit.id }
-  }
-  if (kind === 'tasks') {
-    for (const task of step.tasks)
-      await hands.write({ type: 'tasks', done: false, ...task }, null, crypto.randomUUID())
-    return
-  }
-  if (kind === 'about') return hands.aim()
-  if (kind === 'plan') return hands.open('maker')
-  if (kind === 'train' && step.date === today) return hands.train(step.day)
-  hands.pick(step.date ?? today)
-  if (kind === 'train') return hands.go('day')
-  if (kind === 'plate') return hands.go('food')
-  if (kind === 'eat') return hands.build()
-  if (kind === 'weigh') return hands.record('weight')
-  hands.edit('meals', { ...mealDraft(step.meal), meal: mealNow() })
-}
-// These are done with the tap itself. The answer then stays as it was until the next week, otherwise a
-// new step would follow every tap.
-const AT_ONCE = ['week', 'norm', 'habit', 'tasks', 'ease']
-// These cannot wait for the next week.
-const NOW = ['fast', 'pain', 'tired']
-
-// The answer for the last full week. `on` is false while nobody looks at it or records are missing.
-export function useCoach({ on, items, goals, today, id, hands }) {
-  const start = coachWeek(today, new Date().getHours())
-  const [kept, keep] = useState(() => (id ? recall('coach-' + id, null) : null))
-  const [busy, lock] = useState(false)
-  const [error, err] = useState('')
-  const fresh = useMemo(
-    () => (on ? coach(items, goals, start, today) : null),
-    [on, items, goals, start, today],
-  )
-  if (!fresh) return null
-  const back = undoable(kept?.undo, goals, today)
-  const same =
-    kept?.start === start && !NOW.includes(fresh.topic) && (back || kept.undo?.kind !== 'ease')
-  const answer = same ? kept : fresh
-  const save = (next) => {
-    keep(next)
-    if (id) remember('coach-' + id, next)
-  }
-  async function act() {
-    lock(true)
-    err('')
-    try {
-      const undo = await follow(answer.step, today, goals, hands)
-      if (!AT_ONCE.includes(answer.step.kind)) return
-      const { week, decision, ease, ...step } = answer.step
-      save({ ...answer, step: { ...step, over: true }, ...(undo && { undo }) })
-    } catch (e) {
-      err(e.message)
-    } finally {
-      lock(false)
-    }
-  }
-  const undo =
-    same && back
-      ? async () => {
-          await takeBack(kept.undo, goals, today, hands)
-          save(null)
-        }
-      : null
-  return { answer, act, undo, busy, error, items, goals }
-}
 
 const Night = ({ part }) => (
   <span className="night-disc">
@@ -275,10 +191,12 @@ const why = {
   diary: () => 'Так выйдет, если темп останется между планом и нынешним. Расчёт приблизительный.',
   plan: () => 'Пока только по плану. Свой темп дневник покажет через две недели взвешиваний.',
   flat: () => 'Вес пока стоит, поэтому прогноза нет.',
+  least: () => 'Норма сейчас наименьшая, поэтому прогноза пока нет. Его покажут вес и дневник еды.',
   fast: () => 'Вес меняется слишком быстро, по такому темпу прогноз не строю.',
   old: ({ last }) => `Последний вес записан ${fmt(last.date)}. Взвесься, и прогноз вернётся.`,
   goal: () => 'Выбери цель по весу, и здесь появятся план и прогноз.',
   there: () => 'Вес у цели, дальше остаётся его держать.',
+  out: () => 'Вес ушёл от цели. Её можно выбрать заново.',
 }
 
 function SummerRoad({ way }) {
@@ -353,6 +271,7 @@ export function Summer({ items, goals, today, aim }) {
   const review = useMemo(() => assessment(items, goals, today), [items, goals, today])
   if (!way) return null
   const { from, summer, kg, low, high, records } = way
+  const day = way.dated ? dayName(summer, today) : fmt(summer)
   const left = Math.floor((Date.parse(summer) - Date.parse(today)) / 6048e5)
   const at = (date) =>
     ((LEFT +
@@ -368,9 +287,14 @@ export function Summer({ items, goals, today, aim }) {
   return (
     <section className="card summer">
       <div className="card-head">
-        <h2>Путь к лету</h2>
+        <h2>{way.dated ? 'Путь к ' + day : 'Путь к лету'}</h2>
         <small>
-          До {fmt(summer)} {left} {plural(left, 'неделя', 'недели', 'недель')}
+          {/* The heading of a dated goal names the day already. */}
+          {!way.dated
+            ? `До ${day} ${left} ${plural(left, 'неделя', 'недели', 'недель')}`
+            : left
+              ? `Осталось ${left} ${plural(left, 'неделя', 'недели', 'недель')}`
+              : 'Осталось меньше недели'}
         </small>
       </div>
       <SummerRoad way={way} />
@@ -392,7 +316,7 @@ export function Summer({ items, goals, today, aim }) {
         </div>
         {low != null && (
           <div>
-            <dt>К {fmt(summer)}</dt>
+            <dt>К {day}</dt>
             <dd>{range} кг</dd>
           </div>
         )}
@@ -400,14 +324,16 @@ export function Summer({ items, goals, today, aim }) {
       <p>{why[way.why](way)}</p>
       {low != null && (
         <>
-          <b className="summer-goal">Цель {num(goals.weight)} кг</b>
+          {!way.dated && <b className="summer-goal">Цель {num(goals.weight)} кг</b>}
           <Forecast
             kg={kg}
             weight={goals.weight}
             aim={way.aim}
             pace={goals.pace}
             today={today}
-            review={review}
+            // Without food in the diary the lowest norm says nothing yet about the pace.
+            review={way.dated && review.limited && review.feasible == null ? null : review}
+            until={way.dated ? goals.until : null}
           />
         </>
       )}

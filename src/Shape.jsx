@@ -6,7 +6,8 @@ import { days, fmt, num, shift } from './day'
 import { measures } from './nutrition'
 import { young } from './norms'
 import { Pending } from './OutboxView'
-import { Dial, Glasses, Moon as NightSky, NightCity, NormPlate, TapeBody, Waves } from './Scenes'
+import { Dial, Glasses, Moon as NightSky, NightCity, NormPlate, Waves } from './Scenes'
+import { TapeBody } from './later'
 
 export const GLASS = 250
 export const waterGoal = (goals) => goals.water || 2000
@@ -14,7 +15,8 @@ export const hours = (value) => {
   const minutes = Math.round(value * 60)
   return Math.floor(minutes / 60) + ' ч ' + (minutes % 60 ? (minutes % 60) + ' мин' : '')
 }
-export const litres = (ml) => (ml / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
+const hundredths = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+export const litres = (ml) => hundredths.format(ml / 1000)
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n))
 
 const ranges = [

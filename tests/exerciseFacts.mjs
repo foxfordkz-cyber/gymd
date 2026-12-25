@@ -2,10 +2,11 @@
 // doctor is named. The sources stand in docs/coach.md.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog, findExercise } from '../src/catalog.js'
+import { catalog, findExercise, inSeconds, plannedInSeconds, wasInReps } from '../src/catalog.js'
 import { coach, moreFor } from '../src/coach.js'
 import { eased, loads } from '../src/easier.js'
-import { restAnswer } from '../src/offers.js'
+import { sameExercise } from '../src/lifting.js'
+import { restAnswer, tooMuch } from '../src/offers.js'
 import { PLACES, soreNow } from '../src/wellbeing.js'
 import { shift } from '../src/day.js'
 import { entry, lift, start, today } from './made-up/summer.mjs'
@@ -40,11 +41,30 @@ test('a name of another exercise is not taken for one of the catalogue', () => {
     assert.equal(id(name), undefined, name)
   assert.equal(id('Приседания с широкой постановкой ног'), 'squat')
   assert.equal(id('Планка без остановки'), 'plank')
-  assert.equal(id('Планка с подтягиванием колена'), 'plank')
+  assert.equal(id('Планка с подтягиванием колена'), 'climber')
   assert.equal(id('Становая тяга'), 'deadlift')
   assert.equal(id('Подтягивания до подбородка'), 'pullup')
   assert.equal(id('Жим на скамье с отрицательным наклоном'), 'bench')
   assert.equal(id('Жим гантелей на наклонной скамье'), 'incline')
+})
+
+test('a record and a plan keep their number when a name is understood for the first time', () => {
+  // These names meant nothing or another exercise before. Without a mark they were counted in repetitions.
+  const plan = { sets: 3, reps: 10 }
+  for (const name of ['Планка с подтягиванием колена', 'Қоссырыққа тіреліп бұрыш жасау', 'Ситап']) {
+    const old = wasInReps(name, Date.parse('2026-12-20T10:00:00+05:00'))
+    assert.equal(inSeconds({ name, ...(old && { inReps: true }) }), false, name)
+    assert.equal(plannedInSeconds({ name, ...plan }), false, name)
+    assert.equal(plannedInSeconds({ name, ...plan, sec: true }), true, name)
+  }
+  // Records are kept together by what the person wrote, not by the exercise of the catalogue.
+  assert.ok(!sameExercise('Подъём на носочки стоя', 'Подъёмы на носки'))
+  const pause = { since: today, until: today, places: ['shoulder'] }
+  const day = {
+    name: 'Спина',
+    lifts: [lift('Тяга штанги к подбородку', 3, 10, { kg: 30 }), lift('Ситап', 3, 15)],
+  }
+  assert.deepEqual(eased({ ...pause, places: ['knee'] }, today, day), day)
 })
 
 test('the helping muscles that the sources name', () => {
@@ -87,6 +107,28 @@ test('a painful place pauses the exercises that load it', () => {
   }
   for (const [place, names] of Object.entries(all))
     for (const name of names) assert.ok(loads(name, place), `${name}: ${place}`)
+  // Exercises of real plans that the catalogue does not have. A pull to the chin was paused as a row.
+  for (const [name, ...places] of [
+    ['Тяга штанги к подбородку', 'neck', 'shoulder', 'elbow', 'wrist'],
+    ['Протяжка с гантелями стоя', 'neck', 'shoulder', 'elbow', 'wrist'],
+    ['Подтягивание гантелей к подбородку', 'neck', 'shoulder', 'elbow', 'wrist'],
+    ['Жим Арнольда', 'neck', 'shoulder', 'elbow', 'wrist'],
+    ['Подъём гантелей перед собой', 'neck', 'shoulder', 'wrist'],
+    ['Фронтальные махи с гантелями', 'neck', 'shoulder', 'wrist'],
+    ['Пуловер с гантелью', 'shoulder', 'wrist'],
+    ['Трастеры с гантелями', 'neck', 'shoulder', 'elbow', 'wrist', 'back', 'hip', 'knee', 'ankle'],
+    ['Наклоны «доброе утро»', 'back', 'hip', 'knee'],
+    ['Пистолетик', 'hip', 'knee', 'ankle'],
+    ['Подъём ног лёжа', 'back', 'hip'],
+    ['Разгибание ноги в упоре на коленях', 'hip', 'knee'],
+  ]) {
+    assert.equal(id(name), undefined, name)
+    assert.deepEqual(
+      Object.keys(PLACES).filter((place) => loads(name, place)),
+      places,
+      name,
+    )
+  }
   // What the sources recommend for a painful back, and names that only hold the letters of a run.
   for (const [name, place] of [
     ['Скручивания', 'back'],
@@ -175,6 +217,20 @@ test('a place that hurt within four weeks gets no new exercise that loads it', (
     }
   const old = [felt(shift(today, -30), 'knee'), felt(shift(today, -20), 'back')]
   assert.deepEqual(soreNow(old, today), ['back'])
+})
+
+test('bench dips are no easier step for a shoulder that hurt lately', () => {
+  const week = [{ name: 'Верх', lifts: [lift('Отжимания на брусьях', 3, 8)] }, ...Array(6).fill(null)]
+  const set = (reps) => ({ kg: 0, reps, done: true, feel: 'failed', aim: 8 })
+  const step = (pain) => {
+    const items = [-5, -2].map((n) =>
+      entry('workouts', shift(today, n), { name: 'Отжимания на брусьях', setsData: [set(5), set(4)] }),
+    )
+    if (pain) items.unshift(felt(shift(today, -10), pain))
+    return tooMuch({ items, known: items, goals: { ...gains, week }, today, end: today }).step.turn.to
+  }
+  assert.equal(step().name, 'Обратные отжимания')
+  assert.deepEqual([step('shoulder').name, step('shoulder').reps], ['Отжимания на брусьях', 4])
 })
 
 test('a weak muscle gets no exercise that loads a place that hurt lately', () => {
