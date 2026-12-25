@@ -84,12 +84,12 @@ Send numbers as JSON numbers. Date and field validation lives in `server/shared.
 
 | Route | Purpose |
 | --- | --- |
-| GET pet | `{pet,invites}`, or `{pet:null,invites,gone}`. An invitation is `{id,name,kind,from:{id,name}}`. `gone` is a removed pet that can still be brought back, `{id,name,kind}` or `null` |
+| GET pet | `{pet,invites}`, or `{pet:null,invites,gone}`. An invitation is `{id,name,kind,from:{id,name}}`. `gone` is a removed pet that can still be brought back, `{id,name,kind}` or `null`. 120 requests per hour |
 | POST pet | Start one with `{name,kind,invite?}`: a name of 1 to 24 characters, `kind` is `cat` or `capy`, `invite` the ID of a person who shares a diary with this one in either direction. Or `{back:id}` for a removed pet. HTTP 409 with a pet |
 | PUT pet | Any of `{name,kind,wears,rest,foodless,invite}`: `wears` an earned thing or `null`, `rest` 1 to 14 days from today or 0 to end it, `foodless` true or false for this person, `invite` an ID or `null` to take it back |
 | POST pet/answer | `{id,yes}` for an invitation. HTTP 409 with an own pet |
 | DELETE pet | Leave. Of two people each keeps a copy, the pet of one person is removed for 30 days and then deleted. With `{id}` a second tap can not remove the copy |
-| POST pet/care | `{kind:"stroke"}`, `{kind:"play"}` or `{kind:"feed",meal}` with the ID of a meal of today |
+| POST pet/care | `{kind:"stroke"}`, `{kind:"play"}` or `{kind:"feed",meal}` with the ID of a meal of today. 80 requests per hour |
 
 `pet` holds `{id,kind,name,born,stage,days,next,things,wears,needs,mine,strong,mood,wish,parents,today,rest,visit,foodless,calm,waiting}`. `needs` are joint and go from 1 to 3, `mine` is the own half from 0 to 5, `null` is not judged. Of the other person it holds the name, the ID and `written`, and `today` holds only what the shares allow. An administrator gets nothing more than anybody else. The numbers of a diary are added up in the Worker and are not in the answer.
 

@@ -819,10 +819,28 @@ test('a full diary costs a few ways to the database', async (t) => {
     await me.look()
     return [...trips]
   }
-  // The first look keeps the new days together and the session, the next ones only read.
-  assert.ok((await cost()).length <= 4)
-  // One for the session, one batch of nine.
-  assert.deepEqual(await cost(), [1, 9])
+  // The first look keeps the new days together and the session, the next ones only read and count.
+  assert.ok((await cost()).length <= 5)
+  // One for the session, two in one for the limit, one batch of nine.
+  assert.deepEqual(await cost(), [1, 2, 9])
+})
+
+test('one person can neither look nor stroke without end, the other one does not notice', async (t) => {
+  const { me, guest } = await fixture(t, at('12:00'))
+  const friend = await guest('friend')
+  await together(me, friend)
+  const stroke = (status) => me.call('pet/care', 'POST', { kind: 'stroke' }, status)
+  for (let i = 0; i < 80; i++) await stroke()
+  await stroke(429)
+  // Who strokes too much still sees the pet.
+  let looks = 0
+  while ((await me.call('pet', 'GET', undefined, null)) === 200) looks++
+  assert.ok(looks > 100 && looks <= 120, looks + ' looks')
+  await friend.look()
+  await friend.call('pet/care', 'POST', { kind: 'stroke' })
+  t.mock.timers.setTime(at('13:00'))
+  await me.look()
+  await stroke()
 })
 
 test('the export holds the own half and nobody else', async (t) => {

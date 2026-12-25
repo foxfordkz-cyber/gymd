@@ -12,6 +12,9 @@ import { DAY, dateKey, json, readBody, requireValue, text } from './shared.js'
 // Where nothing is known about the phone. The rest of the Worker counts its weeks there too.
 const HOME = 'Asia/Almaty'
 const MOST_CARE = 50
+// Requests of one person in an hour. Each reads about a thousand rows, and the whole site has five million
+// in a day.
+const HOURLY = { 'GET pet': 120, 'POST pet/care': 80 }
 // So long a removed pet can be brought back.
 const BACK = 30 * DAY
 const noPet = 'Питомца нет.'
@@ -475,8 +478,9 @@ export async function petRoute(route, request, db, user, query) {
   const reads = route === 'GET pet'
   const body = reads ? { date: query.get('date'), zone: query.get('zone') } : await readBody(request)
   const time = phoneTime(request, body, now)
+  const own = HOURLY[route]
+  await throttle(db, [[`${own ? route : 'pet'}:${user.id}`, own ?? 40]], 3600000)
   if (route === 'POST pet/care') return json(await care(db, user, body, time, now))
-  if (!reads) await throttle(db, [[`pet:${user.id}`, 40]], 3600000)
   if (route === 'POST pet') await start(db, user, body, time, now)
   if (route === 'PUT pet') await change(db, user, body, time, now)
   if (route === 'POST pet/answer') await answer(db, user, body, time, now)
