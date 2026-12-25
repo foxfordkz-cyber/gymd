@@ -464,18 +464,31 @@ test('a typing error is no load, not after pain and not without it', () => {
 })
 
 test('the neck, the wrists and the trunk do not climb as if the whole body was lifted', () => {
-  const after = (name, kg, feel) => {
+  const weeks = (name, kg, feel) => {
     const lift = plan(name, 3, 15)
     const extra = [{ type: 'weight', date: day(0), kg: 60 }]
     const mark = feel && (() => feel)
-    return live(lift, { first: kg, can: () => 1000, feel: mark, times: 24, every: 7 / 3, extra }).last
+    const { seen } = live(lift, {
+      first: kg,
+      can: () => 1000,
+      feel: mark,
+      times: 24,
+      every: 7 / 3,
+      extra,
+    })
+    return seen.map(({ asked }) => asked[0])
   }
+  const last = (...about) => weeks(...about).at(-1).kg
   for (const feel of [undefined, 'right', 'easy']) {
-    assert.equal(after('Подъём головы лёжа', 2.5, feel).kg, 2.5)
-    assert.ok(after('Скручивания', 5, feel).kg <= 12.5, String(after('Скручивания', 5, feel).kg))
+    assert.equal(last('Подъём головы лёжа', 2.5, feel), 2.5)
+    // One step only after sets of about twenty: 5 kg become 15 at most in 24 trainings, not 22.5.
+    const sets = weeks('Скручивания', 5, feel)
+    for (const [i, { kg }] of sets.entries())
+      if (i && kg > sets[i - 1].kg) assert.ok(kg - sets[i - 1].kg === 2.5 && sets[i - 1].reps >= 18)
+    assert.ok(sets.at(-1).kg <= 15, String(sets.at(-1).kg))
   }
   // A name of the person for the neck is no exercise of the site and gets no weight either.
-  assert.equal(after('Сгибание шеи с диском', 5).kg, 5)
+  assert.equal(last('Сгибание шеи с диском', 5), 5)
   // With a belt on the bar the body counts: the range stays short.
   const belt = plan('Подтягивания', 3, 6)
   const items = [three(day(0), belt.name, 5, 8, 'right'), { type: 'weight', date: day(0), kg: 70 }]
