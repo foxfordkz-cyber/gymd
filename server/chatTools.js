@@ -45,9 +45,10 @@ const named = (name) => (numbersIn(name).length || clean(name) !== name ? quote(
 const foodName = (row) => (row.own ? quote(titleOf(row)) : named(titleOf(row)))
 const KNOWN_LIFTS = new Set([...catalog.map((item) => item.name), ...Object.values(PARTS)])
 const liftName = (name) => (KNOWN_LIFTS.has(name) ? name : quote(name))
-// The words of the plan for an amount: «4 × 8, 60 кг», «3 подхода по 30 сек на ногу». Anything else is quoted.
+// The words of the plan for an amount, in Russian and in English: «4 × 8, 60 кг», «3 подхода до отказа»,
+// «3 sets of 10 per leg». Anything else is quoted.
 const AMOUNT =
-  /^(?:[\d .,:×xх*@/()\u00a0–—-]|(?:(?:подход|повтор|раз|сек|мин|кажд|ног|рук|сторон)\p{L}*|по|на|в|с|кг|км|м)(?!\p{L}))+$/iu
+  /^(?:[\d .,:×xх*@/()\u00a0–—-]|(?:(?:подход|сет|повтор|раз|сек|мин|кажд|ног|рук|сторон|отказ|упор|макс|касан|прыж|шаг)\p{L}*|по|на|в|с|до|кг|км|м|sets?|reps?|sec|min|s|m|kg|max|amrap|to|of|failure|each|per|leg|arm|side)(?!\p{L}))+$/iu
 const liftAmount = (lift) =>
   amount(!lift.volume || AMOUNT.test(lift.volume) ? lift : { ...lift, volume: quote(lift.volume) })
 const macros = (sum) => `${whole(sum.kcal)} ккал, ${n(sum.protein)} г белка`
@@ -727,6 +728,14 @@ async function coachTool(_, diary) {
   const plain = {
     ...goals,
     week: goals.week?.map((day) => day && { ...tidy(day), lifts: day.lifts.map(tidy) }),
+    // The coach finds the exercises of the plan by weeks by their names.
+    course: goals.course && {
+      ...goals.course,
+      kinds: goals.course.kinds.map((kind) => ({
+        ...kind,
+        lines: kind.lines.map((line) => ({ ...line, lift: tidy(line.lift) })),
+      })),
+    },
     foods: goals.foods?.map(tidy),
     habits: goals.habits?.map(tidy),
   }

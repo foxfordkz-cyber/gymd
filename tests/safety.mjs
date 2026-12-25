@@ -450,6 +450,11 @@ test('the amounts of a plan are numbers that the helper may repeat', async (t) =
     '4 × 8, 60 кг': 'Жим 4 × 8, 60 кг.',
     '3 подхода по 30–45 секунд': 'Планка 3 подхода по 30–45 секунд.',
     '2 × 20 сек на ногу': 'Стойка 2 × 20 сек на ногу.',
+    '3 × до отказа': 'Отжимания 3 × до отказа.',
+    '12 подходов до отказа': 'Отжимания 12 подходов до отказа.',
+    '3 × 12–16 касаний': 'Планка 3 × 12–16 касаний.',
+    '3 sets of 10–12 per leg': 'Выпады по 10–12 на ногу.',
+    '4 × 45s each side': 'Планка, 4 подхода.',
   }
   for (const [volume, said] of Object.entries(amounts)) {
     const week = Array(7).fill(null)
@@ -457,6 +462,7 @@ test('the amounts of a plan are numbers that the helper may repeat', async (t) =
     const { diary } = diaryOf(t, { goals: { ...she.goals, week, weekSince: '2026-12-01' } })
     const { text } = await run('plan', {}, diary)
     assert.deepEqual(new Known().add(text).strange(said), [], text)
+    assert.ok(text.replace(/«[^«»]*»/g, '').includes(volume), text)
   }
 })
 
