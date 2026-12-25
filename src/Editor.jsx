@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Camera,
   Check,
@@ -27,6 +27,8 @@ import Builder from './Builder'
 import PackScanner, { PackCard, ScanButton } from './PackScanner'
 import { validPack } from './barcode'
 import { newPacks, useWords } from './useWords'
+import { iso } from './day'
+import { dayName, mealsOf, otherDay } from './mealGroups'
 import { fromPlate, mealOf, nameOf } from './plateFoods'
 import { DayKeys } from './WeekPlan'
 import './editor.css'
@@ -461,6 +463,13 @@ export default function Editor({
     ...{ items, change: changePlate, recent, date, day, api, setBusy, setError, said },
     meal: values.meal,
   })
+  // One sentence can hold several meals and tell about yesterday. `there` is the answer for the day.
+  const [there, setThere] = useState(null)
+  const page = { date, today: iso(), meal: values.meal, there: there ?? true }
+  const groups = mealsOf(items, page)
+  const other = otherDay(items, page)
+  const ids = useRef({})
+  const meal = groups.length === 1 ? groups[0].meal : values.meal
   const choices = isMeal ? frequentMeals(recent) : []
   const editing = !!initial?.id || !!habit
   // Weekdays on which the thing to do comes back. None means only this day.
@@ -545,11 +554,13 @@ export default function Editor({
       if (onPlate && words.text.trim()) return words.read()
       const made = onPlate && mealOf(items)
       if (onPlate && !(made.grams > 0)) throw new Error('Положи на тарелку хотя бы один продукт.')
+      if (onPlate && other && there == null) throw new Error('Выбери, на какой день записать.')
+      if (onPlate && groups.length > 1) return await saveAll()
       const entry = onPlate
-        ? makeEntry(type, date, {
+        ? makeEntry(type, groups[0].date, {
             ...made,
             name: title?.trim() || nameOf(items),
-            meal: values.meal,
+            meal,
             price: values.price,
           })
         : makeEntry(type, date, values, basis)
@@ -578,6 +589,22 @@ export default function Editor({
     }
   }
 
+  // Every meal of the sentence is a record of its own. What is saved leaves the plate, so a second try after a
+  // lost connection goes on with the rest.
+  async function saveAll() {
+    setBusy('save')
+    const full = groups.filter(({ rows }) => mealOf(rows).grams > 0)
+    for (const [i, { key, date: on, meal, rows }] of full.entries()) {
+      const made = mealOf(rows)
+      const entry = makeEntry(type, on, { ...made, name: nameOf(rows), meal })
+      const labels = newPacks(rows)
+      if (labels) entry.pack = labels
+      ids.current[key] ??= crypto.randomUUID()
+      await onSave(entry, [], { id: ids.current[key], first: i === 0, more: i < full.length - 1 })
+      putItems((all) => all.filter((item) => !rows.includes(item)))
+    }
+  }
+
   if (scanning)
     return (
       <PackScanner
@@ -603,7 +630,14 @@ export default function Editor({
   const mealField = isMeal && (
     <label className="ge-label">
       Приём пищи
-      <select value={values.meal} onChange={(e) => update('meal', e.target.value)}>
+      <select
+        value={mode === 'plate' ? meal : values.meal}
+        onChange={(e) => {
+          // The choice of the person counts more than the sentence.
+          putItems((all) => all.map(({ meal: _, ...item }) => item))
+          update('meal', e.target.value)
+        }}
+      >
         {meals.map((label) => (
           <option key={label}>{label}</option>
         ))}
@@ -676,6 +710,10 @@ export default function Editor({
                   claude={configured && online}
                   busy={busy}
                   items={items}
+                  groups={groups.map((group) => ({
+                    ...group,
+                    day: group.date !== date && dayName(group.date, page.today),
+                  }))}
                   change={changePlate}
                   recent={recent}
                   day={day}
@@ -687,7 +725,27 @@ export default function Editor({
                     setError('')
                   }}
                 />
-                {items.length > 0 && (
+                {items.length > 0 && other && (
+                  <div className="ge-label">
+                    На какой день записать?
+                    <div className="ge-days">
+                      {[other, date].map((on, i) => (
+                        <button
+                          key={on}
+                          type="button"
+                          aria-pressed={there === !i}
+                          onClick={() => {
+                            setThere(!i)
+                            setError('')
+                          }}
+                        >
+                          {dayName(on, page.today)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {items.length > 0 && groups.length === 1 && (
                   <>
                     <div className="ge-row ge-dish">
                       {mealField}

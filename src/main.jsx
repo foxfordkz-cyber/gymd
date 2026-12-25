@@ -612,7 +612,8 @@ function Dashboard({ session, exit }) {
         delete cup.current[entry.date]
       })
   }
-  async function write(entry, prior, clientId = draft.current) {
+  // `more` keeps the sheet open: a sentence about a whole day is saved meal by meal.
+  async function write(entry, prior, clientId = draft.current, more = false) {
     const id = prior?.id
     entry = { ...entry, ...(id ? { previous: prior } : { clientId }) }
     try {
@@ -623,7 +624,7 @@ function Dashboard({ session, exit }) {
       if (e.status) reload()
       throw e
     }
-    if (!helping) close()
+    if (!helping && !more) close()
   }
   async function markPart({ name, minutes }) {
     lock(true)
@@ -1798,13 +1799,15 @@ function Dashboard({ session, exit }) {
                   .filter((e) => e.type === modal.type && e.date <= date)
                   .sort((a, b) => b.date.localeCompare(a.date))}
                 onCancel={close}
-                onSave={(v, repeat) =>
+                onSave={(v, repeat, part) =>
                   modal.type === 'tasks' && !modal.initial?.id
                     ? saveTask(v, repeat)
                     : write(
                         modal.initial?.habit ? { ...v, habit: modal.initial.habit } : v,
-                        modal.initial,
-                      ).then(modal.done)
+                        part && !part.first ? null : modal.initial,
+                        part?.id,
+                        part?.more,
+                      ).then(() => !part?.more && modal.done?.())
                 }
               />
               {modal.habit && (

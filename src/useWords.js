@@ -8,6 +8,8 @@ import { MEASURES } from './foodWords.js'
 import { num } from './day.js'
 import { plural } from './gym.js'
 
+// The meal and the day that the sentence named go with the food.
+const whenOf = ({ meal, day }) => ({ ...(meal && { meal }), ...(day && { day }) })
 const stepFrom = (grams) => (grams <= 50 ? 5 : 50)
 const per100 = (row, grams) =>
   Object.fromEntries(['kcal', 'protein', 'fat', 'carbs'].map((key) => [key, (row[key] * 100) / grams]))
@@ -80,11 +82,18 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     [packs, foods, recent, date, meal],
   )
   const without = (list, gone) => list.filter((row) => row !== gone)
-  const unknown = left.filter(({ row }) => !row)
+  // What waits below the plate and why: words that nobody knows have no `why`, a weight is a slip, food was only
+  // bought or asked about, and «как обычно» may be one of the usual meals.
+  const waiting = (...whys) => left.filter(({ why }) => whys.includes(why))
+  const unknown = waiting(undefined)
 
   function read() {
-    const { rows, rest, ask = [] } = readFood(text, mine)
-    if (!rows.length && !rest.length && !ask.length)
+    const { eaten, asked, rest, ask = [], skipped = [] } = readFood(text, mine)
+    const { rows } = eaten
+    // «Можно ещё фри?» is not on the plate until the person says so.
+    const wishes = asked.rows.map(({ asked: _, ...row }) => ({ why: 'asked', text: titleOf(row), row }))
+    const open = [...rest, ...ask, ...wishes]
+    if (!rows.length && !open.length && !skipped.length)
       return setError('Не вижу еды. Напиши, например: 2 яйца и кофе с молоком.')
     const room = MOST - items.length
     const added = rows
@@ -93,10 +102,13 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     const over = rows
       .slice(room)
       .map((row) => ({ text: titleOf(row), name: titleOf(row), grams: row.grams }))
-    const words = [...rest, ...over, ...ask].map((row) => ({ ...row, key: next() }))
+    const words = [...open, ...over].map((row) => ({ ...row, key: next() }))
     change([...items, ...added])
     leave([...left, ...words])
-    remember({ text: text.trim(), keys: [...added, ...words].map(({ key }) => key) })
+    remember({
+      ...{ text: text.trim(), skipped: skipped.map((row) => row.text) },
+      keys: [...added, ...words].map(({ key }) => key),
+    })
     type('')
     pack(null)
     choose(null)
@@ -126,7 +138,8 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
   function picked(id) {
     const { grams } = choosing
     const usual = !grams || isTooMuch({ id, grams })
-    change([...items, { id, key: next(), grams: usual ? firstGrams(id) : grams }])
+    const row = { id, key: next(), grams: usual ? firstGrams(id) : grams }
+    change([...items, { ...row, ...whenOf(choosing) }])
     leave(without(left, choosing))
     choose(null)
   }
@@ -136,6 +149,38 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
     const grams = number(typed, 'Вес порции', 1, 10000)
     if (items.length >= MOST) throw new Error('В одном блюде может быть до 12 продуктов.')
     change([...items, { ...words.row, key: next(), grams }])
+    leave(without(left, words))
+  }
+
+  // Food that was only bought or asked about was eaten after all.
+  function agree(words) {
+    if (items.length >= MOST) return setError('В одном блюде может быть до 12 продуктов.')
+    change([...items, { ...words.row, key: next() }])
+    leave(without(left, words))
+  }
+
+  // The usual meals for «завтрак как обычно», and the one that was chosen: its foods, or the meal as one row.
+  const usual = (words) =>
+    usualMeals(recent, date, words.meal ?? meal, 3)
+      .map((one) => one.meal)
+      .filter((row) => row.grams > 0)
+  function always(words, row) {
+    const { parts, grams, name } = row
+    const own = whenOf(words)
+    const rows = fromPlate(row)
+      ? parts.map((part) => ({ ...part, key: next(), ...own }))
+      : [
+          {
+            id: null,
+            key: next(),
+            grams,
+            step: stepFrom(grams),
+            food: { name, ...per100(row, grams) },
+            ...own,
+          },
+        ]
+    if (items.length + rows.length > MOST) return setError('В одном блюде может быть до 12 продуктов.')
+    change([...items, ...rows])
     leave(without(left, words))
   }
 
@@ -181,7 +226,10 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
       const { grams } = made
       change([
         ...items,
-        { id: null, key: next(), grams, food, pack: made, own: true, step: stepFrom(grams) },
+        {
+          ...{ id: null, key: next(), grams, food, pack: made, own: true, step: stepFrom(grams) },
+          ...whenOf(words),
+        },
       ])
       leave(without(left, words))
     }
@@ -206,12 +254,12 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
       change([
         ...items,
         {
-          ...{ id: null, key: next(), grams, step: stepFrom(grams) },
+          ...{ id: null, key: next(), grams, step: stepFrom(grams), ...whenOf(unknown[0]) },
           food: { name: draft.name, ...per100(made, grams) },
           claude: result.note || 'Проверьте размер порции и состав.',
         },
       ])
-      leave(left.filter(({ row }) => row))
+      leave(left.filter(({ why }) => why))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -221,7 +269,9 @@ export function useWords({ items, change, recent, date, meal, day, api, setBusy,
 
   return {
     ...{ text, type, read, last, again },
-    ...{ left: unknown, unsure: left.filter(({ row }) => row), weighed },
+    ...{ left: unknown, unsure: waiting('amount'), weighed },
+    ...{ wishes: waiting('bought', 'asked'), agree },
+    ...{ always: waiting('usual'), usual, takeUsual: always },
     ...{ drop: (words) => leave(without(left, words)), ask },
     ...{ choosing, choose, picked },
     ...{ packing, open, keep, cancel: () => pack(null) },

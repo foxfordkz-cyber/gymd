@@ -4,7 +4,7 @@ import { macros, num } from './day'
 import { Food } from './foodArt'
 import { DayPlate } from './Plate'
 import { ScanButton } from './PackScanner'
-import Words, { HowMuch, Left, RowNotes } from './Words'
+import Words, { HowMuch, Left, RowNotes, Usually, Wishes } from './Words'
 import {
   MOST,
   findFoods,
@@ -187,6 +187,7 @@ function Row({ item, change, words, scanFor }) {
 // The plate of one meal. The rim shows how much of the day's calories lies on it.
 export default function Builder({
   items,
+  groups = [],
   change,
   recent,
   day,
@@ -201,13 +202,25 @@ export default function Builder({
   const goal = day?.goals.kcal
   const left = goal ? Math.round(goal - day.kcal - sum.kcal) : null
   const choosing = words?.choosing
-  const rows = items.length > 0 && (
-    <ul className="builder-rows" aria-label="На тарелке">
-      {items.map((item) => (
+  const list = (rows, name) => (
+    <ul className="builder-rows" aria-label={name}>
+      {rows.map((item) => (
         <Row key={keyOf(item)} {...{ item, change, words, scanFor }} />
       ))}
     </ul>
   )
+  const rows =
+    groups.length > 1
+      ? groups.map(({ key, meal, day, rows }) => (
+          <div key={key} className="builder-meal">
+            <h3>
+              {meal}
+              {day && <small>{day}</small>}
+            </h3>
+            {list(rows, meal)}
+          </div>
+        ))
+      : items.length > 0 && list(items, 'На тарелке')
   // What came out of a sentence stands right under it, what is tapped stands under the shelf.
   const spoken = !!words?.last || items.some(({ key }) => key)
   return (
@@ -241,6 +254,8 @@ export default function Builder({
       {words && <Words words={words} />}
       {spoken && rows}
       {words && <HowMuch words={words} />}
+      {words && <Wishes words={words} />}
+      {words && <Usually words={words} />}
       {words && <Left {...{ words, scanFor, claude, busy }} />}
       <Shelf
         key={choosing?.key ?? 'shelf'}
