@@ -54,7 +54,7 @@ Use calendar dates `YYYY-MM-DD`, without time conversion. User and entry IDs are
 | GET steps/keys | `{keys:[{id,name,created}]}`, creation time in Unix milliseconds |
 | POST steps/keys | `{name?}` → `{device:{id,name,created},key}`. Name up to 40 characters, five active keys per member, 12 creation attempts per hour |
 | DELETE steps/keys | `{id}` → `{ok:true}`. Only the creator can revoke a key |
-| GET export | `{app,exportedAt,profile,goals,water,steps,feelings,entries}` with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
+| GET export | `{app,exportedAt,profile,goals,water,steps,feelings,entries}`, and `pet` for somebody who has one, with all records of the signed-in member, for all dates. It never includes password data, sessions, invites, access settings, other members or settings of the installation |
 | GET barcode?code=3017620422003 | A packaged food by its 8, 12, 13 or 14 digits with a right check digit → `{status:1,product:{code,name,kcal,protein,fat,carbs,grams},incomplete,warning}` for 100 g, or 404 with `{status:0}`. Numbers that are missing are `null`. The Worker asks Open Food Facts and sends nothing but the digits. 60 calls in 15 minutes per member |
 | POST ai | Authenticated assistant, `mode` is `meal`, `plan`, `coach`, `norm` or `week`. Uses only the current member's diary for coaching. `week` takes `{date,text,days,place}` and returns `{days:[{days,name,lifts}],things,note}` without saving anything |
 
@@ -86,9 +86,24 @@ Weight and sleep use the existing daily upsert. Water uses an absolute daily tot
 
 Send numbers as JSON numbers. Date and field validation lives in `server/shared.js`. Test locally under Node 24 with `node --test tests/backend.mjs`. Tests use in-memory SQLite, synthetic credentials and a stub assistant.
 
+## Pet
+
+[What the pet feels and why](pet.md). Every request takes `date`, the day that the phone shows, and `zone`, its IANA time zone, in the query of GET and in the body of the others. Without them the place of the request decides. Every answer is the one of GET.
+
+| Route | Purpose |
+| --- | --- |
+| GET pet | `{pet,invites}`, or `{pet:null,invites,gone}`. An invitation is `{id,name,kind,from:{id,name}}`. `gone` is a removed pet that can still be brought back, `{id,name,kind}` or `null`. 120 requests per hour |
+| POST pet | Start one with `{name,kind,invite?}`: a name of 1 to 24 characters, `kind` is `cat` or `capy`, `invite` the ID of a person who shares a diary with this one in either direction. Or `{back:id}` for a removed pet. HTTP 409 with a pet |
+| PUT pet | Any of `{name,kind,wears,rest,foodless,invite}`: `wears` an earned thing or `null`, `rest` 1 to 14 days from today or 0 to end it, `foodless` true or false for this person, `invite` an ID or `null` to take it back |
+| POST pet/answer | `{id,yes}` for an invitation. HTTP 409 with an own pet |
+| DELETE pet | Leave. Of two people each keeps a copy, the pet of one person is removed for 30 days and then deleted. With `{id}` a second tap can not remove the copy |
+| POST pet/care | `{kind:"stroke"}`, `{kind:"play"}` or `{kind:"feed",meal}` with the ID of a meal of today. 80 requests per hour |
+
+`pet` holds `{id,kind,name,born,stage,days,next,things,wears,needs,mine,strong,mood,wish,parents,today,rest,visit,foodless,calm,waiting}`. `needs` are joint and go from 1 to 3, `mine` is the own half from 0 to 5, `null` is not judged. Of the other person it holds the name, the ID and `written`, and `today` holds only what the shares allow. An administrator gets nothing more than anybody else. The numbers of a diary are added up in the Worker and are not in the answer.
+
 ## Reminders
 
-`goals.reminders` holds `{training,food,weight}`, each `{on,at}` with a time from `07:00` to `21:30` in steps of half an hour. The field is optional and private like the other goals: other members and the assistant never receive it, the export contains it. The phones are kept apart from it, in the table `devices`.
+`goals.reminders` holds `{training,food,weight,pet}`, each `{on,at}` with a time from `07:00` to `21:30` in steps of half an hour. `pet` also has `daily`, and it may be missing: then the stored one stays. The field is optional and private like the other goals: other members and the assistant never receive it, the export contains it. The phones are kept apart from it, in the table `devices`.
 
 | Route | Input or result |
 | --- | --- |
@@ -100,7 +115,7 @@ Send numbers as JSON numbers. Date and field validation lives in `server/shared.
 
 A push message is empty. The push service learns the address of the phone, the address of this site and the time, nothing about the diary. The Worker signs the request with VAPID (RFC 8292), the public key is worked out from the secret. An address never appears in an answer or in the export.
 
-A clock (the Durable Object `Clock`) wakes every 15 minutes while at least one phone wants reminders. It is wound up by `PUT device` and `GET device`. A cron trigger that calls `scheduled` works as well, both together send nothing twice. A run reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
+A clock (the Durable Object `Clock`) wakes every 15 minutes while at least one phone wants reminders. It is wound up by `PUT device` and `GET device`. A cron trigger that calls `scheduled` works as well, both together send nothing twice. A run reads all phones with one query and their day with a second one. A reminder is sent within 45 minutes after its time, once a day for every phone, never between 22:00 and 07:00 in the zone of the phone. Somebody whose pet sends messages gets two a day at most on all phones together, three hours apart: a reminder that would come too early waits up to an hour and a half, otherwise it falls out. The pet speaks alone, once a day. It is marked before it is sent, so a run that breaks off can lose one but never repeats it. HTTP 404 and 410 delete the phone, any other failure is tried twice more. A phone belongs to its session: signing out, a new password and an expired session end its reminders.
 
 ## Phone steps
 

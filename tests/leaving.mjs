@@ -121,13 +121,19 @@ async function fill({ db, env }, guest, owner) {
     'INSERT INTO devices(id,owner,session,endpoint,site,lang,zone,created) VALUES (?,?,?,?,?,?,?,?)',
   ).run(...['phone', guest.id, hash, 'https://push.example/' + word, site, 'ru', 'Asia/Almaty', 1])
   await guest.call('problems', 'POST', { words: word, version: 'dev', browser: 'Safari 18, iOS 18' })
+  // A pet that was given up and can come back, and a new one with an open invitation.
+  const kept = await guest.call('pet', 'POST', { name: word, kind: 'cat' })
+  await guest.call('pet', 'DELETE', { id: kept.pet.id })
+  const { pet } = await guest.call('pet', 'POST', { name: word, kind: 'cat', invite: owner.id })
+  db.prepare('INSERT OR IGNORE INTO pet_days VALUES (?,?)').run(pet.id, day)
+  await guest.call('pet/care', 'POST', { kind: 'stroke' })
   await reserve(env.DB, guest.id)
   await reserve(env.DB, guest.id, undefined, 'chat:')
   const money = purse(env.DB, guest.id, 'claude-sonnet-5-6')
   await money.open(100, [100])
   money.count({ input_tokens: 10, output_tokens: 10 })
   await money.close()
-  return key
+  return [key, pet.id]
 }
 
 test('nothing of a person stays in any table', async (t) => {
@@ -136,11 +142,11 @@ test('nothing of a person stays in any table', async (t) => {
   const owner = await person().join('owner')
   await owner.call('entries', 'POST', { type: 'sleep', date: day, hours: 7 })
   const guest = await person().join('lola', await owner.invite(), word)
-  const key = await fill(all, guest, owner)
+  const [key, pet] = await fill(all, guest, owner)
   const second = person()
   await second.call('login', 'POST', { username: 'lola', password })
 
-  const known = about(guest.id)
+  const known = about(guest.id, pet)
   const forgotten = tables().filter((name) => !known.includes(name) && !(name in NOBODY))
   assert.deepEqual(
     forgotten,
@@ -154,12 +160,12 @@ test('nothing of a person stays in any table', async (t) => {
 
   await guest.call('account', 'DELETE', { password: 'a wrong password' }, 403)
   await guest.call('account', 'DELETE', {}, 403)
-  assert.deepEqual(about(guest.id), known)
+  assert.deepEqual(about(guest.id, pet), known)
   const cookie = guest.cookie
   await guest.call('account', 'DELETE', { password })
   assert.equal(guest.cookie, '__Host-gymd=')
 
-  assert.deepEqual(about(guest.id, word, 'lola'), [], 'these tables still know the person')
+  assert.deepEqual(about(guest.id, pet, word, 'lola'), [], 'these tables still know the person')
   // Every way back is closed: the old cookie, another phone, the key for the steps and the password.
   guest.cookie = cookie
   assert.deepEqual(await guest.call('me'), { user: null })
@@ -175,6 +181,19 @@ test('nothing of a person stays in any table', async (t) => {
   // The name is free again and opens an empty diary.
   const again = await person().join('lola', await owner.invite())
   assert.deepEqual((await again.call('day?date=' + day)).entries, [])
+})
+
+test('a pet of two stays with the other parent, without the days of the one who left', async (t) => {
+  const { db, person } = fixture(t)
+  const owner = await person().join('owner')
+  const guest = await person().join('guest', await owner.invite())
+  const { pet } = await owner.call('pet', 'POST', { name: 'Мося', kind: 'cat', invite: guest.id })
+  await guest.call('pet/answer', 'POST', { id: pet.id, yes: true })
+  await guest.call('pet/care', 'POST', { kind: 'stroke' })
+  await guest.call('account', 'DELETE', { password })
+  const left = (await owner.call('pet')).pet
+  assert.deepEqual([left.id, left.name, left.parents.length], [pet.id, 'Мося', 1])
+  assert.equal(db.prepare('SELECT count(*) n FROM pet_care').get().n, 0)
 })
 
 test('the only administrator stays while there is anybody else', async (t) => {

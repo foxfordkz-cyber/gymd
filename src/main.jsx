@@ -62,6 +62,8 @@ import {
   Month,
   Notes,
   Password,
+  Pet,
+  PetCard,
   Product,
   Progress,
   Protein,
@@ -582,6 +584,7 @@ function Dashboard({ session, exit }) {
     go(called === 'food' ? 'food' : 'day')
     if (called === 'food') edit('meals')
     if (called === 'weight') record('weight')
+    if (called === 'pet') open('pet')
   }, [called, own, date, ready])
   // A training moved to another day brings its own numbers along.
   const aim = (name) => {
@@ -735,7 +738,7 @@ function Dashboard({ session, exit }) {
     }
   }
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
-  const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
+  const helping = ['coach', 'reminders', 'finish', 'pet'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
@@ -830,6 +833,10 @@ function Dashboard({ session, exit }) {
   function go(id) {
     turn(id)
     window.scrollTo(0, 0)
+  }
+  function leaveFor(id) {
+    close()
+    go(id)
   }
   async function logout() {
     try {
@@ -1062,6 +1069,9 @@ function Dashboard({ session, exit }) {
   const morning = asks && page === 'day' && trainingDays(history).has(shift(now, -1)) && (
     <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
   )
+  const pet = own && date === now && !me.demo && !firstCard && (
+    <PetCard api={api} id={user.id} date={now} changed={data} open={() => open('pet')} />
+  )
   const addMeal = () => (asksClaude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
@@ -1181,6 +1191,7 @@ function Dashboard({ session, exit }) {
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
+              {!queue.length && pet}
               {visible('workouts') && (
                 <>
                   {blank ? (
@@ -1219,6 +1230,7 @@ function Dashboard({ session, exit }) {
                     </section>
                   )}
                   {!blank && <Session {...sessionProps} offer={proposal()} />}
+                  {queue.length > 0 && pet}
                   {queue.length > 0 && morning}
                   {queue.length > 0 && story}
                   {early && firstCard}
@@ -1526,7 +1538,27 @@ function Dashboard({ session, exit }) {
         </div>
       )}
       <div role="status">{toast && <div className="toast">{toast}</div>}</div>
-      {modal && (
+      {modal?.kind === 'pet' && (
+        <Pet
+          {...{ api, goals, close }}
+          id={user.id}
+          date={now}
+          changed={data}
+          people={directory.people}
+          save={saveGoals}
+          pushKey={me.pushKey}
+          reminders={() => open('reminders')}
+          hands={{
+            food: build,
+            foods: () => leaveFor('food'),
+            day: () => leaveFor('day'),
+            sleep: () => record('sleep'),
+            steps: () => open('stepEdit'),
+            water: () => drink(250),
+          }}
+        />
+      )}
+      {modal && modal.kind !== 'pet' && (
         <Modal
           key={modal.kind + (modal.name ?? '')}
           title={titles[modal.kind]}

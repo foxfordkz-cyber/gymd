@@ -80,6 +80,10 @@ export async function deleteAccount(request, db, user, headers) {
       .prepare(`DELETE FROM invites WHERE (hash LIKE ? AND ${gone}) OR ${empty}`)
       .bind(`reset:${id}:%`, id),
     db.prepare(`DELETE FROM ai_usage WHERE bucket LIKE ? AND ${gone}`).bind(`%user:${id}:%`, id),
+    // A pet of two stays with the other parent, a pet of one goes with its name and its days.
+    db
+      .prepare('DELETE FROM pets WHERE keeper IS NULL AND id NOT IN (SELECT pet FROM pet_parents)')
+      .bind(),
     // The last one takes the key of Claude along. The code of the owner opens the empty installation again.
     db.prepare(`DELETE FROM settings WHERE ${empty}`).bind(),
   ])

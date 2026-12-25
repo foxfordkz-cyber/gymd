@@ -143,7 +143,8 @@ test('a new tool, a new type of record or a new table has to be looked at here',
     TYPES.filter((type) => !kinds.has(type)),
     [],
   )
-  // Tables of a person that hold no record of the diary: signing in, sharing, limits, devices.
+  // Tables of a person that hold no record of the diary: signing in, sharing, limits, devices, and the pet,
+  // which only server/pet.js, its messages and the own export read.
   const service = [
     'sessions',
     'invites',
@@ -157,6 +158,8 @@ test('a new tool, a new type of record or a new table has to be looked at here',
     'password_resets',
     'consents',
     'problems',
+    'pet_parents',
+    'pet_care',
   ]
   const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')
   const own = [...schema.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([^;]*)\);/g)]

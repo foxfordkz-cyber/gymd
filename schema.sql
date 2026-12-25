@@ -122,6 +122,59 @@ CREATE TABLE IF NOT EXISTS devices (
 );
 CREATE INDEX IF NOT EXISTS devices_by_owner ON devices(owner);
 
+-- A pet of one or two people. What it feels is worked out from the diaries on every request and never
+-- stored. Days before `counted` are settled: it moves on when a parent comes or leaves. `rests` are
+-- pairs of the first and the last day. A pet that somebody has removed waits thirty days for `keeper`.
+CREATE TABLE IF NOT EXISTS pets (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  wears TEXT,
+  born TEXT NOT NULL,
+  counted TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  rests TEXT NOT NULL DEFAULT '[]',
+  keeper TEXT REFERENCES users(id) ON DELETE CASCADE,
+  removed INTEGER,
+  foodless INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS pets_by_keeper ON pets(keeper) WHERE keeper IS NOT NULL;
+-- One pet for a person, two people for a pet. The keys hold both rules, whatever comes in parallel.
+-- `foodless` takes food out of the pet for this person alone, `seen` is when it was last looked at after
+-- a message.
+CREATE TABLE IF NOT EXISTS pet_parents (
+  owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  pet TEXT NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+  place INTEGER NOT NULL CHECK (place IN (1, 2)),
+  since TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  foodless INTEGER NOT NULL DEFAULT 0,
+  seen INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (pet, place)
+);
+CREATE TABLE IF NOT EXISTS pet_invites (
+  pet TEXT PRIMARY KEY REFERENCES pets(id) ON DELETE CASCADE,
+  guest TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pet_invites_by_guest ON pet_invites(guest);
+-- Days together: everybody wrote something. A row is never taken back, so the pet never shrinks.
+CREATE TABLE IF NOT EXISTS pet_days (
+  pet TEXT NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  PRIMARY KEY (pet, date)
+);
+-- Strokes, games and fed bowls of the last days. `meal` is empty for the first two.
+CREATE TABLE IF NOT EXISTS pet_care (
+  pet TEXT NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('feed','stroke','play')),
+  meal TEXT NOT NULL DEFAULT '',
+  count INTEGER NOT NULL,
+  PRIMARY KEY (pet, owner, date, kind, meal)
+);
+CREATE INDEX IF NOT EXISTS pet_care_by_owner ON pet_care(owner);
 -- What the questions to Claude cost: tokens and millionths of a dollar for a person and a day. No question
 -- and no answer is stored.
 CREATE TABLE IF NOT EXISTS ai_costs (

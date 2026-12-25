@@ -499,6 +499,22 @@ main > h1 {
   margin-left: 8px;
 }
 
+/* The places of the pet on the day. All its other styles come with its drawing, see src/later/pet.js. */
+.pet-card {
+  min-height: 128px;
+}
+.pet-none {
+  min-height: 60px;
+}
+/* On a day of rest it stands right under the weekdays. The column beside it begins at the same height. */
+.week ~ .columns:has(> .col > :is(.pet-card, .pet-none):first-child) {
+  margin-top: 12px;
+}
+/* The heading gives up its space right under the question to the helper, under the pet it needs it. */
+.talk-bar + .columns :is(.pet-card, .pet-none) + .hero {
+  padding-top: 20px;
+}
+
 /* Week strip */
 .week {
   display: grid;

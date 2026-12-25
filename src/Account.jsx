@@ -4,6 +4,7 @@ import {
   KeyRound,
   LogOut,
   MessageSquareWarning,
+  PawPrint,
   ShieldCheck,
   Sparkles,
   Target,
@@ -37,6 +38,7 @@ export default function Account({ api, me, claude, online, open, logout, childre
       {(demo || me.pushKey) && button('reminders', Bell, 'Напоминания')}
       {!demo && (
         <>
+          {button('pet', PawPrint, 'Питомец')}
           {button('access', Users, 'Участники и доступ')}
           {user.admin && button('claude', Sparkles, claude ? 'Ключ Claude' : 'Подключить Claude')}
           {button('password', KeyRound, 'Сменить пароль')}
