@@ -204,7 +204,7 @@ test('weight and task shapes match the diary API', () => {
   assert.equal(makeEntry('weight', date, { kg: '62,35' }).kg, 62.35)
   assert.throws(() => makeEntry('weight', date, { kg: '0' }))
   // 700 instead of 70, the goals have the same limits.
-  assert.throws(() => makeEntry('weight', date, { kg: '700' }), /«Вес» должно быть от 25 до 400/)
+  assert.throws(() => makeEntry('weight', date, { kg: '700' }), /В поле «Вес» нужно число от 25 до 400/)
   assert.deepEqual(makeEntry('tasks', date, { name: ' Закончить отчёт ', done: true }), {
     type: 'tasks',
     date,

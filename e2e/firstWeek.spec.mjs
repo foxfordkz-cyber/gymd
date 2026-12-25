@@ -26,6 +26,9 @@ for (const width of [320, 390])
     const kazakh = page.getByRole('button', { name: 'Қазақша' })
     // Seen without scrolling, before anything is typed.
     await expect(kazakh).toBeInViewport({ ratio: 1 })
+    // Inside the margin of the page, also on the narrowest phone.
+    const key = await kazakh.boundingBox()
+    expect(key.x + key.width).toBeLessThanOrEqual(width - 20)
     expect(await extra(page)).toBeLessThanOrEqual(0)
     await shot(page, `sign-${width}`)
     await kazakh.click()
@@ -94,7 +97,7 @@ test('700 kilograms are asked about again', async ({ page }) => {
   await dialog(page)
     .getByRole('button', { name: /^(?:Сохранить|Добавить)$/ })
     .click()
-  await expect(dialog(page).getByRole('alert')).toContainText('«Вес» должно быть от 25 до 400.')
+  await expect(dialog(page).getByRole('alert')).toContainText('В поле «Вес» нужно число от 25 до 400.')
   await shot(page, 'weight-700')
   expect(sent).toEqual([])
 })
@@ -104,6 +107,7 @@ test('what is eaten often stands above the advice', async ({ page }) => {
   await tab(page, 'Еда')
   const top = async (name) => (await page.getByRole('heading', { name }).boundingBox()).y
   expect(await top('Часто ешь')).toBeLessThan(await top(/^Что съесть/))
+  await page.getByRole('heading', { name: 'Часто ешь' }).evaluate((el) => el.scrollIntoView())
   await shot(page, 'food')
 })
 

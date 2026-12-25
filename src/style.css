@@ -912,7 +912,7 @@ dialog.full .inner {
   background: #d9dce1;
 }
 .poster .tabs button {
-  padding: 0 12px;
+  padding: 0 clamp(8px, 2.8vw, 12px);
 }
 .poster h1 {
   margin-top: 24px;

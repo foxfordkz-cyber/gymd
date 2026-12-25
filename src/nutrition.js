@@ -12,7 +12,7 @@ export function number(input, label, min, max, { optional = false, integer = fal
   if (integer && !Number.isInteger(n)) throw new Error(`В поле «${label}» нужно целое число.`)
   if (n < min || n > max) {
     throw new Error(
-      `«${label}» должно быть от ${min.toLocaleString('ru')} до ${max.toLocaleString('ru')}.`,
+      `В поле «${label}» нужно число от ${min.toLocaleString('ru')} до ${max.toLocaleString('ru')}.`,
     )
   }
   return n
