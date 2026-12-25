@@ -457,6 +457,29 @@ async function createOnce(db, owner, clientId, type, date, data) {
   return row
 }
 
+const LIST_GOALS = new Set(['foods', 'habits', 'week', 'packs'])
+function sameValue(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  if (Array.isArray(a)) return a.length === b.length && a.every((item, i) => sameValue(item, b[i]))
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
+  )
+}
+const sameGoal = (name, left, right) => {
+  if (LIST_GOALS.has(name)) return sameValue(left?.length ? left : null, right?.length ? right : null)
+  if (name === 'goal') return (left || null) === (right || null)
+  return sameValue(left ?? null, right ?? null)
+}
+const staleGoals = (previous, stored, next) =>
+  stale(previous, stored, next) ||
+  Object.keys(previous).some(
+    (name) => !sameGoal(name, stored[name], previous[name]) && !sameGoal(name, stored[name], next[name]),
+  )
+
 // Only the given fields change, so a phone with old data cannot wipe a plan made on a computer.
 async function saveGoals(db, user, body) {
   requireValue(body && typeof body === 'object' && !Array.isArray(body), 'Проверьте цели.')
@@ -467,7 +490,7 @@ async function saveGoals(db, user, body) {
   )
   const updated = await updateGoals(db, user, async (old) => {
     const next = await checkedGoals(db, user.id, old, patch)
-    if (previous && stale(previous, old, next))
+    if (previous && staleGoals(previous, old, next))
       throw new UserError(
         'Список уже изменился на другом устройстве. Здесь он обновлён, проверь и сохрани ещё раз.',
         409,
@@ -553,41 +576,74 @@ async function saveEntry(db, user, request, id) {
   const pack = type === 'meals' && body.pack != null ? checkedPacks(body.pack) : null
   let row
   if (id) {
-    const compare = repeated.includes(type) && body.previous !== undefined
-    if (compare) {
+    const prev = body.previous
+    const hasPrev = prev !== undefined
+    if (hasPrev) {
       requireValue(
-        body.previous &&
-          (body.previous.id === undefined || body.previous.id === id) &&
-          (body.previous.type === undefined || body.previous.type === type),
+        prev &&
+          typeof prev === 'object' &&
+          !Array.isArray(prev) &&
+          (prev.id === undefined || prev.id === id) &&
+          (prev.type === undefined || prev.type === type),
         'Проверьте исходную запись.',
       )
     }
+    const compare = type !== 'weight' && hasPrev
     // The weight and the measurements of a day are one record. Only what was changed here is written,
-    // so a phone with an old copy does not take away what another device has added.
-    const merge = type === 'weight' && body.previous && typeof body.previous === 'object'
-    const next = merge
-      ? JSON.stringify(changed(entryData({ ...body.previous, type }), JSON.parse(data)))
-      : data
+    // so a phone with an old copy keeps disjoint measurements added on another device while rejecting
+    // conflicting edits to the same fields or date.
+    const merge = type === 'weight' && hasPrev
+    const prevData = merge ? entryData({ ...prev, type }) : null
+    const nextData = merge ? JSON.parse(data) : null
+    const diff = merge ? changed(prevData, nextData) : null
+    const next = merge ? JSON.stringify(diff) : data
+    const diffKeys = merge ? Object.keys(diff) : []
+    const matchFields = () =>
+      diffKeys.length
+        ? ` AND ${diffKeys.map((key) => `json_extract(data,'$.${key}') IS ?`).join(' AND ')}`
+        : ''
     // A retry after a lost answer finds its own data already stored and succeeds.
     const original = compare
-      ? [dateKey(body.previous.date), JSON.stringify(entryData({ ...body.previous, type })), date, data]
-      : []
+      ? [dateKey(prev.date), JSON.stringify(entryData({ ...prev, type })), date, data]
+      : merge
+        ? [
+            dateKey(prev.date),
+            ...diffKeys.map((key) => prevData[key] ?? null),
+            date,
+            ...diffKeys.map((key) => nextData[key] ?? null),
+            next,
+          ]
+        : []
     row = await db
       .prepare(
         `UPDATE OR IGNORE entries SET date=?,data=${merge ? 'json_patch(data,?)' : '?'}
       WHERE id=? AND owner=? AND type=? ${
-        compare ? 'AND ((date=? AND data=?) OR (date=? AND data=?))' : ''
-      } ${merge ? "AND json_patch(data,?)<>'{}'" : ''} RETURNING id,type,date,data,created`,
+        compare
+          ? 'AND ((date=? AND data=?) OR (date=? AND data=?))'
+          : merge
+            ? `AND ((date=?${matchFields()}) OR (date=?${matchFields()})) AND json_patch(data,?)<>'{}'`
+            : ''
+      } RETURNING id,type,date,data,created`,
       )
-      .bind(date, next, id, user.id, type, ...original, ...(merge ? [next] : []))
+      .bind(date, next, id, user.id, type, ...original)
       .first()
     if (!row) {
       const existing = await db
-        .prepare('SELECT id FROM entries WHERE id=? AND owner=? AND type=?')
+        .prepare('SELECT id,date FROM entries WHERE id=? AND owner=? AND type=?')
         .bind(id, user.id, type)
         .first()
       requireValue(existing, notFound, 404)
-      if (compare) throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
+      const occupied =
+        existing.date !== date &&
+        ['sleep', 'weight'].includes(type) &&
+        (await db
+          .prepare('SELECT id FROM entries WHERE owner=? AND date=? AND type=?')
+          .bind(user.id, date, type)
+          .first())
+      if (occupied)
+        throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
+      if (compare || merge)
+        throw new UserError('Запись изменилась. Обновите дневник и повторите действие.', 409)
       throw new UserError('На эту дату уже записано значение. Измените его в дневнике.', 409)
     }
   } else if (repeated.includes(type) && body.clientId !== undefined) {
@@ -770,7 +826,16 @@ async function route(request, env, url, headers, ctx) {
   if (method === 'PUT' && id) return saveEntry(db, user, request, id)
   if (method === 'DELETE' && id) {
     const { previous } = await readBody(request)
-    const compare = previous && repeated.includes(previous.type)
+    const compare = previous !== undefined
+    if (compare) {
+      requireValue(
+        previous &&
+          typeof previous === 'object' &&
+          !Array.isArray(previous) &&
+          (previous.id === undefined || previous.id === id),
+        'Проверьте исходную запись.',
+      )
+    }
     const original = compare
       ? [previous.type, dateKey(previous.date), JSON.stringify(entryData(previous))]
       : []
