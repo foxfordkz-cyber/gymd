@@ -72,10 +72,12 @@ export function endOn({ log, ...course }, until, today) {
   }
 }
 
+const MOST_REPS = 20
+const MOST_SECONDS = 120
 const main = (stages) => stages.reduce((a, b) => (b.sec > a.sec ? b : a))
 const minutesOf = (stages) => Math.round(stages.reduce((sum, s) => sum + s.sec, 0) / 6) / 10
 // One careful step more than the last week: a tenth at the most, never more than the last step of the
-// plan, not above an hour. Speed, incline and weight stay the way they were.
+// plan, not above an hour, 20 repetitions or two minutes. Speed, incline and weight stay the way they were.
 function more(lift, before) {
   if (lift.moves || lift.part === 'warm' || lift.part === 'cool') return lift
   const tenth = (now, old, unit) => {
@@ -98,11 +100,13 @@ function more(lift, before) {
       ...(stages && { stages }),
     }
   }
-  const add = lift.sec
+  const step = lift.sec
     ? tenth(lift.reps, before?.reps, 5)
     : lift.reps >= 10
       ? tenth(lift.reps, before?.reps, 1)
       : 0
+  // The button may be pressed every week for a year. What the plan itself has above that stays.
+  const add = Math.min(step, Math.max(0, (lift.sec ? MOST_SECONDS : MOST_REPS) - lift.reps))
   return add > 0 && !lift.volume ? { ...lift, reps: lift.reps + add } : lift
 }
 // Adds one week to the end and puts the person into it.

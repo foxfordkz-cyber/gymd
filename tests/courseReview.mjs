@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findExercise } from '../src/catalog.js'
 import { leftOver, linesIn, onCourse, weekLog } from '../src/course.js'
-import { ownWeek, putCourse, stateOf, suggestDays } from '../src/coursePlan.js'
+import { growOn, ownWeek, putCourse, stateOf, suggestDays } from '../src/coursePlan.js'
 import { everyWeek, newsOf } from '../src/courseTalk.js'
 import { readCourse } from '../src/courseText.js'
 import { shift } from '../src/day.js'
@@ -351,4 +351,17 @@ test('a treadmill with an incline and no speed can be saved and led through', ()
   const [walk] = plannedOn(live(goals, [], today), today).lifts
   assert.deepEqual(walk.stages, [{ sec: 1200, up: [4] }])
   assert.match(paceLine(walk.stages[0]), /4/)
+})
+
+test('a week that is a little harder has an end, also after a year of them', () => {
+  const plan = (now) =>
+    `Неделя 1\nПриседания 3х10\nПланка 3х30 сек\nНеделя 2\nПриседания 3х${now}\nПланка 3х60 сек`
+  const grown = (now) => {
+    let { course } = put({}, plan(now), today, oneDay)
+    for (let n = 0; n < 40; n++) course = growOn({ ...course, log: null }, today)
+    return linesIn(course.kinds[0], course.weeks).map((lift) => lift.reps)
+  }
+  assert.deepEqual(grown(12), [20, 120])
+  // The plan asks for more by itself.
+  assert.deepEqual(grown(25), [25, 120])
 })
