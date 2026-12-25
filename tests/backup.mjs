@@ -17,14 +17,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { deleted, makeCopy, refusal, shorten } from '../tools/backup.mjs'
+import { deleted, makeCopy, refusal, revived, shorten } from '../tools/backup.mjs'
 import { diaryOf, people } from './made-up/eightWeeks.mjs'
 
 const file = (path) => fileURLToPath(new URL('../' + path, import.meta.url))
 const schema = readFileSync(file('schema.sql'), 'utf8').replaceAll('\r\n', '\n')
-// The schema has only ever got new tables. This is how it was before the last two.
+// The schema has only ever got new tables. This is how it was before three of them.
 const older = schema
-  .replace(/CREATE TABLE IF NOT EXISTS (feelings|devices) \([^]*?\n\);\n/g, '')
+  .replace(/CREATE TABLE IF NOT EXISTS (feelings|devices|ai_costs) \([^]*?\n\);\n/g, '')
   .replace(/CREATE INDEX .* ON devices.*\n/, '')
 
 const quote = (value) => (typeof value === 'number' ? value : `'${String(value).replaceAll("'", "''")}'`)
@@ -75,6 +75,8 @@ function fill(sql = schema) {
       else if (type === 'feeling') add('feelings', { owner, date, data: text })
       else add('entries', { id, owner, date, type, data: text, created: 1734567890123 })
       if (type === 'sleep') add('water', { owner, date, ml: 1750 })
+      if (type === 'sleep')
+        add('ai_costs', { owner, date, asked: 1, input: 2, cached: 0, output: 3, cost: 4 })
     }
     add('entries', {
       id: 'nasty-' + owner,
@@ -251,14 +253,17 @@ test('deleted records come back, newer ones stay', () => {
     ${insert('entries', { id: 'new', owner: 'anna', date: day, type: 'weight', data: '{"kg":70}', created: 2 })}
     ${insert('entries', { id: 'later', owner: 'bolat', date: '2026-12-24', type: 'meals', data: '{}', created: 2 })}
     UPDATE users SET goals='{}' WHERE username='anna'`)
-  const damaged = Object.entries(rowsOf(db))
-    .flatMap(([table, rows]) => rows.map((row) => insert(table, JSON.parse(row))))
-    .sort(
-      (a, b) =>
-        /INTO (users|sessions)/.test(b) - /INTO (users|sessions)/.test(a) ||
-        /INTO users/.test(b) - /INTO users/.test(a),
-    )
-  const now = [schema, ...damaged].join('\n')
+  const dump = (db) => {
+    const damaged = Object.entries(rowsOf(db))
+      .flatMap(([table, rows]) => rows.map((row) => insert(table, JSON.parse(row))))
+      .sort(
+        (a, b) =>
+          /INTO (users|sessions)/.test(b) - /INTO (users|sessions)/.test(a) ||
+          /INTO users/.test(b) - /INTO users/.test(a),
+      )
+    return [schema, ...damaged].join('\n')
+  }
+  const now = dump(db)
 
   const back = deleted(old, now, { day, login: 'anna' })
   assert.equal(back.rows.water, 2)
@@ -277,9 +282,51 @@ test('deleted records come back, newer ones stay', () => {
   assert.equal(of(after, '2026-12-01').length, 0)
   assert.deepEqual(after.users, before.users)
 
+  // An account that was deleted since does not come back with its records.
+  db.exec("DELETE FROM users WHERE id='bolat'")
+  const without = deleted(old, dump(db))
+  assert.ok(without.sql.includes("'anna'") && !without.sql.includes('bolat'))
+
   assert.equal(deleted(old, old).sql, '')
   assert.throws(() => deleted(old, fill(older)), /нет таблицы feelings/)
   assert.throws(() => deleted(old, old, { login: 'nobody' }), /логина нет/)
+})
+
+// The tables of the pet and of #98 come without a change of the tool. A made-up schema stands for them.
+const later = `${schema}
+CREATE TABLE pets (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE pet_care (pet TEXT NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL, count INTEGER NOT NULL,
+  PRIMARY KEY (pet, owner, date));
+CREATE TABLE share_asks (owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);`
+test('a table that the tool has never heard of is copied, counted and given back', (t) => {
+  const care = (pet) => insert('pet_care', { pet, owner: 'anna', date: '2026-12-20', count: 3 })
+  const pets = ['one', 'two'].map((id) => insert('pets', { id, name: id }) + '\n' + care(id))
+  const old = [fill(later), ...pets, insert('share_asks', { owner: 'bolat' })].join('\n')
+  const { rows } = makeCopy(folder(t), d1(old))
+  assert.deepEqual([rows.pets, rows.pet_care, rows.share_asks], [2, 2, 1])
+  assert.throws(() => makeCopy(folder(t), d1(old, old.replace(care('two'), ''))), /дневником: pet_care/)
+  // The second pet is gone with its care, only the first can have it back.
+  const now = [fill(later), insert('pets', { id: 'one', name: 'one' })].join('\n')
+  const back = deleted(old, now, { day: '2026-12-20' })
+  assert.equal(back.rows.pet_care, 1)
+  assert.match(back.sql, /INTO "pet_care" .*'one'/)
+})
+
+test('an account that was deleted before a restore is found and deleted again', () => {
+  const db = load(fill())
+  db.exec(`${insert('invites', { hash: 'reset:bolat:x', expires: 1 })}
+    ${insert('ai_usage', { bucket: 'day:user:bolat:2026', count: 1, expires: 1 })}`)
+  // Before the restore bolat was gone.
+  const before = `${schema}\n${insert('users', { id: 'anna', username: 'anna', name: 'a', salt: 's', password_hash: 'h', created: 1 })}`
+  const { rows, sql } = revived(fill(), before)
+  assert.equal(rows.users, 1)
+  assert.doesNotMatch(sql, /anna/)
+  db.exec(sql)
+  assert.doesNotMatch(JSON.stringify(Object.values(rowsOf(db)).flat()), /bolat/)
+  assert.equal(revived(before, before).sql, '')
+  // After an accident everybody is missing. That is no reason to delete everybody.
+  assert.throws(() => revived(fill(), schema), /нет ни одного человека/)
 })
 
 // The same way as in docs/backup.md, with the D1 of wrangler.

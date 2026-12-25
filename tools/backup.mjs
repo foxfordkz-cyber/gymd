@@ -5,6 +5,8 @@
 //   node tools/backup.mjs --check <copy.sql>           an old copy once more
 //   node tools/backup.mjs <folder> --remote --back <copy.sql> [--day 2026-12-24] [--goals <login>]
 //                                                      writes what was deleted since into a file
+//   node tools/backup.mjs <folder> --remote --gone <copy from before a restore>
+//                                                      finds the accounts that the restore has revived
 import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -32,8 +34,6 @@ const KEEP = 14
 const COPY = /^gymd-\d{4}-\d\d-\d\d-\d{6}\.sql$/
 // D1 refuses a longer statement. The export writes one for every row, whatever its length.
 const LONGEST = 100_000
-// What people write themselves, a row for every record. The rest is made by the site.
-const RECORDS = ['entries', 'water', 'feelings', 'steps']
 
 const CLOUD =
   /^(onedrive.*|dropbox.*|google ?drive.*|my drive|shared drives|мой диск|общие диски|icloud.*|yandex\.?disk.*|яндекс\.?диск.*|mega|megasync|pcloud.*|nextcloud|owncloud|box|box sync)$/i
@@ -233,34 +233,39 @@ export function makeCopy(folder, { remote = false, config, run = wrangler, now =
   return { file, rows, gone: gone.length, shrunk }
 }
 
-// Statements that put back what the newer copy no longer has. What is there now is never changed.
+// Statements that put back what the newer copy no longer has. What is there now is never changed. A table with
+// a date holds records of people. A record comes back only while everything it belongs to is still there, so
+// an account that was deleted stays deleted.
 export function deleted(oldSql, newSql, { day, login } = {}) {
   const then = open(oldSql)
   const now = open(newSql)
   const rows = {}
   const sql = []
-  const has = (db, table) => db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(table)
-  const owners = new Set(
-    now
-      .prepare('SELECT id FROM users')
-      .all()
-      .map((u) => u.id),
-  )
+  const kept = (table, keys) =>
+    now.prepare(`SELECT 1 FROM ${name(table)} WHERE ${keys.map((k) => name(k) + '=?').join(' AND ')}`)
   try {
-    for (const table of RECORDS) {
-      if (!has(then, table)) continue
-      if (!has(now, table)) throw new Refused(`В дневнике нет таблицы ${table}. Сначала schema.sql.`)
-      const columns = then.prepare(`PRAGMA table_info(${table})`).all()
+    const there = new Set(
+      now
+        .prepare(TABLES)
+        .all()
+        .map((t) => t.name),
+    )
+    for (const { name: table } of then.prepare(TABLES).all()) {
+      const columns = then.prepare(`PRAGMA table_info(${name(table)})`).all()
+      if (!columns.some((c) => c.name === 'date')) continue
+      if (!there.has(table)) throw new Refused(`В дневнике нет таблицы ${table}. Сначала schema.sql.`)
       const keys = columns.filter((c) => c.pk).map((c) => c.name)
-      const kept = now.prepare(
-        `SELECT 1 FROM ${table} WHERE ${keys.map((k) => name(k) + '=?').join(' AND ')}`,
-      )
+      const same = kept(table, keys)
+      const parents = then
+        .prepare(`PRAGMA foreign_key_list(${name(table)})`)
+        .all()
+        .map((key) => ({ from: key.from, found: kept(key.table, [key.to ?? 'id']) }))
       const quoted = columns.map((c) => `quote(${name(c.name)})`).join("||','||")
       for (const { line, ...row } of then
-        .prepare(`SELECT *, ${quoted} line FROM ${table} ORDER BY date`)
+        .prepare(`SELECT *, ${quoted} line FROM ${name(table)} ORDER BY date`)
         .all()) {
-        if ((day && row.date !== day) || !owners.has(row.owner) || kept.get(...keys.map((k) => row[k])))
-          continue
+        if ((day && row.date !== day) || same.get(...keys.map((k) => row[k]))) continue
+        if (!parents.every(({ from, found }) => found.get(row[from]))) continue
         rows[table] = (rows[table] ?? 0) + 1
         const into = columns.map((c) => name(c.name)).join(',')
         sql.push(`INSERT OR IGNORE INTO ${name(table)} (${into}) VALUES(${line});`)
@@ -282,6 +287,28 @@ export function deleted(oldSql, newSql, { day, login } = {}) {
   return { rows, sql: shorten(sql.join('\n')) }
 }
 
+// Accounts that a restore has brought back: people of the diary of today who were already gone in the copy
+// from before the restore. The statements are those of the site when somebody deletes an account.
+export function revived(nowSql, beforeSql) {
+  const [now, before] = [nowSql, beforeSql].map((sql) => {
+    const db = open(sql)
+    const users = db.prepare('SELECT id, username, quote(id) quoted FROM users').all()
+    db.close()
+    return users
+  })
+  if (!before.length)
+    throw new Refused('В той копии нет ни одного человека. По ней не понять, кто удалил свой дневник.')
+  const stayed = new Set(before.map((u) => u.id))
+  const people = now.filter((u) => !stayed.has(u.id))
+  const sql = people.flatMap(({ username, quoted }) => [
+    `-- ${username}`,
+    `DELETE FROM users WHERE id=${quoted};`,
+    `DELETE FROM invites WHERE hash LIKE 'reset:' || ${quoted} || ':%';`,
+    `DELETE FROM ai_usage WHERE bucket LIKE '%user:' || ${quoted} || ':%';`,
+  ])
+  return { rows: { users: people.length }, sql: sql.join('\n') }
+}
+
 const list = (rows) =>
   Object.entries(rows)
     .map(([table, n]) => `  ${table} ${n}`)
@@ -298,9 +325,10 @@ function main() {
       back: { type: 'string' },
       day: { type: 'string' },
       goals: { type: 'string' },
+      gone: { type: 'string' },
     },
   })
-  const { remote, config, check, back, day } = values
+  const { remote, config, check, back, gone, day } = values
   if (check) {
     place(dirname(resolve(check)))
     console.log(`Копия цела, её можно загрузить. Записей:\n${list(prove(resolve(check)))}`)
@@ -313,7 +341,8 @@ function main() {
     throw new Refused('Скажи папку для копий: node tools/backup.mjs <папка> --remote')
   if (day && !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Refused('День пишется так: --day 2026-12-24')
   // Read first: the new copy may push the old one out of the folder.
-  const old = back && readFileSync(back, 'utf8')
+  if (back && gone) throw new Refused('Выбери одно: --back или --gone.')
+  const old = (back || gone) && readFileSync(back || gone, 'utf8')
   console.log('Копирую и проверяю. Это займёт минуту или две.')
   const copy = makeCopy(folder, { remote, config })
   console.log(`Копия готова и проверена: ${copy.file}\n${list(copy.rows)}`)
@@ -323,14 +352,18 @@ function main() {
       'Она заметно меньше прежних. Проверь дневник. Старые копии остаются, пока ты не удалишь их вручную.',
     )
   console.log('В файле вес, еда, сон и самочувствие людей. Не отправляй его и не клади в облако.')
-  if (!back) return
+  if (!old) return
 
-  const { rows, sql } = deleted(old, readFileSync(copy.file, 'utf8'), { day, login: values.goals })
-  if (!sql) return console.log('\nС тех пор ничего не удалено.')
-  const file = join(resolve(folder), `back-${stamp(new Date())}.sql`)
+  const now = readFileSync(copy.file, 'utf8')
+  const { rows, sql } = back ? deleted(old, now, { day, login: values.goals }) : revived(now, old)
+  if (!sql)
+    return console.log(back ? '\nС тех пор ничего не удалено.' : '\nУдалённых аккаунтов здесь нет.')
+  const file = join(resolve(folder), `${back ? 'back' : 'gone'}-${stamp(new Date())}.sql`)
   writeFileSync(file, sql + '\n', { mode: 0o600 })
   console.log(
-    `\nМожно вернуть:\n${list(rows)}\nВ дневник пока ничего не записано. Вернуть:\n` +
+    `\n${back ? 'Можно вернуть' : 'Возврат оживил удалённые аккаунты'}:\n${list(rows)}\n` +
+      (back ? '' : 'Логины стоят в файле. Проверь, что все они и правда удаляли дневник.\n') +
+      `В дневнике пока ничего не изменилось. ${back ? 'Вернуть' : 'Удалить снова'}:\n` +
       `  npx wrangler d1 execute ${DATABASE} ${remote ? '--remote' : '--local'} --file "${file}"\n` +
       'Потом удали этот файл.',
   )
