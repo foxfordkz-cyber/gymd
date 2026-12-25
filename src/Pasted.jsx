@@ -308,7 +308,7 @@ export default function Pasted({ turn, talk, place, hands }) {
         talk.day({ ...next, rest: day.rest.slice(1) }, { today, hour })
       }}
     >
-      {`${dayName(next.date, today)}: ещё ${next.rows.length} ${dishes(next.rows.length)}`}
+      {`${next.date === shift(today, -1) ? 'Вчера' : fmt(next.date)}: ещё ${next.rows.length} ${dishes(next.rows.length)}`}
     </button>
   )
   // The button names the day when it is not this one.
@@ -417,15 +417,19 @@ export default function Pasted({ turn, talk, place, hands }) {
         <ErrorMsg value={error} />
         {!known && <p>Дневник за этот день ещё загружается.</p>}
         {saved ? (
-          <div className="talk-done" role="status">
-            <Check />
-            <span>Записано</span>
-            {standing.length > 0 && (
-              <button className="text-btn" disabled={busy} onClick={undo}>
-                <Undo2 />
-                Отменить
-              </button>
-            )}
+          // It takes the place of the button, so the answer appears where the finger is.
+          <div className="talk-keys pasted-save">
+            <div className="talk-done" role="status">
+              <Check />
+              <span>Записано</span>
+              {standing.length > 0 && (
+                <button className="text-btn" disabled={busy} onClick={undo}>
+                  <Undo2 />
+                  Отменить
+                </button>
+              )}
+            </div>
+            {other}
           </div>
         ) : (
           n > 0 && (
@@ -436,7 +440,6 @@ export default function Pasted({ turn, talk, place, hands }) {
             </div>
           )
         )}
-        {saved && other}
       </div>
     </article>
   )

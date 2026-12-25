@@ -212,7 +212,9 @@ for (const lang of ['ru', 'kk'])
               const box = document.querySelector('.helper').closest('.inner')
               // The big button stands free over the field, and the empty field has one line.
               const bar = document.querySelector('.talk-bar.dock')
-              const over = document.querySelector('.pasted-save').getBoundingClientRect().bottom
+              const over = [...document.querySelectorAll('.pasted-save')]
+                .at(-1)
+                .getBoundingClientRect().bottom
               const small = [...document.querySelectorAll('.pasted button')].filter((button) => {
                 const { width, height } = button.getBoundingClientRect()
                 return height < 43.5 || width < 39.5

@@ -93,7 +93,8 @@ for (const lang of ['ru', 'kk'])
       expect(await wide()).toBe(0)
       await shot('2-card')
       await save.click()
-      await expect(card(page).getByText(words.done, { exact: true })).toBeVisible()
+      // On the screen, not only somewhere in the card.
+      await expect(card(page).getByText(words.done, { exact: true })).toBeInViewport({ ratio: 1 })
       await expect.poll(() => entries.length).toBe(4)
       expect(entries.at(-1)).toMatchObject({ date: today, meal: 'Ужин', name: 'Кефир 1%', grams: 250 })
       await shot('3-written')
@@ -130,9 +131,17 @@ test('two days of one text are written one after the other', async ({ page }) =>
   await card(page).getByRole('button', { name: 'Записать всё', exact: true }).click()
   await expect.poll(() => entries.length).toBe(2)
   // The first card is written, the other day is one tap away and gets its own card.
-  await card(page).getByRole('button', { name: 'Вчера, 22 декабря: ещё 1 блюдо' }).click()
+  const other = card(page).getByRole('button', { name: 'Вчера: ещё 1 блюдо' })
+  await expect(other).toBeInViewport({ ratio: 1 })
+  if (folder) await page.screenshot({ path: `${folder}/two-1.png` })
+  await other.click()
   await expect(sheet(page).getByRole('article')).toHaveCount(2)
   await expect(sheet(page).getByRole('button', { name: /ещё 1 блюдо/ })).toHaveCount(0)
+  await expect(card(page).getByRole('button', { name: 'Записать за вчера' })).toBeInViewport()
+  if (folder) {
+    await page.waitForTimeout(900)
+    await page.screenshot({ path: `${folder}/two-2.png` })
+  }
   await card(page).getByRole('button', { name: 'Записать за вчера' }).click()
   await expect
     .poll(() => told(entries))

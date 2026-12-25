@@ -169,12 +169,24 @@ div.pasted-more small {
   min-height: 52px;
   box-shadow: 0 0 0 6px var(--tone);
 }
+.pasted-save .talk-done {
+  flex: 1 0 100%;
+  min-height: 52px;
+  padding: 4px 8px 4px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 0 0 6px var(--tone);
+}
 .pasted-request {
   padding: 12px;
   border-radius: 12px;
   background: var(--card);
   white-space: pre-wrap;
   user-select: all;
+}
+/* On the page of food the field has words above it and stands free of the card below it. */
+.talk-bar:has(> b) {
+  margin-bottom: 16px;
 }
 .talk-bar > b {
   line-height: 22px;
