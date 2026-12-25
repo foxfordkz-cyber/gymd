@@ -22,6 +22,10 @@ export const LEAST_FAT = 0.15
 // AHA/ACC/TOS 2013). A small or an older person has less than that at rest, so the energy at rest alone
 // is no safe lower limit.
 export const LEAST = { m: 1500, f: 1200 }
+// The lowest norm that anybody may set here, by hand or through the helper. Without a profile nothing is known
+// but the smaller number of these two. Only who spends less than that may eat less.
+export const lowestNorm = ({ least = 0, keep = Infinity } = {}) =>
+  Math.max(least, Math.min(keep, LEAST.f))
 // Days until the weight reaches the goal at a steady share of the body weight a week.
 export const daysTo = (kg, weight, aim, pace) =>
   Math.ceil((7 * Math.log(weight / kg)) / Math.log(1 + weekly(1, aim, pace)))

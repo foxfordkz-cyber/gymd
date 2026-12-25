@@ -78,17 +78,28 @@ export function wordsOf(file, source) {
   return [...found]
 }
 
-// Texts that only the program reads: patterns of pasted plans, instructions for Claude, food data. The
-// lines of the pet hold both languages themselves.
+// Texts that only the program reads: patterns of pasted plans and of questions, instructions and tools for
+// Claude, food data. The lines of the pet hold both languages themselves.
 const unseen = new Set([
+  'goalWords.js',
   'weekText.js',
   'kazakh.js',
   'kazakhLifts.js',
   'outline.js',
   'foodTable.js',
+  'foodWords.js',
   'kazakhFoods.js',
   'sw.js',
   'ai.js',
+  'askedAbout.js',
+  'careWords.js',
+  'plain.js',
+  'chatRules.js',
+  'chatTools.js',
+  'eatWords.js',
+  'foodSaid.js',
+  'numbers.js',
+  'looseWords.js',
   'kk.js',
   'kkDates.js',
   'translate.js',

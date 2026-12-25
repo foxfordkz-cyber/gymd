@@ -52,6 +52,7 @@ const pieces = {
   172388: [116, ['бедро', 'бедра', 'бёдер']],
   172968: [52, ['сосиска', 'сосиски', 'сосисок']],
   175180: [5.5, ['креветка', 'креветки', 'креветок']],
+  173617: [91, ['ножка', 'ножки', 'ножек']],
   baursak: [25, ['баурсак', 'баурсака', 'баурсаков']],
   manty: [60, ['мант', 'манта', 'мантов']],
   pelmeni: [14, ['пельмень', 'пельменя', 'пельменей']],
@@ -97,6 +98,10 @@ const SMALL = {
   169702: 65,
   172420: 65,
   168927: 75,
+  // A wrap from a café, a bag of coffee with sugar, a cup of ice cream.
+  170778: 200,
+  171898: 16,
+  167575: 80,
   // A bowl of porridge.
   173905: 234,
   173941: 30,
@@ -159,6 +164,7 @@ const groups = [
       'burger',
       'pizza',
       'hotdog',
+      170778,
       170698,
       171177,
     ],
@@ -172,8 +178,8 @@ const groups = [
     'Мясо и рыба',
     150,
     [
-      171477, 172388, 171496, 174031, 171797, 175087, 172544, 168233, 175168, 175120, 171956, 173681,
-      171986, 175117, 175139, 175180, 168626, 171061, 172968,
+      171477, 172388, 173617, 171496, 174031, 171797, 175087, 172544, 168233, 175168, 175120, 171956,
+      173681, 171986, 175117, 175139, 175180, 168626, 171061, 172968,
     ],
   ],
   [
@@ -216,7 +222,7 @@ const groups = [
       171009,
     ],
   ],
-  ['Напитки', 200, [173227, 171890, 169098]],
+  ['Напитки', 200, [173227, 171890, 171898, 169098]],
 ]
 export const groupNames = groups.map(([name]) => name)
 
@@ -295,25 +301,46 @@ export function findFoods(query, many = 24) {
   return [...new Set(ids)].sort((a, b) => raw(a) - raw(b)).slice(0, many)
 }
 
+// A row may carry more than the number of a food: `key` tells two rows of one food apart, `food` holds the
+// numbers of an own product or of Claude, `said` how the person called it, `note` which weight was taken for
+// granted. `id` is the food of the table that is closest, null when there is none.
+export const keyOf = (item) => item.key ?? item.id
+const foodOf = (item) => item.food ?? onPlate(item.id)
+export const stepFor = (item) => item.step ?? stepOf(item.id)
+export const titleOf = ({ id, said, food }) =>
+  said ? [said.head, said.words].filter(Boolean).join(' ') : (food?.name ?? shortName(id))
+export const lookOf = (item) => picturesOf(item.food?.name ?? onPlate(item.id).name)[0]
+
+// The row with this key, or the first one of this food when it is tapped on the shelf.
+const placeOf = (items, key) => {
+  const own = items.findIndex((item) => keyOf(item) === key)
+  return own >= 0 ? own : items.findIndex((item) => item.id === key && !item.food)
+}
+// Another weight is the choice of the person, so the note about the first one goes away.
+export const weighed = (item, grams) => ({ ...item, grams, ...(item.note && { note: null }) })
+
 // One more tap on a food adds one more piece or step.
-export function putOn(items, id) {
-  if (items.some((item) => item.id === id))
-    return items.map((item) =>
-      item.id === id ? { ...item, grams: round((Number(item.grams) || 0) + stepOf(id)) } : item,
+export function putOn(items, key) {
+  const at = placeOf(items, key)
+  if (at >= 0)
+    return items.map((item, i) =>
+      i === at ? weighed(item, round((Number(item.grams) || 0) + stepFor(item))) : item,
     )
-  return items.length < MOST ? [...items, { id, grams: firstGrams(id) }] : items
+  return items.length < MOST ? [...items, { id: key, grams: firstGrams(key) }] : items
 }
 
-export function takeOff(items, id) {
-  return items.flatMap((item) => {
-    if (item.id !== id) return [item]
-    const grams = round((Number(item.grams) || 0) - stepOf(id))
-    return grams > 0 ? [{ ...item, grams }] : []
+export function takeOff(items, key) {
+  const at = placeOf(items, key)
+  return items.flatMap((item, i) => {
+    if (i !== at) return [item]
+    const grams = round((Number(item.grams) || 0) - stepFor(item))
+    return grams > 0 ? [weighed(item, grams)] : []
   })
 }
 
-export const rowOf = ({ id, grams }) => {
-  const food = onPlate(id)
+export const rowOf = (item) => {
+  const { grams } = item
+  const food = foodOf(item)
   const share = (Number(grams) || 0) / 100
   return {
     name: food.name,
@@ -325,21 +352,24 @@ export const rowOf = ({ id, grams }) => {
 }
 
 export const nameOf = (items) => {
-  const names = [...new Set(items.filter(({ grams }) => grams > 0).map(({ id }) => shortName(id)))]
+  const names = [...new Set(items.filter(({ grams }) => grams > 0).map(titleOf))]
   const text = names.map((name, i) => (i ? name[0].toLowerCase() + name.slice(1) : name))
   while (text.join(', ').length > 120) text.pop()
   return text.join(', ')
 }
 
-// What goes into the diary: the foods and the sums of the table.
+// What goes into the diary: the foods and the sums. The foods are told only when the table knows all of
+// them: a list without the bar of chocolate would hide where the calories come from.
 export function mealOf(items) {
-  const parts = items
-    .map(({ id, grams }) => ({ id, grams: round(Number(grams) || 0) }))
+  const eaten = items
+    .map((item) => ({ ...item, grams: round(Number(item.grams) || 0) }))
     .filter(({ grams }) => grams > 0)
-  const sum = (key) => round(parts.reduce((all, part) => all + rowOf(part)[key], 0))
+  const weights = new Map()
+  for (const { id, grams } of eaten) weights.set(id, round((weights.get(id) ?? 0) + grams))
+  const sum = (key) => round(eaten.reduce((all, item) => all + rowOf(item)[key], 0))
   return {
-    parts,
-    grams: round(parts.reduce((all, { grams }) => all + grams, 0)),
+    parts: weights.has(null) ? [] : [...weights].map(([id, grams]) => ({ id, grams })),
+    grams: round(eaten.reduce((all, { grams }) => all + grams, 0)),
     kcal: sum('kcal'),
     protein: sum('protein'),
     fat: sum('fat'),

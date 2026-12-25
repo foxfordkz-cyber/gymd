@@ -4,13 +4,10 @@ import { Slide } from './Drag'
 import { Dial } from './Scenes'
 import WayRoad from './WayRoad'
 import { num, shift } from './day'
-import { LAST, dayName, inWords, namedDates, plan } from './deadline'
+import { LAST, dayName, goalName, inWords, namedDates, plan } from './deadline'
 import './way.css'
 
-export const goalName = (aim, kg, date, today) =>
-  aim === 'keep'
-    ? `Держать ${num(kg)} кг до ${dayName(date, today)}`
-    : `${num(kg)} кг к ${dayName(date, today)}`
+export { goalName }
 
 export const PaceWords = ({ kg, aim, pace }) => {
   const words = inWords(kg, aim, pace)

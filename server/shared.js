@@ -4,7 +4,7 @@ import { LONGEST } from '../src/day.js'
 import { setMark } from '../src/feel.js'
 import { MAX_PARTS, PARTS, exercises } from '../src/parts.js'
 import { MAX_LIFTS } from '../src/schedule.js'
-import { maxPacks, validPack } from '../src/barcode.js'
+import { maxPacks, packKey, validPack } from '../src/barcode.js'
 import { KINDS, TIMES, remindersOf } from '../src/reminders.js'
 import { AFTER, MORNING, PLACES, SKIP } from '../src/wellbeing.js'
 
@@ -105,15 +105,27 @@ function foods(rows) {
 
 export function checkedPack(row) {
   requireValue(validPack(row), 'Проверь штрихкод, название, вес и данные на 100 г.')
-  const { code, name, kcal, protein, fat, carbs, grams } = row
-  return { code, name: name.trim(), kcal, protein, fat, carbs, grams }
+  const { code, name, said, kcal, protein, fat, carbs, grams } = row
+  return {
+    ...(code !== undefined && { code }),
+    name: name.trim(),
+    ...(said !== undefined && { said: said.trim() }),
+    ...{ kcal, protein, fat, carbs, grams },
+  }
+}
+
+// The labels that came with a meal: one, or a list when a sentence named several new products.
+export function checkedPacks(rows) {
+  const list = [rows].flat()
+  requireValue(list.length > 0 && list.length <= 12, 'В одном блюде может быть до 12 продуктов.')
+  return list.map(checkedPack)
 }
 
 function packs(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= maxPacks, 'Можно сохранить до 200 упаковок.')
   const list = rows.map(checkedPack)
-  requireValue(new Set(list.map((p) => p.code)).size === list.length, 'Штрихкоды повторяются.')
+  requireValue(new Set(list.map(packKey)).size === list.length, 'Штрихкоды повторяются.')
   return list
 }
 
