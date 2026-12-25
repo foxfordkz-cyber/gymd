@@ -279,8 +279,8 @@ test('a burger and fries: the answer comes with the numbers of the site', () => 
     ['Бургер', 'Картофель фри'],
   )
   const is = mayEat({ goals, items, today, eaten, wanted })
-  assert.equal(is.after, 760 + 534 + 365)
-  assert.equal(verdictOf(is), 'Да, влезает. Останется 181\u00a0ккал.')
+  assert.equal(is.after, 760 + 524 + 365)
+  assert.equal(verdictOf(is), 'Да, влезает. Останется 191\u00a0ккал.')
 })
 
 test('too much is never a no: a part of it fits, and one day stands next to its week', () => {
@@ -303,7 +303,7 @@ test('too much is never a no: a part of it fits, and one day stands next to its 
     'Да. Норма дня набрана.',
   )
   // What is already in the diary is not counted twice.
-  const again = [...items, { type: 'meals', date: today, name: 'Бургер', kcal: 534, protein: 30 }]
+  const again = [...items, { type: 'meals', date: today, name: 'Бургер', kcal: 524, protein: 30 }]
   const once = mayEat({
     goals,
     items: again,
@@ -311,7 +311,7 @@ test('too much is never a no: a part of it fits, and one day stands next to its 
     eaten: row('burger', 220),
     wanted: row(170698, 117),
   })
-  assert.equal(once.left, 181)
+  assert.equal(once.left, 191)
 })
 
 test('below 18 and at a low weight nobody is told that something does not fit', () => {
