@@ -175,11 +175,20 @@ export async function remind(env, now = Date.now()) {
     const reminders = JSON.parse(row.reminders)
     if (!anyOn(reminders)) continue
     const state = JSON.parse(row.state)
+    // Two a day and three hours apart is a promise of the pet. Without one that speaks every reminder
+    // keeps its own time.
+    const speaks = row.pet != null && reminders.pet?.on === true
     const due = dueNow(
-      { reminders, zone: row.zone, state, since: row.created, heard: heard.get(row.owner) },
+      {
+        ...{ reminders, zone: row.zone, state, since: row.created },
+        heard: speaks ? heard.get(row.owner) : [],
+      },
       now,
     )
-    if (row.pet == null) due.kinds = due.kinds.filter((kind) => kind !== 'pet')
+    if (!speaks) {
+      due.kinds = due.kinds.filter((kind) => kind !== 'pet')
+      due.left = due.kinds.length
+    }
     if (due.kinds.length && due.left > 0)
       phones.push({ ...row, ...due, reminders, before: row.state, state })
   }
