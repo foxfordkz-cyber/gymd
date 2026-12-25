@@ -1,7 +1,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, RotateCcw, X } from 'lucide-react'
 import { Sources, plain, wordsOf } from './CardWords'
-import { HealthAsk } from './Health'
+import { HealthAsk } from './HealthSheet'
 import { Dial, Glass, Moon, Peak, Person } from './Scenes'
 import Strength from './Strength'
 import Thumb from './Thumb'
