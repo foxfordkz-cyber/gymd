@@ -108,13 +108,13 @@ export default function HealthSheet({ goals, today = iso(), save }) {
           <b id="fasting">Держу Оразу</b>
           <small>Без советов про еду, воду и кофе днём</small>
         </span>
-        <button
-          type="button"
+        <input
+          type="checkbox"
           role="switch"
-          aria-checked={on}
           aria-labelledby="fasting"
+          checked={on}
           disabled={busy}
-          onClick={turn}
+          onChange={turn}
         />
       </div>
       {on && (

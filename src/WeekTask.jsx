@@ -27,6 +27,7 @@ import { Food } from './foodArt'
 import { fmt, lasting, num, recall, remember } from './day'
 import { plural } from './gym'
 import { flagsOf, needsHealth } from './health'
+import { ONLY_WORDS } from './pickCard'
 import { shortDays, weekday } from './schedule'
 import { SKILLS } from './signals'
 import { takeBack, undoable } from './undo'
@@ -589,18 +590,22 @@ function Tasks({ items, saved, goals, today, id, hands }) {
     ),
     doctor: () => <ForDoctor key="doctor" card={found.advice} off={off('doctor')} />,
   }
-  const offer = (slot) => (
-    <Offer
-      key={slot + found[slot].card.id}
-      offer={found[slot]}
-      kg={kg}
-      unsure={needsHealth(found[slot].card, saved)}
-      about={saved.about}
-      accept={accept(found[slot])}
-      other={other(found[slot])}
-      off={off(slot)}
-    />
-  )
+  const offer = (slot) => {
+    const { card } = found[slot]
+    if (ONLY_WORDS.includes(card.id)) return <ForDoctor key={card.id} card={card} off={off(slot)} />
+    return (
+      <Offer
+        key={slot + found[slot].card.id}
+        offer={found[slot]}
+        kg={kg}
+        unsure={needsHealth(found[slot].card, saved)}
+        about={saved.about}
+        accept={accept(found[slot])}
+        other={other(found[slot])}
+        off={off(slot)}
+      />
+    )
+  }
   return (
     <div className="week-tasks">
       {running}

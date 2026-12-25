@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { catalog, findExercise, groupOf, programs, shelfPlace } from '../src/catalog.js'
-import { shown, withBarbell, withWeights } from '../src/gear.js'
+import { homeLift, shown, withBarbell, withWeights } from '../src/gear.js'
 
 const date = '2026-12-23'
 const week = (...names) => ({
@@ -95,4 +95,17 @@ test('the shelf begins with what the person trains with', () => {
       group,
     )
   }
+})
+
+test('a day of the person that is called «Дома» asks for no weight, unless the plan names one', () => {
+  const day = (name, ...lifts) => ({ name, lifts })
+  const squat = { name: 'Приседания', sets: 3, reps: 15 }
+  assert.equal(homeLift(day('Дома: Всё тело', squat), 'Приседания'), true)
+  assert.equal(homeLift(day('Дома', squat), 'Приседания'), true)
+  assert.equal(homeLift(day('Ноги', squat), 'Приседания'), false)
+  assert.equal(homeLift(day('Домашние дела', squat), 'Приседания'), false)
+  assert.equal(homeLift(day('Дома', { ...squat, note: '20 кг' }), 'Приседания'), false)
+  assert.equal(homeLift(day('Дома', { ...squat, note: 'с гантелями' }), 'Приседания'), false)
+  // Nobody presses a bench without a barbell.
+  assert.equal(homeLift(day('Дома', { name: 'Жим лёжа', sets: 3, reps: 8 }), 'Жим лёжа'), false)
 })

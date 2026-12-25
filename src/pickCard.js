@@ -35,6 +35,8 @@ export const CARE = ['pregnancy', 'under18', 'lowWeight', 'eatingDisorder']
 const ABOUT_WEIGHT = ['food', 'fatloss', 'cardio']
 // These three say exactly that: no diet now, ask your doctor. They are no tasks, nothing is counted.
 export const DOCTOR_CARDS = ['food-no-loss-now', 'food-no-diet-pregnancy', 'food-no-diet-under18']
+// Words that nobody takes as a task and that no diary counts: «stop, to a doctor today».
+export const ONLY_WORDS = [...DOCTOR_CARDS, 'recovery-pain-strong', 'recovery-pain-chest']
 // Their words are about a pregnancy, a mother who nurses gets only what the flag closes.
 const PREGNANT_ONLY = ['recovery-pregnancy-walk', 'recovery-pregnancy-pain']
 // Meals, water, coffee or a training at an hour of the day: wrong for somebody who eats and drinks only

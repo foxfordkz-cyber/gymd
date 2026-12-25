@@ -1,5 +1,15 @@
 import React, { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Check, ChevronLeft, Minus, Plus, Timer, Trash2 } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  Flag,
+  Minus,
+  Plus,
+  Timer,
+  Trash2,
+} from 'lucide-react'
 import { Barbell, sideText } from './Barbell'
 import Figure from './Figure'
 import Hold from './Hold'
@@ -142,6 +152,7 @@ export function Lift({
   guard,
   rest,
   following,
+  last,
   aim,
   careful,
   next: another,
@@ -512,10 +523,10 @@ export function Lift({
       onClick={() => another(name)}
     >
       <span>
-        Следующее упражнение
+        {last ? 'Итог тренировки' : 'Следующее упражнение'}
         {following && <small>{following}</small>}
       </span>
-      <ArrowRight />
+      {last ? <Flag /> : <ArrowRight />}
     </button>
   )
   return (

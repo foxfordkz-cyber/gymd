@@ -8,6 +8,7 @@
   background: var(--soft);
 }
 .health-ask h4 {
+  margin: 0;
   font: 800 24px/26px var(--plate);
 }
 .health-choices {
