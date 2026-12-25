@@ -140,12 +140,13 @@ export const Wool = ({ thread = true }) => (
   </>
 )
 
+// Blue, a red one gets lost on the carpet.
 export const Cup = () => (
   <>
-    <path d="M14-24c14-3 14 15-1 14" fill="none" stroke={RED[0]} strokeWidth="5" />
-    <path d="M-17-28h34l-4 24c0 3-3 4-5 4H-8c-3 0-5-1-5-4z" fill={RED[0]} />
-    <path d="M6-28h11l-4 24c0 3-3 4-5 4H2c3-8 4-18 4-28z" fill={RED[2]} />
-    <ellipse cy="-28" rx="17" ry="4.6" fill={RED[1]} />
+    <path d="M14-24c14-3 14 15-1 14" fill="none" stroke={BLUE[0]} strokeWidth="5" />
+    <path d="M-17-28h34l-4 24c0 3-3 4-5 4H-8c-3 0-5-1-5-4z" fill={BLUE[0]} />
+    <path d="M6-28h11l-4 24c0 3-3 4-5 4H2c3-8 4-18 4-28z" fill={BLUE[2]} />
+    <ellipse cy="-28" rx="17" ry="4.6" fill={BLUE[1]} />
     <ellipse cy="-27.6" rx="13" ry="3" fill="#8d4a1f" />
     <g
       className="pet-steam"
