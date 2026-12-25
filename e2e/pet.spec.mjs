@@ -99,6 +99,22 @@ test('who has nobody in the diary gets a pet alone and reads nothing about anoth
   await expect(button(page, 'Отпустить питомца')).toBeVisible()
 })
 
+// The drawings of dishes from the kitchen at home are in a file of their own, src/later/dishes.js.
+test('a dish from home lies in its bowl as well', async ({ page }) => {
+  const dishes = ['Манты', 'Бешбармак', 'Гречка'].map((name, i) => ({
+    id: 'd' + i,
+    name,
+    mine: true,
+    fed: false,
+  }))
+  const own = pet()
+  const server = petServer({ pet: { ...own, today: { ...own.today, bowls: dishes } } })
+  await signIn(page, { pet: server.answer })
+  await page.locator('.pet-card').click()
+  for (const { name } of dishes)
+    await expect(button(page, `Покормить: ${name}`).locator('svg svg path').first()).toBeVisible()
+})
+
 test('the quiet row can be put away for good, the profile still leads to it', async ({ page }) => {
   await signIn(page, { pet: petServer().answer })
   await page.getByRole('button', { name: 'Больше не предлагать питомца' }).click()

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { art } from './foodArt'
+import { Drawn } from './foodArt'
 import { picturesOf } from './foodPictures'
 import { COATS } from './sharedWeek'
 import PetArt from './petArt'
@@ -9,7 +9,7 @@ import { Bowl, EmptyBowl, Wool } from './petThings'
 import { Crown } from './petCapy'
 import { findOf, knows, sleepOf } from './petWords'
 
-export const drawn = (dish) => (dish == null ? undefined : art[picturesOf(dish)[0]])
+export const drawn = (dish) => (dish == null ? undefined : <Drawn of={picturesOf(dish)[0]} />)
 
 const between = (n) => Math.min(1, Math.max(-1, n))
 const MOST = 5
