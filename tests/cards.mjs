@@ -3,12 +3,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { files, allCards, cardById } from '../src/cardFiles.js'
-import { CARE, aboutWeight, forDoctor, pair, pick } from '../src/pickCard.js'
+import { CARE, aboutWeight, forDoctor, pair, pick, pickOne } from '../src/pickCard.js'
 import { UNKNOWN, feelOf, personOf, sameFor, signalsOf } from '../src/signals.js'
 import { catalog } from '../src/catalog.js'
 import kkWords from '../src/kk.js'
 import { goals as savedGoals } from '../server/shared.js'
 import { days, shift } from '../src/day.js'
+import * as check from './cards/check.mjs'
 import { CHECKED, FOOD, GRADED, TRAINING } from './cards/sets.mjs'
 import { diaryOf, people } from './made-up/eightWeeks.mjs'
 
@@ -88,6 +89,18 @@ test('a link inside a card leads to a card, and names of exercises are known', (
   }
 })
 
+test('the check script of the authors finds no mistake in the cards of the app', async () => {
+  const lists = await check.wordLists()
+  const names = new Set(catalog.map(({ name }) => name))
+  const seen = new Map()
+  const mistakes = [
+    ...check.checkCards(files.training, 'training.json', lists, names, seen),
+    ...check.checkCards(files.food, 'food-recovery.json', lists, names, seen),
+  ]
+  assert.deepEqual(mistakes, [])
+  assert.equal(seen.size, 184)
+})
+
 // THE CHOICE
 
 const first = (cards, situation) => pick(cards, situation)[0]?.id ?? null
@@ -126,6 +139,29 @@ test('the situations of the third person: the graded card is one of the two, or 
   }
   assert.equal(CHECKED.length, 42)
   assert.deepEqual(doctor, ['n08', 'n16', 'n26', 'p03', 'p12'])
+})
+
+test('one card at a time: in all 42 situations the app shows the same card as the check script', () => {
+  const both = [...files.training, ...files.food]
+  const app = Object.fromEntries(CHECKED.map((s) => [s.id, pickOne(files, s)?.id ?? null]))
+  const script = Object.fromEntries(CHECKED.map((s) => [s.id, check.pick(both, s)[0]?.id ?? null]))
+  assert.equal(Object.keys(app).length, 42)
+  assert.deepEqual(app, script)
+  // The same for the 114 situations of the authors.
+  const more = [...TRAINING, ...FOOD].flat()
+  const differs = more.filter((s) => pickOne(files, s)?.id !== check.pick(both, s)[0]?.id)
+  // In these two the script finds two cards of one weight and takes the first of the file. The app takes the one
+  // that also knows how often the person trains, in f09 that is the card of the trainer.
+  assert.deepEqual(ids(differs), ['f09', 's18'])
+  assert.equal(more.length, 114)
+  for (const s of differs) {
+    const [first, second] = check.pick(both, s)
+    assert.equal(first.score, second.score)
+    assert.equal(pickOne(files, s).id, second.id)
+  }
+  // The person who graded them had other words for one: she fasts, but nobody had asked her.
+  const other = CHECKED.filter(({ id }) => GRADED[id] && GRADED[id] !== app[id])
+  assert.deepEqual(ids(other), [])
 })
 
 test('two files, two tasks: a training task never pushes out sleep or food', () => {

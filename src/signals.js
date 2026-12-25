@@ -446,6 +446,16 @@ export const SKILLS = {
   ...{ lever: 'Передний вис', planche: 'Планш', muscleup: 'Подтягивания' },
 }
 
+// A run or a walk has no sets, so it is no lift. That there was one lately opens the two cards about it.
+const movesOf = (items, today) => {
+  const since = shift(today, -28)
+  const names = new Set(
+    items.filter((e) => e.type === 'workouts' && e.date > since && e.date <= today).map((e) => e.name),
+  )
+  const families = [...names].map(familyOf)
+  return ['run', 'walk'].filter((family) => families.includes(family))
+}
+
 export function signalsOf(items, saved, today, { cards } = {}) {
   const kg = latestWeight(items, today)?.kg
   const goals = visibleGoals(saved, kg, today)
@@ -480,6 +490,7 @@ export function signalsOf(items, saved, today, { cards } = {}) {
     lifts,
     situations: [
       ...lifts.map(({ lift, signals }) => ({ lift, signals: { ...common, ...signals } })),
+      ...movesOf(items, today).map((exercise) => ({ lift: null, signals: { ...common, exercise } })),
       { lift: null, signals: common },
     ],
     tired: !!tiredNow(items, saved.ease, today),

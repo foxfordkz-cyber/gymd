@@ -6,6 +6,7 @@ import { careOf, isUrgent, noDeficit, plain } from './askedAbout.js'
 import { addsTask, cardTopics } from './cardTopics.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
+import { weightForDoctor } from './health.js'
 import { lang } from './lang.js'
 import { readWeek } from './weekText.js'
 

@@ -78,6 +78,16 @@ const SUBJECT = {
       ...['film-set', 'hold-stalled', 'add-weight', 'add-rep', 'light-dumbbells'],
     ),
   },
+  // The app has no goal «strength», the question says it.
+  strong: {
+    ids: line(
+      '',
+      ...['daily-strength', 'stall-six-weeks', 'stall-four-weeks', 'failed-twice', 'add-weight'],
+      ...['add-set', 'add-rep'],
+    ),
+  },
+  // On the day the coach himself speaks about a weight that falls too fast, here his card gives the reason.
+  fast: { ids: ['food-fall-too-fast', 'food-fall-fast-at-norm', 'food-gain-too-fast'] },
   loses: { ids: [...FOOD_FALLS, 'food-stall-2-weeks', 'food-weekend-above', ...FIRST_WRITE] },
   thin: {
     ids: [
@@ -402,7 +412,7 @@ export function answerCards(question, { items, saved, today, cards, told, noGoal
     })
     const places = name
       ? [own ? { lift: own.lift, signals: { ...common, ...own.signals } } : blank(name)]
-      : lift && ['stall', 'form', 'light'].includes(topic)
+      : lift && ['stall', 'strong', 'form', 'light'].includes(topic)
         ? [lift.lift ? { lift: lift.lift, signals: { ...common, ...lift.signals } } : blank(lift.name)]
         : sure.muscle
           ? [ofMuscle(sure.muscle, lifts, common)]

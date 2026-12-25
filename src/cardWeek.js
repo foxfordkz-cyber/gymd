@@ -273,36 +273,36 @@ export function offers({ items, saved, today, files, told, kept }) {
       more: list.some((x) => x.card.id !== found.card.id),
     }
   }
-  const food = find('food')
-  // When the body needs rest or a doctor, no training stands beside it. Two tasks about trainings would
-  // speak over each other.
-  const training = food && needsRest(food.card) ? null : find('training')
-  const second =
-    training && food?.card.task.kind === 'training'
-      ? find('food', (c) => c.task.kind === 'training')
-      : food
+  // All cards in the order in which they win over each other. A card that was kept from the days before may not
+  // be among them any more, then it stands behind.
+  const worth = pickAll(all, signals, undefined, true).map(({ card }) => card.id)
+  const place = ({ card: { id } }) => (worth.includes(id) ? worth.indexOf(id) : worth.length)
+  let food = find('food')
+  // When the body needs rest or a doctor, no training stands beside it.
+  let training = food && needsRest(food.card) ? null : find('training')
+  // Two tasks about trainings would speak over each other: the one that wins stays. In Ramadan that is
+  // «Ораза: тренировка после ифтара», not one more repetition.
+  if (training && food?.card.task.kind === 'training') {
+    if (place(food) < place(training)) training = null
+    else food = find('food', (c) => c.task.kind === 'training')
+  }
   const found = {
-    ...{ training, food: second, doctor, signals },
+    ...{ training, food, doctor, signals },
     advice: doctor ? adviceFor(files.food, person) : null,
     pain: askPain(items, saved, today),
     fasting: asksFasting(saved, today),
   }
   return {
     ...found,
-    order: now.off.includes('doctor') ? orderOf(found, all).filter(notDoctor) : orderOf(found, all),
+    order: orderOf(found, place).filter((slot) => slot !== 'doctor' || !now.off.includes(slot)),
   }
 }
-const notDoctor = (slot) => slot !== 'doctor'
-// The questions first: without them the cards behind them would be wrong. Then the cards as they win over each
-// other in one common list.
-function orderOf({ training, food, doctor, advice, pain, fasting, signals }, all) {
-  const worth = pickAll(all, signals, undefined, true).map(({ card }) => card.id)
-  // A card that was kept from the days before may not win any more, then it stands behind.
-  const place = ({ id }) => (worth.includes(id) ? worth.indexOf(id) : worth.length)
+// The questions first: without them the cards behind them would be wrong. Then the cards.
+function orderOf({ training, food, doctor, advice, pain, fasting }, place) {
   const cards = [
-    ...(doctor ? [['doctor', advice ? place(advice) : 0]] : []),
-    ...(training ? [['training', place(training.card)]] : []),
-    ...(food ? [['food', place(food.card)]] : []),
+    ...(doctor ? [['doctor', advice ? place({ card: advice }) : 0]] : []),
+    ...(training ? [['training', place(training)]] : []),
+    ...(food ? [['food', place(food)]] : []),
   ]
   const slots = cards.sort((a, b) => a[1] - b[1]).map(([slot]) => slot)
   // Pain does not wait for the question about Ramadan.
