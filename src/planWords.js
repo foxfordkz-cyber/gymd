@@ -24,6 +24,22 @@ export function askedLeft(lift) {
   return from >= 0 && to <= 6 ? [from, to] : null
 }
 
+// The note without the parts that the set screen says in its own words. «2 подхода по 10 с пустым грифом» tells
+// more than a number and stays.
+export function otherWords(note, ...said) {
+  const own = said.flatMap((what) => (what === 'left' ? [EFFORT, ...LEFT] : [WARM_SETS]))
+  const extra = (part) =>
+    own.some((way) => {
+      const rest = part.replace(way, '')
+      return rest !== part && (rest.match(/\p{L}/gu) ?? []).length <= 9
+    })
+  return (note ?? '')
+    .split(/(?<=[.,;])\s+/)
+    .filter((part) => !extra(part))
+    .join(' ')
+    .replace(/[,;]$/, '')
+}
+
 // "2 разминочных подхода", "разминочные подходы: 2", "2 warm-up sets", "2 қыздыру жиыны". No number is one.
 export const WARM_SETS =
   /разминочн\p{L}*(?:\s+(?:подход|сет)\p{L}*)?|разминк\p{L}*(?=[\s:]*\d{1,2}\s*[xх×*])|warm[\s-]?up\s+sets?|(?:дене\s+)?қыздыр\p{L}*\s+(?:жиын|тәсіл|подход)\p{L}*/iu

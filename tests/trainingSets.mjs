@@ -5,7 +5,7 @@ import { leftOf, setMark, stepLeft, tapMark, withMarks, workingSets } from '../s
 import { newRecord, openWork, trained } from '../src/gym.js'
 import { strengthProgress, strengthSummary, targets } from '../src/lifting.js'
 import { inTurn, nextTurn, tidyPairs, tie, tied } from '../src/pairs.js'
-import { askedLeft, askedWarm } from '../src/planWords.js'
+import { askedLeft, askedWarm, otherWords } from '../src/planWords.js'
 import { askWeek, readWeek, weekFrom } from '../src/weekText.js'
 import { entryData, goals as checkGoals } from '../server/shared.js'
 
@@ -167,6 +167,20 @@ test('what a plan may say about the reserve and about warm-up sets', () => {
     [undefined, 0],
   ])
     assert.equal(sets(note), count, note)
+})
+
+test('the note says once more only what the screen does not say itself', () => {
+  for (const [note, left] of [
+    ['запас 1–2, 2 разминочных подхода', ''],
+    ['RIR 2. Отдых 2 мин после суперсета', 'Отдых 2 мин после суперсета'],
+    ['отдых 90 сек, RPE 8', 'отдых 90 сек'],
+    ['оставляй 1–2 в запасе. Спина прямая', 'Спина прямая'],
+    ['2 разминочных подхода по 10 с пустым грифом', '2 разминочных подхода по 10 с пустым грифом'],
+    [undefined, ''],
+  ])
+    assert.equal(otherWords(note, 'left', 'warm'), left, note)
+  // What the screen does not show stays in the note.
+  assert.equal(otherWords('RIR 2, 2 разминочных подхода', 'left'), '2 разминочных подхода')
 })
 
 test('the request for a plan names a form that comes back complete', () => {

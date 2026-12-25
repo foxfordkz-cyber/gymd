@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   Flag,
+  Flame,
   Minus,
   Plus,
   Timer,
@@ -24,7 +25,7 @@ import { Hold, RecordScreen, Technique, Warmup } from './later'
 import { fromPlan, nextInSeconds, sameExercise, strengthSummary, targets } from './lifting'
 import { useOutfit } from './outfit'
 import { nextTurn } from './pairs.js'
-import { askedLeft, askedWarm } from './planWords.js'
+import { askedLeft, askedWarm, otherWords } from './planWords.js'
 import { repsBySet } from './schedule'
 
 export const display = (n) => (n == null ? '' : String(n).replace('.', ','))
@@ -249,6 +250,7 @@ export function Lift({
       reps: row.reps !== '' ? row.reps : timed ? shown(Math.ceil(meant[heavy] / 2)) : display(reps),
     }
   })
+  const advice = otherWords(aim?.note, ...(spare.length ? ['left'] : []), ...(warms ? ['warm'] : []))
   const active = current < 0 ? rows.length - 1 : current
   // The big numbers. A set that gave nothing has 0 there and not the plan.
   const stopped = rows[active].feel === 'failed'
@@ -567,11 +569,11 @@ export function Lift({
           Как делать
         </button>
       )}
-      {(aim?.volume || aim?.note || others.length > 0) && (
+      {(aim?.volume || advice || others.length > 0 || spare.length > 0) && (
         <div className="tip lift-plan">
           {aim?.volume && <b>{aim.volume}</b>}
           {others.length > 0 && <p>Суперсет: по очереди с {others.join(', ')}.</p>}
-          {aim?.note && <p>{aim.note}</p>}
+          {advice && <p>{advice}</p>}
           {spare.length > 0 && (
             <p>
               {spare.at(-1)
@@ -686,7 +688,7 @@ export function Lift({
             return (
               <Fragment key={i}>
                 <div className={'lift-grid ' + (over ? 'logged' : current === i ? 'next-set' : '')}>
-                  <b>{s.warm ? 'Р' : place(i) + 1}</b>
+                  <b>{s.warm ? <Flame /> : place(i) + 1}</b>
                   {s.warm ? (
                     <span className="hint">Разминка</span>
                   ) : over ? (

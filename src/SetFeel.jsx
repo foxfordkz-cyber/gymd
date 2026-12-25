@@ -135,7 +135,7 @@ export function SetFeel({ index, set, timed, busy, say, count, more, children })
         ))}
       </div>
       {unsure && (
-        <div className="feel-count" role="group" aria-label="Сколько ещё можно было">
+        <div className="feel-count reserve" role="group" aria-label="Сколько ещё можно было">
           <span>В запасе</span>
           <button aria-label="Меньше" disabled={busy || left === 0} onClick={() => more(-1)}>
             <Minus />
