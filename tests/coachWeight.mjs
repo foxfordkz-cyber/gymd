@@ -147,6 +147,116 @@ test('little food in the diary while the weight stands: something is not written
   assert.ok(said.every(({ verdict }) => !/врач/.test(verdict)))
 })
 
+// A woman of 160 cm on the way from 70 to 63 kg with a norm of 1500 kcal: thirteen weeks, three written
+// meals and one weighing a day, three trainings a week.
+const small = {
+  ...{ about: { sex: 'f', height: 160, born: 1998, aim: 'lose' }, weight: 63, pace: 0.5 },
+  ...{ weightSince: from, kcal: 1500, protein: 115, fat: 60, carbs: 125 },
+  week: [0, 1, 2, 3, 4, 5, 6].map((i) =>
+    i % 2 || i > 4 ? null : { name: 'Ноги', lifts: [{ name: 'Приседания', sets: 3, reps: 8 }] },
+  ),
+}
+function thirteen(kcal, trend, seed = 11) {
+  let state = seed
+  const noise = () => (state = (state * 16807) % 2147483647) / 2147483647 - 0.5
+  return days(from, 91).flatMap((date, i) => [
+    entry('weight', date, { kg: Math.round((70 + (trend * i) / 7 + noise() * 0.6) * 10) / 10 }),
+    ...eat(date, kcal, kcal * 0.075),
+    ...([0, 2, 4].includes(i % 7)
+      ? [
+          entry('workouts', date, {
+            name: 'Приседания',
+            setsData: [1, 2, 3].map(() => ({ kg: 40, reps: 8, done: true })),
+          }),
+        ]
+      : []),
+  ])
+}
+const allWeeks = (items) => Array.from({ length: 13 }, (_, n) => told(small, items, n))
+
+test('900 kcal a day: a doctor is named in every speed of the loss, and no week is praised', () => {
+  // The food promises about 0.7 kg a week. A body that saves loses less, and that is no all-clear.
+  for (const trend of [-0.75, -0.6, -0.45])
+    for (const seed of [11, 12, 13]) {
+      const said = allWeeks(thirteen(900, trend, seed))
+      const named = said.map(({ verdict }) => /врач/.test(verdict))
+      assert.deepEqual(named.slice(0, 2), [false, false])
+      assert.ok(named[2] || named[3])
+      // Never two weeks in a row without the word, also after the second month.
+      for (let n = 3; n < 13; n++) assert.ok(named[n - 1] || named[n], `${trend} ${seed}: week ${n + 1}`)
+      for (const { verdict, good, signs, step } of said) {
+        assert.ok(!good && !/спокойно|тренд веса|судить рано/i.test(verdict), verdict)
+        assert.ok(signs.every(({ id }) => id !== 'weight'))
+        const [, grams] = plain(step.habit?.name ?? '').match(/, (\d+) г$/) ?? []
+        assert.ok(!grams || +grams <= 350, step.habit?.name)
+      }
+    }
+  const [sure, unsure] = [-0.75, -0.45].map((trend) => allWeeks(thirteen(900, trend))[4])
+  assert.match(sure.verdict, /^Еды уже несколько недель намного меньше нормы: покажи дневник врачу/)
+  assert.equal(
+    unsure.verdict,
+    'По дневнику еды уже несколько недель намного меньше нормы. Если записано всё, покажи дневник врачу или диетологу.',
+  )
+  assert.ok([sure, unsure].every(({ verdict }) => !/\d/.test(verdict)))
+  // Almost no loss at all: the diary is not whole. No praise either, and it is said again after two months.
+  const stands = allWeeks(thirteen(900, -0.1))
+  assert.ok(stands.every(({ good, verdict }) => !good && !/спокойно/i.test(verdict)))
+  assert.ok(stands.slice(8).some(({ verdict }) => /записано не всё/.test(verdict)))
+})
+
+test('who eats less than the norm and does not lose gets no lower norm and no «еда по норме»', () => {
+  for (const kcal of [1210, 1300]) {
+    const items = thirteen(kcal, -0.05)
+    for (const { verdict, step } of allWeeks(items)) {
+      assert.notEqual(step.kind, 'norm')
+      // One portion can be eaten: 350 g at most.
+      const [, grams] = plain(step.habit?.name ?? '').match(/, (\d+) г$/) ?? []
+      assert.ok(!grams || +grams <= 350, step.habit?.name)
+      assert.doesNotMatch(verdict, /еда по норме/i)
+    }
+    for (let n = 2; n <= 13; n++) {
+      const day = shift(from, 7 * n)
+      const a = assessment(
+        items.filter((e) => e.date < day),
+        small,
+        day,
+      )
+      assert.equal(a.proposal, undefined, `${kcal}: week ${n}`)
+    }
+  }
+  const later = told(small, thirteen(1300, 0), 6)
+  assert.equal(later.verdict, 'Вес стоит, а еды по дневнику меньше нормы: похоже, записано не всё.')
+  assert.equal(later.step.kind, 'tasks')
+  // The norm is eaten and the weight stands: then a lower one is still offered.
+  const eaten = thirteen(1500, 0).filter((e) => e.date < shift(from, 35))
+  assert.ok(assessment(eaten, small, shift(from, 35)).proposal?.kcal < 1500)
+})
+
+test('one weight typed wrong makes no week of little food, an old norm under the minimum hides none', () => {
+  for (const kg of [100, 170]) {
+    const items = thirteen(1500, -0.35).filter((e) => e.date < shift(from, 35))
+    items.findLast((e) => e.type === 'weight').kg = kg
+    assert.equal(readWeek(items, small, shift(from, 28), shift(from, 35)).little, null)
+  }
+  const { weeks, kcal, norm } = readWeek(
+    thirteen(1000, -0.6),
+    { ...small, kcal: 1000 },
+    from,
+    shift(from, 7),
+  ).little
+  assert.deepEqual([weeks, Math.round(kcal), norm > 1300], [1, 1000, true])
+})
+
+test('three weeks without the food keep the row of little food, four end it', () => {
+  const items = thirteen(900, -0.6)
+  const without = (n) =>
+    items.filter(
+      (e) => e.type !== 'meals' || e.date < shift(from, 42) || e.date >= shift(from, 42 + 7 * n),
+    )
+  const rows = (list) => farBelow(list, small, 1390, shift(from, 90)).weeks
+  assert.deepEqual([rows(items), rows(without(3)), rows(without(4))], [13, 10, 3])
+})
+
 // WATER
 
 test('water is no fast loss, with and without a cycle, and a fast loss is still found', () => {

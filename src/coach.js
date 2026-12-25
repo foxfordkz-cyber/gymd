@@ -12,7 +12,7 @@ import { joinNames, plural, trainingDays } from './gym.js'
 import { completedSets, oneRepMax, sameExercise, strengthNames, strengthProgress } from './lifting.js'
 import { nutrients, reference, advice as foodFor, state, week as vitaminWeek } from './micro.js'
 import { dayName, planOn as datedPlan } from './deadline.js'
-import { enoughProtein, paces, weekly } from './norms.js'
+import { enoughProtein, formula, paces, weekly } from './norms.js'
 import { easedIn, improving, portionStep, readLong, restAnswer, tooMuch, whyStill } from './offers.js'
 import { exercises } from './parts.js'
 import {
@@ -196,6 +196,9 @@ export function readWeek(items, goals, start, today) {
   }
   const sleep = { nights: story?.sleep?.count ?? 0, hours: story?.sleep?.hours ?? null }
   const vitamins = young ? null : vitaminWeek(known, end)
+  // One weight typed wrong must not move the lowest norm of all these weeks.
+  const lately = known.filter((e) => e.type === 'weight' && e.kg && e.date > shift(end, -28))
+  const { least } = lately.length ? formula(goals, median(lately.map((e) => e.kg)), next) : n
   return {
     items,
     known,
@@ -221,7 +224,7 @@ export function readWeek(items, goals, start, today) {
     need: sleepNeed(young),
     long: fairTraining(readLong(known, goals, end, today, n.rest), { items: known, goals, end, today }),
     // Food far below the norm, week after week. The norm itself may be hidden or missing.
-    little: young ? null : farBelow(known, goals, n.least, end),
+    little: young ? null : farBelow(known, goals, least, end),
     // The body asks for rest, and the week was one of the lighter ones.
     resting: mustRest(items, goals.ease, today),
     eased: easedIn(goals, start, end),
@@ -632,6 +635,8 @@ function problems(facts) {
   const raised = live.proposal?.kcal > goals.kcal,
     lowered = live.proposal?.kcal < goals.kcal
   const { made, planned, often, marks } = training
+  // Beside too little food a falling weight is no good news.
+  const falling = aim === 'lose' && rate < plan * 0.25 && !facts.little
   const list = []
   // The first step that can be done now belongs to the sentence.
   const add = (topic, verdict, steps, group) => {
@@ -715,6 +720,12 @@ function problems(facts) {
       if (food.days < FOOD_DAYS)
         add('food', 'Вес стоит, а почему, по дневнику не видно: еда записана не вся.', foodStep(facts))
       else if (over) add('food', `Вес стоит: еды в среднем на ${kcals(-low)} больше нормы.`, plateStep())
+      else if (short)
+        add(
+          'food',
+          'Вес стоит, а еды по дневнику меньше нормы: похоже, записано не всё.',
+          writeStep(facts),
+        )
       else if (a.checkFood)
         add(
           'food',
@@ -738,12 +749,11 @@ function problems(facts) {
       )
   }
   if (fewProtein) {
-    const lead =
-      aim === 'lose' && rate < plan * 0.25
-        ? 'Тренд веса идёт вниз, а белка'
-        : planned && made >= planned
-          ? 'Тренировки по плану, а белка'
-          : 'Белка'
+    const lead = falling
+      ? 'Тренд веса идёт вниз, а белка'
+      : planned && made >= planned
+        ? 'Тренировки по плану, а белка'
+        : 'Белка'
     const few = !enoughProtein(food.protein, food.goal)
     add(
       'protein',
@@ -796,7 +806,7 @@ function problems(facts) {
   if (aim === 'lose' && steps.days >= 4 && steps.count < Math.min(steps.goal, STEPS) * 0.75)
     add(
       'steps',
-      `${rate < plan * 0.25 ? 'Тренд веса идёт вниз, а шагов' : 'Шагов'} мало: ${num(Math.round(steps.count / 100) * 100)} в день.`,
+      `${falling ? 'Тренд веса идёт вниз, а шагов' : 'Шагов'} мало: ${num(Math.round(steps.count / 100) * 100)} в день.`,
       walkStep(facts),
     )
   if (
@@ -1120,24 +1130,27 @@ export function coach(items, goals, start, today) {
   const early = tooEarly(facts)
   const wrong = problems(facts)
   const about = (name) => wrong.find(({ topic }) => topic === name)
-  const little = eatMore(facts, {
-    write: () => writeStep(facts),
-    pace: () => paceStep(facts),
-    meal: (now) => mealStep(now, true),
-  })
+  const { later, ...more } =
+    eatMore(facts, {
+      write: () => writeStep(facts),
+      pace: () => paceStep(facts),
+      meal: (now) => mealStep(now, true),
+    }) ?? {}
+  const few = more.step && more
   // Too little food and a dangerous loss are named even when nothing else is known. Pain and tiredness
   // come right after them, then an exercise that did not work out twice. When the word about a doctor has
   // been said, pain goes before it.
-  const told = little?.calm && facts.little.weeks > TELL
+  const told = few?.calm && facts.little.weeks > TELL
   const { group, ...answer } = agree(
     (told && restAnswer(facts)) ||
-      little ||
+      (!later && few) ||
       about('fast') ||
       restAnswer(facts) ||
       tooMuch(facts) ||
       (early?.step.kind !== 'about' && about('break')) ||
       early ||
       wrong[0] ||
+      few ||
       onTrack(facts),
     facts,
   )
@@ -1149,7 +1162,7 @@ export function coach(items, goals, start, today) {
     // Beside too little food nothing else looks good, and pain or a missed week need no numbers.
     signs: ['pain', 'tired', 'break', 'little'].includes(answer.topic)
       ? []
-      : threeSigns(facts, answer, group),
+      : threeSigns(facts, answer, group).filter(({ id }) => id !== 'weight' || !facts.little),
   }
 }
 

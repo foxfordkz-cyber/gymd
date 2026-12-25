@@ -340,6 +340,12 @@ export function assessment(items, saved, today) {
     result.unmet = eats < 1 ? 'less' : 'more'
     return result
   }
+  // Less than the norm is written down and the weight hardly falls: that is a gap in the diary, or a body
+  // that saves. A lower norm answers neither.
+  if (loss && !reached && next < goals.kcal && eats < 0.9 && rate > desired / 2) {
+    result.unmet = 'less'
+    return result
+  }
   // The waist gets smaller while the scales stand: the fat goes, less food is not needed.
   if (loss && next < goals.kcal && waistOf(items, shift(today, -1))?.change <= -2) {
     result.unmet = 'waist'

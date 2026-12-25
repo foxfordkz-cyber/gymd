@@ -174,8 +174,10 @@ export function dailyPortion(facts, gap, more = '') {
     .map(({ meal }) => meal.name)
     .filter((name) => mine.some((h) => h.name.startsWith(PORTION + name)))
   const { meal } = proteinMeal({ ...facts, without })
-  const part = meal.grams ? Math.min(1.5, Math.max(0.5, Math.round((gap / meal.kcal) * 2) / 2)) : 1
-  const size = meal.grams ? num(Math.round((meal.grams * part) / 10) * 10) + '\u00a0г' : ''
+  // Half of the dish, all of it or half as much again, but still one portion.
+  const most = Math.min(1.5, MOST.kcal / meal.kcal, MOST.grams / (meal.grams || MOST.grams))
+  const part = meal.grams ? Math.min(most, Math.max(0.5, Math.round((gap / meal.kcal) * 2) / 2)) : 1
+  const size = meal.grams ? num(Math.floor((meal.grams * part + 0.01) / 10) * 10) + '\u00a0г' : ''
   const what = [quoted(meal.name), size].filter(Boolean).join(', ')
   return {
     kind: 'habit',
