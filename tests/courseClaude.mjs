@@ -10,6 +10,8 @@ import { reader, run } from '../server/chatTools.js'
 import { inWeek } from '../server/courseWeek.js'
 import { goals as checked } from '../server/shared.js'
 import { base } from './made-up/base.mjs'
+import { diaryOf as diaryFor, gains, people } from './made-up/eightWeeks.mjs'
+import { today as now } from './made-up/summer.mjs'
 import { weeksShown } from './plans/weeksShown.mjs'
 
 const first = '2026-12-07' // Monday
@@ -102,6 +104,21 @@ test('without a plan by weeks nothing more is read and nothing is said about one
   const diary = { ...reader(DB, 'she', { goals: plain, today: first }), hour: 12 }
   assert.equal(await inWeek(diary), diary)
   assert.doesNotMatch((await run('plan', {}, diary)).text, /по неделям/)
+})
+
+test('an exercise with quotes in its name still belongs to the plan by weeks', async () => {
+  const quoted = (value) => JSON.parse(JSON.stringify(value).replaceAll('Жим лёжа', 'Жим «лёжа»'))
+  const items = quoted(diaryFor(people.same))
+  const step = async (goals) => {
+    const { text } = await run('coach', {}, { goals, today: now, hour: 12, items: async () => items })
+    return text.split('\n').find((line) => line.startsWith('шаг: '))
+  }
+  const plan = quoted(gains)
+  assert.match(await step(plan), /Жим лёжа/)
+  const own = plan.week[1].lifts.find((l) => l.name === 'Жим «лёжа»')
+  const kinds = [{ name: 'А', days: [1, 5], lines: [{ from: 1, to: 52, lift: own }] }]
+  const course = { since: plan.weekSince, week: 1, weeks: 52, kinds }
+  assert.doesNotMatch(await step({ ...plan, course }), /Жим лёжа/)
 })
 
 test('days that hold only the treadmill of the plan count as trainings', async (t) => {
