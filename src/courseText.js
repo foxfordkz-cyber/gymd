@@ -661,6 +661,11 @@ function weeksOfSets(lines) {
 // "Планка 40 сек", "Отжимания 12 раз": the number is its own, only the sets are missing.
 const ONCE =
   /^(\D{3,60}?)[\s:–—-]*(\d{1,3}(?:[-–—]\d{1,3})?\s*(?:сек|sec|раз|рет|повтор|reps?)\p{L}*)\.?$/iu
+// "Следи за коленями в приседаниях" names an exercise and is none.
+const TELLS =
+  /(?:^|\s)(?:не|если|вместо|можно|лучше|важно|нужно|надо|(?:следи|держи|главн|помни|дела[йе]|замени|меняй|раз(?:омни|минай|огре)|старай|начинай|техник|орнына|керек|болады|маныз|умытпа|тузу)\p{L}*|do|don'?t|keep|swap|replace|use|avoid|focus|remember|make|if|when|before|instead|you|your|is|are|егер)(?!\p{L})/u
+const ADVICE_HEAD =
+  /^(?:\p{L}+\s+)?(?:кенес|совет|важно|рекоменд|техник|примечан|замен|правил|ескерту|ереже|important|(?:tips?|notes?|rules|form)(?!\p{L}))/u
 function joinLists(lines) {
   const as = { lines, said: [], lost: [] }
   // Two kinds of exercises may have two lists of weeks, each below its own.
@@ -674,13 +679,31 @@ function joinLists(lines) {
   const others = lines.filter((_, n) => !takes.has(n))
   if (!runs.length || others.some((l) => weekLabel(l.text)?.to > last)) return as
 
-  const isName = ({ text, raw, quote }) =>
-    !quote &&
-    !isRow(raw) &&
-    /^[^\d:]{3,60}$/.test(text) &&
-    !/[.!?]\s*\p{L}|[!?]$/u.test(text) &&
-    !(kindOf(text) || isWay(text) || restIn(text) || againIn(text) || dayLabel(text))
-  const known = lines.map((l) => isName(l) && !!findExercise(l.text))
+  // What stands below "Советы:" up to the next heading.
+  const advice = new Set()
+  let told = false
+  for (const line of lines) {
+    if (line.text && !line.mark && (line.level < 8 || /:$/.test(line.text)))
+      told = ADVICE_HEAD.test(low(line.text))
+    else if (told) advice.add(line)
+  }
+  const isName = (line) => {
+    const { text, raw, quote } = line
+    if (quote || isRow(raw) || advice.has(line) || TELLS.test(low(text))) return false
+    if (!/^[^\d:]{3,}$/.test(text) || /[.!?]\s*\p{L}|[!?]$/u.test(text)) return false
+    return !(kindOf(text) || isWay(text) || restIn(text) || againIn(text) || dayLabel(text))
+  }
+  // "Приседания, жим гантелей, тяга блока": short names, and at least one that the catalogue has.
+  const split = (text) => text.split(/\s*[,;]\s*|\s+\+\s+/).filter(Boolean)
+  const series = lines.map((line) => {
+    const list = isName(line) ? split(line.text) : []
+    const short = list.every((name) => name.length <= 60 && name.split(' ').length <= 5)
+    return list.length > 1 && short && list.some((name) => findExercise(name)) ? list : null
+  })
+  const known = lines.map(
+    (l, n) =>
+      !series[n] && l.text.length <= 60 && isName(l) && !/[,;]/.test(l.text) && !!findExercise(l.text),
+  )
   // An unknown name counts as an exercise in a list where at least half are known.
   const inList = (n) => {
     if (!lines[n].mark || !isName(lines[n]) || lines[n].text.split(' ').length > 6) return false
@@ -735,12 +758,13 @@ function joinLists(lines) {
       if (taken.has(n)) return []
       const single = once(line)
       if (single) return single
-      if (known[n] || inList(n))
-        return (namesIn(line.text) ?? [line.text]).flatMap((name) => full(line, name))
+      if (series[n] || known[n] || inList(n))
+        return (series[n] ?? [line.text]).flatMap((name) => full(line, name))
       // "Понедельник: жим ногами, тяга блока, планка 3×30 сек"
       const [, day, rest] = (!isRow(line.raw) && /^([^:]{1,40}):\s+(\S.*)$/.exec(line.text)) || []
       if (!day || line.quote || kindOf(day) || !(daysIn(day).length || dayLabel(day))) return [line]
-      const pieces = rest.split(/\s*[,;]\s*/).filter(Boolean)
+      if (TELLS.test(low(rest))) return [line]
+      const pieces = split(rest)
       const names = pieces.filter((p) => !/\d/.test(p) && p.length <= 60 && findExercise(p))
       if (names.length * 2 < pieces.length || pieces.some((p) => !/\d/.test(p) && isWay(p)))
         return [line]
@@ -945,7 +969,8 @@ export function readCourse(source, today) {
     // "Cut the volume in half" below its week changes the training as well, "если тяжело" is advice.
     const cut = weeks && CHANGES.test(low(line)) && OF_LOAD.test(low(line)) && !IF.test(low(line))
     // An exercise that found no place is no advice either.
-    const lift = words <= 6 && !/[.!]$/.test(text) && !isWay(line) && !kindOf(line) && findExercise(line)
+    const named = words <= 6 && !/[.!]$/.test(text) && !TELLS.test(low(line))
+    const lift = named && !isWay(line) && !kindOf(line) && findExercise(line)
     if (cut) lose(line)
     else if (lift && started) skipped.push(line)
     else if (started && /\d/.test(line) && asks) skipped.push(line)

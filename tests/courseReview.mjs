@@ -389,3 +389,20 @@ test('the squats at home are not those with the barbell, and the day says where 
   assert.deepEqual(names(kinds[1], 3), ['Приседания без веса'])
   assert.equal(linesIn(kinds[1], 3)[0].reps, 20)
 })
+
+test('advice that names an exercise is no exercise, a list in one line is several', () => {
+  const sets = '\n\nНедели 1–2: 3×10\nНедели 3–4: 3×12\n\n'
+  const list = '- Приседания с гантелью\n- Жим гантелей лёжа\n- Тяга верхнего блока'
+  const tips = 'Советы:\n- Следи за коленями в приседаниях\n- Разомни плечи перед жимом'
+  const read = (text) => {
+    const { kinds, note, skipped } = readCourse(text, today)
+    return [names(kinds[0], 3), [note, ...skipped].join(' ')]
+  }
+  const own = ['Приседания с гантелью', 'Жим гантелей лёжа', 'Тяга верхнего блока']
+  const [found, rest] = read('Упражнения:\n' + list + sets + tips + '\nГлавное — техника приседаний')
+  assert.deepEqual(found, own)
+  assert.match(rest, /Следи за коленями.*Разомни плечи.*техника приседаний/)
+  const line = 'Приседания, жим гантелей, тяга блока' + sets + 'Вместо жима можно отжимания'
+  assert.deepEqual(read(line)[0], ['Приседания', 'Жим гантелей', 'Тяга блока'])
+  assert.match(read(line)[1], /Вместо жима можно отжимания/)
+})
