@@ -288,7 +288,7 @@ test('deleted records come back, newer ones stay', () => {
   assert.ok(without.sql.includes("'anna'") && !without.sql.includes('bolat'))
 
   assert.equal(deleted(old, old).sql, '')
-  assert.throws(() => deleted(old, fill(older)), /нет таблицы feelings/)
+  assert.throws(() => deleted(old, fill(older)), /нет таблицы ai_costs/)
   assert.throws(() => deleted(old, old, { login: 'nobody' }), /логина нет/)
 })
 
@@ -387,9 +387,31 @@ test('the whole way back with wrangler', { timeout: 300_000 }, (t) => {
     "DELETE FROM entries WHERE date>'2026-12-10'; DROP TABLE steps; DELETE FROM users WHERE id='bolat'"
   execute(site, '--command', lost)
   assert.notDeepEqual(rows('site'), before)
+  // What is there is copied before anything is restored. It knows that bolat has left.
+  const copies = () => readdirSync(join(dir, 'copies')).filter((f) => f.startsWith('gymd-'))
+  assert.match(node(file('tools/backup.mjs'), join(dir, 'copies'), '--config', site), /заметно меньше/)
+  const damaged = copies().find((f) => f !== copy)
 
   const fresh = base('fresh')
   execute(fresh, '--file', join(dir, 'copies', copy))
   execute(fresh, '--file', file('schema.sql'))
   assert.deepEqual(rows('fresh'), before)
+
+  const found = node(
+    file('tools/backup.mjs'),
+    join(dir, 'copies'),
+    '--config',
+    fresh,
+    '--gone',
+    join(dir, 'copies', damaged),
+  )
+  assert.match(found, /оживил удалённые аккаунты:\n {2}users 1\n/)
+  assert.doesNotMatch(found, /anna|bolat/)
+  assert.deepEqual(rows('fresh'), before)
+  const again = readdirSync(join(dir, 'copies')).find((f) => f.startsWith('gone-'))
+  execute(fresh, '--file', join(dir, 'copies', again))
+  const left = rows('fresh')
+  assert.doesNotMatch(JSON.stringify(left), /bolat/)
+  const annas = (all) => all.entries.filter((row) => row.includes('"owner":"anna"'))
+  assert.deepEqual(left.entries, annas(before))
 })
