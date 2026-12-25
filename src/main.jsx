@@ -102,6 +102,7 @@ import Install from './Install'
 import { Lift } from './Lift'
 import { Menu, PageHead } from './Menu'
 import { keep, leave, tapped } from './push'
+import { forgetShared, sharedLost, takeShared } from './shared.js'
 import { Phone, StepForm, StepsLine } from './Steps'
 import Shape, { WaterLine, hours, waterGoal } from './Shape'
 import { RestBar, useRest } from './Rest'
@@ -387,6 +388,15 @@ function Dashboard({ session, exit }) {
     },
   })
   const { api, online, rows } = pending
+  // Shared from another app, also before the sign-in.
+  useEffect(() => {
+    if (me.demo) return
+    if (sharedLost()) say('Не удалось принять. Скопируй текст и вставь в помощника.')
+    takeShared().then((shared) => {
+      if (shared?.link) say('Пришла только ссылка. Скопируй ответ и вставь в помощника.')
+      else if (shared) show({ kind: 'coach', first: { ...shared, shared: true } })
+    })
+  }, [])
   // Products, habits and the week of another device appear without opening the page anew. A form that
   // is open keeps what it was opened with, unless its save has just been refused.
   const saves = useRef(0)
@@ -632,6 +642,15 @@ function Dashboard({ session, exit }) {
     if (!helping) close()
     return result.entry
   }
+  // Many records of one tap, see src/useOutbox.js.
+  async function several(list) {
+    const done = await pending.several(list)
+    list.forEach(({ prior, gone }, i) => {
+      const entry = done[i] ?? prior
+      if (!entry.pending) store(entry, gone)
+    })
+    return done
+  }
   async function erase(entry) {
     const result = await api('entries/' + entry.id, { previous: entry }, 'DELETE')
     if (result.entry?.pending) return
@@ -803,6 +822,7 @@ function Dashboard({ session, exit }) {
       leave(user.id)
       remember('plan-' + user.id, null)
       forgetTalk(user.id)
+      forgetShared()
       exit()
     } catch (e) {
       err(e.message)
@@ -1124,11 +1144,13 @@ function Dashboard({ session, exit }) {
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}
-        {ready && own && page === 'day' && (
+        {ready && own && (page === 'day' || (page === 'food' && date === now)) && (
           <AskBar
+            key={page}
+            food={page === 'food' ? 'Вставь ответ из Gemini или напиши, что было на столе' : undefined}
             wake={fetchHelper}
             note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
-            send={(text) => show({ kind: 'coach', first: { text } })}
+            send={(text) => show({ kind: 'coach', first: { text, ate: page === 'food' } })}
           />
         )}
         {ready && page === 'day' && (
@@ -1772,6 +1794,7 @@ function Dashboard({ session, exit }) {
               hands={{
                 ...{
                   write,
+                  several,
                   erase,
                   saveWeek,
                   saveGoals,
