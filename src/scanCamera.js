@@ -1,10 +1,12 @@
 import { validCode } from './barcode.js'
 
 // A single owner for the stream, including a permission prompt that outlives the sheet.
-export function scanCamera(video, { read, unavailable, torch }, host = globalThis) {
+// `reader` loads our own reader of codes for browsers that have none, src/packReader.js.
+export function scanCamera(video, { read, unavailable, torch, reader }, host = globalThis) {
   const { document, navigator, BarcodeDetector } = host
   let stopped = false
   let stream, detector, frame, previous, time
+  let own = false
   const frames = !!video.requestVideoFrameCallback
   function stop() {
     if (stopped) return
@@ -35,7 +37,11 @@ export function scanCamera(video, { read, unavailable, torch }, host = globalThi
     try {
       hits = await detector.detect(video)
     } catch {
-      return fail('Камере не удалось прочитать штрихкод.')
+      // A phone without Google services has a detector that only fails.
+      if (own || !(await useOwn().catch(() => false)))
+        return fail('Камере не удалось прочитать штрихкод.')
+      if (!stopped) next()
+      return
     }
     if (stopped) return
     const code = hits.find((hit) => validCode(hit.rawValue))?.rawValue
@@ -47,18 +53,34 @@ export function scanCamera(video, { read, unavailable, torch }, host = globalThi
     previous = code
     next()
   }
+  // The detector of the browser, if it has one and it knows the codes of packages.
+  async function useTheirs() {
+    if (!BarcodeDetector) return false
+    const formats = ['ean_8', 'ean_13', 'upc_a', 'itf']
+    const supported = (await BarcodeDetector.getSupportedFormats?.()) ?? formats
+    const usable = formats.filter((f) => supported.includes(f))
+    if (usable.length) detector = new BarcodeDetector({ formats: usable })
+    return usable.length > 0
+  }
+  async function useOwn() {
+    if (!reader) return false
+    const { default: PackReader } = await reader()
+    detector = new PackReader()
+    return (own = true)
+  }
   async function start() {
-    if (!BarcodeDetector) return fail('Этот браузер не распознаёт штрихкоды.')
     if (!navigator.mediaDevices?.getUserMedia) return fail('Камера недоступна.')
     try {
-      const formats = ['ean_8', 'ean_13', 'upc_a', 'itf']
-      const supported = (await BarcodeDetector.getSupportedFormats?.()) ?? formats
-      if (stopped) return
-      const usable = formats.filter((f) => supported.includes(f))
-      if (!usable.length) return fail('Этот браузер не распознаёт штрихкоды на упаковках.')
-      detector = new BarcodeDetector({ formats: usable })
+      if (!(await useTheirs()) && !(await useOwn())) return fail('Этот браузер не распознаёт штрихкоды.')
+    } catch {
+      return fail('Сканер не загрузился. Проверь интернет или впиши цифры.')
+    }
+    if (stopped) return
+    try {
+      // Every bar needs a few points of the picture, also when the phone is held at a distance.
+      const size = own && { width: { ideal: 1920 }, height: { ideal: 1080 } }
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { ideal: 'environment' }, ...size },
       })
       if (stopped) return stream.getTracks().forEach((track) => track.stop())
       video.srcObject = stream
