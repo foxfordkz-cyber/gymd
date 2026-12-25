@@ -272,3 +272,63 @@ test('every word that a sentence brings to the screen has a Kazakh one', () => {
   assert.equal(say('2 ломтика, считаю по 29 г'), '2 тілім, әрқайсысын 29\u00a0г деп есептеймін')
   for (const [, text] of read) assert.doesNotMatch(text, /считаю|беру|ломтик/i)
 })
+
+test('the size and the count of eggs give the weight without the shell, in both languages', () => {
+  const grams = (text, mine) => readFood(text, mine).rows.map((row) => row.grams)
+  // The middle of each size of GOST 31654-2012 is 70, 60, 50 and 40 g with the shell, 88 % of it is eaten.
+  for (const [text, want] of [
+    ['2 яйца', 100],
+    ['3 яйца С1', 159],
+    ['3 яйца c1', 159], // a Latin c
+    ['2 яйца С0', 124],
+    ['2 яйца СО', 124],
+    ['2 отборных яйца', 124],
+    ['2 яйца С2', 88],
+    ['2 яйца С3', 70],
+    ['2 яйца СВ', 132],
+    ['2 яйца категории С1', 106],
+    ['2 яйца первой категории', 106],
+    ['С1 яйцо 2 шт', 106],
+    ['3 яйца С1 без скорлупы', 159],
+    ['3 яйца С1 со скорлупой', 159],
+    ['яйцо 60 г со скорлупой', 52.8],
+    ['2 яйца 120 г в скорлупе', 105.6],
+    ['2 яйца без скорлупы 100 г', 100],
+    ['яичница из 3 яиц С1', 171.9],
+    ['3 жұмыртқа С1', 159],
+    ['3 жумыртка с1', 159],
+    ['С0 жұмыртқа 3 дана', 186],
+    ['2 жұмыртқа бірінші санат', 106],
+    ['жұмыртқа қабығымен 60 г', 52.8],
+    ['2 жұмыртқа қабықсыз 100 г', 100],
+  ]) {
+    const read = readFood(text)
+    assert.deepEqual([read.rows.map((row) => row.grams), read.rest], [[want], []], text)
+    assert.ok(!read.rows[0].vague, text)
+  }
+  // Each egg has its own size, and other food keeps its weight.
+  assert.deepEqual(grams('2 яйца С0, творог 100 г и банан'), [124, 100, 118])
+  assert.equal(noteOf(readFood('3 яйца С1').rows[0]), '3\u00a0яйца, считаю по 53\u00a0г')
+})
+
+test('a number after «с» is a count of the next food, not the size of the egg', () => {
+  const grams = (text) => readFood(text).rows.map((row) => row.grams)
+  for (const [text, want] of [
+    ['омлет из 2 яиц с 2 помидорами', [125, 246]],
+    ['2 яйца с 3 ложками майонеза', [100, 41.4]],
+    ['яичница из 3 яиц с 2 сосисками', [162.2, 104]],
+    ['яйцо с 1 ломтиком хлеба', [50, 29]],
+    ['2 яйца, рис с 3 котлетами', [100, 150, 225]],
+    ['омлет с2 помидорами', [150, 246]],
+    ['омлет с 0 сахара', [150]],
+    ['яйца с 2 тостами', [50, 58]],
+    // Said as a size it still is one.
+    ['2 яйца с 1', [106]],
+    ['яйца с 1 3 шт', [159]],
+    ['яйца с 2, хлеб', [44, 29]],
+    ['3 яйца с1 творог 100 г', [159, 100]],
+  ])
+    assert.deepEqual(grams(text), want, text)
+  // Eggs are counted like any other food after «с».
+  assert.deepEqual(grams('салат с 2 яйцами'), grams('салат с двумя яйцами'))
+})

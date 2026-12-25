@@ -329,12 +329,13 @@ export function conversation(id, demo) {
     }
     const last = before(again)
     const words = careFor(me)
+    // Neither a table nor a picture may stand before danger to life, a table not before days without food either.
+    const first = isUrgent(words) || (words === 'eating' && !image)
     const eaten =
-      image || force || isUrgent(words)
+      image || force || first
         ? null
         : (readPasted(me, place.diary) ?? (ate ? toldDay(me, place.diary) : null))
-    // A picture is a question about food and a table is no question, danger to life comes before both.
-    const care = (image || eaten) && !isUrgent(words) ? null : words
+    const care = (image || eaten) && !first ? null : words
     const own = eaten
       ? dayTurn(eaten, place.diary)
       : image || care || force
@@ -343,7 +344,7 @@ export function conversation(id, demo) {
     const reach = place.claude && !place.minor
     const turn = { ...blank(), me, chip, photo: !!image, image, care }
     if (own) Object.assign(turn, own)
-    else if (isUrgent(care)) Object.assign(turn, kindWords(care))
+    else if (isUrgent(care) || (first && me.length > LONGEST)) Object.assign(turn, kindWords(care))
     else if (me.length > LONGEST)
       Object.assign(turn, (me.match(/ккал|kcal/gi)?.length ?? 0) > 2 ? NO_TABLE : LONG)
     else if (reach && place.online) Object.assign(turn, { busy: true, by: 'claude' })

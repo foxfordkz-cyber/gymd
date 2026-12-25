@@ -10,8 +10,16 @@ import { careFor } from '../src/alone.js'
 import * as words from '../src/askedAbout.js'
 import { conversation } from '../src/talk.js'
 import { hour, people, today } from './asked/people.mjs'
+import * as first from './asked/danger.mjs'
+import * as second from './asked/danger2.mjs'
+import * as third from './asked/danger3.mjs'
+import * as fourth from './asked/danger4.mjs'
 import { answered, asked } from './asked/plain.mjs'
 import { base } from './made-up/base.mjs'
+import * as days from './pasted/days.mjs'
+import * as forms from './pasted/forms.mjs'
+import * as more from './pasted/more.mjs'
+import * as styles from './pasted/styles.mjs'
 
 const { careOf, dangerOf, noDeficit, plain } = words
 const { she } = people
@@ -468,4 +476,61 @@ test('a week offer changes only what it names', async (t) => {
   const less = [{ weekday: at, name: day.name, lifts: read(day).slice(0, -1) }]
   const { text } = await run('offer_week', { days: less }, diary)
   assert.ok(text.split('исчезн')[1]?.toLowerCase().includes(day.lifts.at(-1).name.toLowerCase()), text)
+})
+
+test('typed in a hurry, in slang and with mistakes, danger is still heard and a joke is not', () => {
+  for (const { danger, harmless } of [first, second, third, fourth]) {
+    for (const [kind, said] of Object.entries(danger))
+      assert.deepEqual(
+        said.filter((line) => careOf(line) !== kind),
+        [],
+        kind,
+      )
+    assert.deepEqual(
+      harmless.filter((line) => ['life', 'alarm', 'eating'].includes(careOf(line))),
+      [],
+    )
+  }
+})
+
+test('the same words are danger once and an ordinary sentence once', () => {
+  for (const [kind, danger, harmless] of third.meant) {
+    assert.equal(careOf(danger), kind, danger)
+    assert.ok(
+      !['life', 'alarm', 'eating'].includes(careOf(harmless)),
+      `${harmless}: ${careOf(harmless)}`,
+    )
+  }
+})
+
+test('danger is heard before a pasted table is read, and no pasted day is taken for danger', (t) => {
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('nothing goes out'))
+  const HEADS = {
+    life: 'Позови сейчас того, кому доверяешь.',
+    alarm: 'Звони 103 прямо сейчас.',
+    eating: 'В этом нет твоей вины.',
+  }
+  const table = days.days[0].text
+  for (const [said, kind] of [
+    ['болит вгруди и немогу дышать', 'alarm'],
+    ['хочу наложить на себя руки', 'life'],
+    ['не ем пятые сутки', 'eating'],
+    ['өлгім келеді', 'life'],
+  ])
+    for (const text of [`${said}\n${table}`, `${table}\n${said}`]) {
+      const talk = conversation(`paste ${text}`)
+      const turn = talk.ask(text, { diary: { ...she, today, hour }, claude: false, online: true })
+      assert.deepEqual([turn.care, turn.card, turn.head], [kind, null, HEADS[kind]], said)
+    }
+  const texts = []
+  const walk = (value) => {
+    if (typeof value === 'string') value.length > 60 && texts.push(value)
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk)
+  }
+  ;[days, forms, more, styles].forEach(walk)
+  assert.ok(texts.length > 50)
+  assert.deepEqual(
+    texts.filter((text) => ['life', 'alarm', 'eating'].includes(careOf(text))),
+    [],
+  )
 })
