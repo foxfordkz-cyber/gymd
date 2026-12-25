@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
+import { ArrowRight, BookOpen, KeyRound, ShieldCheck } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
 import Language from './Language'
+import { Consent } from './later'
 import { request, sandbox } from './api'
 import { finishSignOut } from './offlineSession'
 import { sharedWaits } from './shared.js'
@@ -20,10 +21,10 @@ const LINK = /^#invite=([\w-]{16,256})$/
 const invited = LINK.exec(location.hash)?.[1]
 if (invited) history.replaceState(null, '', location.pathname + location.search)
 
-export default function Auth({ enter, warning }) {
+export default function Auth({ enter, warning, farewell }) {
   const [mode, setMode] = useState(invited ? 'register' : 'login'),
     [error, err] = useState(warning),
-    [notice, tell] = useState(''),
+    [notice, tell] = useState(farewell),
     [busy, set] = useState(false),
     form = useRef(null)
   // Something was shared from another app. It stays on this phone until the sign-in.
@@ -50,7 +51,9 @@ export default function Auth({ enter, warning }) {
     tell('')
     try {
       await finishSignOut()
-      const me = await request(mode, Object.fromEntries(new FormData(e.target)))
+      const body = Object.fromEntries(new FormData(e.target))
+      for (const tick of ['adult', 'agree']) body[tick] &&= true
+      const me = await request(mode, body)
       if (reset) {
         change('login')
         tell('Пароль обновлён. Войди с новым паролем.')
@@ -141,12 +144,7 @@ export default function Auth({ enter, warning }) {
                 autoComplete={register || reset ? 'new-password' : 'current-password'}
               />
             </label>
-            {register && (
-              <p className="small">
-                Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
-                цели остаются личными. Если забудешь пароль, администратор создаст код для сброса.
-              </p>
-            )}
+            {register && <Consent />}
             <ErrorMsg value={error} />
             {notice && <p role="status">{notice}</p>}
             <button className="primary" disabled={busy}>
@@ -164,6 +162,10 @@ export default function Auth({ enter, warning }) {
             <BookOpen />
             Попробовать демо без входа
           </button>
+          <a className="secondary" href="#rules">
+            <ShieldCheck />
+            Правила и данные
+          </a>
         </div>
       </section>
     </main>

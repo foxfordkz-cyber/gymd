@@ -1,0 +1,214 @@
+/* The profile: what goes with the account, who may read, rules. */
+.goes li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.goes li:last-child {
+  border: 0;
+}
+.goes svg {
+  flex: none;
+  width: 20px;
+  height: 24px;
+  color: var(--red);
+}
+.reader {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.reader .mate {
+  background: var(--blue);
+}
+.reader > span:not(.mate) {
+  overflow-wrap: anywhere;
+}
+.reader .secondary {
+  width: auto;
+  padding: 0 14px;
+}
+.question {
+  padding: 16px;
+  border: 2px solid var(--blue);
+  border-radius: 16px;
+}
+/* A long text beside it must not make the box smaller. */
+.check input {
+  flex: none;
+}
+/* The login stands under the name, not in the narrow column of the face. */
+.question .reader {
+  row-gap: 0;
+}
+.question .reader > span:not(.mate) {
+  grid-column: 2 / -1;
+}
+.question h3 {
+  margin: 0;
+  grid-column: 2 / -1;
+}
+.waits small {
+  display: block;
+}
+.notice {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.notice h2 {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.notice h2 svg {
+  flex: none;
+  width: 20px;
+  height: 24px;
+  color: var(--blue);
+}
+.notice p {
+  color: var(--mute);
+}
+.notice li {
+  font-weight: 600;
+}
+.consent {
+  display: grid;
+  gap: 12px;
+}
+.consent li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+}
+.consent li + li {
+  border-top: 1px solid var(--line);
+}
+.consent li svg {
+  width: 20px;
+  height: 24px;
+  color: var(--blue);
+}
+.consent li p {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--mute);
+}
+.consent a,
+.rules a {
+  font-weight: 600;
+}
+.consent a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.rules figure {
+  margin: 0;
+  padding: 16px 8px 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.data-way {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rules figcaption {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+}
+.rules p,
+.rules li {
+  color: var(--ink);
+}
+.dots li {
+  position: relative;
+  padding-left: 18px;
+}
+.dots li + li {
+  margin-top: 6px;
+}
+.dots li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--red);
+}
+.jars > div {
+  display: grid;
+  gap: 8px;
+}
+.jar {
+  width: 96px;
+  height: auto;
+  margin: 0 auto;
+}
+.letter {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.letter h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.letter h3 > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.letter blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--red);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.letter dl {
+  margin: 0;
+}
+.letter dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.letter dt {
+  color: var(--mute);
+}
+.letter dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.faults li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.faults li + li {
+  border-top: 1px solid var(--line);
+}
+.rules p > a {
+  display: inline-block;
+  padding: 12px 0;
+}

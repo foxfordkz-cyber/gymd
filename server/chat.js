@@ -13,21 +13,18 @@ import { Answer } from './chatStream.js'
 import { INSTEAD, NOT_SHOWN, TOOLS, isOffer, reader, run } from './chatTools.js'
 import { inWeek } from './courseWeek.js'
 import { Known } from './numbers.js'
-import { purse } from './spend.js'
+import { PICTURE, purse, tokensOf } from './spend.js'
 import { UserError, dateKey, readBody, requireValue, text } from './shared.js'
 import { currentDay, safeAccountGoals } from './weight.js'
 
 // Questions, not requests: one question is up to ROUNDS requests, the purse of spend.js watches what they cost.
-export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60, allMonth: 2000 }
+export const CAPS = { perMinute: 8, allMinute: 24, perDay: 60 }
 const ROUNDS = 4
 // A new week of trainings is the longest thing that Claude writes, thinking counts as well.
 const MAX_TOKENS = 6000
 // When the money of the day is nearly gone, a short answer is still possible.
 const SHORT = 1500
-// A token is at least two characters of Russian, usually more. The picture of a phone has fewer than 5000.
-const tokensOf = (value) => Math.ceil(value.length / 2)
 const RULES = tokensOf(SYSTEM + JSON.stringify(TOOLS))
-const PICTURE = 5000
 export const TURNS = 8
 // The phone gives an answer up after 20 quiet seconds. A new week of trainings takes Claude longer to write, and
 // it may think without a word. After a minute and a half the silence is real.
@@ -148,16 +145,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   const key = await apiKey()
   requireValue(key, 'Claude пока не подключён. Готовые вопросы и «можно ещё» работают и без него.', 503)
   const money = purse(db, user.id, MODEL)
-  // Without the table nobody would know what the talk costs, so then there is no talk.
-  await money
-    .book(RULES + tokensOf(JSON.stringify(talk) + earlier + question), [MAX_TOKENS, SHORT])
-    .catch((error) => {
-      if (error instanceof UserError) throw error
-      throw new UserError(
-        'Claude пока отключён: администратору нужно обновить базу. Готовые вопросы работают и без него.',
-        503,
-      )
-    })
+  await money.open(RULES + tokensOf(JSON.stringify(talk) + earlier + question), [MAX_TOKENS, SHORT])
   let planned
   try {
     await reserve(db, user.id, CAPS, 'chat:')

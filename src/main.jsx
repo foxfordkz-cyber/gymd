@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Bell,
   CalendarRange,
   Camera,
   ChevronDown,
@@ -10,19 +9,15 @@ import {
   ClipboardPaste,
   CookingPot,
   ImagePlus,
-  KeyRound,
   LockKeyhole,
   LogOut,
   MessageCircle,
   Moon,
-  PawPrint,
   Pencil,
   PencilLine,
   Play,
   Plus,
   Scale,
-  Sparkles,
-  Target,
   Trash2,
   Users,
   Utensils,
@@ -39,30 +34,36 @@ import Auth, { Logo } from './Auth'
 import { Metal, WeekBar } from './Barbell'
 import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
+import { at, listen } from './faults'
+import Fence from './Fence'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
-import ExportData from './Export'
 import { Morning } from './Feeling'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import {
-  ClaudeCost,
+  Access,
+  Account,
   ClaudeKey,
+  ClaudeLimits,
   CoachCard,
+  ConsentSheet,
   DayPlan,
   EaseLine,
   Editor,
+  Faults,
   Finish,
   FoodMark,
   GoalNote,
   Guide,
   Helper,
+  Leave,
   Money,
   Month,
+  Notes,
   PartForm,
   Password,
-  Privacy,
   Pet,
   PetCard,
   Product,
@@ -70,6 +71,8 @@ import {
   Protein,
   Relief,
   ReminderSheet,
+  Report,
+  Rules,
   Setup,
   Story,
   Suggest,
@@ -87,6 +90,7 @@ import {
   fetchHelper,
   fetchLater,
   fetchRest,
+  forgetPhone,
   forgetTalk,
   pages,
   sheets,
@@ -100,7 +104,6 @@ import Together from './Together'
 import { formula, normForWeek, visibleGoals, young } from './norms'
 import { SENT_WITH_QUESTION } from './sentToClaude'
 import FirstSteps from './FirstSteps'
-import Language from './Language'
 import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
@@ -472,6 +475,12 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
+  // Who has a diary from before the rules reads them once on this phone. The question stays in the profile.
+  useEffect(() => {
+    if (!data || !online || sheet || me.agreed !== null) return
+    if (recall('rules-' + user.id, null) === me.rules) return
+    show({ kind: 'consent' })
+  }, [data])
   // Coming back the next morning opens the new day, unless a window is still open or a training of this
   // evening is going on: the next exercise belongs to the same training.
   const today = useRef(iso()),
@@ -554,6 +563,9 @@ function Dashboard({ session, exit }) {
     now,
     user.id,
   )
+  // Under 18 nothing goes to Claude: no photo, no plan, no list. The server refuses it as well.
+  const minor = young(goals.about)
+  const asksClaude = claude && !minor
   const stories = own &&
     ready &&
     online &&
@@ -870,8 +882,8 @@ function Dashboard({ session, exit }) {
     try {
       if (!(await pending.logout())) return
       leave(user.id)
-      remember('plan-' + user.id, null)
       forgetTalk(user.id)
+      forgetPhone(user.id)
       forgetShared()
       exit()
     } catch (e) {
@@ -879,6 +891,7 @@ function Dashboard({ session, exit }) {
       close()
     }
   }
+  const wishes = directory.asks?.filter((ask) => ask.owner === user.id) ?? []
   const filtered = directory.people.filter((p) => p.id === user.id || p.types?.length)
   const titles = {
     pickExercise: 'Выбери упражнение',
@@ -901,8 +914,13 @@ function Dashboard({ session, exit }) {
     access: 'Участники и доступ',
     account: user.name,
     password: 'Сменить пароль',
+    leave: 'Удалить дневник',
+    consent: 'Правила и данные',
     reminders: 'Напоминания',
     claude: 'Ключ Claude',
+    limits: 'Лимиты Claude',
+    report: 'Сообщить о проблеме',
+    faults: 'Неполадки',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
     edit: names[modal?.type],
   }
@@ -917,6 +935,7 @@ function Dashboard({ session, exit }) {
   const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
   const wanted = pageIn(menu, tab)
   const page = useArrived(wanted, pages[wanted])
+  at(me.demo ? null : page + (modal ? ' ' + modal.kind : ''))
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
   // One answer for the last full week. It is counted only where somebody sees it.
@@ -1093,7 +1112,7 @@ function Dashboard({ session, exit }) {
   const pet = own && date === now && !me.demo && !firstCard && (
     <PetCard api={api} id={user.id} date={now} changed={data} open={() => open('pet')} />
   )
-  const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
+  const addMeal = () => (asksClaude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
       <header className="top">
@@ -1122,7 +1141,7 @@ function Dashboard({ session, exit }) {
           </div>
         </div>
       </header>
-      <main className={'wrap page-' + page}>
+      <Fence page={page}>
         {me.demo && (
           <div className="note-line">
             Демо, изменения временные
@@ -1194,6 +1213,9 @@ function Dashboard({ session, exit }) {
             }}
           />
         ))}
+        {own && page === 'day' && (wishes.length > 0 || me.resets?.length > 0) && (
+          <Notes {...{ me, open }} asks={wishes} shares={data && directory.shares} />
+        )}
         {page === 'day' && relief}
         {!queue.length && morning}
         {!queue.length && story}
@@ -1202,7 +1224,7 @@ function Dashboard({ session, exit }) {
             key={page}
             food={page === 'food' ? 'Вставь ответ из Gemini или напиши, что было на столе' : undefined}
             wake={fetchHelper}
-            note={claude && online && !young(goals.about) && SENT_WITH_QUESTION}
+            note={asksClaude && online && SENT_WITH_QUESTION}
             send={(text) => show({ kind: 'coach', first: { text, ate: page === 'food' } })}
           />
         )}
@@ -1271,7 +1293,7 @@ function Dashboard({ session, exit }) {
                       </strong>
                       <DayPlate meals={list('meals')} goal={own ? goals.kcal : 0} bare />
                     </button>
-                    {own && (
+                    {own && !minor && (
                       <button
                         className="icon"
                         aria-label="Фото еды"
@@ -1414,17 +1436,19 @@ function Dashboard({ session, exit }) {
               </Summary>
               {own && (
                 <div className="food-keys">
-                  <button className="primary" onClick={addMeal}>
-                    <Camera />
-                    {claude ? 'Снять еду' : 'Фото еды'}
-                  </button>
-                  {claude && online && (
+                  {!minor && (
+                    <button className="primary" onClick={addMeal}>
+                      <Camera />
+                      {asksClaude ? 'Снять еду' : 'Фото еды'}
+                    </button>
+                  )}
+                  {asksClaude && online && (
                     <button className="secondary" onClick={() => gallery.current?.click()}>
                       <ImagePlus />
                       Галерея
                     </button>
                   )}
-                  <button className="secondary" onClick={build}>
+                  <button className={minor ? 'primary' : 'secondary'} onClick={build}>
                     <CookingPot />
                     Собрать
                   </button>
@@ -1479,7 +1503,7 @@ function Dashboard({ session, exit }) {
               save={saveGoals}
               edit={setAim}
               api={api}
-              claude={claude}
+              claude={asksClaude}
             />
           </div>
         )}
@@ -1527,7 +1551,7 @@ function Dashboard({ session, exit }) {
             }}
           />
         )}
-      </main>
+      </Fence>
       {told && (
         <Story
           key={told}
@@ -1646,7 +1670,7 @@ function Dashboard({ session, exit }) {
               items={history}
               today={now}
               api={api}
-              configured={claude}
+              configured={asksClaude}
               initial={modal.text}
               save={saveImport}
             />
@@ -1763,57 +1787,15 @@ function Dashboard({ session, exit }) {
             </Finish>
           )}
           {modal.kind === 'account' && (
-            <div className="stack">
-              {!online && !me.demo && <p>{needConnection}</p>}
-              <p>
-                @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
-              </p>
-              <Language />
-              {user.admin && claude && <ClaudeCost api={api} />}
-              <button className="secondary" onClick={() => open('goals')}>
-                <Target />
-                Мои цели
-              </button>
-              {(me.demo || me.pushKey) && (
-                <button className="secondary" onClick={() => open('reminders')}>
-                  <Bell />
-                  Напоминания
-                </button>
-              )}
-              {!me.demo && (
-                <>
-                  <button className="secondary" onClick={() => open('pet')}>
-                    <PawPrint />
-                    Питомец
-                  </button>
-                  <button className="secondary" onClick={() => open('access')}>
-                    <Users />
-                    Участники и доступ
-                  </button>
-                  {user.admin && (
-                    <button className="secondary" onClick={() => open('claude')}>
-                      <Sparkles />
-                      {claude ? 'Ключ Claude' : 'Подключить Claude'}
-                    </button>
-                  )}
-                  <button className="secondary" onClick={() => open('password')}>
-                    <KeyRound />
-                    Сменить пароль
-                  </button>
-                  <ExportData api={api} />
-                </>
-              )}
-              <button className="secondary" onClick={logout}>
-                <LogOut />
-                Выйти
-              </button>
+            <Account {...{ api, me, claude, online, open, logout }}>
               <Install />
-            </div>
+            </Account>
           )}
           {!online &&
             !me.demo &&
             [
-              ...['plan', 'access', 'password', 'claude'],
+              ...['plan', 'access', 'password', 'claude', 'leave', 'consent'],
+              ...['limits', 'report', 'faults'],
               ...['goals', 'norm', 'setup', 'reminders'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
@@ -1836,8 +1818,51 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
+          {modal.kind === 'faults' && <Faults api={api} />}
+          {modal.kind === 'report' && (
+            <Report
+              api={api}
+              name={user.name}
+              sent={() => {
+                close()
+                say('Сообщение отправлено')
+              }}
+            />
+          )}
+          {modal.kind === 'limits' && (
+            <ClaudeLimits
+              api={api}
+              saved={() => {
+                close()
+                say('Лимиты сохранены')
+              }}
+            />
+          )}
+          {modal.kind === 'consent' && (
+            <ConsentSheet
+              shown={() => remember('rules-' + user.id, me.rules)}
+              save={async (body) => {
+                await api('consent', body, 'PUT')
+                profile({ ...me, agreed: Date.now() })
+                close()
+                say('Ответ сохранён')
+              }}
+            />
+          )}
+          {modal.kind === 'leave' && (
+            <Leave
+              api={api}
+              id={user.id}
+              needed={user.admin && directory.people.length > 1}
+              left={() => {
+                leave(user.id)
+                forgetTalk(user.id)
+                exit('Дневник удалён. В копиях базы он останется, пока их не сменят новые.')
+              }}
+            />
+          )}
           {modal.kind === 'access' && (
-            <Privacy
+            <Access
               api={api}
               directory={directory}
               me={me}
@@ -1916,7 +1941,7 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'plan' && own && (
-            <TaskList {...{ api, date, connect, close }} configured={claude} onAdded={reload} />
+            <TaskList {...{ api, date, connect, close }} configured={asksClaude} onAdded={reload} />
           )}
           {modal.kind === 'edit' && own && (
             <>
@@ -1925,7 +1950,8 @@ function Dashboard({ session, exit }) {
                 {...modal}
                 date={date}
                 api={api}
-                configured={claude}
+                configured={asksClaude}
+                minor={minor}
                 connect={connect}
                 day={
                   modal.type === 'meals'
@@ -1974,13 +2000,22 @@ function Dashboard({ session, exit }) {
   return <Outfit value={look}>{screen}</Outfit>
 }
 function App() {
-  const { session, exit, enter, offline, warning, connect } = useSession()
+  const { session, exit, enter, offline, warning, farewell, connect } = useSession()
   useEffect(() => {
     if (activeAccount()) fetchFood()
+  }, [])
+  // The page about the rules has an address, it opens for everybody: /#rules
+  const [hash, go] = useState(location.hash)
+  useEffect(() => {
+    const moved = () => go(location.hash)
+    window.addEventListener('hashchange', moved)
+    return () => window.removeEventListener('hashchange', moved)
   }, [])
   useEffect(() => {
     if (session === null) fetchLater()
   }, [session])
+  // Dashboard says which screen it draws. The first page sends nothing about itself.
+  if (!session) at(null)
   if (session === undefined)
     return (
       <div className="loading">
@@ -2001,13 +2036,33 @@ function App() {
       {session ? (
         <Dashboard key={session.me.user.id} session={session} exit={exit} />
       ) : (
-        <Auth warning={warning} enter={enter} />
+        <Auth warning={warning} farewell={farewell} enter={enter} />
+      )}
+      {hash === '#rules' && (
+        <Modal
+          title="Правила и данные"
+          id="rules-heading"
+          full
+          close={() => {
+            history.replaceState(null, '', location.pathname + location.search)
+            go('')
+          }}
+        >
+          <Rules />
+        </Modal>
       )}
     </>
   )
 }
 fetchDishes()
+listen()
 const root = createRoot(document.getElementById('root'))
 prepare()
   .catch(() => {})
-  .finally(() => root.render(<App />))
+  .finally(() =>
+    root.render(
+      <Fence whole>
+        <App />
+      </Fence>,
+    ),
+  )

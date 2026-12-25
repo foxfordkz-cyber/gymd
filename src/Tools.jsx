@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useState, useLayoutEffect, useRef } from 'react'
 import { X, ChevronLeft, Footprints, Target } from 'lucide-react'
 import { fields, num } from './day'
 import { read } from './Drag'
+import Fence from './Fence'
 import { Food } from './foodArt'
 import { number } from './nutrition'
 import { Dial, Glass, Moon, NormPlate } from './Scenes'
 import { young } from './norms'
 
 // `full` takes the whole phone screen, the rest rise from the bottom edge. `back` leads one step back
-// inside the sheet, the back button of the phone does the same.
-export function Modal({ title, above, full, back, close, children }) {
+// inside the sheet, the back button of the phone does the same. A window over another one brings its own `id`.
+export function Modal({ title, above, full, back, close, id = 'heading', children }) {
   const ref = useRef(null)
   // Closing before React removes the dialog lets the browser return focus to the opening button.
   useLayoutEffect(() => {
@@ -21,7 +22,7 @@ export function Modal({ title, above, full, back, close, children }) {
     <dialog
       ref={ref}
       className={full ? 'full' : ''}
-      aria-labelledby="heading"
+      aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault()
         ;(back ?? close)()
@@ -41,13 +42,13 @@ export function Modal({ title, above, full, back, close, children }) {
           )}
           <div>
             {above && <small>{above}</small>}
-            <h2 id="heading">{title}</h2>
+            <h2 id={id}>{title}</h2>
           </div>
           <button className="icon" aria-label="Закрыть" onClick={close}>
             <X />
           </button>
         </div>
-        {children}
+        <Fence>{children}</Fence>
       </div>
     </dialog>
   )

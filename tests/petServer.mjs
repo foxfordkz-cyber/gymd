@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { CONSENT } from '../src/consent.js'
 import { shift } from '../src/day.js'
 import { he, she, dayOf } from './made-up/petWeeks.mjs'
 
@@ -15,6 +16,13 @@ const code = 'synthetic code for this test'
 const today = '2026-12-24'
 // Kazakhstan is five hours ahead.
 const at = (time, date = today) => Date.parse(`${date}T${time}:00+05:00`)
+
+// The administrator can only ask, the diary opens when its owner says yes.
+async function opens(admin, owner, viewer, types) {
+  const share = { owner: owner.id, viewer: viewer.id, types }
+  await admin.call('shares', 'POST', share)
+  await owner.call('shares', 'POST', share)
+}
 
 // The whole Worker with a database in memory. `trips` counts the ways to the database.
 async function fixture(t, start = at('12:00')) {
@@ -82,6 +90,7 @@ async function fixture(t, start = at('12:00')) {
         password,
         invite,
         name: username,
+        ...{ adult: true, agree: true, consent: CONSENT, lang: 'ru' },
       })
       this.id = user.id
       return this
@@ -207,7 +216,7 @@ test('only people who share a diary can be invited, others are not even confirme
   const other = await guest('other')
   await friend.call('pet', 'POST', { name: 'Мося', kind: 'cat', invite: other.id }, 404)
   await friend.call('pet', 'POST', { name: 'Мося', kind: 'cat', invite: friend.id }, 404)
-  await me.call('shares', 'POST', { owner: other.id, viewer: friend.id, types: ['steps'] })
+  await opens(me, other, friend, ['steps'])
   const { pet } = await friend.call('pet', 'POST', { name: 'Мося', kind: 'cat', invite: other.id })
   assert.deepEqual(pet.waiting, { name: 'other' })
 })
@@ -216,7 +225,7 @@ test('two people share one pet, a third one and the administrator get nothing', 
   const { me, guest } = await fixture(t)
   const one = await guest('one')
   const two = await guest('two')
-  await me.call('shares', 'POST', { owner: one.id, viewer: two.id, types: ['steps'] })
+  await opens(me, one, two, ['steps'])
   const id = await together(one, two)
   const [his, hers] = [await one.look(), await two.look()]
   assert.equal(his.id, hers.id)
@@ -291,7 +300,7 @@ test('no number, dish or weight of the other parent is in any answer', async (t)
   // His own bowls keep their names. Hers are there with the access to food, and only then.
   const dish = 'Блюдо ' + friend.id.slice(0, 4)
   const sees = async () => JSON.stringify(await me.look()).includes(dish)
-  const open = (types) => me.call('shares', 'POST', { owner: friend.id, viewer: me.id, types })
+  const open = (types) => opens(me, friend, me, types)
   assert.match(JSON.stringify(answers[0]), new RegExp('Блюдо ' + me.id.slice(0, 4)))
   await open(['workouts', 'steps', 'sleep'])
   assert.equal(await sees(), false)
@@ -376,7 +385,7 @@ test('that both have trained is shown only with the access to trainings', async 
   const run = { type: 'workouts', date: today, name: 'Бег', minutes: 30 }
   await friend.call('entries', 'POST', run)
   await together(me, friend)
-  await me.call('shares', 'POST', { owner: friend.id, viewer: me.id, types: ['workouts'] })
+  await opens(me, friend, me, ['workouts'])
   const trained = async (one) => {
     const { today } = await one.look()
     return [today.trained, today.both]
@@ -419,11 +428,11 @@ test('a person never has two pets, and an invitation is accepted once, also in p
   await friend.call('pet', 'POST', start, 409)
 
   // Two invitations at the same time end in one pet as well, and so does a start against a yes.
-  await me.call('shares', 'POST', { owner: other.id, viewer: friend.id, types: ['steps'] })
+  await opens(me, other, friend, ['steps'])
   const third = await guest('third')
   const fourth = await guest('fourth')
-  await me.call('shares', 'POST', { owner: fourth.id, viewer: other.id, types: ['steps'] })
-  await me.call('shares', 'POST', { owner: fourth.id, viewer: third.id, types: ['steps'] })
+  await opens(me, fourth, other, ['steps'])
+  await opens(me, fourth, third, ['steps'])
   const { pet: a } = await other.call('pet', 'POST', { ...start, invite: fourth.id })
   const { pet: b } = await third.call('pet', 'POST', { ...start, invite: fourth.id })
   assert.equal((await fourth.call('pet')).invites.length, 2)
@@ -484,11 +493,7 @@ test('who leaves needs no consent, both keep a copy and nothing is exchanged any
   await me.writes(he, shift(today, -3), today)
   await friend.writes(she, shift(today, -3), today)
   const id = await together(me, friend)
-  await me.call('shares', 'POST', {
-    owner: friend.id,
-    viewer: me.id,
-    types: ['meals', 'workouts', 'steps'],
-  })
+  await opens(me, friend, me, ['meals', 'workouts', 'steps'])
   t.mock.timers.setTime(at('12:00'))
   await friend.call('pet/care', 'POST', { kind: 'stroke' })
   await me.call('pet', 'PUT', { wears: null })
@@ -693,7 +698,7 @@ test('strokes, games and bowls are counted for the day of the person', async (t)
   const id = db.prepare("SELECT id FROM entries WHERE owner=? AND type='meals'").get(friend.id).id
   // A bowl of the other one is there only for somebody who may see the meals.
   await me.call('pet/care', 'POST', { kind: 'feed', meal: id }, 404)
-  await me.call('shares', 'POST', { owner: friend.id, viewer: me.id, types: ['meals'] })
+  await opens(me, friend, me, ['meals'])
   const before = await me.look()
   const bowl = before.today.bowls.find((b) => !b.mine && b.id === id)
   await me.call('pet/care', 'POST', { kind: 'kick' }, 400)
@@ -819,8 +824,9 @@ test('a full diary costs a few ways to the database', async (t) => {
     await me.look()
     return [...trips]
   }
-  // The first look keeps the new days together and the session, the next ones only read and count.
-  assert.ok((await cost()).length <= 5)
+  // The first look of a day keeps the new days together and the session and tidies up old faults of the site,
+  // the next ones only read and count.
+  assert.ok((await cost()).length <= 6)
   // One for the session, two in one for the limit, one batch of nine.
   assert.deepEqual(await cost(), [1, 2, 9])
 })

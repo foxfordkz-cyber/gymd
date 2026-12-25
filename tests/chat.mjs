@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { handleChat, CAPS } from '../server/chat.js'
 import { TOOLS } from '../server/chatTools.js'
-import { DAY_LIMIT, costOf, costs } from '../server/spend.js'
+import { DAY_LIMIT, MONTH, costOf, costs, setLimits } from '../server/spend.js'
 import { base } from './made-up/base.mjs'
 import { encode, events, wrong } from './made-up/claude.mjs'
 import { people, today, hour } from './asked/people.mjs'
@@ -385,13 +385,77 @@ test('a day has a limit in questions and in money, the rest of the site goes on'
   db.prepare('INSERT INTO ai_costs VALUES (?,?,1,120000,0,0,?)').run('she', today, DAY_LIMIT)
   await assert.rejects(ask('ещё вопрос'), {
     ...limited,
-    message: /На сегодня вопросы к Claude закончились/,
+    message: /На сегодня лимит Claude закончился, завтра/,
   })
   assert.equal(sent.length, 0)
   await ask('а мне можно', {}, 'he')
   db.prepare("UPDATE ai_usage SET count=? WHERE bucket LIKE 'chat:user:he:d:%'").run(CAPS.perDay)
   await assert.rejects(ask('и ещё', {}, 'he'), limited)
   assert.equal(sent.length, 1)
+})
+
+test('a month has a limit for one person and one for everybody, the administrator changes both', async (t) => {
+  const { ask, db, DB, sent } = setup(t)
+  const day = (n) => today.slice(0, 8) + String(n).padStart(2, '0')
+  const spent = db.prepare('INSERT INTO ai_costs VALUES (?,?,1,0,0,0,?)')
+  const put = async (person, all, admin = true) => {
+    const request = new Request('https://example.test/', {
+      method: 'PUT',
+      body: JSON.stringify({ person, all }),
+    })
+    return (await setLimits(request, DB, { id: 'she', admin })).json()
+  }
+  // What was used up in another month does not count.
+  spent.run('she', '2026-11-30', 90e6)
+  spent.run('she', day(1), MONTH.person * 1e6 - 1000)
+  await assert.rejects(ask('как дела'), { status: 429, message: /Твой лимит Claude на этот месяц/ })
+  await ask('как дела', {}, 'he')
+  assert.equal(sent.length, 1)
+  await assert.rejects(put(5, 20, false), { status: 403 })
+  for (const [person, all] of [
+    [-1, 20],
+    [5, 1001],
+    ['5', 20],
+    [undefined, 20],
+    [21, 20],
+  ])
+    await assert.rejects(put(person, all), { status: 400 })
+  const seen = await put(5, 20)
+  assert.deepEqual(seen.limits, { person: 5, all: 20 })
+  assert.equal(seen.month.person, MONTH.person - 0.001)
+  await ask('как дела')
+  assert.equal(sent.length, 2)
+  // Everybody together: whoever comes next has to wait, also with an empty account of the own.
+  spent.run('he', day(2), 16.999e6)
+  await assert.rejects(ask('как дела'), { status: 429, message: /Общий лимит Claude/ })
+  await put(20, 40)
+  await ask('как дела')
+  // Zero switches Claude off.
+  await put(0, 0)
+  await assert.rejects(ask('как дела'), { status: 429, message: /Твой лимит/ })
+  assert.equal(sent.length, 3)
+})
+
+test('questions of two people at the same time cannot pass the common limit together', async (t) => {
+  const { ask, script, db, sent } = setup(t)
+  const most = ({ max_tokens }) => ({
+    blocks: [{ text: 'Ответ.' }],
+    with: { usage: { input_tokens: 0, cache_creation_input_tokens: 8000, output_tokens: max_tokens } },
+  })
+  script.push(...Array(8).fill(most))
+  const all = 0.2
+  db.prepare('INSERT INTO settings VALUES (?,?)').run(
+    'claude_limits',
+    JSON.stringify({ person: all, all }),
+  )
+  const answers = await Promise.allSettled(
+    Array.from({ length: 8 }, (_, i) => ask('расскажи о Марсе ' + i, {}, i % 2 ? 'he' : 'she')),
+  )
+  const refused = answers.filter(({ status }) => status === 'rejected')
+  assert.ok(refused.length > 0 && refused.length < 8, 'refused ' + refused.length)
+  assert.equal(sent.length, 8 - refused.length)
+  const { cost } = db.prepare('SELECT SUM(cost) cost FROM ai_costs').get()
+  assert.ok(cost <= all * 1e6, String(cost))
 })
 
 test('questions at the same time cannot pass the limit of the day together', async (t) => {

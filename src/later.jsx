@@ -27,6 +27,7 @@ const plan = file(() => import('./later/plan'))
 const guide = file(() => import('./later/guide'))
 const results = file(() => import('./later/results'))
 const more = file(() => import('./later/more'))
+const account = file(() => import('./later/account'))
 const pet = file(() => import('./later/pet'))
 
 // Which files a page and a sheet need. Without them it opens a moment later, see `useArrived`.
@@ -38,7 +39,8 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
-  ...{ password: [more], access: [more] },
+  ...{ account: [account, more], access: [account], password: [account], leave: [account] },
+  ...{ consent: [account], limits: [account], report: [account], faults: [account] },
   part: [guide],
   pet: [pet],
 }
@@ -64,7 +66,7 @@ export async function fetchLater() {
   if (started) return
   started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
-  for (const { get } of [food, body, plan, guide, results, more, pet]) {
+  for (const { get } of [food, body, plan, guide, results, more, account, pet]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
     await get().catch(() => {})
   }
@@ -171,11 +173,20 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
-export const Password = screen(more, 'Password')
-export const Privacy = screen(more, 'Privacy')
 export const Pet = safe(screen(pet, 'Pet', false, PetWait))
 export const PetCard = safe(screen(pet, 'PetCard', true, PetPlace))
 export const ClaudeCost = screen(more, 'ClaudeCost', true)
+export const Account = screen(account, 'Account')
+export const Access = screen(account, 'Access')
+export const Password = screen(account, 'Password')
+export const Leave = screen(account, 'Leave')
+export const Notes = screen(account, 'Notes', true)
+export const Consent = screen(account, 'Consent')
+export const ConsentSheet = screen(account, 'ConsentSheet')
+export const Rules = screen(account, 'Rules')
+export const ClaudeLimits = screen(account, 'ClaudeLimits')
+export const Report = screen(account, 'Report')
+export const Faults = screen(account, 'Faults')
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)
@@ -187,6 +198,9 @@ export function forgetTalk(id) {
   more.parts?.forgetTalk(id)
   remember('talk-' + id, null)
 }
+
+// Everything else of the person. Its file is there: the button to sign out comes with it.
+export const forgetPhone = (id) => account.parts?.forgetPhone(id)
 
 // The rules of the coach. Undefined while they are on their way, null when nobody needs them.
 export function useCoachRules(wanted) {

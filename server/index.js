@@ -1,6 +1,6 @@
 import { handleAI } from './ai.js'
 import { handleChat } from './chat.js'
-import { costs } from './spend.js'
+import { costs, setLimits } from './spend.js'
 import { lookup } from './lookup.js'
 import { validCode, putPack } from '../src/barcode.js'
 import { wind } from './clock.js'
@@ -19,7 +19,11 @@ import {
   feelingData,
   readBody,
 } from './shared.js'
-import { digest, network, random, throttle, toHex } from './limits.js'
+import { people, profile, share, shownName } from './access.js'
+import { checkConsent, consentOf, deleteAccount, saveConsent, standing } from './account.js'
+import { dropProblem, listFaults, saveFault, saveProblem, tidy } from './faults.js'
+import { digest, network, random, throttle } from './limits.js'
+import { equalHash, newPassword, passwordHash, provenPassword } from './password.js'
 import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
@@ -30,17 +34,10 @@ import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
 import { stale } from '../src/goalLists.js'
 
-const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
 const invalidInvite = 'Приглашение недействительно или истекло.'
 const notFound = 'Запись не найдена.'
 const denied = 'Нет доступа.'
-const profile = (row) => ({
-  id: row.id,
-  username: row.username,
-  name: row.name,
-  admin: Boolean(row.admin),
-})
 // `inReps` is not stored. It tells the screens that an old record of an exercise that is counted in
 // seconds now still holds repetitions. A record with `sec` says itself what it holds.
 function entry(row) {
@@ -51,31 +48,6 @@ function entry(row) {
     (data.setsData || data.reps) &&
     wasInReps(data.name, row.created)
   return { id: row.id, type: row.type, date: row.date, ...data, ...(old && { inReps: true }) }
-}
-
-async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
-    'deriveBits',
-  ])
-  const hash = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      hash: 'SHA-256',
-      salt: encoder.encode(salt),
-      iterations: 100000,
-    },
-    key,
-    256,
-  )
-  return toHex(hash)
-}
-
-function equalHash(left, right) {
-  return (
-    typeof right === 'string' &&
-    /^[a-f0-9]{64}$/.test(right) &&
-    crypto.subtle.timingSafeEqual(encoder.encode(left), encoder.encode(right))
-  )
 }
 
 function sessionCookie(token) {
@@ -106,13 +78,17 @@ async function extendSession(db, session, headers) {
     .bind(now + SESSION_MS, session.hash)
     .run()
   headers.set('Set-Cookie', sessionCookie(session.token))
+  await tidy(db)
 }
 
 async function accountResponse(env, user, accountGoals, headers) {
   accountGoals = await safeAccountGoals(env.DB, user.id, accountGoals)
   const pushKey = (await pushKeys(env))?.open ?? null
   return json(
-    { user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+    {
+      ...{ user, goals: accountGoals, aiConfigured: Boolean(await claudeKey(env)), pushKey },
+      ...(await standing(env.DB, user)),
+    },
     200,
     headers,
   )
@@ -139,7 +115,8 @@ async function auth(request, env, register) {
 
   let account
   if (register) {
-    const name = text(body.name, 48, false) || username
+    checkConsent(body)
+    const name = shownName(body.name) || username
     const inviteHash = await digest(text(body.invite, 256))
     const admin = equalHash(inviteHash, env.OWNER_INVITE_HASH)
     if (!admin) {
@@ -168,6 +145,7 @@ async function auth(request, env, register) {
       db
         .prepare('DELETE FROM invites WHERE hash=? AND EXISTS (SELECT 1 FROM users WHERE id=?)')
         .bind(inviteHash, id),
+      consentOf(db, id, body.lang),
     ])
     requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
     account = { id, username, name, admin, goals: '{}', password_hash: hash }
@@ -200,27 +178,13 @@ async function auth(request, env, register) {
   })
 }
 
-function newPassword(value) {
-  requireValue(
-    typeof value === 'string' && value.length >= 10 && value.length <= 128,
-    'Длина пароля от 10 до 128 символов.',
-  )
-  return value
-}
-
 // Keep the current session, sign out every other device.
 async function changePassword(request, db, session) {
   const body = await readBody(request)
   const password = newPassword(body.password)
   const { id } = session.user
   await throttle(db, [[`password:${id}`, 12]], 15 * 60000)
-  const row = await db.prepare('SELECT salt,password_hash FROM users WHERE id=?').bind(id).first()
-  const current = typeof body.current === 'string' ? body.current.slice(0, 128) : ''
-  requireValue(
-    equalHash(await passwordHash(current, row.salt), row.password_hash),
-    'Текущий пароль не подошёл.',
-    403,
-  )
+  const before = await provenPassword(db, id, body.current, 'Текущий пароль не подошёл.')
   const salt = random()
   const hash = await passwordHash(password, salt)
   // Every step checks the stored password, so a reset that finished first wins.
@@ -228,7 +192,7 @@ async function changePassword(request, db, session) {
   const [updated] = await db.batch([
     db
       .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=? AND password_hash=? RETURNING id')
-      .bind(salt, hash, id, row.password_hash),
+      .bind(salt, hash, id, before),
     db
       .prepare(`DELETE FROM sessions WHERE owner=? AND hash<>? AND ${changed}`)
       .bind(id, session.hash, id, hash),
@@ -276,7 +240,8 @@ async function resetPassword(request, env) {
   const salt = random()
   const hash = await passwordHash(password, salt)
   const now = Date.now()
-  // One transaction: a code changes the password once and signs out every device.
+  // One transaction: a code changes the password once, signs out every device, ends the keys that write steps
+  // and leaves a mark.
   const [changed] = await db.batch([
     db
       .prepare(
@@ -290,74 +255,36 @@ async function resetPassword(request, env) {
          (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
       )
       .bind(id, key, now),
+    // The person is told at the next sign-in, see `standing`. Whoever has the code could have read the diary.
+    db
+      .prepare(
+        `INSERT INTO password_resets(owner,at) SELECT ?,? WHERE EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, now, key, now),
+    db
+      .prepare(
+        `DELETE FROM step_keys WHERE owner=? AND EXISTS
+         (SELECT 1 FROM invites WHERE hash=? AND expires>?)`,
+      )
+      .bind(id, key, now),
     db.prepare('DELETE FROM invites WHERE hash=?').bind(key),
   ])
   requireValue(changed.results.length, 'Код или логин не подошёл, либо код истёк.', 403)
   return json({ ok: true })
 }
 
-async function people(db, user) {
-  const rows = await db
-    .prepare(
-      `SELECT u.id,u.username,u.name,u.admin,s.types FROM users u
-    LEFT JOIN shares s ON s.owner=u.id AND s.viewer=?
-    WHERE u.id=? OR ?=1 OR s.types IS NOT NULL
-    ORDER BY u.id=? DESC, u.created, u.id`,
-    )
-    .bind(user.id, user.id, +user.admin, user.id)
-    .all()
-  const people = rows.results.map((row) => ({
-    ...profile(row),
-    types: row.id === user.id ? TYPES : JSON.parse(row.types || '[]'),
-  }))
-  // The administrator arranges the access, everybody else sees who may read the own diary.
-  const { results: permissions } = user.admin
-    ? await db.prepare('SELECT owner,viewer,types FROM shares').all()
-    : await db
-        .prepare(
-          `SELECT s.owner,s.viewer,s.types,u.name FROM shares s JOIN users u ON u.id=s.viewer
-           WHERE s.owner=? ORDER BY u.created,u.id`,
-        )
-        .bind(user.id)
-        .all()
-  return json({ people, shares: permissions.map((s) => ({ ...s, types: JSON.parse(s.types) })) })
-}
-
-async function administrator(path, request, db, user) {
+async function createInvite(db, user) {
   requireValue(user.admin, denied, 403)
-  const body = await readBody(request)
-  if (path === 'invites') {
-    await throttle(db, [[`invites:${user.id}`, 30]], 3600000)
-    const invite = random()
-    const now = Date.now()
-    const expiry = now + DAY
-    await db.batch([
-      db.prepare('DELETE FROM invites WHERE expires<=?').bind(now),
-      db.prepare('INSERT INTO invites(hash, expires) VALUES (?, ?)').bind(await digest(invite), expiry),
-    ])
-    return json({ invite, expiresAt: new Date(expiry).toISOString() })
-  }
-  const owner = text(body.owner, 36)
-  const viewer = text(body.viewer, 36)
-  const types = body.types
-  requireValue(
-    Array.isArray(types) && types.every((t) => TYPES.includes(t)) && owner !== viewer,
-    'Проверьте участников и категории доступа.',
-  )
-  const users = await db.prepare('SELECT id FROM users WHERE id IN (?,?)').bind(owner, viewer).all()
-  requireValue(users.results.length === 2, 'Участник не найден.', 404)
-  if (types.length) {
-    await db
-      .prepare(
-        `INSERT INTO shares(owner,viewer,types) VALUES (?,?,?)
-      ON CONFLICT(owner,viewer) DO UPDATE SET types=excluded.types`,
-      )
-      .bind(owner, viewer, JSON.stringify([...new Set(types)]))
-      .run()
-  } else {
-    await db.prepare('DELETE FROM shares WHERE owner=? AND viewer=?').bind(owner, viewer).run()
-  }
-  return json({ ok: true })
+  await throttle(db, [[`invites:${user.id}`, 30]], 3600000)
+  const invite = random()
+  const now = Date.now()
+  const expiry = now + DAY
+  await db.batch([
+    db.prepare('DELETE FROM invites WHERE expires<=?').bind(now),
+    db.prepare('INSERT INTO invites(hash, expires) VALUES (?, ?)').bind(await digest(invite), expiry),
+  ])
+  return json({ invite, expiresAt: new Date(expiry).toISOString() })
 }
 
 async function history(db, user, path, query) {
@@ -690,7 +617,7 @@ async function route(request, env, url, headers, ctx) {
   if (expected !== null && session?.user.id !== expected)
     throw new UserError('Войди в свой аккаунт ещё раз.', 401)
   // A reminder is asked for by the phone and not by a person, so it keeps nobody signed in.
-  if (session && !['POST logout', 'GET reminder'].includes(routeKey))
+  if (session && !['POST logout', 'DELETE account', 'GET reminder'].includes(routeKey))
     await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
@@ -712,11 +639,13 @@ async function route(request, env, url, headers, ctx) {
     case 'POST plan':
       return applyPlan(db, user, request)
     case 'POST ai':
-      return handleAI(request, env, user, () => claudeKey(env))
+      return handleAI(request, env, user, () => claudeKey(env), ctx)
     case 'POST chat':
       return handleChat(request, env, session, () => claudeKey(env), ctx)
     case 'GET ai-cost':
       return costs(db, user)
+    case 'PUT ai-limits':
+      return setLimits(request, db, user)
     case 'GET ai-key':
     case 'PUT ai-key':
     case 'DELETE ai-key':
@@ -727,11 +656,24 @@ async function route(request, env, url, headers, ctx) {
       return people(db, user)
     case 'POST resets':
       return createReset(request, db, user)
+    case 'POST faults':
+      return saveFault(request, db, user)
+    case 'GET faults':
+      return listFaults(db, user)
+    case 'POST problems':
+      return saveProblem(request, db, user)
+    case 'DELETE problems':
+      return dropProblem(request, db, user)
+    case 'PUT consent':
+      return saveConsent(request, db, user.id)
+    case 'DELETE account':
+      return deleteAccount(request, db, user, { 'Set-Cookie': sessionCookie('') })
     case 'PUT password':
       return changePassword(request, db, session)
     case 'POST invites':
+      return createInvite(db, user)
     case 'POST shares':
-      return administrator(path, request, db, user)
+      return share(request, db, user)
     case 'GET history':
     case 'GET day':
       return history(db, user, path, url.searchParams)

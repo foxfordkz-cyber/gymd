@@ -1,3 +1,4 @@
+import { CONSENT } from '../src/consent.js'
 import { expect, test } from '@playwright/test'
 import { tab } from './menu.mjs'
 import { claudeKey, ownerCode, password } from './settings.mjs'
@@ -6,6 +7,11 @@ const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть', exact: true }).click()
 
+async function agree(page) {
+  await page.getByLabel('Мне 18 лет или больше').check()
+  await page.getByLabel(/^Даю согласие/).check()
+}
+
 async function register(page, { name, username, code }) {
   await page.goto('/')
   await page.getByRole('button', { name: 'По приглашению' }).click()
@@ -13,6 +19,7 @@ async function register(page, { name, username, code }) {
   await page.locator('[name=name]').fill(name)
   await page.locator('[name=username]').fill(username)
   await page.locator('[name=password]').fill(password)
+  await agree(page)
   await page.getByRole('button', { name: 'Создать дневник' }).click()
   await expect(page.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
 }
@@ -39,6 +46,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   await page.locator('[name=name]').fill('Аня')
   await page.locator('[name=username]').fill('anya')
   await page.locator('[name=password]').fill(password)
+  await agree(page)
   await page.getByRole('button', { name: 'Создать дневник' }).click()
 
   await page.getByRole('button', { name: 'Профиль и доступ' }).click()
@@ -105,6 +113,67 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
     await expect(page.locator('.plan-day.busy')).toHaveCount(2)
     await expect(page.locator('.plan-day').nth(2)).toContainText('Растяжка 10 мин')
   }
+})
+
+test('the rules open without an account, a new person ticks twice, who was here before is asked once', async ({
+  browser,
+}) => {
+  // In WebKit the answers of page.route below reach the page only without a service worker.
+  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/#rules')
+  const rules = page.getByRole('dialog', { name: 'Правила и данные' })
+  await expect(rules.getByRole('heading', { name: 'Что уходит в Claude' })).toBeVisible()
+  await rules.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(rules).toHaveCount(0)
+  expect(new URL(page.url()).hash).toBe('')
+
+  // Reading the rules in the middle of the registration loses nothing that has been typed.
+  await page.getByRole('button', { name: 'По приглашению' }).click()
+  await page.getByLabel('Код приглашения').fill('a code that nobody has')
+  await page.locator('[name=username]').fill('nobody')
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('link', { name: 'Правила и данные подробно' }).click()
+  await expect(rules).toBeVisible()
+  await rules.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(page.locator('[name=username]')).toHaveValue('nobody')
+  const [adult, consent] = [page.getByLabel('Мне 18 лет или больше'), page.getByLabel(/^Даю согласие/)]
+  await expect(adult).not.toBeChecked()
+  await expect(consent).not.toBeChecked()
+  const sent = []
+  page.on('request', (request) => request.url().endsWith('/api/register') && sent.push(request))
+  const create = page.getByRole('button', { name: 'Создать дневник' })
+  await adult.check()
+  await create.click()
+  expect(sent).toHaveLength(0)
+  await consent.check()
+  await create.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(sent[0].postDataJSON()).toMatchObject({ adult: true, agree: true })
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth)
+  expect(await width()).toBe(320)
+
+  // The owner from the first test, as if the diary were older than the rules.
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch()
+    const me = await response.json()
+    await route.fulfill({ response, json: me.user ? { ...me, agreed: null } : me })
+  })
+  await page.getByRole('button', { name: 'Войти', exact: true }).first().click()
+  // A reload before the answer would drop the sign-in.
+  await Promise.all([page.waitForResponse('**/api/login'), login(page, 'anya', password)])
+  await page.reload()
+  await expect(dialog(page).getByText('Теперь у сайта есть правила.')).toBeVisible()
+  await close(page)
+  // The diary works without an answer, the question waits in the profile and does not come by itself again.
+  await page.reload()
+  await expect(page.locator('.tasks')).toBeVisible()
+  await expect(dialog(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Ответить на правила' }).click()
+  await agree(page)
+  await dialog(page).getByRole('button', { name: 'Сохранить ответ' }).click()
+  await expect(page.getByText('Ответ сохранён')).toBeVisible()
 })
 
 test('a phone sends steps with its own key until the key is revoked', async ({
@@ -262,14 +331,34 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   expect(saved.entries.find((e) => e.type === 'workouts').setsData[1].reps).toBe(7)
   await close(guest)
 
-  // Nothing is visible until access is granted, then only the chosen categories.
+  // The administrator can only ask. Nothing is visible before the guest says yes on the own phone, then only
+  // the chosen categories.
   await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
   await owner.reload()
   await openAccess(owner)
   await dialog(owner).getByLabel('Чей дневник').selectOption({ label: 'Борис (@boris)' })
   await dialog(owner).getByLabel('Тренировки').check()
-  await dialog(owner).getByRole('button', { name: 'Сохранить доступ' }).click()
+  await dialog(owner).getByLabel('Вес и замеры').check()
+  await dialog(owner).getByRole('button', { name: 'Отправить запрос' }).click()
+  await expect(dialog(owner).getByRole('status')).toContainText('Запрос отправлен')
+  await expect(dialog(owner).locator('.waits')).toContainText('Борис → Аня · Вес и замеры, Тренировки')
+  await owner.reload()
+  await expect(owner.locator('.session-line, .hero').first()).toBeVisible()
+  await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
+  await guest.reload()
+  const question = guest.getByRole('region', { name: 'Запрос на доступ · Аня' })
+  await expect(question).toContainText('Администратор @anya просит открыть: Вес и замеры, Тренировки.')
+  await question.getByRole('button', { name: 'Ответить' }).click()
+  await dialog(guest).getByLabel('Вес и замеры').uncheck()
+  await dialog(guest).getByRole('button', { name: 'Открыть доступ' }).click()
+  await expect(dialog(guest).getByText('Аня (@anya) · Тренировки')).toBeVisible()
+  await close(guest)
+  await expect(guest.getByRole('region', { name: 'Запрос на доступ · Аня' })).toHaveCount(0)
+  // The list of the administrator comes with the page, not with the window.
+  await owner.reload()
+  await openAccess(owner)
   await expect(dialog(owner).getByText('Борис → Аня · Тренировки')).toBeVisible()
+  await dialog(owner).getByLabel('Чей дневник').selectOption({ label: 'Борис (@boris)' })
   await dialog(owner).getByRole('button', { name: 'Поменять местами' }).click()
   await dialog(owner).getByLabel('Питание').check()
   await dialog(owner).getByRole('button', { name: 'Сохранить доступ' }).click()
@@ -301,8 +390,15 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   // The other direction is still open, and the guest can see that.
   await openAccess(guest)
   await expect(dialog(guest).getByRole('heading', { name: 'Кто видит твой дневник' })).toBeVisible()
-  await expect(dialog(guest).getByText('Аня · Тренировки')).toBeVisible()
+  await expect(dialog(guest).getByText('Аня (@anya) · Тренировки')).toBeVisible()
+  // One tap of the guest closes it, the administrator is not needed for that.
+  await dialog(guest).getByRole('button', { name: 'Закрыть доступ · Аня' }).click()
+  await expect(dialog(guest).getByText('Сейчас никто.')).toBeVisible()
   await close(guest)
+  await owner.reload()
+  await expect(owner.locator('.session-line, .hero').first()).toBeVisible()
+  await expect(owner.getByLabel('Чей дневник')).toHaveCount(0)
+  await openAccess(owner)
 
   // The guest forgets the password. The owner's code works once and signs the old session out.
   await dialog(owner).getByRole('button', { name: 'Код для сброса · Борис' }).click()
@@ -319,6 +415,15 @@ test('two people: invitation, diary, sharing both ways, revocation, forgotten pa
   await expect(phone.getByRole('alert')).toContainText('Неверный логин или пароль')
   await login(phone, 'boris', 'a-new-local-password')
   await expect(phone.locator('.session-line')).toContainText('Присед')
+  // Whoever signs in after a reset is told about it, once on every phone.
+  const told = phone.getByRole('region', { name: 'Смена пароля по коду' })
+  await expect(told).toContainText('Если код вводил кто-то другой')
+  await expect(told).toContainText('Сейчас дневник никому не открыт.')
+  await told.getByRole('button', { name: 'Это моя смена пароля' }).click()
+  await expect(told).toHaveCount(0)
+  await phone.reload()
+  await expect(phone.locator('.session-line')).toContainText('Присед')
+  await expect(told).toHaveCount(0)
   await guest.reload()
   await expect(guest.getByRole('heading', { name: 'С возвращением' })).toBeVisible()
 
@@ -386,15 +491,18 @@ test('repetitions from before the countdown are still shown as repetitions', asy
   await expect(dialog(page).getByRole('button', { name: 'Засечь' })).toHaveCount(0)
 })
 
-// Use the same local owner as the account tests. Each phone gets an empty diary.
+// Use the same local owner as the account tests. Each phone gets an empty diary. The owner signs in once for all
+// of them: the server allows 35 sign-ins and registrations from one network in a quarter of an hour.
+let signedIn
 async function newPhone(page, browser, username) {
-  const owner = await browser.newContext()
+  const owner = await browser.newContext({ storageState: signedIn })
   const admin = await owner.newPage()
   await admin.goto('/')
-  await login(admin, 'anya', password)
+  if (!signedIn) await login(admin, 'anya', password)
   await openAccess(admin)
   await dialog(admin).getByRole('button', { name: 'Создать приглашение' }).click()
   const code = (await dialog(admin).locator('code').textContent()).trim()
+  signedIn ??= await owner.storageState()
   await owner.close()
   await register(page, { username, name: username, code })
   await page.evaluate(() => navigator.serviceWorker.ready)
@@ -766,6 +874,42 @@ test('offline diary forms keep input on failure and only send the last saved ver
   expect(Object.keys(goals.foodDays ?? {})).toHaveLength(0)
 })
 
+test('a person deletes the own diary, and nothing of it answers any more', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await newPhone(page, browser, 'leaving')
+  await newTask(page, 'Полить цветы')
+  await expect(page.locator('.tasks')).toContainText('Полить цветы')
+  await expect(waiting(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Удалить дневник' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Скачать мои данные' })).toBeVisible()
+  const remove = async (secret) => {
+    await dialog(page).locator('[type=password]').fill(secret)
+    await dialog(page).getByRole('button', { name: 'Удалить дневник' }).click()
+    await dialog(page).getByRole('button', { name: 'Да, удалить навсегда' }).click()
+  }
+  await remove('not the right password')
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  // A double tap does not delete: the way back stands where the first button was.
+  await dialog(page).locator('[type=password]').fill(password)
+  await dialog(page).getByRole('button', { name: 'Удалить дневник' }).dblclick()
+  await expect(dialog(page).getByRole('button', { name: 'Удалить дневник' })).toBeVisible()
+  await remove(password)
+  await expect(page.getByText('Дневник удалён. В копиях базы он останется')).toBeVisible()
+  // Only how the phone is set stays, nothing of the person.
+  const kept = await page.evaluate(() => Object.keys(localStorage))
+  expect(kept.filter((key) => !/^gymd-(lang|bar|rest|rest-big|pages)$/.test(key))).toEqual([])
+  await login(page, 'leaving', password)
+  await expect(page.getByRole('alert')).toBeVisible()
+  // The administrator does not see the person any more either.
+  const admin = await (await browser.newContext({ storageState: signedIn })).newPage()
+  await admin.goto('/')
+  await openAccess(admin)
+  await expect(dialog(admin)).toContainText('Создать приглашение')
+  await expect(dialog(admin)).not.toContainText('leaving')
+  await admin.context().close()
+})
+
 // The rules and the privacy have their own tests with Node. This one runs every query of the pet in
 // the database of Cloudflare, which those cannot.
 test('two people keep a pet in the real database, one leaves and each has a copy', async ({
@@ -788,11 +932,14 @@ test('two people keep a pet in the real database, one leaves and each has a copy
   await admin('POST', 'login', { username: 'anya', password })
   const join = async (call, username) => {
     const { invite } = await admin('POST', 'invites', {})
-    const body = { username, name: username, password, invite }
+    const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
+    const body = { username, name: username, password, invite, ...yes }
     return (await call('POST', 'register', body)).user.id
   }
   const [first, second] = [await join(one, 'pet_one'), await join(two, 'pet_two')]
-  await admin('POST', 'shares', { owner: first, viewer: second, types: ['meals'] })
+  // The administrator asks, the owner of the diary says yes.
+  for (const call of [admin, one])
+    await call('POST', 'shares', { owner: first, viewer: second, types: ['meals'] })
 
   const { timeZone: zone } = new Intl.DateTimeFormat().resolvedOptions()
   const now = { date: new Date().toLocaleDateString('sv'), zone }

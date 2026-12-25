@@ -72,7 +72,7 @@ The interface is in Russian or in Kazakh (**Қазақша** on the first page),
 
 ## Privacy and limits
 
-The first account needs a private bootstrap code and becomes administrator. Each subsequent registration requires a single-use invitation. The administrator can grant themselves or other members read access to selected categories for all dates. Agree on this before entering private information. Sharing in the other direction requires a second grant. Revocation blocks subsequent reads. It cannot erase copies already seen. The Cloudflare account operator controls the database. Data is not end-to-end encrypted. The administrator can create a one-time password reset code for a member. It lasts 24 hours, works once and signs the member out everywhere. An administrator can therefore take over any member's account, so choose one you trust. There is no reset for the administrator's own password.
+The first account needs a private bootstrap code and becomes administrator. Each subsequent registration requires a single-use invitation. It asks for 18 years or more and for the consent to a short text about the data, which can be read without an account at `/#rules`. A new diary is closed for everybody. Only its owner can open it: the administrator can ask, the answer is given on the owner's phone. The request shows the login next to the name, because a name can be anything. The owner can close it at any time. Revocation blocks subsequent reads. It cannot erase copies already seen. The Cloudflare account operator controls the database. Data is not end-to-end encrypted, so the administrator can technically read it there. The administrator can create a one-time password reset code for a member. It lasts 24 hours, works once, signs the member out everywhere and ends the keys that write steps. With the new password the administrator could read the diary and open it, so the member is told at the next sign-in when that was and who may read the diary now. A person can delete the own account with everything in it. Copies of the database keep it until they are replaced. There is no reset for the administrator's own password.
 
 The request for another AI is shown in full before it is copied. It can hold age, height and weight, and it leaves the diary only if you paste it somewhere.
 
@@ -110,7 +110,7 @@ npm run test:webkit
 
 Copy `wrangler.example.jsonc` to `wrangler.jsonc`. Run `npx wrangler d1 execute gymd-diary --local --file=schema.sql`. For a private test installation, generate a random owner code locally, as described in [the API guide](docs/api.md). Store only its SHA-256 digest in the ignored local file `.dev.vars` as `OWNER_INVITE_HASH`. Run `npm start` and open the localhost URL in a browser supporting Secure cookies on localhost. Use **По приглашению** with the original code.
 
-When upgrading an existing installation for steps, apply the additive `schema.sql` before rolling out the Worker. Existing shares do not include steps.
+`npm run deploy` upgrades an existing installation in the only safe order. It builds the site, applies `schema.sql`, asks the database whether every table and column has arrived, and only then uploads the Worker. The first step that fails stops the rest. New code on an old database would still open the diaries, but nobody could register, close an access or reset a password. `npm run deploy -- --local` rehearses the same steps with the local database and uploads nothing. Existing shares do not include steps.
 
 Reminders on the phone are off until the installation has a key. Apply `schema.sql`, run `node tools/pushKey.mjs | npx wrangler secret put VAPID_PRIVATE_KEY`, copy the lines `durable_objects` and `migrations` from `wrangler.example.jsonc` to your `wrangler.jsonc` and deploy. The private key goes straight to Cloudflare and is never shown. [How reminders work](docs/api.md#reminders).
 
@@ -118,7 +118,7 @@ Reminders on the phone are off until the installation has a key. Apply `schema.s
 
 1. Sign in to Wrangler with your own Cloudflare account. Choose a unique Worker name. Copy the example configuration as described above.
 2. Run `npx wrangler d1 create gymd-diary` and put the returned database ID in your local configuration. Keep the binding name `DB`.
-3. Run `npx wrangler d1 execute gymd-diary --remote --file=schema.sql` and `npm run deploy`.
+3. Run `npm run deploy`. It makes the tables first and then uploads the site.
 4. Generate a fresh owner code. Store **only the digest** in the Worker secret `OWNER_INVITE_HASH`. Register over HTTPS using the code and remove the bootstrap secret after registration.
 5. Invite new members from **Участники и доступ**. To enable photo estimates and the assistant, store a long random value in the Worker secret `KEY_ENCRYPTION_SECRET`, then paste an Anthropic API key in the app under **Подключить Claude**. Set a spending limit at the provider. Without it, manual entry, line-based plans and local summaries remain available.
 

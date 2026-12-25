@@ -4,11 +4,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { CONSENT } from '../src/consent.js'
 import { outbox } from '../src/outbox.js'
 
 const origin = 'https://example.test'
 const seed = 'synthetic single use secret for the offline test only'
 const password = 'just-for-local-tests'
+// Both ticks of the registration.
+const yes = { adult: true, agree: true, consent: CONSENT, lang: 'ru' }
 const day = '2026-12-23'
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -108,6 +111,7 @@ function fixture(t) {
           invite,
           password,
           name: username,
+          ...yes,
         })
         this.id = user.id
         return user
@@ -209,17 +213,17 @@ test('owner can register once, guest registration requires an unused invite', as
   const a = client(),
     b = client()
   assert.deepEqual(await a.call('me'), { user: null })
-  await a.call('register', 'POST', { username: 'test', password, invite: 'abcdef' }, 403)
+  await a.call('register', 'POST', { username: 'test', password, invite: 'abcdef', ...yes }, 403)
   assert.equal((await a.join('Owner', seed)).admin, true)
-  await b.call('register', 'POST', { username: 'other', password, invite: seed }, 409)
+  await b.call('register', 'POST', { username: 'other', password, invite: seed, ...yes }, 409)
   const invite = await a.invite()
-  await b.call('register', 'POST', { username: 'owner', password, invite }, 409)
+  await b.call('register', 'POST', { username: 'owner', password, invite, ...yes }, 409)
   const user = await b.join('Bob', invite)
   assert.deepEqual(user, { username: 'bob', name: 'Bob', id: b.id, admin: false })
-  await b.call('register', 'POST', { username: 'test', password, invite }, 403)
+  await b.call('register', 'POST', { username: 'test', password, invite, ...yes }, 403)
   const old = await a.invite()
   db.exec('UPDATE invites SET expires=0')
-  await b.call('register', 'POST', { username: 'test', password, invite: old }, 403)
+  await b.call('register', 'POST', { username: 'test', password, invite: old, ...yes }, 403)
   await b.call('invites', 'POST', {}, 403)
   const serialized = ['sessions', 'users', 'invites']
     .map((table) => JSON.stringify(db.prepare('SELECT * FROM ' + table).all()))
@@ -263,7 +267,7 @@ test('two concurrent sign-ups never consume one invite twice', async (t) => {
       new Request(origin + '/api/register', {
         method: 'POST',
         headers: { Origin: origin, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, invite }),
+        body: JSON.stringify({ username, password, invite, ...yes }),
       }),
       env,
     )
@@ -349,7 +353,7 @@ test('the owner saves a Claude key on the site: encrypted, never sent back, only
 test('no bootstrap credential means no first user', async (t) => {
   const { db, env, client } = fixture(t)
   delete env.OWNER_INVITE_HASH
-  await client().call('register', 'POST', { username: 'owner', invite: seed, password }, 403)
+  await client().call('register', 'POST', { username: 'owner', invite: seed, password, ...yes }, 403)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0)
 })
 
@@ -369,16 +373,16 @@ test('permissions are one-way, read-only, revocable and never include tasks', as
   await a.call(other, 'GET', undefined, 403)
   assert.equal((await c.call('people')).people.length, 1)
   const pair = { owner: b.id, viewer: a.id, types: ['weight'] }
-  await b.call('shares', 'POST', pair, 403)
-  await a.call('shares', 'POST', { ...pair, types: ['tasks'] }, 400)
-  await a.call('shares', 'POST', pair)
+  await c.call('shares', 'POST', pair, 403)
+  await b.call('shares', 'POST', { ...pair, types: ['tasks'] }, 400)
+  await b.call('shares', 'POST', pair)
   assert.deepEqual((await a.call('people')).shares, [pair])
   assert.deepEqual(await a.call(other), { types: ['weight'], entries: [weight] })
   await c.call(other, 'GET', undefined, 403)
   await b.call(own + '&owner=' + a.id, 'GET', undefined, 403)
   await a.call('entries/' + weight.id, 'PUT', { ...weight, kg: 1 }, 404)
   await a.call('entries/' + weight.id, 'DELETE', undefined, 404)
-  await a.call('shares', 'POST', { ...pair, types: ['meals', 'weight', 'workouts', 'sleep'] })
+  await b.call('shares', 'POST', { ...pair, types: ['meals', 'weight', 'workouts', 'sleep'] })
   const shared = (await a.call('history?from=' + day + '&to=' + day + '&owner=' + b.id)).entries
   assert.equal(shared.length, 2)
   assert.ok(!shared.some((v) => v.type === 'tasks'))
@@ -399,7 +403,7 @@ test('an export holds every record of its owner and nothing of anybody else', as
   // Both see each other's diary. An export still contains only its owner.
   const types = ['meals', 'sleep', 'weight', 'workouts']
   await a.call('shares', 'POST', { owner: a.id, viewer: b.id, types })
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
   const food = { kcal: 150, protein: 12.5, fat: 10, carbs: 2.5 }
   const foreign = [
     await a.record('meals', { name: 'Ужин Алисы', ...food }),
@@ -538,7 +542,7 @@ test('prices, the budget and products are optional and private', async (t) => {
   for (const price of [-1, '500', 1e9])
     await b.call('entries', 'POST', { type: 'meals', date: day, ...food, price }, 400)
   // The administrator who may read the meals does not learn what they cost.
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
   const [seen] = (await a.call('day?date=' + day + '&owner=' + b.id)).entries
   assert.equal(seen.kcal, 125)
   assert.equal('price' in seen, false)
@@ -666,7 +670,7 @@ test('private pack labels survive goals patches and replay, never appearing in s
   const next = { ...pack, code: '036000291452' }
   await b.call('entries/' + entry.id, 'PUT', { ...entry, previous: entry, pack: next })
   assert.deepEqual((await b.call('me')).goals.packs, [next, meal.pack])
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
   const shared = await a.call('day?date=' + day + '&owner=' + b.id)
   assert.deepEqual(shared.entries, [entry])
   for (const data of [shared, await a.call('people'), await a.call('me'), await a.call('export')])
@@ -797,9 +801,9 @@ test('water is one number per day and follows the access to meals', async (t) =>
   const drunk = (r) => r.entries.filter((e) => e.type === 'water').map((e) => e.ml)
   const range = 'history?from=' + day + '&to=' + day
   assert.deepEqual(drunk(await b.call(range)), [500])
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['sleep'] })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['sleep'] })
   assert.deepEqual(drunk(await a.call(range + '&owner=' + b.id)), [])
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['meals'] })
   assert.deepEqual(drunk(await a.call(range + '&owner=' + b.id)), [500])
   assert.deepEqual(drunk(await a.call(range)), [])
   for (const ml of [-1, 20001, '250', null, 1.5]) await b.call('water', 'PUT', { date: day, ml }, 400)
@@ -832,9 +836,9 @@ test('answers about well-being are one row a day and nobody else ever reads them
   const types = ['meals', 'sleep', 'weight', 'workouts', 'steps']
   await b.call('goals', 'PUT', { ease: { since: day, until: day, places: ['shoulder'] } })
   await b.record('workouts', { name: 'Жим', minutes: 5 })
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feelings'] }, 400)
-  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feeling'] }, 400)
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feelings'] }, 400)
+  await b.call('shares', 'POST', { owner: b.id, viewer: a.id, types: ['feeling'] }, 400)
   const seen = await a.call(range + '&owner=' + b.id)
   assert.equal(seen.entries.length, 1)
   assert.equal(Object.hasOwn(seen, 'feelings'), false)
@@ -1298,8 +1302,13 @@ test('a reset code works once, for one member, and cannot register an account', 
   await attempt('cat', code, 403)
   await attempt('missing', code, 403)
   await attempt('bob', code, 400, 'short')
-  await guest.call('register', 'POST', { username: 'mallory', password, invite: code }, 403)
-  await guest.call('register', 'POST', { username: 'mallory', password, invite: `reset:${b.id}:` }, 403)
+  await guest.call('register', 'POST', { username: 'mallory', password, invite: code, ...yes }, 403)
+  await guest.call(
+    'register',
+    'POST',
+    { username: 'mallory', password, invite: `reset:${b.id}:`, ...yes },
+    403,
+  )
   assert.ok((await b.call('me')).user)
   await attempt('bob', code, 200)
   assert.equal((await b.call('me')).user, null)
@@ -1552,7 +1561,7 @@ test('Android webhook uses daily totals only and never adds overlapping interval
 
 test('steps have a separate read grant, private export and cascading account deletion', async (t) => {
   const { a, b, db, key, send } = await stepsFixture(t)
-  const grant = (types) => a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  const grant = (types) => b.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
   const path = 'day?date=' + day + '&owner=' + b.id
   await grant(['meals', 'workouts', 'sleep', 'weight'])
   await send({ date: day, count: 17 })

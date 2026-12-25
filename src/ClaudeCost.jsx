@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PiggyBank } from 'lucide-react'
 import { days, num, shift } from './day'
 import { plural } from './gym'
 import './claudeCost.css'
@@ -15,7 +16,7 @@ export function piles(spent, today) {
 const dollars = (n) => (n > 0 && n < 0.01 ? 'меньше 0,01\u00a0$' : num(n) + '\u00a0$')
 
 // Only the owner of the key sees what the answers of Claude cost.
-export default function ClaudeCost({ api }) {
+export default function ClaudeCost({ api, open }) {
   const [is, set] = useState(null)
   useEffect(() => {
     let here = true
@@ -30,7 +31,6 @@ export default function ClaudeCost({ api }) {
   }, [api])
   if (!is) return null
   const now = is.days.find((d) => d.date === is.today)
-  const month = is.days.reduce((sum, d) => sum + d.cost, 0)
   const list = piles(is.days, is.today)
   return (
     <section className="claude-cost" aria-label="Расходы на Claude">
@@ -60,8 +60,13 @@ export default function ClaudeCost({ api }) {
         ))}
       </svg>
       <small>
-        За 30 дней {dollars(month)}. Не больше {dollars(is.limit)} в день на человека.
+        С начала месяца {dollars(is.month.all)} из {dollars(is.limits.all)}. На одного человека не больше{' '}
+        {dollars(is.limits.person)} в месяц и {dollars(is.limit)} в день.
       </small>
+      <button type="button" className="secondary" onClick={() => open('limits')}>
+        <PiggyBank />
+        Изменить лимиты
+      </button>
     </section>
   )
 }

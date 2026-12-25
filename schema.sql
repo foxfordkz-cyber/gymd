@@ -187,3 +187,58 @@ CREATE TABLE IF NOT EXISTS ai_costs (
   cost INTEGER NOT NULL,
   PRIMARY KEY (owner, date)
 );
+-- The limit of the month adds up everybody before every answer.
+CREATE INDEX IF NOT EXISTS ai_costs_by_date ON ai_costs(date, cost);
+
+-- A question to the owner of a diary: may this viewer read it? Nothing is open before the owner says yes on
+-- an own phone, and every answer takes the row away.
+CREATE TABLE IF NOT EXISTS share_asks (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewer TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  types TEXT NOT NULL CHECK (json_valid(types) AND json_type(types) = 'array'),
+  created INTEGER NOT NULL,
+  PRIMARY KEY (owner, viewer),
+  CHECK (owner <> viewer)
+);
+CREATE INDEX IF NOT EXISTS share_asks_by_viewer ON share_asks(viewer);
+
+-- When a code of the administrator has changed the password. The person sees it at the next sign-in.
+CREATE TABLE IF NOT EXISTS password_resets (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (owner, at)
+);
+
+-- What a person has agreed to: the date that names the text in src/consent.js and the language it was read in,
+-- the tick for 18 or older and when. A new text asks again, the old answer stays.
+CREATE TABLE IF NOT EXISTS consents (
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version TEXT NOT NULL,
+  lang TEXT NOT NULL CHECK (lang IN ('ru','kk')),
+  adult INTEGER NOT NULL CHECK (adult = 1),
+  at INTEGER NOT NULL,
+  PRIMARY KEY (owner, version)
+);
+
+-- Faults of the site itself. What kind, on which screen, in which version and browser, and how often on that
+-- day. Nobody is named, and no word, food or number of a diary is here.
+CREATE TABLE IF NOT EXISTS faults (
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  screen TEXT NOT NULL,
+  version TEXT NOT NULL,
+  browser TEXT NOT NULL,
+  count INTEGER NOT NULL,
+  PRIMARY KEY (date, kind, screen, version, browser)
+);
+
+-- «Сообщить о проблеме»: the own words of a person, sent on purpose.
+CREATE TABLE IF NOT EXISTS problems (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  words TEXT NOT NULL,
+  version TEXT NOT NULL,
+  browser TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS problems_by_owner ON problems(owner);

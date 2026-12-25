@@ -102,6 +102,7 @@ const unseen = new Set([
   'numbers.js',
   'looseWords.js',
   'kk.js',
+  'kkAccount.js',
   'kkDates.js',
   'translate.js',
   'petLines.js',
