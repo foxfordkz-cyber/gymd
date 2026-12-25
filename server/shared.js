@@ -22,6 +22,8 @@ export function requireValue(ok, message, status) {
   if (!ok) throw new UserError(message, status)
 }
 
+export const plainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
+
 export const json = (value, status = 200, headers) => Response.json(value, { status, headers })
 
 export function text(value, max, required = true) {
@@ -84,16 +86,13 @@ function mealParts(rows) {
   })
 }
 
-const plainObject = (value) => value != null && typeof value === 'object' && !Array.isArray(value)
-
 // Products a member buys: the price and weight of a pack, nutrition for 100 g.
 function foods(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= 30, 'Можно сохранить до 30 продуктов.')
   return rows.map((row) => {
-    requireValue(plainObject(row), 'Проверьте продукт.')
     const food = {
-      name: text(row.name, 60),
+      name: text(row?.name, 60),
       price: number(row.price, 10_000_000, { optional: true }),
       grams: number(row.grams, 100000, { optional: true, positive: true }),
       piece: number(row.piece, 1000, { optional: true, positive: true }),
@@ -148,7 +147,6 @@ function week(rows) {
   requireValue(Array.isArray(rows) && rows.length === 7, 'Проверьте план недели.')
   return rows.map((day) => {
     if (day == null) return null
-    requireValue(plainObject(day), 'Проверьте план недели.')
     const { lifts } = day
     requireValue(
       Array.isArray(lifts) &&
@@ -158,29 +156,23 @@ function week(rows) {
     )
     return {
       name: text(day.name, 40),
-      lifts: lifts.map((lift) => {
-        requireValue(plainObject(lift), 'Проверьте упражнение.')
-        requireValue(lift.sec == null || typeof lift.sec === 'boolean', 'Проверьте упражнение.')
-        requireValue(lift.volume == null || typeof lift.volume === 'string', 'Проверьте упражнение.')
-        requireValue(lift.note == null || typeof lift.note === 'string', 'Проверьте упражнение.')
-        return {
-          name: text(lift.name, 120),
-          sets: number(lift.sets, 20, { positive: true, integer: true }),
-          // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
-          reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
-            positive: true,
-            integer: true,
-          }),
-          ...(lift.sec === true && { sec: true }),
-          // The weight to begin with, when the coach raised it.
-          ...(lift.kg != null && { kg: number(lift.kg, 1000, { positive: true }) }),
-          // The words of the plan and its advice.
-          ...(lift.volume && { volume: text(lift.volume, 60) }),
-          ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
-          // A warm-up, cardio or a cool-down is counted in minutes.
-          ...(lift.part != null && part(lift)),
-        }
-      }),
+      lifts: lifts.map((lift) => ({
+        name: text(lift?.name, 120),
+        sets: number(lift.sets, 20, { positive: true, integer: true }),
+        // Seconds instead of repetitions: twenty minutes on a treadmill are 1200.
+        reps: number(lift.reps, lift.sec === true || isTimed(lift.name) ? LONGEST : 1000, {
+          positive: true,
+          integer: true,
+        }),
+        ...(oneOf(lift.sec, [true, false]) && { sec: true }),
+        // The weight to begin with, when the coach raised it.
+        ...(lift.kg != null && { kg: number(lift.kg, 1000, { positive: true }) }),
+        // The words of the plan and its advice.
+        ...((lift.volume ?? '') !== '' && { volume: text(lift.volume, 60) }),
+        ...((lift.note ?? '') !== '' && { note: text(lift.note, lift.part ? 500 : 240) }),
+        // A warm-up, cardio or a cool-down is counted in minutes.
+        ...(lift.part != null && part(lift)),
+      })),
     }
   })
 }
@@ -195,8 +187,7 @@ function habits(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= 20, 'Можно повторять до 20 дел.')
   const list = rows.map((row) => {
-    requireValue(plainObject(row), 'Проверьте дело.')
-    const { days } = row
+    const days = row?.days
     requireValue(
       Array.isArray(days) &&
         days.length > 0 &&
@@ -223,7 +214,7 @@ const oneOf = (value, list) => {
 // What the daily norm is counted from.
 function about(v) {
   if (v == null) return null
-  requireValue(plainObject(v), 'Проверьте данные о себе.')
+  requireValue(plainObject(v), 'Проверьте цели.')
   return {
     sex: oneOf(v.sex, ['m', 'f']),
     born: number(v.born, 2100, { optional: true, positive: true, integer: true }),
@@ -233,32 +224,30 @@ function about(v) {
 }
 
 // Which reminders a person wants and when. The phones that may show them are in the table `devices`.
-function reminders(rows) {
-  requireValue(plainObject(rows), 'Проверь напоминания.')
-  return Object.fromEntries(
+const reminders = (rows) =>
+  Object.fromEntries(
     KINDS.map((kind) => {
-      requireValue(plainObject(rows[kind]), 'Проверь напоминания.')
-      const { on, at } = rows[kind]
+      const { on, at } = rows[kind] ?? {}
       requireValue(typeof on === 'boolean' && TIMES.includes(at), 'Проверь напоминания.')
       return [kind, { on, at }]
     }),
   )
-}
 
 // A lighter week or a pause for a place that hurts. It lies over the plan, the plan itself stays.
 function ease(v) {
-  requireValue(plainObject(v), 'Проверьте паузу.')
-  requireValue(v.light == null || typeof v.light === 'boolean', 'Проверьте паузу.')
+  const light = oneOf(v.light, [true, false])
   const places = v.places ?? []
   requireValue(
-    Array.isArray(places) && places.length <= 16 && places.every((id) => Object.hasOwn(PLACES, id)),
+    Array.isArray(places) &&
+      (light || places.length > 0) &&
+      places.length <= 16 &&
+      places.every((id) => Object.hasOwn(PLACES, id)),
     'Проверьте место, которое болит.',
   )
-  requireValue(v.light === true || places.length > 0, 'Проверьте паузу.')
   return {
     since: dateKey(v.since),
     until: dateKey(v.until),
-    ...(v.light === true && { light: true }),
+    ...(light && { light: true }),
     ...(places.length && { places: [...new Set(places)] }),
   }
 }
