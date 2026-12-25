@@ -24,6 +24,7 @@ const body = file(() => import('./later/body'))
 const plan = file(() => import('./later/plan'))
 const results = file(() => import('./later/results'))
 const more = file(() => import('./later/more'))
+const account = file(() => import('./later/account'))
 
 // Which files a page and a sheet need. Without them it opens a moment later, see `useArrived`.
 export const pages = {
@@ -34,6 +35,7 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  ...{ account: [account, more], access: [account], password: [account], leave: [account] },
 }
 
 // Food is what people write down most often, so its file comes while the diary is still on its way.
@@ -48,7 +50,7 @@ export async function fetchLater() {
   if (started) return
   started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
-  for (const { get } of [food, body, plan, results, more]) {
+  for (const { get } of [food, body, plan, results, more, account]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
     await get().catch(() => {})
   }
@@ -148,6 +150,10 @@ export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
 export const ClaudeCost = screen(more, 'ClaudeCost', true)
+export const Account = screen(account, 'Account')
+export const Access = screen(account, 'Access')
+export const Password = screen(account, 'Password')
+export const Leave = screen(account, 'Leave')
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)

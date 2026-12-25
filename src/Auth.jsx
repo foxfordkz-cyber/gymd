@@ -19,10 +19,10 @@ const LINK = /^#invite=([\w-]{16,256})$/
 const invited = LINK.exec(location.hash)?.[1]
 if (invited) history.replaceState(null, '', location.pathname + location.search)
 
-export default function Auth({ enter, warning }) {
+export default function Auth({ enter, warning, farewell }) {
   const [mode, setMode] = useState(invited ? 'register' : 'login'),
     [error, err] = useState(warning),
-    [notice, tell] = useState(''),
+    [notice, tell] = useState(farewell),
     [busy, set] = useState(false),
     form = useRef(null)
   const register = mode === 'register',

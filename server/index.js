@@ -19,7 +19,9 @@ import {
   feelingData,
   readBody,
 } from './shared.js'
-import { digest, network, random, throttle, toHex } from './limits.js'
+import { deleteAccount } from './account.js'
+import { digest, network, random, throttle } from './limits.js'
+import { equalHash, newPassword, passwordHash, provenPassword } from './password.js'
 import { pushKeys } from './push.js'
 import { current, device as phone, remind, trial } from './reminders.js'
 import { deviceSteps, saveSteps, stepHistory, stepEntry, stepKeys } from './steps.js'
@@ -29,7 +31,6 @@ import { exportData } from './export.js'
 import { checkedGoals, safeAccountGoals } from './weight.js'
 import { stale } from '../src/goalLists.js'
 
-const encoder = new TextEncoder()
 const SESSION_MS = 14 * DAY
 const invalidInvite = 'Приглашение недействительно или истекло.'
 const notFound = 'Запись не найдена.'
@@ -50,31 +51,6 @@ function entry(row) {
     (data.setsData || data.reps) &&
     wasInReps(data.name, row.created)
   return { id: row.id, type: row.type, date: row.date, ...data, ...(old && { inReps: true }) }
-}
-
-async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, [
-    'deriveBits',
-  ])
-  const hash = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      hash: 'SHA-256',
-      salt: encoder.encode(salt),
-      iterations: 100000,
-    },
-    key,
-    256,
-  )
-  return toHex(hash)
-}
-
-function equalHash(left, right) {
-  return (
-    typeof right === 'string' &&
-    /^[a-f0-9]{64}$/.test(right) &&
-    crypto.subtle.timingSafeEqual(encoder.encode(left), encoder.encode(right))
-  )
 }
 
 function sessionCookie(token) {
@@ -199,27 +175,13 @@ async function auth(request, env, register) {
   })
 }
 
-function newPassword(value) {
-  requireValue(
-    typeof value === 'string' && value.length >= 10 && value.length <= 128,
-    'Длина пароля от 10 до 128 символов.',
-  )
-  return value
-}
-
 // Keep the current session, sign out every other device.
 async function changePassword(request, db, session) {
   const body = await readBody(request)
   const password = newPassword(body.password)
   const { id } = session.user
   await throttle(db, [[`password:${id}`, 12]], 15 * 60000)
-  const row = await db.prepare('SELECT salt,password_hash FROM users WHERE id=?').bind(id).first()
-  const current = typeof body.current === 'string' ? body.current.slice(0, 128) : ''
-  requireValue(
-    equalHash(await passwordHash(current, row.salt), row.password_hash),
-    'Текущий пароль не подошёл.',
-    403,
-  )
+  const before = await provenPassword(db, id, body.current, 'Текущий пароль не подошёл.')
   const salt = random()
   const hash = await passwordHash(password, salt)
   // Every step checks the stored password, so a reset that finished first wins.
@@ -227,7 +189,7 @@ async function changePassword(request, db, session) {
   const [updated] = await db.batch([
     db
       .prepare('UPDATE users SET salt=?,password_hash=? WHERE id=? AND password_hash=? RETURNING id')
-      .bind(salt, hash, id, row.password_hash),
+      .bind(salt, hash, id, before),
     db
       .prepare(`DELETE FROM sessions WHERE owner=? AND hash<>? AND ${changed}`)
       .bind(id, session.hash, id, hash),
@@ -689,7 +651,7 @@ async function route(request, env, url, headers, ctx) {
   if (expected !== null && session?.user.id !== expected)
     throw new UserError('Войди в свой аккаунт ещё раз.', 401)
   // A reminder is asked for by the phone and not by a person, so it keeps nobody signed in.
-  if (session && !['POST logout', 'GET reminder'].includes(routeKey))
+  if (session && !['POST logout', 'DELETE account', 'GET reminder'].includes(routeKey))
     await extendSession(db, session, headers)
   if (routeKey === 'GET me') {
     return session ? accountResponse(env, session.user, session.goals) : json({ user: null })
@@ -726,6 +688,8 @@ async function route(request, env, url, headers, ctx) {
       return people(db, user)
     case 'POST resets':
       return createReset(request, db, user)
+    case 'DELETE account':
+      return deleteAccount(request, db, user, { 'Set-Cookie': sessionCookie('') })
     case 'PUT password':
       return changePassword(request, db, session)
     case 'POST invites':

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Bell,
   CalendarRange,
   Camera,
   ChevronDown,
@@ -10,7 +9,6 @@ import {
   ClipboardPaste,
   CookingPot,
   ImagePlus,
-  KeyRound,
   LockKeyhole,
   LogOut,
   MessageCircle,
@@ -20,8 +18,6 @@ import {
   Play,
   Plus,
   Scale,
-  Sparkles,
-  Target,
   Trash2,
   Users,
   Utensils,
@@ -40,13 +36,13 @@ import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
-import ExportData from './Export'
 import { Morning } from './Feeling'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
 import { Dial, Moon as NightMoon, RestDay } from './Scenes'
 import {
-  ClaudeCost,
+  Access,
+  Account,
   ClaudeKey,
   CoachCard,
   DayPlan,
@@ -56,8 +52,10 @@ import {
   FoodMark,
   GoalNote,
   Helper,
+  Leave,
   Money,
   Month,
+  Password,
   Product,
   Progress,
   Protein,
@@ -92,7 +90,6 @@ import Together from './Together'
 import { formula, normForWeek, visibleGoals, young } from './norms'
 import { SENT_WITH_QUESTION } from './sentToClaude'
 import FirstSteps from './FirstSteps'
-import Language from './Language'
 import { prepare, t } from './lang'
 import { firstSteps, isNew } from './newDiary'
 import { latestWeight } from './weight'
@@ -108,7 +105,7 @@ import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
 import AskBar from './AskBar'
-import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { ErrorMsg, Goals, Modal } from './Tools'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
 import { activeAccount, useSession, cachePacks } from './offlineSession'
@@ -830,6 +827,7 @@ function Dashboard({ session, exit }) {
     access: 'Участники и доступ',
     account: user.name,
     password: 'Сменить пароль',
+    leave: 'Удалить дневник',
     reminders: 'Напоминания',
     claude: 'Ключ Claude',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
@@ -1647,53 +1645,14 @@ function Dashboard({ session, exit }) {
             </Finish>
           )}
           {modal.kind === 'account' && (
-            <div className="stack">
-              {!online && !me.demo && <p>{needConnection}</p>}
-              <p>
-                @{user.username} · {user.admin ? 'Администратор' : me.demo ? 'Демо' : 'Участник'}
-              </p>
-              <Language />
-              {user.admin && claude && <ClaudeCost api={api} />}
-              <button className="secondary" onClick={() => open('goals')}>
-                <Target />
-                Мои цели
-              </button>
-              {(me.demo || me.pushKey) && (
-                <button className="secondary" onClick={() => open('reminders')}>
-                  <Bell />
-                  Напоминания
-                </button>
-              )}
-              {!me.demo && (
-                <>
-                  <button className="secondary" onClick={() => open('access')}>
-                    <Users />
-                    Участники и доступ
-                  </button>
-                  {user.admin && (
-                    <button className="secondary" onClick={() => open('claude')}>
-                      <Sparkles />
-                      {claude ? 'Ключ Claude' : 'Подключить Claude'}
-                    </button>
-                  )}
-                  <button className="secondary" onClick={() => open('password')}>
-                    <KeyRound />
-                    Сменить пароль
-                  </button>
-                  <ExportData api={api} />
-                </>
-              )}
-              <button className="secondary" onClick={logout}>
-                <LogOut />
-                Выйти
-              </button>
+            <Account {...{ api, me, claude, online, open, logout }}>
               <Install />
-            </div>
+            </Account>
           )}
           {!online &&
             !me.demo &&
             [
-              ...['plan', 'access', 'password', 'claude'],
+              ...['plan', 'access', 'password', 'claude', 'leave'],
               ...['goals', 'norm', 'setup', 'reminders'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
@@ -1716,8 +1675,20 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
+          {modal.kind === 'leave' && (
+            <Leave
+              api={api}
+              id={user.id}
+              needed={user.admin && directory.people.length > 1}
+              left={() => {
+                leave(user.id)
+                forgetTalk(user.id)
+                exit('Дневник удалён. На сайте от него ничего не осталось.')
+              }}
+            />
+          )}
           {modal.kind === 'access' && (
-            <Privacy
+            <Access
               api={api}
               directory={directory}
               me={me}
@@ -1848,7 +1819,7 @@ function Dashboard({ session, exit }) {
   return <Outfit value={look}>{screen}</Outfit>
 }
 function App() {
-  const { session, exit, enter, offline, warning, connect } = useSession()
+  const { session, exit, enter, offline, warning, farewell, connect } = useSession()
   useEffect(() => {
     if (activeAccount()) fetchFood()
   }, [])
@@ -1875,7 +1846,7 @@ function App() {
       {session ? (
         <Dashboard key={session.me.user.id} session={session} exit={exit} />
       ) : (
-        <Auth warning={warning} enter={enter} />
+        <Auth warning={warning} farewell={farewell} enter={enter} />
       )}
     </>
   )

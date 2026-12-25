@@ -2,7 +2,10 @@
 // right after a value, `{}ға` or `{}дан`, takes the form the value asks for: 1 мамырға, 1 қыркүйекке. Only
 // for words and dates: a number or a unit like «кг» is read aloud in another way than it is written.
 // `null` marks a text that only the program reads.
+import account from './kkAccount.js'
+
 export default {
+  ...account,
   // Trainings and exercises
   Грудь: 'Кеуде',
   Спина: 'Арқа',

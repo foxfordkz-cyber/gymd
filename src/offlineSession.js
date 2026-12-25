@@ -100,7 +100,8 @@ export async function signOut(id, count) {
 export function useSession() {
   const [session, set] = useState(undefined),
     [warning, warn] = useState(''),
-    [offline, lost] = useState('')
+    [offline, lost] = useState(''),
+    [farewell, bid] = useState('')
   function enter(next) {
     if (!next?.me.demo) activate(next?.me.user.id ?? null)
     set(next)
@@ -145,9 +146,10 @@ export function useSession() {
     }
   }, [session])
 
-  function exit() {
+  function exit(words = '') {
     set(null)
     warn('')
+    bid(words)
   }
-  return { session, enter, exit, warning, offline, connect }
+  return { session, enter, exit, warning, farewell, offline, connect }
 }

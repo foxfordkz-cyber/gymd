@@ -1,0 +1,17 @@
+/* The profile: what goes with the account, who may read, rules. */
+.goes li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.goes li:last-child {
+  border: 0;
+}
+.goes svg {
+  flex: none;
+  width: 20px;
+  height: 24px;
+  color: var(--red);
+}

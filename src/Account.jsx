@@ -1,0 +1,48 @@
+import React from 'react'
+import { Bell, KeyRound, LogOut, Sparkles, Target, Trash2, Users } from 'lucide-react'
+import { needConnection } from './api'
+import ExportData from './Export'
+import Language from './Language'
+import { ClaudeCost } from './later'
+
+// `children` is the offer to put the site on the home screen, the first file of the site has to know it.
+export default function Account({ api, me, claude, online, open, logout, children }) {
+  const { user, demo } = me
+  const button = (kind, Icon, text) => (
+    <button className="secondary" onClick={() => open(kind)}>
+      <Icon />
+      {text}
+    </button>
+  )
+  return (
+    <div className="stack">
+      {!online && !demo && <p>{needConnection}</p>}
+      <p>
+        @{user.username} · {user.admin ? 'Администратор' : demo ? 'Демо' : 'Участник'}
+      </p>
+      <Language />
+      {user.admin && claude && <ClaudeCost api={api} />}
+      {button('goals', Target, 'Мои цели')}
+      {(demo || me.pushKey) && button('reminders', Bell, 'Напоминания')}
+      {!demo && (
+        <>
+          {button('access', Users, 'Участники и доступ')}
+          {user.admin && button('claude', Sparkles, claude ? 'Ключ Claude' : 'Подключить Claude')}
+          {button('password', KeyRound, 'Сменить пароль')}
+          <ExportData api={api} />
+        </>
+      )}
+      <button className="secondary" onClick={logout}>
+        <LogOut />
+        Выйти
+      </button>
+      {children}
+      {!demo && (
+        <button className="text-btn" onClick={() => open('leave')}>
+          <Trash2 />
+          Удалить дневник
+        </button>
+      )}
+    </div>
+  )
+}
