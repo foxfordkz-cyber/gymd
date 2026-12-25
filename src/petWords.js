@@ -1,7 +1,7 @@
 // What the pet says. It speaks of itself and always in the present, so neither its sex nor the sex of a
 // person can be heard, and it never needs a name in another case. It says what it would like, never what
 // somebody has done wrong. The kitten is quick and a little cheeky, the capybara has all the time.
-const LINES = {
+export const LINES = {
   cat: {
     walk: [
       'За дверью что-то шуршит. Пройдёмся?',

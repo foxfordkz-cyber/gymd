@@ -1,5 +1,7 @@
 // The pet of the two: the way to it, feeding, stroking, an empty day, a phone without movement, Kazakh.
 import { expect, test } from '@playwright/test'
+import kk from '../src/kk.js'
+import { LINES } from '../src/petWords.js'
 import { invite, newborn, pet, petServer } from '../tests/made-up/pets.mjs'
 import { signIn } from './diary.mjs'
 
@@ -266,6 +268,30 @@ for (const [who, data] of [
     await expect(place.locator('b')).toBeVisible()
     expect(await stand()).toEqual(before)
   })
+
+// 360 px is the width of many Android phones, and Kazakh lines are the longest.
+test('no sentence makes the card taller than its place', async ({ page }) => {
+  await visit(page, { pet: pet() })
+  await expect(card(page)).toBeVisible()
+  const lines = Object.values(LINES).flatMap((kind) => Object.values(kind).flat())
+  lines.push('В гостях. Одна запись в дневнике, и дорога домой открыта.')
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 740 })
+    const tall = await page.evaluate(
+      async (lines) => {
+        await document.fonts.ready
+        const card = document.querySelector('.pet-card')
+        const line = card.querySelector('.pet-line > span')
+        return lines.filter((text) => {
+          line.textContent = text
+          return card.offsetHeight > 128
+        })
+      },
+      lines.flatMap((text) => [text, kk[text]]),
+    )
+    expect(tall, `at ${width} px`).toEqual([])
+  }
+})
 
 for (const lang of ['ru', 'kk'])
   for (const width of [320, 390])

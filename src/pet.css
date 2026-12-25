@@ -715,9 +715,15 @@
 .pet-line {
   display: grid;
   gap: 2px;
-  padding: 12px 0;
   font-size: 15px;
-  line-height: 21px;
+  line-height: 20px;
+}
+/* Five lines still fit into the place that style.css keeps: the day below never moves. */
+@media (max-width: 379px) {
+  .pet-line {
+    font-size: 14px;
+    line-height: 19px;
+  }
 }
 .pet-line b {
   overflow: hidden;
