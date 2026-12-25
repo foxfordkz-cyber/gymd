@@ -309,9 +309,9 @@ test('a walk with dumbbells is judged by their weight and gives no lifted volume
   )
 })
 
-// «Флажок» stands for an exercise that only the plan knows. The crow pose came into the catalogue later,
-// the server marks its records from before the countdown.
-for (const pose of ['Флажок', 'Поза ворона'])
+// «Флажок» stands for an exercise that only the plan knows. «Супермен» came into the catalogue later, the
+// server marks its records from before the countdown.
+for (const pose of ['Флажок', 'Супермен'])
   test('sets of the days before the countdown follow the plan they were made with: ' + pose, () => {
     const on = (date, name, more) => ({
       date,
@@ -342,3 +342,14 @@ for (const pose of ['Флажок', 'Поза ворона'])
     const rows = [on('2026-12-24', 'Приседания')]
     assert.equal(underPlan(rows, [null]), rows)
   })
+
+test('nobody does the crow pose in repetitions, whatever an old plan or an old record says', () => {
+  const pose = { type: 'workouts', name: 'Поза ворона', setsData: [set(0, 10)] }
+  const plan = [null, { name: 'Баланс', lifts: [{ name: pose.name, sets: 3, reps: 10 }] }]
+  for (const date of ['2026-11-24', '2026-12-24', '2027-02-01']) {
+    assert.equal(wasInReps(pose.name, Date.parse(date)), false)
+    assert.equal(inSeconds(underPlan([{ ...pose, date }], plan)[0]), true, date)
+  }
+  assert.equal(nextInSeconds([], '2026-12-24', pose.name, plan[1].lifts[0]), true)
+  assert.equal(inSeconds({ ...pose, sec: false }), false)
+})

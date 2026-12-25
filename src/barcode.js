@@ -7,16 +7,27 @@ export function validCode(code) {
 }
 
 export const maxPacks = 200
+// A label without a barcode is known by its name.
+export const packKey = (p) => p.code ?? 'name:' + p.name.trim().toLowerCase()
+// One meal may bring several new labels. What the person calls a product stays when its numbers change.
 export const putPack = (packs = [], pack) =>
-  [pack, ...packs.filter((p) => p.code !== pack.code)].slice(0, maxPacks)
+  [pack].flat().reduce((list, next) => {
+    const old = list.find((p) => packKey(p) === packKey(next))
+    const kept = old?.said && !next.said ? { ...next, said: old.said } : next
+    return [kept, ...list.filter((p) => p !== old)].slice(0, maxPacks)
+  }, packs)
+
+const isName = (text) =>
+  typeof text === 'string' &&
+  text.trim().length > 0 &&
+  text.length <= 120 &&
+  !/[<>\p{Cc}\p{Cf}]/u.test(text)
 
 export function validPack(p) {
   return (
-    validCode(p?.code) &&
-    typeof p.name === 'string' &&
-    p.name.trim().length > 0 &&
-    p.name.length <= 120 &&
-    !/[<>\p{Cc}\p{Cf}]/u.test(p.name) &&
+    (p?.code === undefined || validCode(p.code)) &&
+    isName(p?.name) &&
+    (p.said === undefined || isName(p.said)) &&
     Number.isFinite(p.grams) &&
     p.grams >= 0.001 &&
     p.grams <= 10000 &&

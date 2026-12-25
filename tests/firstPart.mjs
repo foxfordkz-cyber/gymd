@@ -28,8 +28,9 @@ const weigh = (names) =>
 // file was 323 KB, after the split 210 KB were left, 66 of them React. The rest up to the limit is room
 // for the next features. A drawing or a rare screen goes through src/later.jsx instead.
 const LIMIT = 220
-test('the first part of the site stays small', () => {
+test('the first part of the site stays small', (t) => {
   const size = weigh(first)
+  t.diagnostic(`${size.toFixed(1)} KB of ${LIMIT}`)
   assert.ok(size < LIMIT, `${size.toFixed(1)} KB of ${LIMIT}. Rare screens belong into src/later.jsx`)
 })
 
