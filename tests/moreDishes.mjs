@@ -66,12 +66,44 @@ test('the new dishes are read with their weight and their pieces', () => {
   ])
 })
 
+test('what is beside a new dish stays, what the recipe has is not counted twice', () => {
+  same([
+    ['греческий салат с фетой', { grek: 200 }],
+    ['греческий салат с курицей', { grek: 200, 171477: 150 }],
+    ['бульон с яйцом', { bulon: 300, 173424: 50 }],
+    ['молочный суп с лапшой', { molsup: 250 }],
+    ['суп-пюре из тыквы', { chicksoup: 350 }],
+    ['хинкали с бараниной 6 шт', { hinkali: 240 }],
+    ['долма 5 штук', { dolma: 220 }],
+  ])
+  // A roll is no cream cheese and miso paste is no pasta.
+  for (const text of ['сыр филадельфия 30 г', 'мисо паста 20 г']) {
+    const { rows, rest } = readFood(text)
+    assert.deepEqual([rows.length, rest.length], [0, 1], text)
+  }
+  assert.deepEqual(
+    ['говяжий бульон', 'вок с говядиной', 'удон'].map((text) => readFood(text).rows[0].said.head),
+    ['Бульон', 'Вок', 'Удон'],
+  )
+})
+
+test('bread without a unit is grams when nobody eats so many slices', () => {
+  same([
+    ['хлеб 50', { 174924: 50 }],
+    ['хлеб 2', { 174924: 58 }],
+    ['лаваш 60', { 174924: 60 }],
+  ])
+})
+
 test('the new dishes are read in Kazakh', () => {
   same([
     ['жасымық сорпасы 300 г', { chechsup: 300 }],
     ['үй кеспесі тауықпен 300 г', { kespe: 300 }],
     ['жеміс салаты 200 г', { frukt: 200 }],
     ['бөдене жұмыртқасы 5 дана', { perepel: 45 }],
+    ['тауық кеспе 300 г', { kespe: 300 }],
+    ['сүтті кеспе 250 г', { molsup: 250 }],
+    ['краб салаты 150 г', { krab: 150 }],
     ['талқан 3 қасық сүтпен', { talkan: 45, 172217: 244 }],
     // A salad of carrots is a salad, not one carrot.
     ['сәбіз салаты', { 170393: 100 }],

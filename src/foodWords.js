@@ -203,7 +203,7 @@ export const FOODS = [
   ['zapekanka', 'запеканк', { as: 'Запеканка' }],
   ['shashlyk', 'шашлык|шашлычок|шашлычк'],
   ['chicksoup', 'курин =суп|курин =супа|курин супчик|суп куриц|курин лапш|лапш курин'],
-  ['chicksoup', 'суп|супчик|=супа|=супу|=супец', { as: 'Суп' }],
+  ['chicksoup', 'суп|супчик|=супа|=супу|=супец|=суп =пюре|=супа =пюре|=крем =суп', { as: 'Суп' }],
   ['okroshka', 'окрошк'],
   ['vareniki', 'вареник|вареничк|варенник|вареннич'],
   ['tsezar', '=цезарь|=цезаря|=цезарем|салат =цезарь|салат =цезаря|салат цезар'],
@@ -420,7 +420,8 @@ export const FOODS = [
   ],
   ['kespe', '=суп лапш|домашн лапш|лапш домашн|=суп =с лапш|=кеспе'],
   ['molsup', 'молочн =суп|молочн =супа|=суп молочн'],
-  ['bulon', 'бульон|курин бульон|бульончик'],
+  ['bulon', 'курин бульон|бульон курин'],
+  ['bulon', 'бульон|бульончик', { as: 'Бульон' }],
   ['miso', '=мисо =суп|=мисо =супа|=суп =мисо|=мисо'],
   ['grek', 'греческ салат|салат греческ'],
   [
@@ -430,18 +431,16 @@ export const FOODS = [
   ],
   [
     'krab',
-    'крабов салат|салат крабов|салат =с крабов палочк|салат =из крабов =палочек|салат =с крабов =палочками',
+    '=краб салат|крабов салат|салат крабов|салат =с крабов палочк|салат =из крабов =палочек|салат =с крабов =палочками',
   ],
   ['mimoza', 'салат мимоз|=мимоза|=мимозу|=мимозы', { strict: true }],
   ['frukt', 'фруктов салат|салат фруктов|салат =из фрукт'],
   ['hinkali', 'хинкал|=хинкали|хинкалин'],
   ['dolma', '=долма|=долмы|=долму|=долмой|=долмер'],
   ['hachapuri', 'хачапур|=хачапури|хачапур по-аджарски|=хачапури по-аджарски', { one: true }],
-  [
-    'vok',
-    '=вок|=вок =с куриц|=вок куриц|=wok|=удон|=удон =с куриц|лапш =удон|лапш =вок',
-    { strict: true },
-  ],
+  ['vok', '=вок =с куриц|=вок куриц|=удон =с куриц|=удон куриц', { strict: true }],
+  ['vok', '=вок|=wok|лапш =вок', { strict: true, as: 'Вок' }],
+  ['vok', '=удон|лапш =удон', { strict: true, as: 'Удон' }],
   ['filadelfia', 'филадельфи|ролл филадельфи|=роллы филадельфи'],
   ['tushenka', 'тушенк|тушеночк'],
   ['otbivnaya', 'отбивн|=отбивнушка|шницел|куриц =в панировк', { one: true }],
@@ -462,6 +461,11 @@ export const OTHER =
 
 // Two words that are another food than the second one alone.
 export const NOT_THAT = [
+  // Cream cheese is no roll and miso paste no pasta.
+  [/^(?:сыр|творожн)/, /^филадельф/],
+  [/^филадельф/, /^сыр/],
+  [/^мисо$/, /^паст/],
+  [/^паст/, /^мисо$/],
   [/^фарширован/, /^пер[еч]?ц/],
   [/^пер[еч]?ц/, /^фарширован/],
   [/^(?:орех|миндал|фисташ)/, /^паст/],
@@ -725,7 +729,7 @@ export const FATTY = new Map([
 export const NO_USUAL = new Set(['hachapuri'])
 
 // Small things that people count and neither USDA nor the recipes weigh one by one.
-export const UNWEIGHED = new Set(['hinkali', 173941, 168165, 170162, 172430, 170562, 170556])
+export const UNWEIGHED = new Set(['hinkali', 'dolma', 173941, 168165, 170162, 172430, 170562, 170556])
 
 // The filling belongs to these dishes: "самса с мясом" is one food. Only what is really put inside counts as a
 // filling. A drink, fries, a sauce or a sweet beside the dish is a food of its own and is never lost.
@@ -737,10 +741,13 @@ export const FILLED = new Set([
     ' ',
   ),
   ...'gulyash zharkoe golubcy'.split(' '),
-  ...'solyanka harcho gribsup chechsup kespe bulon miso grek shuba krab mimoza hinkali dolma'.split(' '),
-  ...'hachapuri vok filadelfia otbivnaya funchoza'.split(' '),
+  ...'solyanka harcho kespe shuba krab mimoza hinkali dolma hachapuri vok otbivnaya'.split(' '),
   ...[170778, 170306, 170295, 172796, 174987, 174934, 175012],
 ])
+// Here only what the recipe has belongs to the dish: «греческий салат с фетой», but not «греческий салат с курицей».
+export const BY_RECIPE = new Set(
+  'gribsup chechsup molsup bulon miso grek funchoza filadelfia frukt'.split(' '),
+)
 export const FILLINGS = new Set([
   ...[
     171477, 171077, 172388, 171496, 174031, 171797, 174030, 175087, 172544, 168233, 168626, 171061,

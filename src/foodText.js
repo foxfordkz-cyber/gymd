@@ -14,6 +14,7 @@ import {
   ATE,
   BREADS,
   BUTTERED,
+  BY_RECIPE,
   CHANGED,
   CHICKEN,
   COOKED,
@@ -850,6 +851,7 @@ const isPlural = (word = '') => /[ыи]$/.test(word)
 const isFilling = ({ added, main, id }) =>
   added &&
   ((FILLED.has(main?.id) && FILLINGS.has(id) && !(id === 170440 && NOT_INSIDE.has(main.id))) ||
+    (BY_RECIPE.has(main?.id) && dishPart(main.id, id) > 0) ||
     (id === 170857 && SOUPS.has(main?.id)))
 const SANDWICH = /^(?:бутер|сэндвич)/
 
@@ -977,7 +979,7 @@ function gramsOf(id, mention) {
   if (!measure) {
     // "Плов 300" is grams, "12 пельменей" are pieces.
     const small = weigh(id, 'piece') ?? weigh(id, 'slice')
-    const most = small && small < 30 ? 60 : 15
+    const most = small && small < 30 && !BREADS.has(id) ? 60 : 15
     if (number > most && !said) return { grams: round(number) }
     if (number > most && number >= 100) return { grams: round(number) }
     measure = weigh(id, 'piece') ? 'piece' : BREADS.has(id) || weigh(id, 'slice') ? 'slice' : 'plate'
