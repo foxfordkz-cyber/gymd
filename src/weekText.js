@@ -265,7 +265,10 @@ function wording(line, numbers, after, loaded) {
   // The amount ends at the first sign, and the rest keeps its own commas.
   const [first, sign = '', ...more] = text.split(/(\s*[;|]\s*|,(?!\d)\s*|\.\s+|\s*\()/)
   const words = inOrder(numbers + (/^\s/.test(after) ? ' ' : '') + first)
-  const kg = /\d{1,6}(?:[.,]\d{1,6})?\s*(?:кг|kg)(?![а-яa-z])/i.exec(line)?.[0]
+  // "(+2,5 кг)" is what to add, not the weight.
+  const kg = /(?:^|[^+\d.,])(\d{1,6}(?:[.,]\d{1,6})?\s*(?:кг|kg))(?![а-яa-z])/i.exec(
+    line.replace(/\+\s+(?=\d)/g, '+'),
+  )?.[1]
   const volume = cut(!kg || words.includes(kg) ? words : `${words}, ${kg}`, 60)
   const rest = more.join('').replace(/\s*\|\s*/g, '. ')
   const pieces = (sign.includes('(') ? rest.replace(')', '') : rest).match(/.*?[;,.]\s|.+$/g) ?? []
@@ -294,7 +297,7 @@ function readPair(line) {
 const firstOf = (a, b) => (a && b && b.index < a.index ? b : (a ?? b))
 
 // "Приседания 3x8-10", "4 подхода по 8 жим лёжа", "Bench press 60x8x4", "40 сек x 3 планка".
-function readLift(source) {
+export function readLift(source) {
   const line = evenTimes(source).replace(SIDE_FIRST, '$1$3 $2')
   const loaded = LOADED.exec(line)
   const first = loaded ? null : TIME_FIRST.exec(line)
@@ -343,7 +346,7 @@ function readSets(line) {
 }
 
 // One set: "Отжимания 15 раз", "Планка 40 секунд", in a circuit also "Бёрпи 10" and "Бег на месте 1 минута".
-function readOnce(source, rounds = 0) {
+export function readOnce(source, rounds = 0) {
   // "Планка 1:30" cannot be an hour of the day.
   const clock = /^(\D*\p{L})[\s:–—-]+\d{1,2}:[0-5]\d$/u.exec(source)
   const line = evenTimes(clock && findExercise(clock[1])?.timed ? source + ' мин' : source)
@@ -389,7 +392,7 @@ const PLACED =
   /^[\s:–—-]*\(\s*(?:(дома|[үу]й(?:де)?|(?:at\s+)?home)|(?:в\s+)?зал[еа]?|залда|(?:в\s+)?тренаж[её]рн\p{L}+ зал\p{L}?|(?:at the\s+)?gym)\s*\)/iu
 
 // "Вторник и четверг: Верх", "День 1 (вт) — Ноги", "Day 2: Push". Returns the days and the rest.
-function readHeading(line) {
+export function readHeading(line) {
   let rest = line
     .replace(
       /^(?:график|расписание|дни(?: тренировок)?|тренировки|кесте|жатты[ғг]у(?:лар| к[үу]ндер[іи])|schedule|training days)\s*[:–—-]\s*/i,

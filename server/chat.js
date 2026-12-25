@@ -11,6 +11,7 @@ import { MODEL, connect, jpeg, refusalOf, reserve } from './ai.js'
 import { SYSTEM } from './chatRules.js'
 import { Answer } from './chatStream.js'
 import { INSTEAD, NOT_SHOWN, TOOLS, isOffer, reader, run } from './chatTools.js'
+import { inWeek } from './courseWeek.js'
 import { Known } from './numbers.js'
 import { purse } from './spend.js'
 import { UserError, dateKey, readBody, requireValue, text } from './shared.js'
@@ -157,8 +158,10 @@ export async function handleChat(request, env, session, apiKey, ctx) {
         503,
       )
     })
+  let planned
   try {
     await reserve(db, user.id, CAPS, 'chat:')
+    planned = await inWeek({ ...reader(db, user.id, { goals, today }), hour })
   } catch (error) {
     await money.close()
     throw error
@@ -187,7 +190,7 @@ export async function handleChat(request, env, session, apiKey, ctx) {
   ]
   const careful = care.includes('eating') || said.some((words) => careOf(words) === 'eating')
   const noGoal = care.includes('baby') || said.some(noDeficit)
-  const diary = { ...reader(db, user.id, { goals, today }), hour, noGoal }
+  const diary = { ...planned, noGoal }
   let beats = 0
   const beat = setInterval(() => (++beats > BEATS ? clearInterval(beat) : send({ wait: true })), BEAT)
   const work = converse({

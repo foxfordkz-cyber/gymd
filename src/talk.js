@@ -6,6 +6,8 @@ import { careOf, isUrgent, noDeficit } from './askedAbout.js'
 import { iso, num, recall, remember } from './day.js'
 import { titleOf } from './foodSaid.js'
 import { lang } from './lang.js'
+import { readPasted } from './pastedDay.js'
+import { toldDay } from './toldDay.js'
 import { readWeek } from './weekText.js'
 
 const KEPT = 24
@@ -159,6 +161,28 @@ const LONG = {
   text: [`Помещается ${LONGEST} знаков. План недели можно вставить целиком.`],
 }
 
+// A day of food from another chat. It is only read: nothing of it goes to Claude, also not with the next
+// question, and only a tap writes it. See src/Pasted.jsx.
+const dayTurn = (day, { today, hour }) => ({
+  ...(!day.told && { me: 'День еды из другого чата', chip: true }),
+  by: 'paste',
+  card: { kind: 'pasted', day, today, hour, picks: {}, moved: {} },
+  head: `Прочитано блюд: ${day.rows.length}.`,
+})
+const NO_TABLE = {
+  ...NO_KEY,
+  head: 'Здесь нет таблицы.',
+  text: ['Попроси свою ИИ ответить таблицей, такую Gymd прочитает сам.'],
+  next: [],
+  act: 'table',
+}
+
+// Words from the page of food tell what was eaten. A question stays a question there as well.
+const written = (me, diary) => {
+  const own = /\?|можно|болады/i.test(me) ? null : alone('Запиши: ' + me, diary)
+  return own?.card?.kind === 'write' ? own : null
+}
+
 // A plan from another chat is no question. It goes to the page that reads plans.
 function pasted(text) {
   if (text.length < 40 || !text.includes('\n')) return null
@@ -285,8 +309,18 @@ export function conversation(id, demo) {
       : own
   }
 
+  const blank = () => ({
+    ...{ id: crypto.randomUUID(), me: '', chip: false, photo: false, image: null, care: null },
+    ...{ card: null, head: null, text: [], next: [] },
+    ...{ error: null, busy: false, about: null, saved: null },
+  })
+
   // `place` is how the question is answered now: { diary, claude, online, minor, account }.
-  function ask(question, place, { image = null, chip = false, again = null, force = false } = {}) {
+  function ask(
+    question,
+    place,
+    { image = null, chip = false, again = null, force = false, ate = false } = {},
+  ) {
     const me = question.trim() || 'Это можно?'
     halt()
     if (day !== iso()) {
@@ -295,26 +329,23 @@ export function conversation(id, demo) {
     }
     const last = before(again)
     const words = careFor(me)
-    // A picture is a question about food, danger to life comes before it.
-    const care = image && !isUrgent(words) ? null : words
-    const own = image || care || force ? null : (pasted(me) ?? within(me, alone(me, place.diary, last)))
+    const eaten =
+      image || force || isUrgent(words)
+        ? null
+        : (readPasted(me, place.diary) ?? (ate ? toldDay(me, place.diary) : null))
+    // A picture is a question about food and a table is no question, danger to life comes before both.
+    const care = (image || eaten) && !isUrgent(words) ? null : words
+    const own = eaten
+      ? dayTurn(eaten, place.diary)
+      : image || care || force
+        ? null
+        : (pasted(me) ?? within(me, (ate && written(me, place.diary)) || alone(me, place.diary, last)))
     const reach = place.claude && !place.minor
-    const turn = {
-      ...{ id: crypto.randomUUID(), me, chip, photo: !!image, image, care },
-      ...{
-        card: null,
-        head: null,
-        text: [],
-        next: [],
-        error: null,
-        busy: false,
-        about: null,
-        saved: null,
-      },
-    }
+    const turn = { ...blank(), me, chip, photo: !!image, image, care }
     if (own) Object.assign(turn, own)
     else if (isUrgent(care)) Object.assign(turn, kindWords(care))
-    else if (me.length > LONGEST) Object.assign(turn, LONG)
+    else if (me.length > LONGEST)
+      Object.assign(turn, (me.match(/ккал|kcal/gi)?.length ?? 0) > 2 ? NO_TABLE : LONG)
     else if (reach && place.online) Object.assign(turn, { busy: true, by: 'claude' })
     else if (care) Object.assign(turn, kindWords(care))
     else {
@@ -342,6 +373,11 @@ export function conversation(id, demo) {
       return () => hears.delete(fn)
     },
     ask,
+    // Another day of the same text, below the card that it came with.
+    day: (day, now) => {
+      set([...turns, { ...blank(), ...dayTurn(day, now) }])
+      keep()
+    },
     // Another portion on the card, or what a tap has saved.
     change: (at, change) => {
       patch(at, change)

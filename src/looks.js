@@ -1,5 +1,5 @@
 // The styles of every screen, always in this order. A screen that arrives later brings no styles of its
-// own, so nothing on the page changes its look when it comes.
+// own, so nothing on the page changes its look when it comes. Only the pet does, see src/later/pet.js.
 import './scenes.css'
 import './outbox.css'
 import './drag.css'
@@ -12,6 +12,8 @@ import './feeling.css'
 import './setFeel.css'
 import './parts.css'
 import './poses.css'
+import './guide.css'
+import './course.css'
 import './editor.css'
 import './way.css'
 import './coach.css'
@@ -26,3 +28,4 @@ import './reminders.css'
 import './claudeCost.css'
 import './talk.css'
 import './helper.css'
+import './pasted.css'

@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react'
 import { CalendarCheck, Check, ChevronLeft, ClipboardPaste, Copy, Sparkles, X } from 'lucide-react'
 import NameField from './NameField'
+import CourseSetup from './CourseSetup'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { DayKeys, firstChoice } from './WeekPlan'
 import { findExercise } from './catalog'
+import { readCourse } from './courseText'
 import { num } from './day'
 import { outfit } from './gear.js'
 import { visibleGoals } from './norms'
@@ -213,6 +215,9 @@ function Preview({ goals, found, today, kg, save, back, again }) {
 // A plan from any AI: the request with everything the diary knows goes out, the answer comes back.
 export default function WeekImport({ goals, items, today, api, configured, initial, save }) {
   const read = (text) => {
+    // A plan that changes from week to week, or that has a treadmill with stages, comes first.
+    const course = readCourse(text, today)
+    if (course) return { course }
     const found = readWeek(text)
     return found.days.length ? inDiaryWords(found) : null
   }
@@ -279,6 +284,15 @@ export default function WeekImport({ goals, items, today, api, configured, initi
     }
   }
   const sent = <p>{SENT_WITH_PLAN}</p>
+  if (found?.course) {
+    const { skipped, unread } = found.course
+    return (
+      <CourseSetup goals={goals} found={found.course} today={today} save={save} back={() => show(null)}>
+        <Lines title={`Не вошло в план строк: ${skipped.length}`} list={skipped} />
+        <Lines title={`Слова вокруг плана, строк: ${unread.length}`} list={unread} />
+      </CourseSetup>
+    )
+  }
   if (found)
     return (
       <Preview
@@ -345,7 +359,8 @@ export default function WeekImport({ goals, items, today, api, configured, initi
             onPaste={(e) => {
               // Who already has a plan may paste it into the first field.
               const value = e.clipboardData.getData('text/plain')
-              if (!/\n/.test(value) || !read(value)?.days.some((day) => day.lifts.length)) return
+              const plan = /\n/.test(value) && read(value)
+              if (!(plan && (plan.course || plan.days.some((day) => day.lifts.length)))) return
               e.preventDefault()
               take(value)
             }}

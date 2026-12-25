@@ -106,6 +106,7 @@ for (const lang of ['ru', 'kk'])
       training: { on: false, at: '18:00' },
       food: { on: true, at: '20:00' },
       weight: { on: false, at: '08:00' },
+      pet: { on: false, at: '18:00', daily: false },
     })
     await dialog(page).getByRole('combobox').selectOption('21:00')
     await expect.poll(() => state.own.reminders.food.at).toBe('21:00')

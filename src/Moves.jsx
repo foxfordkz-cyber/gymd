@@ -1,27 +1,11 @@
 import React, { useEffect, useRef } from 'react'
+import { ARM, BACK, LEG, go, path, px, reach } from './bones'
 import './moves.css'
 
 // The parts of a training that are measured in minutes: running, walking, a bike, an elliptical trainer,
-// a rope, a warm-up and a stretch. One person seen from the side, 84 px are a metre, y points down.
-const M = 84
-const FLOOR = 166
-const LEG = 0.43,
-  ARM = 0.27,
-  BACK = 0.5
-const rad = (deg) => (deg * Math.PI) / 180
-// 0 points down, 90 to the front, 180 up.
-const go = ([x, y], deg, length) => [x + Math.sin(rad(deg)) * length, y - Math.cos(rad(deg)) * length]
+// a rope, a warm-up and a stretch. One person seen from the side, see bones.js.
 const wave = (turn) => Math.sin(turn * 2 * Math.PI)
 const rise = (turn) => Math.max(0, Math.cos(turn * 2 * Math.PI))
-
-// The angles of a limb of two equal bones that reaches from one point to another.
-function reach(from, to, bone, bend) {
-  const dx = to[0] - from[0],
-    dy = to[1] - from[1]
-  const half = Math.acos(Math.min(0.999, Math.hypot(dx, dy) / 2 / bone)) / rad(1)
-  const straight = Math.atan2(dx, -dy) / rad(1)
-  return bend > 0 ? [straight - half, 2 * half] : [straight + half, -2 * half]
-}
 
 const stride = (turn, { swing, lean, forward, kick, bend, arm, elbow }) => {
   const leg = (at) => [forward + swing * wave(at), bend + kick * rise(at)]
@@ -162,11 +146,8 @@ export function cardioOf(kinds) {
   return move ? { move, treadmill: onTreadmill(one.name) } : null
 }
 
-const px = ([x, y]) => (195 + x * M).toFixed(1) + ' ' + (FLOOR - y * M).toFixed(1)
-const path = (...points) => 'M' + points.map(px).join('L')
-
 // Every stroke as [class, d], always the same number of them.
-function strokes(id, turn) {
+export function strokes(id, turn) {
   const { every, road, pose } = moves[id]
   const p = pose(turn)
   let hip = p.hip ?? [0, 0]
@@ -235,7 +216,7 @@ function strokes(id, turn) {
 }
 
 const BARE = { cool: '114 58 172 126', ellipse: '118 0 184 184', bike: '118 14 164 168' }
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Hills and a road that pass by. Two copies of the same picture stand side by side.
 const Road = () => (
@@ -254,8 +235,12 @@ const Road = () => (
     <path className="mv-road" d="M-80 184H470" />
   </>
 )
-const Treadmill = () => (
-  <g className="mv-gear">
+// `tilt` in percent, the way a treadmill counts it. The person stays upright on it.
+const Treadmill = ({ tilt }) => (
+  <g
+    className="mv-gear"
+    transform={tilt ? `rotate(${(-Math.atan(tilt / 100) * 57.3).toFixed(1)} 195 170)` : undefined}
+  >
     <path d="M96 172h196" strokeWidth="12" />
     <path d="M284 170l16-98" strokeWidth="6" />
     <path d="M300 74l-26 6" strokeWidth="7" />
@@ -278,12 +263,8 @@ const Ellipse = () => (
   </g>
 )
 
-// The scene of a part. `still` stops it: a list and a paused timer.
-export default function Moves({ id, treadmill, still, bare }) {
-  const root = useRef(null)
-  const quiet = still || calm()
-  const first = strokes(id, 0.12)
-  const { road, every } = first
+// Redraws the body while it is on the screen. `list` gives its strokes for a part of the round.
+export function useBody(root, id, every, quiet, list) {
   useEffect(() => {
     if (quiet) return
     const lines = [...root.current.querySelectorAll('.mv-body path')]
@@ -293,7 +274,7 @@ export default function Moves({ id, treadmill, still, bare }) {
     const draw = (now) => {
       clock += Math.min(0.1, (now - (last || now)) / 1000)
       last = now
-      strokes(id, (clock / every) % 1).list.forEach(([, d], i) => lines[i].setAttribute('d', d))
+      list((clock / every) % 1).forEach(([, d], i) => lines[i].setAttribute('d', d))
       frame = requestAnimationFrame(draw)
     }
     const watch = new IntersectionObserver(([entry]) => {
@@ -307,6 +288,15 @@ export default function Moves({ id, treadmill, still, bare }) {
       watch.disconnect()
     }
   }, [id, every, quiet])
+}
+
+// The scene of a part. `still` stops it: a list and a paused timer.
+export default function Moves({ id, treadmill, tilt = 0, still, bare }) {
+  const root = useRef(null)
+  const quiet = still || calm()
+  const first = strokes(id, 0.12)
+  const { road, every } = first
+  useBody(root, id, every, quiet, (turn) => strokes(id, turn).list)
   const outside = road && !treadmill
   return (
     <svg
@@ -314,13 +304,21 @@ export default function Moves({ id, treadmill, still, bare }) {
       className={
         'mv' + (quiet ? ' mv-still' : '') + (bare ? ' mv-bare' : '') + (id === 'walk' ? ' mv-slow' : '')
       }
-      viewBox={bare ? (BARE[id] ?? '115 -12 160 192') : id === 'warm' ? '0 -12 390 200' : '0 0 390 200'}
+      viewBox={
+        bare
+          ? treadmill
+            ? '80 -12 236 200'
+            : (BARE[id] ?? '115 -12 160 192')
+          : id === 'warm'
+            ? '0 -12 390 200'
+            : '0 0 390 200'
+      }
       aria-hidden="true"
     >
       {!bare && (outside ? <Road /> : <path d="M0 160h390v40H0z" className="mv-floor" />)}
       {!bare && <ellipse cx="195" cy="172" rx={id === 'cool' ? 92 : 46} ry="6" className="mv-shade" />}
       {id === 'cool' && <path d="M124 170h152" className="mv-mat" />}
-      {!bare && treadmill && road && <Treadmill />}
+      {treadmill && road && <Treadmill tilt={tilt} />}
       {id === 'bike' && <Bike />}
       {id === 'ellipse' && <Ellipse />}
       <g className="mv-body">

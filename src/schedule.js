@@ -1,5 +1,6 @@
 import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
+import { overDay, overWeekday } from './course.js'
 import { eased } from './easier.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
@@ -43,7 +44,9 @@ export const amount = (lift) =>
 
 // "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
 export function repsBySet({ sets, volume = '', sec }) {
-  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(volume)
+  // "3 × 10, 42,5 кг" is no set of 10, one of 42 and one of 5.
+  const count = volume.replace(/\d+(?:[.,]\d+)?(?:\s*[-–—/]\s*\d+(?:[.,]\d+)?)*\s*(?:кг|kg|%)/gi, '')
+  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(count)
   const scale = sec && /\d\s*(?:мин|min)/i.test(volume) ? 60 : 1
   const counts = words ? words[1].match(/\d+/g).map((n) => n * scale) : []
   return counts.length === sets ? counts : []
@@ -269,11 +272,12 @@ export function weekPatch(goals, week, today) {
   return { week, weekSince: moved ? today : (goals.weekSince ?? today), perWeek: chosen.length }
 }
 
-// The training of a date, lighter while the person rests.
-export const plannedOn = (goals, date) =>
-  goals.week && date >= (goals.weekSince ?? '')
-    ? eased(goals.ease, date, goals.week[weekday(date)])
-    : null
+// The training of a date: the week that the plan has come to, and over it a lighter one while the person rests.
+export const plannedOn = (goals, date) => {
+  if (!goals.week || date < (goals.weekSince ?? '')) return null
+  const day = goals.week[weekday(date)]
+  return eased(goals.ease, date, goals.course ? overDay(goals.course, date, day) : day)
+}
 
 // Which of the given days still owe their planned training. A training on a free day covers the
 // earliest missed one before it, `moved` tells on what date that one was made up.
@@ -303,9 +307,12 @@ export function agenda(goals, items, date, today) {
   }
 }
 
+// The days of the plan with the numbers that a plan by weeks has for them now.
+export const weekNow = ({ week, course }) =>
+  (week ?? []).map((day, i) => (course ? overWeekday(course, i, day) : day))
 // Sets and repetitions planned for an exercise: on that day first, then anywhere in the week.
 export function aimOf(goals, date, same) {
-  const all = [plannedOn(goals, date), ...(goals.week ?? [])].filter(Boolean)
+  const all = [plannedOn(goals, date), ...weekNow(goals)].filter(Boolean)
   return all.flatMap((day) => day.lifts).find((lift) => same(lift.name)) ?? null
 }
 
