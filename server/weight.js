@@ -42,7 +42,13 @@ export async function safeAccountGoals(db, owner, saved) {
 
 export async function checkedGoals(db, owner, old, patch) {
   const today = currentDay()
-  const next = goals({ ...old, ...patch })
+  // A page from before the pet would otherwise switch its messages off by not knowing them.
+  const pet = patch.reminders && !patch.reminders.pet && old.reminders?.pet
+  const next = goals({
+    ...old,
+    ...patch,
+    ...(pet && { reminders: { ...patch.reminders, pet } }),
+  })
   // Keep the opt-in inside the private profile, excluded from assistant summaries.
   // Older clients replace about without knowing this field.
   const cycle = patch.about?.cycle
