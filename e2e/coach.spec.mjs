@@ -160,8 +160,10 @@ for (const [lang, width] of [
     const reasons = page.locator('.coach').getByRole('group', { name: question })
     await expect(reasons.getByRole('button')).toHaveCount(3)
     for (const button of await reasons.getByRole('button').all()) {
-      const { height, width } = await button.boundingBox()
+      const { height, width, x } = await button.boundingBox()
       expect(Math.min(height, width)).toBeGreaterThanOrEqual(44)
+      const picture = await button.locator('svg').boundingBox()
+      expect(picture.x + picture.width).toBeLessThanOrEqual(x + width)
     }
     expect(await inside(page, '.coach')).toEqual([0])
     await reasons.getByRole('button', { name: ill, exact: true }).click()

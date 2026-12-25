@@ -56,7 +56,8 @@ export function farBelow(items, goals, least, end) {
 }
 
 // Nobody eats to the calorie.
-const kcals = (n) => whole(Math.round(n / 10) * 10)
+const tens = (n) => Math.round(n / 10) * 10
+const kcals = (n) => whole(tens(n))
 
 // More food, another way every week, and from the third week on a word about a doctor. Then no numbers:
 // they are nothing to beat. `make` holds the steps that the coach already has.
@@ -105,7 +106,7 @@ export function eatMore(facts, make) {
     return {
       ...step,
       text,
-      turn: { of: 'kcal', from: Math.round(kcal), to: Math.round(to), goal: goals.kcal || norm },
+      turn: { of: 'kcal', from: tens(kcal), to: tens(to), goal: goals.kcal || norm },
     }
   }
   const portion = () => then(dailyPortion(lately, norm - kcal))

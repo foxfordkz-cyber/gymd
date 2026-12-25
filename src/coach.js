@@ -1061,7 +1061,7 @@ const signs = {
     low: hours < sleepNeed(young) - 0.5,
   }),
 }
-const FIRST = { fast: 'weight', little: 'food' }
+const FIRST = { fast: 'weight' }
 const ORDER = {
   gain: ['muscle', 'protein', 'weight', 'training', 'food', 'sleep', 'strength', 'steps'],
   lose: ['weight', 'protein', 'steps', 'strength', 'training', 'sleep', 'waist', 'food'],
@@ -1146,10 +1146,10 @@ export function coach(items, goals, start, today) {
     end,
     aim: young ? 'young' : aim,
     ...answer,
-    signs:
-      answer.calm || ['pain', 'tired', 'break'].includes(answer.topic)
-        ? []
-        : threeSigns(facts, answer, group),
+    // Beside too little food nothing else looks good, and pain or a missed week need no numbers.
+    signs: ['pain', 'tired', 'break', 'little'].includes(answer.topic)
+      ? []
+      : threeSigns(facts, answer, group),
   }
 }
 

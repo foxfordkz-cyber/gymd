@@ -73,7 +73,10 @@ test('food far below the norm: numbers and a portion, then a doctor and no numbe
   )
   assert.equal(first.step.kind, 'habit')
   assert.match(first.step.habit.name, /^Ещё порция: /)
+  // The scales or the strength beside it would look like praise.
+  assert.deepEqual([first.signs, second.signs], [[], []])
   const { from: now, to } = first.step.turn
+  assert.deepEqual([now % 10, to % 10], [0, 0])
   assert.ok(to - now >= 250 && to <= loses.kcal * 1.05, `${now} ${to}`)
   assert.equal(second.step.kind, 'about')
   for (const { verdict, signs, good, step } of later) {

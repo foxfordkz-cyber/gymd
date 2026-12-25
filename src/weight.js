@@ -1,8 +1,11 @@
 import { days, shift } from './day.js'
+import { canUndo, latestWeight } from './lastWeight.js'
 import { trainingDays } from './gym.js'
 import { strengthNames, strengthProgress } from './lifting.js'
 import { findExercise } from './catalog.js'
 import { daysAt, energyPerWeekKg, formula, nutrients, visibleGoals, weekly } from './norms.js'
+
+export { canUndo, latestWeight }
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
 export function median(values) {
@@ -165,14 +168,6 @@ export function waistOf(items, end) {
   return first && last.date > shift(end, -14)
     ? { change: Math.round((last.waist - first.waist) * 10) / 10, days: days(first.date) }
     : null
-}
-
-export function latestWeight(items, today) {
-  return items.reduce(
-    (last, r) =>
-      r.type === 'weight' && r.kg && r.date <= today && (!last || r.date >= last.date) ? r : last,
-    null,
-  )
 }
 
 // The weight that the chosen pace gives today, counted from the first weight after the goal was set.
@@ -373,8 +368,6 @@ function undone(items, goals, today) {
   const { before, ...rest } = review
   return { ...before, review: { ...rest, accepted: false } }
 }
-export const canUndo = ({ kcal, review }, today) =>
-  !!review?.accepted && !!review.before && review.to === kcal && today < shift(review.decided, 7)
 
 export function decide(items, goals, today, decision) {
   if (decision.undo === true) return undone(items, goals, today)

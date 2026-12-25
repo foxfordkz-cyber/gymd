@@ -1,7 +1,6 @@
 import { iso, shift } from './day.js'
 import { usualPart } from './parts.js'
 import { routines, weekday } from './schedule.js'
-import { changeGoals } from './goalChanges.js'
 import { validCode, putPack } from './barcode.js'
 import { lang } from './lang.js'
 export const needConnection = 'Нужен интернет. Подключись и попробуй снова.'
@@ -273,6 +272,7 @@ export function sandbox() {
       return { ok: true }
     }
     if (path === 'goals') {
+      const { changeGoals } = await import('./goalChanges.js')
       const { decision, foodDay, ...patch } = body
       me.goals = changeGoals(me.goals, { ...me.goals, ...patch }, body, items, date)
       return { goals: me.goals }
