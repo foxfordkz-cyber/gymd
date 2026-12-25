@@ -174,7 +174,7 @@ function GuideScreen({ part, steps, guide, fold, finish, busy, error }) {
               <SkipBack />
             </button>
             {waits ? (
-              <button type="button" className="guide-check" aria-label="Сделано" onClick={guide.skip}>
+              <button type="button" className="guide-check" aria-label="Сделано" onClick={guide.done}>
                 <Check />
               </button>
             ) : (

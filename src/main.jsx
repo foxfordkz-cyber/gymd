@@ -144,7 +144,17 @@ import { useCourse } from './useCourse'
 import { leftOver, overWeekday, refit } from './course'
 import { asLift, exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
-import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
+import {
+  agenda,
+  aimOf,
+  habitKey,
+  habitsOn,
+  onDay,
+  plannedOn,
+  weekNow,
+  weekPatch,
+  weekday,
+} from './schedule'
 
 const names = {
   workouts: 'Тренировка',
@@ -574,7 +584,7 @@ function Dashboard({ session, exit }) {
     if (!lift) return null
     const source = picked?.lifts?.includes(lift)
       ? picked
-      : [plannedOn(goals, date), ...(goals.week ?? [])].find((day) => day?.lifts.includes(lift))
+      : [plannedOn(goals, date), ...weekNow(goals)].find((day) => day?.lifts.includes(lift))
     return homeLift(source, lift.name) ? { ...lift, home: true } : lift
   }
   // A warm-up, cardio or a cool-down opens a short form instead of sets.

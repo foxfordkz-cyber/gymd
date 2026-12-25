@@ -1,6 +1,6 @@
 import { byId, findExercise, groups, plannedInSeconds, tires } from './catalog.js'
 import { days, lasting, local, monday, shift } from './day.js'
-import { overDay } from './course.js'
+import { overDay, overWeekday } from './course.js'
 import { eased } from './easier.js'
 import { trainingDays } from './gym.js'
 import { exercises, partAmount } from './parts.js'
@@ -44,7 +44,9 @@ export const amount = (lift) =>
 
 // "12–10–8" gives every set its own number. "3 × 8–10" is a range for all of them.
 export function repsBySet({ sets, volume = '', sec }) {
-  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(volume)
+  // "3 × 10, 42,5 кг" is no set of 10, one of 42 and one of 5.
+  const count = volume.replace(/\d+(?:[.,]\d+)?(?:\s*[-–—/]\s*\d+(?:[.,]\d+)?)*\s*(?:кг|kg|%)/gi, '')
+  const words = /^(?:\d+\s*×\s*)?(\d{1,3}(?:\s*[-–—/,]\s*\d{1,3}){2,})(?!\d)/.exec(count)
   const scale = sec && /\d\s*(?:мин|min)/i.test(volume) ? 60 : 1
   const counts = words ? words[1].match(/\d+/g).map((n) => n * scale) : []
   return counts.length === sets ? counts : []
@@ -289,9 +291,12 @@ export function agenda(goals, items, date, today) {
   }
 }
 
+// The days of the plan with the numbers that a plan by weeks has for them now.
+export const weekNow = ({ week, course }) =>
+  (week ?? []).map((day, i) => (course ? overWeekday(course, i, day) : day))
 // Sets and repetitions planned for an exercise: on that day first, then anywhere in the week.
 export function aimOf(goals, date, same) {
-  const all = [plannedOn(goals, date), ...(goals.week ?? [])].filter(Boolean)
+  const all = [plannedOn(goals, date), ...weekNow(goals)].filter(Boolean)
   return all.flatMap((day) => day.lifts).find((lift) => same(lift.name)) ?? null
 }
 

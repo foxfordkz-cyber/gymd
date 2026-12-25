@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   READY,
   beginSteps,
+  done,
   guideLine,
   jump,
   lengthLine,
@@ -100,6 +101,22 @@ test('a stretch has both sides, time to get ready, and repetitions wait for a ta
   assert.equal(see(3600 + READY, last).left, 20)
   // The hour in front of the phone is not a training: two minutes at the most.
   assert.ok(see(3700, last).minutes <= 4)
+})
+
+test('a double tap on «Сделано» ends one step, two taps end two', () => {
+  const steps = stepsOf({
+    moves: [
+      { name: 'Круги тазом', reps: 10 },
+      { name: 'Круги плечами', reps: 10 },
+      { name: 'Наклоны', reps: 10 },
+    ],
+  })
+  const once = done(steps, beginSteps(steps, start), at(20))
+  assert.equal(once.at, 1)
+  assert.equal(done(steps, once, at(20) + 180).at, 1)
+  assert.equal(done(steps, done(steps, once, at(20) + 180), at(35)).at, 2)
+  const last = done(steps, done(steps, once, at(35)), at(60))
+  assert.deepEqual([last.over, viewOf(steps, last, at(600)).minutes], [true, 1])
 })
 
 test('a clock that was set back never makes a step longer', () => {

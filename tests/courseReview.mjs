@@ -10,8 +10,8 @@ import { readCourse } from '../src/courseText.js'
 import { shift } from '../src/day.js'
 import words from '../src/kk.js'
 import { calendar } from '../src/kkDates.js'
-import { exercise } from '../src/lifting.js'
-import { plannedOn, weekPatch } from '../src/schedule.js'
+import { exercise, fromPlan, ofWeek, setsNow, targets } from '../src/lifting.js'
+import { aimOf, plannedOn, repsBySet, weekPatch } from '../src/schedule.js'
 import { translator } from '../src/translate.js'
 import { goals as checked } from '../server/shared.js'
 import { weeksReview } from './plans/weeksReview.mjs'
@@ -187,4 +187,85 @@ test('a pasted ordinary week ends the plan by weeks on the days that it takes', 
   assert.equal(both, null)
   const one = leftOver(course, week, [week[0], other, null, other, null, null, null])
   assert.deepEqual(one.kinds[0].days, [0])
+})
+
+// What the screen of the exercise asks for on a day, and a person who does exactly that.
+function asked(goals, items, date, careful = false) {
+  const lift = plannedOn(live(goals, items, date), date).lifts.find((l) => !l.part)
+  const sets = lift.leads ? setsNow(items, date, lift.name, lift, careful) : lift.sets
+  const usual = targets(items, date, lift.name, sets, !lift.sec, careful)
+  const guide = ofWeek(
+    fromPlan(usual, items, date, lift.name, lift, careful),
+    ...[lift, repsBySet(lift), careful],
+  )
+  return guide.map(({ suggestion }) => suggestion?.reps ?? lift.reps)
+}
+function follow(goals, dates, feel) {
+  let items = []
+  const seen = []
+  for (const date of dates) {
+    const reps = asked(goals, items, date)
+    seen.push(reps.join(' '))
+    const setsData = reps.map((n) => ({ kg: 20, reps: n, done: true, ...(feel && { feel }) }))
+    items = [...items, { type: 'workouts', date, name: 'Приседания', setsData }]
+  }
+  return { seen, items }
+}
+const mondays = (n) => Array.from({ length: n }, (_, i) => shift(today, 7 * i))
+const oneDay = { days: [[0]] }
+
+test('the week says how much to do: nothing raises it once more, a lighter week is lighter', () => {
+  const plan =
+    'Неделя 1-3\nПриседания 3х10\nНеделя 4\nПриседания 3х12\nНеделя 5\nПриседания 2х8\nНеделя 6\nПриседания 4х10'
+  const goals = put({}, plan, today, oneDay)
+  const weeks = ['10 10 10', '10 10 10', '10 10 10', '12 12 12', '8 8', '10 10 10 10']
+  assert.deepEqual(follow(goals, mondays(6)).seen, weeks)
+  // Easy marks do not add to a week that adds by itself.
+  assert.deepEqual(follow(goals, mondays(6), 'easy').seen, weeks)
+  // What was hard is not asked for with more.
+  assert.equal(follow(goals, mondays(4), 'hard').seen[3], '10 10 10')
+})
+
+test('while the body asks for rest the week brings neither more sets nor more repetitions', () => {
+  const goals = put({}, 'Неделя 1\nПриседания 3х10\nНеделя 2\nПриседания 4х12', today, oneDay)
+  const { items } = follow(goals, mondays(1))
+  assert.deepEqual(asked(goals, items, '2026-12-28'), [12, 12, 12, 12])
+  assert.deepEqual(asked(goals, items, '2026-12-28', true), [10, 10, 10])
+})
+
+test('an exercise that the plan leaves alone grows as always, and not without an end', () => {
+  const goals = put(
+    {},
+    'Неделя 1\nПриседания 3х10\nДорожка 20 минут\nНеделя 2-19\nДорожка 25 минут',
+    today,
+    oneDay,
+  )
+  const { seen } = follow(goals, mondays(19))
+  assert.equal(seen[2], '11 11 11')
+  assert.equal(seen.at(-1), '12 12 12')
+})
+
+test('the weight that stood in the plan before is not asked for with more repetitions', () => {
+  const heavy = { week: [{ name: 'Ноги', lifts: [{ name: 'Приседания', sets: 4, reps: 6, kg: 62.5 }] }] }
+  heavy.week.push(...Array(6).fill(null))
+  const more = put(heavy, 'Неделя 1\nПриседания 3х12\nНеделя 2\nПриседания 3х12', today, oneDay)
+  assert.equal(plannedOn(live(more, [], today), today).lifts[0].kg, undefined)
+  const less = put(heavy, 'Неделя 1\nПриседания 3х5\nНеделя 2\nПриседания 3х5', today, oneDay)
+  assert.equal(plannedOn(live(less, [], today), today).lifts[0].kg, 62.5)
+})
+
+test('on a day without a training an exercise has the numbers of this week too', () => {
+  const goals = put({}, 'Неделя 1\nПриседания 3х10\nНеделя 2\nПриседания 4х12', today, oneDay)
+  const now = live(goals, [trained(today)], '2026-12-30')
+  const { sets, reps } = aimOf(now, '2026-12-30', (name) => name === 'Приседания')
+  assert.deepEqual([sets, reps], [4, 12])
+})
+
+test('a weight behind the repetitions is no set of its own', () => {
+  const by = (sets, volume) => repsBySet({ sets, volume })
+  assert.deepEqual(by(3, '3 × 10, 42,5 кг'), [])
+  assert.deepEqual(by(3, '3 × 8–10, 42,5 кг'), [])
+  assert.deepEqual(by(3, '3 × 10, 20/25/30 кг'), [])
+  assert.deepEqual(by(3, '12–10–8, 42,5 кг'), [12, 10, 8])
+  assert.deepEqual(by(3, '12, 10, 8'), [12, 10, 8])
 })

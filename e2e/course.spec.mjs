@@ -126,8 +126,12 @@ for (const lang of ['ru', 'kk'])
     await expect(dialog(page).locator('.course-min')).toHaveText(
       [14, 18, 21, 24].map((n) => say(n + ' мин')),
     )
-    // Nothing was lost, so nothing asks to be looked at.
-    await expect(dialog(page).locator('details')).toHaveCount(0)
+    // Nothing was lost, so nothing asks to be looked at: only the weeks and the advice can be opened.
+    await expect(dialog(page).locator('summary')).toHaveText([say('Все недели'), say('Советы из плана')])
+    await dialog(page).getByText(say('Все недели')).click()
+    const every = dialog(page).locator('.course-all').first()
+    await expect(every.getByRole('heading')).toHaveText([2, 3, 4].map((n) => say('Неделя ' + n)))
+    await expect(every).toContainText(say('Беговая дорожка: 18 мин (было 14), наклон 6–7 %'))
     expect(await wide(page)).toBeLessThanOrEqual(0)
     await dialog(page)
       .getByRole('button', { name: say('Поставить в план') })
@@ -164,6 +168,63 @@ test('a done week leads to the next one, a missed one comes again, and an arrow 
   await expect(page.locator('.plan-day', { hasText: 'Ноги' })).toContainText('беговая дорожка 22 мин')
   await page.getByRole('button', { name: 'На неделю назад' }).click()
   await expect(page.getByRole('heading', { name: 'Неделя 2 из 4' })).toBeVisible()
+})
+
+test('the exercises of a plan go with it, the own ones stay', async ({ page }) => {
+  const own = { ...goals, perWeek: 1, week: [null, null, legs, null, null, null, null] }
+  const state = await open(page, { own })
+  await tab(page, 'План')
+  await page.getByRole('button', { name: 'Вставить план от ИИ' }).click()
+  await dialog(page)
+    .getByLabel('Или любой план текстом')
+    .fill(
+      'Неделя 1\nСреда\nПриседания 3х10\nВыпады 3х10\nПятница\nЖим лёжа 3х10\n' +
+        'Неделя 2\nДорожка 20 минут\nДобавь по одному подходу в приседаниях\nНеделя 3: отдых',
+    )
+  await dialog(page).getByRole('button', { name: 'Разобрать план' }).click()
+  // What the reader could not place is said, and so is what every week brings.
+  await expect(dialog(page).locator('summary', { hasText: 'Не вошло в план строк: 1' })).toBeVisible()
+  await dialog(page).getByText('Все недели').click()
+  await expect(dialog(page).locator('.course-all').first()).toContainText('Неделя отдыха')
+  await dialog(page).getByRole('button', { name: 'Поставить в план' }).click()
+  await expect(page.getByRole('heading', { name: 'Неделя 1 из 3' })).toBeVisible()
+  expect(state.goals.week.map((day) => day?.lifts.map((l) => l.name) ?? null)).toEqual([
+    null,
+    null,
+    ['Приседания', 'Выпады'],
+    null,
+    ['Жим лёжа'],
+    null,
+    null,
+  ])
+  const card = page.locator('.course-card')
+  await card.locator('.course-more summary').click()
+  await card.getByRole('button', { name: 'Убрать план по неделям' }).click()
+  await expect(card).toContainText('Упражнения из этого плана тоже уйдут из недели, свои останутся.')
+  await card.getByRole('button', { name: 'Подтвердить удаление' }).click()
+  await expect(card).toHaveCount(0)
+  expect(state.goals.course).toBeUndefined()
+  expect(state.goals.week).toEqual(own.week)
+})
+
+test('the screen of an exercise asks for the numbers of the week', async ({ page }) => {
+  const squats = (from, to, sets, reps) => line(from, to, { name: 'Приседания', sets, reps })
+  const done = (date) => ({
+    ...trained(date),
+    setsData: Array(3).fill({ kg: 60, reps: 10, done: true }),
+  })
+  // Two equal trainings would add one repetition, the week adds a set instead.
+  const own = wednesday({
+    since: '2026-12-09',
+    kinds: [{ name: 'А', days: [2], lines: [squats(1, 2, 3, 10), squats(3, 4, 4, 10)] }],
+  })
+  await open(page, { own, entries: [done('2026-12-09'), done('2026-12-16')] })
+  await page.locator('.session-line.planned', { hasText: 'Приседания' }).locator('.go').click()
+  const reps = dialog(page).locator('input[data-field=reps]')
+  await expect(reps).toHaveCount(4)
+  for (const field of await reps.all()) await expect(field).toHaveAttribute('placeholder', '10')
+  await expect(dialog(page)).toContainText('По плану 4 подхода по 10')
+  await expect(dialog(page)).not.toContainText('ещё один повтор')
 })
 
 test('after the last week the person chooses how to go on', async ({ page }) => {
@@ -209,8 +270,9 @@ test('two taps start the warm-up, the clock leads through it and through the str
   await later(600)
   await expect(screen.getByRole('timer')).toContainText('3:00')
   await screen.getByRole('button', { name: 'Продолжить' }).click()
-  await later(180)
-  await screen.getByRole('button', { name: 'Записать 10 мин' }).click()
+  // The phone is locked for half an hour in the last stage, and the finger taps twice.
+  await later(1800)
+  await screen.getByRole('button', { name: 'Записать 10 мин' }).dblclick()
 
   // The next thing of the training is on the screen without another search.
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { recall, remember } from './day'
 import { useUntil } from './Rest'
-import { beginSteps, jump, pause, resume, settle, viewOf } from './guideSteps'
+import { beginSteps, done, jump, pause, resume, settle, viewOf } from './guideSteps'
 
 const KEY = 'guide-timer'
 
@@ -29,6 +29,7 @@ export function useGuide(name, date, steps) {
     begin: () => put(beginSteps(steps, Date.now())),
     pause: act(pause),
     resume: act(resume),
+    done: act((s, at) => done(steps, s, at)),
     skip: act((s, at) => jump(steps, s, 1, at)),
     back: act((s, at) => jump(steps, s, -1, at)),
     stop: () => put(null),

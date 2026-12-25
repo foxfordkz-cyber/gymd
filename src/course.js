@@ -113,13 +113,24 @@ function layOver(course, index, week, day) {
 }
 // The same day of the plan gives the same object, so a page does not redraw.
 const layers = new WeakMap()
+// Does the plan itself change how much an exercise asks for? A week with fewer sets alone is no such change.
+// The answer goes with the exercise as `leads`, src/lifting.js.
+function changes([{ lift: first }, ...others]) {
+  const words = ({ volume }) => volume?.replace(/^\d+(?!\d|\s*[-–])/, '')
+  return others.some(
+    ({ lift }) => lift.reps !== first.reps || lift.sets > first.sets || words(lift) !== words(first),
+  )
+}
 function laid(kind, week, day) {
   const now = linesIn(kind, week)
   const owned = (lift) => kind.lines.filter((l) => !l.lift.part && sameExercise(l.lift.name, lift.name))
   const lifts = day.lifts.flatMap((lift) => {
-    if (lift.part || !owned(lift).length) return [lift]
+    const lines = lift.part ? [] : owned(lift)
+    if (!lines.length) return [lift]
     const own = now.find((l) => !l.part && sameExercise(l.name, lift.name))
-    return own ? [{ ...own, ...(lift.kg && !own.kg && { kg: lift.kg }) }] : []
+    // A weight that the coach raised belongs to its own repetitions, not to more of them.
+    const kg = !own?.kg && lift.reps >= own?.reps && lift.kg
+    return own ? [{ ...own, leads: changes(lines), ...(kg && { kg }) }] : []
   })
   const all = now.filter((l) => l.part).reduce(addPart, lifts)
   // Nothing in this week, "Неделя 4: отдых": a day of rest, not a training without exercises.

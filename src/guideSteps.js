@@ -44,6 +44,10 @@ export function settle(steps, state, now) {
 }
 export const jump = (steps, state, by, now) =>
   enter(steps, Math.max(0, state.at + by), state.spent + used(state, now), now)
+// «Сделано» under repetitions. The second half of a double tap must not end the step after them as well.
+const TWICE = 600
+export const done = (steps, state, now) =>
+  now - state.since < TWICE ? state : jump(steps, state, 1, now)
 export const pause = (state, now) =>
   state.until ? { at: state.at, spent: state.spent + used(state, now), left: state.until - now } : state
 export const resume = ({ at, spent, left }, now) => ({ at, spent, since: now, until: now + left })
