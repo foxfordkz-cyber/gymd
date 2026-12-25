@@ -1,7 +1,7 @@
 // Copies the diary into a file, proves that the file can be loaded again and keeps the last 14 copies.
 // Only names of tables and numbers of rows are ever shown. docs/backup.md says how to use a copy.
 //   node tools/backup.mjs <folder> --remote            the live diary
-//   node tools/backup.mjs <folder>                     the local one of `wrangler dev`
+//   node tools/backup.mjs <folder> --local             the local one of `wrangler dev`, also without a flag
 //   node tools/backup.mjs --check <copy.sql>           an old copy once more
 //   node tools/backup.mjs <folder> --remote --back <copy.sql> [--day 2026-12-24] [--goals <login>]
 //                                                      writes what was deleted since into a file
@@ -292,6 +292,7 @@ function main() {
     allowPositionals: true,
     options: {
       remote: { type: 'boolean' },
+      local: { type: 'boolean' },
       config: { type: 'string' },
       check: { type: 'string' },
       back: { type: 'string' },
@@ -305,6 +306,8 @@ function main() {
     console.log(`Копия цела, её можно загрузить. Записей:\n${list(prove(resolve(check)))}`)
     return
   }
+  if (remote && values.local)
+    throw new Refused('Выбери одно: --remote это живой дневник, --local локальный.')
   const [folder] = positionals
   if (!folder || positionals.length > 1)
     throw new Refused('Скажи папку для копий: node tools/backup.mjs <папка> --remote')
