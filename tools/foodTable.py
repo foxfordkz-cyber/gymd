@@ -41,8 +41,8 @@ OURS = {
                  ca=47, fe=3.9, mg=49, potassium=235),
     # Butter without salt.
     173410: dict(na=11),
-    # Herring is eaten salted here, not baked.
-    175117: dict(na=3900),
+    # Herring is eaten salted here, not baked. 6 % of salt.
+    175117: dict(kcal=210, protein=16.5, fat=16, na=2360),
     # Tuna from a can with salt.
     171986: dict(na=247),
     # Made of sunflower oil, 67 %, not of soybean oil.

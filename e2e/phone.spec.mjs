@@ -804,6 +804,11 @@ test('a meal is put together by tapping the foods, the numbers are counted', asy
 })
 
 test('the protein is drawn in portions and the money as a receipt', async ({ page }) => {
+  // The demo bought something one, two and four days ago, and the receipt counts from Monday on. The sums
+  // below belong to a Thursday.
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00'))
+  await page.reload()
+  await page.getByRole('button', { name: 'Попробовать демо без входа' }).click()
   await tab(page, 'Деньги')
   const eggs = page.locator('.protein .record').filter({ hasText: 'Яйца' })
   const count = Number((await eggs.innerText()).match(/(\d+)\sшт/)[1])
@@ -1039,6 +1044,9 @@ test('food sets a moderate weight goal and shows a time range', async ({ page })
   await page.setViewportSize({ width: 320, height: 640 })
   await tab(page, 'Цель')
   await page.getByRole('button', { name: 'Изменить цель' }).click()
+  // Everything is known, so the goal comes first and the own data stand behind the pencil.
+  await expect(dialog(page).getByLabel('Желаемый вес, кг')).toHaveValue('70')
+  await dialog(page).getByRole('button', { name: 'Изменить данные о себе' }).click()
   await dialog(page).getByLabel('Вес, кг', { exact: true }).fill('72')
   await dialog(page).getByRole('button', { name: 'Дальше' }).click()
   const wanted = dialog(page).getByLabel('Желаемый вес, кг')

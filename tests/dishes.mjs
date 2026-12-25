@@ -79,7 +79,7 @@ test('manty are fatter than pelmeni', () => {
     assert.ok(Math.abs(manty[key] - grams) < 0.055 * 430, `${key}: ${manty[key]}`)
 })
 
-// With 45 % of liver a portion had 10 600 mcg of retinol, the upper level is 3000.
+// With 45 % of liver these 250 g had 10 600 mcg of retinol, the upper level is 3000.
 test('kuyrdak is not half liver', () => {
   const { retinol } = count([mealOf([{ id: 'kuyrdak', grams: 250 }])]).sum
   assert.ok(retinol > 1500 && retinol < 3500, String(retinol))
@@ -131,7 +131,7 @@ test('a puree of fruit and a bake of potatoes are not the dishes of the shelf', 
   assert.ok(!bake.some(({ id }) => id === 172182))
 })
 
-// One portion of a food is no more than a large plate. Only a doner is more, it is weighed whole.
+// One portion of a food is no more than a large plate. Only what cafés serve larger is more.
 test('the first weight of a food is one portion that people eat', () => {
   const kcal = (id) => rowOf({ id, grams: firstGrams(id) }).kcal
   assert.equal(firstGrams(170698), 117)
@@ -140,8 +140,8 @@ test('the first weight of a food is one portion that people eat', () => {
   // 940 kcal are left: a burger and medium fries fit.
   const burger = dishNames.find(({ name }) => name === 'Бургер').id
   assert.ok(kcal(burger) + kcal(170698) < 940)
-  const big = [...dishNames, ...foodNames]
-    .filter(({ id }) => id && kcal(id) > 650)
-    .map(({ name }) => name)
-  assert.deepEqual(big, ['Донер'])
+  const big = [...dishNames, ...foodNames].filter(({ id }) => id && kcal(id) > 650).map(({ id }) => id)
+  // Each has a reason in tools/portionSources.mjs: a whole doner, five manty and a plate of kuyrdak as cafés
+  // serve them.
+  assert.deepEqual(big, ['kuyrdak', 'manty', 'doner'])
 })

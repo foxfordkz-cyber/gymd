@@ -6,6 +6,7 @@ import {
   asLift,
   exercises,
   joinThings,
+  kindOf,
   makePart,
   namesOf,
   partNamed,
@@ -14,6 +15,7 @@ import {
   usualPart,
   withMinutes,
 } from '../src/parts.js'
+import { catalog } from '../src/catalog.js'
 import { amount, balance, farFrom, trainingsOn } from '../src/schedule.js'
 
 const squats = { name: 'Приседания', sets: 3, reps: 8 }
@@ -29,6 +31,13 @@ test('a warm-up goes first, cardio and a cool-down go last', () => {
   lifts = addPart(lifts, usualPart('cardio'))
   assert.deepEqual(names(lifts), ['Разминка', 'Приседания', 'Выпады', 'Кардио', 'Кардио 2', 'Заминка'])
   assert.deepEqual(names(exercises(lifts)), ['Приседания', 'Выпады'])
+})
+
+test('the names of the catalogue go around the patterns with the same answer', () => {
+  // Written small they are not known by heart.
+  for (const { name } of catalog) assert.equal(kindOf(name.toLowerCase()), kindOf(name), name)
+  assert.equal(kindOf('Приседания'), null)
+  assert.equal(kindOf('Беговая дорожка'), 'cardio')
 })
 
 test('a part shows its minutes or the words of the plan', () => {

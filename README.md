@@ -2,7 +2,7 @@
 
 A training and food diary for the phone, for a small group of people who invite each other. It works for a person who gains muscle with barbells or on a pull-up bar and for a person who loses weight, and counts for each of them separately.
 
-[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [Every number and its source](docs/numbers.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
+[Open Gymd](https://gymd.zerdeliportald.workers.dev) · [Как начать](docs/start.md) · [How the norm is counted](docs/weight.md) · [Every number and its source](docs/numbers.md) · [Обычные порции](docs/portions.md) · [API](docs/api.md) · [Помощник и лимиты](docs/ai.md)
 
 The interface is in Russian or in Kazakh (**Қазақша** on the first page), never mixed on one screen. **Попробовать демо без входа** opens a made-up diary in memory, its changes disappear on reload.
 
@@ -124,7 +124,7 @@ Reminders on the phone are off until the installation has a key. Apply `schema.s
 
 ## Contributing
 
-The React client lives in `src/`. The Worker in `server/` checks permissions before returning diary data. Include tests for allowed reads, denied reads and revocation when changing access rules. Use synthetic examples in issues and tests. Never commit diary exports, codes or credentials.
+The React client lives in `src/`. The day and the sets of a training are in its first file. Screens that people open less often arrive later, `src/later.jsx` lists them. `tests/firstPart.mjs` fails when the first file grows too much, `node tools/speed.mjs dist` measures a build on a slow phone. The Worker in `server/` checks permissions before returning diary data. Include tests for allowed reads, denied reads and revocation when changing access rules. Use synthetic examples in issues and tests. Never commit diary exports, codes or credentials.
 
 See [Cloudflare's asset configuration](https://developers.cloudflare.com/workers/static-assets/binding/) and [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 
