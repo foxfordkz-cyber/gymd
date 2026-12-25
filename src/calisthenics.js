@@ -3,6 +3,8 @@
 const BODY = { load: 'body' }
 // A position that is held and counted in seconds: sets and seconds.
 const held = (sets, seconds) => ({ ...BODY, timed: true, aim: [sets, seconds] })
+// Nobody does these in repetitions. A plan or a set of theirs that does not say it means seconds.
+const still = (sets, seconds) => ({ ...held(sets, seconds), still: true })
 
 // What a name says about the hands. Iron wins: «с гантелями или без веса» stays with the gym.
 export const IRON =
@@ -150,7 +152,7 @@ export default [
       /^(?!.*(жим|подъем|подним|подтяг|вис|турник|перекл|стойк|стен|пресс|планк|push|pull|hang|raise)).*((^|[^а-я])угол(о?к|ка|ком)(?![а-я])|\bl.?sit\b)/,
     main: ['abs'],
     help: ['quadriceps', 'triceps', 'deltoids'],
-    ...held(3, 10),
+    ...still(3, 10),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Руки прямые, плечи опущены',
@@ -165,7 +167,7 @@ export default [
       /^(?!.*(отжим|push.?up)).*((^|[^а-я])ворон[аыеу]?(?![а-я])|бакасан|\bcrow\b|crane pose|bakasana)/,
     main: ['deltoids', 'triceps'],
     help: ['forearm', 'abs'],
-    ...held(3, 10),
+    ...still(3, 10),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Расставь пальцы и упрись ими в пол',
@@ -179,7 +181,7 @@ export default [
     match: /^(?!.*(отжим|касан|push.?up|walk|\btap)).*(стойк\S* на руках|hand.?stand)/,
     main: ['deltoids'],
     help: ['triceps', 'trapezius', 'forearm', 'abs'],
-    ...held(3, 20),
+    ...still(3, 20),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Ладони на ширине плеч, в 10–20 см от стены',
@@ -210,7 +212,7 @@ export default [
     main: ['calves'],
     help: ['gluteal', 'quadriceps', 'abs'],
     light: true,
-    ...held(3, 30),
+    ...still(3, 30),
     tempo: 'Стой и дыши ровно',
     cues: [
       'Вся стопа прижата к полу, колено чуть согнуто',
@@ -396,7 +398,7 @@ export default [
     main: ['neck'],
     help: ['trapezius'],
     light: true,
-    ...held(2, 10),
+    ...still(2, 10),
     tempo: 'Дави спокойно и дыши ровно',
     cues: [
       'Упрись ладонью в лоб, голова стоит на месте',

@@ -232,3 +232,93 @@ test('no regular expression looks behind: Safari before 16.4 would show an empty
       name,
     )
 })
+
+// A tab that was opened with one version while another one is live now.
+function reopened({
+  live = '/assets/index-new.js',
+  dialog = false,
+  fields = [],
+  minutes = 11,
+  ok = true,
+} = {}) {
+  const page = {
+    now: Date.parse('2026-12-24T22:25:00+05:00'),
+    events: {},
+    reloads: 0,
+    asked: [],
+    dialog,
+  }
+  const document = {
+    hidden: false,
+    activeElement: null,
+    getElementById: () => null,
+    querySelector: (what) =>
+      what === 'dialog[open]' ? page.dialog || null : { src: 'https://gymd.test/assets/index-old.js' },
+    querySelectorAll: () => fields,
+  }
+  const navigator = { onLine: true }
+  runInNewContext(start, {
+    ...{ document, navigator, URL, AbortSignal, window: {}, setTimeout: () => {} },
+    Date: { now: () => page.now },
+    fetch: async (path, { cache }) => {
+      page.asked.push([path, cache])
+      if (ok === null) throw new TypeError('offline')
+      return { ok, text: async () => `const FILES = ${JSON.stringify(['/', '/start.js', live])}` }
+    },
+    localStorage: { getItem: () => null },
+    location: { reload: () => page.reloads++ },
+    sessionStorage: { getItem: () => null, removeItem() {} },
+    addEventListener: (name, cb) => (page.events[name] = cb),
+  })
+  page.back = async (after = minutes) => {
+    page.now += after * 60000
+    await page.events.visibilitychange()
+    return page.reloads
+  }
+  return Object.assign(page, { document, navigator })
+}
+
+test('a tab that stayed open gets the new version when somebody comes back to it', async () => {
+  const page = reopened()
+  assert.equal(await page.back(), 1)
+  assert.deepEqual(page.asked, [['/sw.js', 'no-store']])
+  // The same version, a short look away, no connection, a broken answer: nothing happens.
+  assert.equal(await reopened({ live: '/assets/index-old.js' }).back(), 0)
+  assert.equal(await reopened().back(5), 0)
+  assert.equal(await reopened({ ok: false }).back(), 0)
+  const lost = reopened({ ok: null })
+  assert.equal(await lost.back(), 0)
+  assert.equal(await lost.back(), 0)
+  assert.equal(lost.asked.length, 2)
+  const offline = reopened()
+  offline.navigator.onLine = false
+  assert.equal(await offline.back(), 0)
+  const away = reopened()
+  away.document.hidden = true
+  assert.equal(await away.back(), 0)
+  assert.deepEqual([...offline.asked, ...away.asked], [])
+})
+
+test('a new version never takes away an open training or a text', async () => {
+  // The training is open. After it was closed the next return brings the new version.
+  const training = reopened({ dialog: true })
+  assert.equal(await training.back(), 0)
+  assert.equal(await training.back(1), 0)
+  training.dialog = false
+  assert.equal(await training.back(1), 1)
+  assert.equal(training.asked.length, 1)
+
+  const text = { type: 'textarea', value: 'Каша 40 г' }
+  assert.equal(await reopened({ fields: [text] }).back(), 0)
+  assert.equal(await reopened({ fields: [{ ...text, value: '' }] }).back(), 1)
+  // A tick and a day have a value although nobody has typed it.
+  const chosen = [
+    { type: 'checkbox', value: 'on' },
+    { type: 'date', value: '2026-12-24' },
+  ]
+  assert.equal(await reopened({ fields: chosen }).back(), 1)
+  const field = { type: 'search', value: '' }
+  const typing = reopened({ fields: [field] })
+  typing.document.activeElement = field
+  assert.equal(await typing.back(), 0)
+})
