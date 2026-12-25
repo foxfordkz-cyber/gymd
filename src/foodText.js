@@ -347,7 +347,7 @@ const hourIn = (text) => {
 const GREETING =
   /^\s*(?:(?:добр[а-я]+ (?:день|утро|вечер)|здравствуй(?:те)?|привет|салем|сәлем|салам)\s*[,!.]+\s*)+/i
 // «50/50» is no weight.
-const EVEN = /(?<!\d)50\s*\/\s*50(?!\d)/g
+const EVEN = /\b50\s*\/\s*50\b/g
 const TIME =
   /(?:^|[\s(,])(?:(?:в|сағат|сагат)\s+\d{1,2}(?:[:.-]\d\d)?\s*(?:утра|вечера|дня|ночи|часов|часа|час|-?[дт][ае])?|\d{1,2}:\d\d|\d{1,2}-[дт][ае]|\d{1,2}\s+(?:час(?:а|ов)?\s+)?(?:утра|вечера|дня|ночи))(?=[\s,.:;)]|$)(?!\s*(?:г|мл|шт|кг)(?![а-я]))/gi
 
@@ -357,8 +357,9 @@ function describes(tokens, at, food, last, kazakh) {
   const words = tokens.map((token) => token.word ?? '')
   const word = words[at]
   // «Арахисовая паста» is no pasta.
-  if (NOT_THAT.some(([first, second]) => first.test(word) && second.test(tokens[at + 1]?.word)))
-    return { kind: 'name', other: true, many: 2 }
+  const inside = tokens[at + 1]?.word === 'в' ? 2 : 1
+  if (NOT_THAT.some(([first, second]) => first.test(word) && second.test(tokens[at + inside]?.word)))
+    return { kind: 'name', other: true, many: inside + 1 }
   // "Тауық котлеті", a cutlet of chicken: in Kazakh the ending of the second word joins the two.
   const owned = kazakh && food?.many === 1 && !food.kind && tokens[at + 1]
   if (

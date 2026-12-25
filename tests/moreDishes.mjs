@@ -77,7 +77,7 @@ test('what is beside a new dish stays, what the recipe has is not counted twice'
     ['долма 5 штук', { dolma: 220 }],
   ])
   // A roll is no cream cheese and miso paste is no pasta.
-  for (const text of ['сыр филадельфия 30 г', 'мисо паста 20 г']) {
+  for (const text of ['сыр филадельфия 30 г', 'мисо паста 20 г', 'две сосиски в тесте']) {
     const { rows, rest } = readFood(text)
     assert.deepEqual([rows.length, rest.length], [0, 1], text)
   }

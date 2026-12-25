@@ -462,6 +462,8 @@ export const OTHER =
 
 // Two words that are another food than the second one alone.
 export const NOT_THAT = [
+  // A sausage in dough is no sausage beside a bag of flour.
+  [/^(?:сосис|сардел|кур|мяс|сыр|котлет|колбас|рыб|яблок)/, /^тесте$/],
   // Cream cheese is no roll and miso paste no pasta.
   [/^(?:сыр|творожн)/, /^филадельф/],
   [/^филадельф/, /^сыр/],
