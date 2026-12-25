@@ -13,7 +13,7 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 | GET me | `{user,goals,aiConfigured,pushKey}` when signed in, otherwise `{user:null}`. `pushKey` is the public key for reminders, `null` when the site has no `VAPID_PRIVATE_KEY` |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
-| PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
+| PUT password | `{current,password}` → `{ok:true}`. Rotates the current session cookie and signs out the member's other sessions |
 | POST resets | Admin only. `{user}` with another member's ID → `{code,expiresAt}`. Single use, 24 hours. A new code replaces the previous one |
 | GET ai-key | Admin only. `{configured,source,hint?}`. `source` is `site`, `cloudflare` or `null`. `hint` is the last four characters |
 | PUT ai-key | Admin only. `{key}` → the same status with `warning`. Checks the key with one short request to Anthropic, then stores it encrypted. A refused key returns 400, a failed check 503, and the previous key stays |

@@ -1277,6 +1277,36 @@ test('changing a password needs the current one and signs out other devices', as
   await laptop.call('login', 'POST', { username: 'owner', password: next })
 })
 
+test('password change rotates the current cookie, revokes pre-change copies and rejects logged-out sessions', async (t) => {
+  const { db, env, client } = fixture(t)
+  const phone = client(),
+    stolen = client()
+  await phone.join('Owner', seed)
+  // Force the session into the daily extension window to confirm extendSession does not overwrite Set-Cookie.
+  db.prepare('UPDATE sessions SET expires=?').run(Date.now() + 60000)
+  const beforeCookie = phone.cookie
+  stolen.cookie = beforeCookie
+
+  const next = 'rotated-local-password'
+  await phone.call('password', 'PUT', { current: password, password: next })
+  assert.notEqual(phone.cookie, beforeCookie)
+  assert.ok((await phone.call('me')).user)
+  assert.equal((await stolen.call('me')).user, null)
+  await stolen.call('day?date=' + day, 'GET', undefined, 401)
+
+  // A session logged out before the password write commits cannot change the password.
+  const { batch } = env.DB
+  let calls = 0
+  env.DB.batch = (queries) => {
+    if (++calls === 2) db.exec('DELETE FROM sessions')
+    return batch(queries)
+  }
+  await phone.call('password', 'PUT', { current: next, password: 'third-local-password' }, 401)
+  env.DB.batch = batch
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0)
+  await client().call('login', 'POST', { username: 'owner', password: next })
+})
+
 test('a reset code works once, for one member, and cannot register an account', async (t) => {
   const { db, client } = fixture(t)
   const a = client(),

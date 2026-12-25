@@ -383,6 +383,26 @@ test('signing out, an old session and a switch end the reminders', async (t) => 
   await me.call('device', 'GET', undefined, 401)
 })
 
+test('password change keeps reminders on this phone and removes other phones', async (t) => {
+  const { person, db } = fixture(t)
+  const phone = person(),
+    other = person()
+  await phone.join('owner')
+  await other.call('login', 'POST', { username: 'owner', password: 'just-for-local-tests' })
+  await phone.phone('one')
+  await other.phone('two')
+  assert.equal(db.prepare('SELECT count(*) n FROM devices').get().n, 2)
+  const oldCookie = phone.cookie
+  await phone.call('password', 'PUT', {
+    current: 'just-for-local-tests',
+    password: 'another-local-password',
+  })
+  assert.notEqual(phone.cookie, oldCookie)
+  assert.deepEqual(await phone.call('device'), { on: true })
+  assert.equal(db.prepare('SELECT count(*) n FROM devices').get().n, 1)
+  await other.call('device', 'GET', undefined, 401)
+})
+
 test('the trial goes to this phone at once', async (t) => {
   const { person, sent, service } = fixture(t)
   const me = person()
