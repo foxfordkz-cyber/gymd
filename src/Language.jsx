@@ -2,7 +2,8 @@ import React from 'react'
 import { choose, lang } from './lang'
 
 // Both names stay in their own language, so that everybody finds the way back.
-const Language = () => (
+// `before` runs while the page is still there: the other language opens it anew.
+const Language = ({ before }) => (
   <div className="tabs" role="group" aria-label="Язык">
     {[
       ['ru', 'Русский'],
@@ -14,7 +15,11 @@ const Language = () => (
         lang={id}
         translate="no"
         aria-pressed={lang === id}
-        onClick={() => lang !== id && choose(id)}
+        onClick={() => {
+          if (lang === id) return
+          before?.()
+          choose(id)
+        }}
       >
         {name}
       </button>

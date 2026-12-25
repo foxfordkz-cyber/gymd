@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   ChevronLeft,
+  Flag,
   Minus,
   Plus,
   Repeat,
@@ -153,6 +154,7 @@ export function Lift({
   guard,
   rest,
   following,
+  last,
   aim: begun,
   careful,
   young,
@@ -543,10 +545,10 @@ export function Lift({
       onClick={() => another(name)}
     >
       <span>
-        Следующее упражнение
+        {last ? 'Итог тренировки' : 'Следующее упражнение'}
         {following && <small>{following}</small>}
       </span>
-      <ArrowRight />
+      {last ? <Flag /> : <ArrowRight />}
     </button>
   )
   return (

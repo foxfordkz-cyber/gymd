@@ -328,10 +328,10 @@ test('random prices spend the last coin exactly once, including a week with no b
 
 test('a snack already logged today is not offered again', () => {
   const parts = [{ id: 172182, grams: 150 }]
-  const meal = { ...food('Творог', 121.5), ...mealOf(parts) }
+  const meal = { ...food('Творог', 150), ...mealOf(parts) }
   const result = suggest({
     goals: { kcal: 2000 },
-    meals: [meal, { ...food('Плов', 1748.5), meal: 'Обед' }],
+    meals: [meal, { ...food('Плов', 1690), meal: 'Обед' }],
     meal: 'Перекус',
     year: 2027,
   })
