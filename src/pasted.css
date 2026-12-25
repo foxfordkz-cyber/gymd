@@ -177,6 +177,9 @@ div.pasted-more small {
   background: var(--card);
   box-shadow: 0 0 0 6px var(--tone);
 }
+.pasted-save .talk-done button {
+  flex: none;
+}
 .pasted-request {
   padding: 12px;
   border-radius: 12px;
