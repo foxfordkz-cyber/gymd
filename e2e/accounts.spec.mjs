@@ -645,7 +645,9 @@ test('a weight that another phone has changed meanwhile stays here with its numb
   page,
   browser,
 }) => {
-  await newPhone(page, browser, 'weight_conflict')
+  // The account of the test above: a new one takes one more of the twelve logins that `anya` has.
+  await page.goto('/')
+  await login(page, 'conflict_offline', password)
   const kilos = async (on, value, button) => {
     await dialog(on).locator('[name=kg]').fill(value)
     await dialog(on).getByRole('button', { name: button, exact: true }).click()
@@ -657,7 +659,7 @@ test('a weight that another phone has changed meanwhile stays here with its numb
   const other = await browser.newContext()
   const second = await other.newPage()
   await second.goto('/')
-  await login(second, 'weight_conflict', password)
+  await login(second, 'conflict_offline', password)
   await expect(weight(second)).toContainText('70 кг')
   await weight(second).click()
   await weight(page).click()
