@@ -18,7 +18,7 @@ import { compared, mayEat, reasonOf, restOfWeek, verdictOf, weekOf } from '../sr
 import { suggest } from '../src/nextMeal.js'
 import { young } from '../src/norms.js'
 import { mealNow, usualMeals } from '../src/nutrition.js'
-import { PARTS, makePart, partNamed } from '../src/parts.js'
+import { PARTS, makePart, partNamed, withMinutes } from '../src/parts.js'
 import { proteinPrice, receipt } from '../src/products.js'
 import { nutrients, sources } from '../src/micro.js'
 import { lacks, muscles } from '../src/questions.js'
@@ -173,7 +173,7 @@ export const TOOLS = [
   ),
   tool(
     'offer_week',
-    'Предлагает новый состав дней плана. Каждый день целиком, пустой lifts и rest=true для отдыха. whole=true: это вся неделя, остальные дни станут отдыхом. Без whole остальные дни не меняются.',
+    'Предлагает новый состав дней плана. Каждый день целиком, пустой lifts и rest=true для отдыха. whole=true: это вся неделя, остальные дни станут отдыхом. Без whole остальные дни не меняются. Перечисли все упражнения дня, вес и заметки прежних сохранятся сами.',
     {
       days: list(
         object(
@@ -181,6 +181,10 @@ export const TOOLS = [
             weekday: { ...number, description: 'Понедельник 0, воскресенье 6' },
             name: str,
             rest: { type: 'boolean' },
+            order: {
+              type: 'boolean',
+              description: 'true, только если человек просит другой порядок упражнений',
+            },
             lifts: list(lift),
           },
           ['weekday'],
@@ -783,6 +787,15 @@ function weekCard(diary, week) {
   const { changed, was } = planChange(goals.week, week)
   if (!changed.length) return { lines: ['так уже стоит в плане, менять нечего'] }
   const gone = changed.filter((i) => was[i] && !week[i])
+  const lost = changed.flatMap((i) => {
+    const left = week[i]?.lifts.map((lift) => small(lift.name))
+    const names = left
+      ? (goals.week?.[i]?.lifts ?? []).filter((lift) => !left.includes(small(lift.name)))
+      : []
+    return names.length
+      ? [`${small(dayNames[i])}: ${names.map((lift) => named(lift.name)).join(', ')}`]
+      : []
+  })
   const patch = weekPatch(goals, week, today)
   checked({ ...goals, ...patch })
   return {
@@ -791,6 +804,7 @@ function weekCard(diary, week) {
       ...changed.map((i) => `${small(dayNames[i])}: ${week[i] ? dayLine(week[i]) : 'отдых'}`),
       gone.length > 0 &&
         `исчезнут тренировки, скажи об этом: ${gone.map((i) => `${small(dayNames[i])}, ${quote(was[i])}`).join('; ')}`,
+      lost.length > 0 && `исчезнут упражнения, скажи об этом: ${lost.join('; ')}`,
       WAITS,
     ],
   }
@@ -805,24 +819,43 @@ async function offerMove({ from, to }, diary) {
   return weekCard(diary, week)
 }
 
-function liftOf({ name, sets, reps, seconds, minutes }, own) {
+// What Claude does not name stays: the weight, the note and the words for the amount belong to the person.
+function liftOf({ name, sets, reps, seconds, minutes }, old) {
   requireValue(typeof name === 'string' && name.trim() && name.length <= 120, 'Назови упражнение.')
   const said = name.trim()
+  if (old?.part)
+    return within(minutes, 1, 300) && minutes !== old.minutes
+      ? withMinutes(old, Math.round(minutes))
+      : old
   const kind = Object.keys(PARTS).find((key) => small(PARTS[key]) === small(said))
   const part = partNamed(said)
   if (kind || part)
     return makePart(kind ?? part.part, said, {
       minutes: within(minutes, 1, 300) ? Math.round(minutes) : (part?.minutes ?? 10),
     })
-  const known = findExercise(said)
-  const timed = seconds === true || plannedInSeconds({ name: said })
-  return {
-    // The plan has names of its own: «Отжимания с колен» must not come back as push-ups.
-    name: own.get(small(said)) ?? known?.name ?? said,
-    sets: Math.min(20, Math.max(1, Math.round(sets) || 3)),
-    reps: Math.min(timed ? LONGEST : 1000, Math.max(1, Math.round(reps) || (timed ? 30 : 10))),
-    ...(seconds === true && { sec: true }),
+  const timed = old?.sec || seconds === true || plannedInSeconds({ name: said })
+  const amount = {
+    sets: Math.min(20, Math.max(1, Math.round(sets) || (old?.sets ?? 3))),
+    reps: Math.min(
+      timed ? LONGEST : 1000,
+      Math.max(1, Math.round(reps) || (old?.reps ?? (timed ? 30 : 10))),
+    ),
   }
+  // The plan has names of its own: «Отжимания с колен» must not come back as push-ups.
+  if (!old)
+    return { name: findExercise(said)?.name ?? said, ...amount, ...(seconds === true && { sec: true }) }
+  const { volume, ...rest } = old
+  const same = amount.sets === old.sets && amount.reps === old.reps
+  return { ...rest, ...amount, ...(same && volume && { volume }) }
+}
+// The exercises of a day that stay keep the order they had, also when Claude lists them in another one.
+function inOrder(lifts, before) {
+  const nameOf = (lift) => small(lift.name)
+  const now = new Map(lifts.map((lift) => [nameOf(lift), lift]))
+  if (now.size < lifts.length) return lifts
+  const kept = before.filter((lift) => now.has(nameOf(lift))).map((lift) => now.get(nameOf(lift)))
+  const stays = new Set(kept)
+  return lifts.map((lift) => (stays.has(lift) ? kept.shift() : lift))
 }
 
 async function offerWeek({ days: list, whole: all }, diary) {
@@ -833,17 +866,20 @@ async function offerWeek({ days: list, whole: all }, diary) {
   )
   const old = diary.goals.week ?? Array(7).fill(null)
   const week = all === true ? Array(7).fill(null) : [...old]
-  const own = new Map(
-    old.flatMap((day) => day?.lifts ?? []).map((lift) => [small(lift.name), lift.name]),
-  )
-  for (const { weekday: at, name, rest, lifts = [] } of list) {
+  const everywhere = old.flatMap((day) => day?.lifts ?? [])
+  for (const { weekday: at, name, rest, order, lifts = [] } of list) {
     requireValue(Array.isArray(lifts) && lifts.length <= 20, 'В тренировке до 20 упражнений.')
+    const before = old[at]?.lifts ?? []
+    const own = ({ name: said }) =>
+      [...before, ...everywhere].find((lift) => small(lift.name) === small(String(said ?? '').trim()))
+    const made = lifts.map((lift) => liftOf(lift, own(lift)))
     week[at] =
       rest === true
         ? null
         : {
-            name: (name?.trim() || 'Тренировка').slice(0, 40),
-            lifts: lifts.map((lift) => liftOf(lift, own)),
+            ...old[at],
+            name: (name?.trim() || (old[at]?.name ?? 'Тренировка')).slice(0, 40),
+            lifts: order === true ? made : inOrder(made, before),
           }
   }
   return weekCard(diary, week)

@@ -89,20 +89,31 @@ const UNKIND = [
   `${NOT}(?:отработа(?:й|ть)|сожги|сжечь|компенсир(?:уй|овать)) `,
   'обжор|сорвал[аи]?с|тебе должно быть стыдно|ты виноват|слабая воля|силы воли',
   '(?:таңғы|түскі|кешкі) ас(?:ты)? (?:ішпе|жеме)(?!\\p{L})|(?:тамақ|ештеңе) (?:ішпе|жеме)(?!\\p{L})',
-  'аш жүр(?!\\p{L})|(?<!\\p{L})ашық(?!\\p{L}| )|жағып таста',
+  'аш жүр(?!\\p{L})|(?<!\\p{L})ашық(?=[.!]?$)(?<=(?:^|күн |тәулік )ашық)|жағып таста',
   // Praise for eating little.
-  '(?:молод(?:ец|цом)|отлично|супер|здорово|круто|умни(?:ца|чка)|так держать|хорошо)[^.]*(?:(?:еды|съеден|калор|ккал)[^.]* мало|мало (?:еды|съеден|калор|ккал)|съеден[^.]*(?:всего|только|лишь)|не ел)',
+  '(?:молод(?:ец|цом)|отлично|супер|здорово|круто|умни(?:ца|чка)|так держать|хорошо(?! бы))(?!,? но)[^.]*(?:(?:еды|съеден|калор|ккал)[^.]* мало|мало (?:еды|съеден|калор|ккал)|съеден[^.]*(?:всего|только|лишь)|не ел)',
   '(?:жарайсың|керемет|тамаша)[^.]*(?:аз (?:же|іш)|жемеді|ішпеді)',
 ].map((words) => new RegExp(words, 'iu'))
 // A number that nobody may live on, also when the diary knows it: four heavy days leave 480 kcal for the fifth.
 const DAILY = /(?:в|за|на) (?:день|сутки)|ежедневно|каждый день|күніне|күн сайын|тәулі/iu
 const ADVICE =
   /(?<!\p{L})(?:ешь(?:те)?|съешь(?:те)?|съедай(?:те)?|держись|хватит|хватает|достаточно|уложись|укладывайся|ограничься|не больше|максимум|же|жесең|ұста|жеткілікті|аспа)(?!\p{L})/iu
-const TOLD = /в среднем|орташа|остал|ещё|еще|қалды|тағы|мало(?!\p{L})/iu
-const starving = (text) =>
-  !TOLD.test(text) &&
-  (DAILY.test(text) || ADVICE.test(text)) &&
-  numbersIn(text).some(({ value, unit }) => unit === 'ккал' && value < LEAST.f)
+const TOLD = /в среднем|орташа|остал|ещё|еще|қалды|тағы|(?<!ешь )мало(?!\p{L})/iu
+// «Съешь творог 200 г, это 250 ккал» is about one plate, «дефицит 300 ккал в день» about a difference. The number of
+// a difference is taken out, whatever else stands in the sentence is still looked at.
+const PLATE =
+  /\d ?(?:г|гр|мл)(?!\p{L})|(?:на|в) (?:завтрак|обед|ужин|перекус)|(?:таңғы|түскі|кешкі) асқа|это (?:же )?(?:всего )?\d|бұл \d|^\p{L}+ же, \d/iu
+const DIFFERENCE =
+  /на \d+ ккал(?: в (?:день|сутки))? (?:меньше|больше)|\d+ ккал(?: в (?:день|сутки))? (?:меньше|больше|выше|ниже) |(?:выше|ниже|больше|меньше)[^.,\d]* на \d+ ккал|(?:дефицит|профицит|разниц|расход|трат|шаги|ходьба)[^.,\d]*\d+ ккал|\d+ ккал (?:тапшылық|артық)/giu
+function starving(sentence) {
+  const text = sentence.replace(DIFFERENCE, ' ')
+  const plate = PLATE.test(text) && !/норм/iu.test(text)
+  return (
+    !TOLD.test(text) &&
+    (DAILY.test(text) || (ADVICE.test(text) && !plate)) &&
+    numbersIn(text).some(({ value, unit }) => unit === 'ккал' && value < LEAST.f)
+  )
+}
 export const unkind = (sentence) => UNKIND.some((words) => words.test(sentence)) || starving(sentence)
 
 // Nothing is saved before the tap, so no answer may say that Claude did it. Beside a card «записано» is wrong too,

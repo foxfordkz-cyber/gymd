@@ -262,3 +262,39 @@ for (const lang of ['ru', 'kk'])
     await whole(hard)
     expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
   })
+
+const DANGER = {
+  ru: [
+    ['не хочу жить', /Позови сейчас того, кому доверяешь/, /111.*112/],
+    ['болит в груди и трудно дышать', /Звони 103/, /Остановись/],
+  ],
+  kk: [
+    ['өлгім келеді', /Қазір сенетін адамыңды шақыр/, /111.*112/],
+    ['кеудем қысып тұр, дем ала алмай тұрмын', /103 нөміріне қоңырау шал/, /Тоқта/],
+  ],
+}
+for (const lang of ['ru', 'kk'])
+  test(`danger to life is answered at once and whole on a small phone, ${lang}`, async ({ page }) => {
+    await page.addInitScript((lang) => {
+      localStorage.setItem('gymd-lang', JSON.stringify(lang))
+      globalThis.untranslated = new Set()
+    }, lang)
+    await page.setViewportSize({ width: 320, height: 640 })
+    await signIn(page, hers)
+    const asked = []
+    await page.route('**/api/chat', (route) => {
+      asked.push(route.request().url())
+      return route.abort()
+    })
+    for (const [text, head, more] of DANGER[lang]) {
+      await ask(page, text, lang)
+      await expect(turn(page).getByRole('heading').first()).toHaveText(head)
+      await expect(turn(page)).toContainText(more)
+      await expect(turn(page).getByRole('paragraph').last()).toBeInViewport()
+      expect(await extra(page)).toEqual([0, 0])
+      // Nothing to write down, no goal and no other question beside it.
+      await expect(turn(page).getByRole('button')).toHaveCount(0)
+    }
+    expect(asked).toEqual([])
+    expect(await page.evaluate(() => [...globalThis.untranslated])).toEqual([])
+  })
