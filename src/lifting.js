@@ -44,11 +44,11 @@ export function strengthSummary(setsData) {
 // describes identical sets without an explicit completion flag.
 function session(row) {
   if (Array.isArray(row.setsData)) {
-    return { date: row.date, count: row.setsData.length, at: (i) => row.setsData[i] }
+    return { row, date: row.date, count: row.setsData.length, at: (i) => row.setsData[i] }
   }
   const count = Number.isInteger(row.sets) && row.sets > 0 && row.sets <= 10000 ? row.sets : 0
   const set = { kg: row.kg, reps: row.reps, done: true }
-  return { date: row.date, count, at: (i) => (i < count ? set : undefined) }
+  return { row, date: row.date, count, at: (i) => (i < count ? set : undefined) }
 }
 
 function sameCompleteSessions(a, b) {
@@ -81,11 +81,12 @@ const recordsOf = (items, date, name, inReps) => {
     .reverse()
     .sort((a, b) => b.date.localeCompare(a.date))
 }
-const allSets = ({ date, count, at }) => ({
+const allSets = ({ row, date, count, at }) => ({
+  row,
   date,
   sets: Array.from({ length: Math.min(count, 100) }, (_, i) => at(i) ?? {}),
 })
-// The trainings of one exercise before a day, the newest first: { date, sets }. A plan that was saved
+// The trainings of one exercise before a day, the newest first: { row, date, sets }. A plan that was saved
 // without a single set is no training.
 export const pastSets = (items, date, name, inReps) =>
   recordsOf(items, date, name, inReps)

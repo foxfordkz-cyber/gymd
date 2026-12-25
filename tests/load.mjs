@@ -393,6 +393,151 @@ test('every exercise of the site moves for somebody who does everything, by weig
   }
 })
 
+// 5. WHAT THE REVIEW HAS FOUND
+
+test('a typing error is no load, not after pain and not without it', () => {
+  const lift = plan(bench.name, 3, 10)
+  const items = [
+    three(day(0), lift.name, 20, 10),
+    row(day(3), lift.name, [20, 10], [200, 10], [20, 10]),
+    hurts(day(3), 'shoulder'),
+  ]
+  const kilos = []
+  for (let n = 9; n <= 24; n += 3) {
+    const rows = ask(items, day(n), lift)
+    kilos.push(...rows.map((r) => r.suggestion.kg))
+    items.push(row(day(n), lift.name, ...rows.map(({ suggestion: s }) => [s.kg, s.reps])))
+  }
+  assert.ok(Math.max(...kilos) <= 22.5, kilos.join(' '))
+  // The bar cannot get lighter, so the sentence names the repetitions.
+  const [half] = ask(items.slice(0, 3), day(9), lift)
+  assert.deepEqual(half.suggestion, { kg: 20, reps: 5 })
+  assert.match(half.reason, /с половины повторов/)
+  // Without pain: the numbers of the usual training, the reason, and the diary still says 200.
+  const [, second] = ask(items.slice(0, 2), day(6), lift)
+  assert.deepEqual([second.suggestion, second.prior.kg], [{ kg: 20, reps: 11 }, 200])
+  assert.match(second.reason, /похожа на опечатку/)
+  // All sets, the very first training, pounds typed as kilos, and a hundred push-ups instead of ten.
+  const next = (list, name = lift.name) => {
+    const rows = list.map((sets, i) => row(day(i * 3), name, ...sets))
+    return numbers(ask(rows, day(list.length * 3), plan(name, 3, 10)))
+  }
+  const same = (kg, reps = 10) => Array(3).fill([kg, reps])
+  assert.equal(next([same(20), same(200)]), '20×11 20×11 20×11')
+  assert.equal(next([same(20), same(20), same(45)]), '20×11 20×11 20×11')
+  assert.equal(
+    next([
+      [
+        [20, 10],
+        [200, 10],
+        [20, 10],
+      ],
+    ]),
+    '20×11 20×11 20×11',
+  )
+  assert.equal(
+    next(
+      [
+        same(0),
+        [
+          [0, 10],
+          [0, 100],
+          [0, 10],
+        ],
+      ],
+      'Отжимания',
+    ),
+    '0×11 0×11 0×11',
+  )
+  // Who really lifts more is believed: a second training, or a second time, or a ramp up to a heavy set.
+  assert.equal(next([same(20), same(50)]), '50×11 50×11 50×11')
+  assert.equal(next([same(20), same(20), same(50), same(50)]), '50×11 50×11 50×11')
+  const ramp = [
+    [20, 10],
+    [60, 5],
+    [100, 3],
+  ]
+  assert.ok(
+    ask([row(day(0), lift.name, ...ramp), row(day(3), lift.name, ...ramp)], day(6), lift)[2].suggestion
+      .kg >= 100,
+  )
+})
+
+test('the neck, the wrists and the trunk do not climb as if the whole body was lifted', () => {
+  const after = (name, kg, feel) => {
+    const lift = plan(name, 3, 15)
+    const extra = [{ type: 'weight', date: day(0), kg: 60 }]
+    const mark = feel && (() => feel)
+    return live(lift, { first: kg, can: () => 1000, feel: mark, times: 24, every: 7 / 3, extra }).last
+  }
+  for (const feel of [undefined, 'right', 'easy']) {
+    assert.equal(after('Подъём головы лёжа', 2.5, feel).kg, 2.5)
+    assert.ok(after('Скручивания', 5, feel).kg <= 12.5, String(after('Скручивания', 5, feel).kg))
+  }
+  // A name of the person for the neck is no exercise of the site and gets no weight either.
+  assert.equal(after('Сгибание шеи с диском', 5).kg, 5)
+  // With a belt on the bar the body counts: the range stays short.
+  const belt = plan('Подтягивания', 3, 6)
+  const items = [three(day(0), belt.name, 5, 8, 'right'), { type: 'weight', date: day(0), kg: 70 }]
+  assert.equal(ask(items, day(3), belt)[0].suggestion.kg, 7.5)
+})
+
+test('after a long break less weight and step by step back, more slowly after two months', () => {
+  const old = [0, 3, 6].map((n) => three(day(n), squat.name, 100, 8))
+  const first = (gap) => ask(old, day(6 + gap), squat)[0]
+  assert.deepEqual(
+    [20, 30, 120, 365].map((gap) => first(gap).suggestion.kg),
+    [100, 80, 50, 50],
+  )
+  assert.equal(first(30).reason, 'Перерыв был долгим, поэтому вес меньше прошлого.')
+  const back = (gap, times) => {
+    const items = [...old]
+    return Array.from({ length: times }, (_, i) => {
+      const date = day(6 + gap + i * 3)
+      const rows = ask(items, date, squat)
+      items.push(row(date, squat.name, ...rows.map(({ suggestion: s }) => [s.kg, s.reps])))
+      return rows[0].suggestion.kg
+    })
+  }
+  assert.deepEqual(back(30, 4), [80, 90, 100, 100])
+  assert.deepEqual(back(120, 9), [50, 50, 70, 70, 80, 80, 90, 90, 100])
+  // Without a weight the repetitions.
+  const pushups = plan('Отжимания', 3, 12)
+  const own = [0, 3].map((n) => three(day(n), pushups.name, 0, 14))
+  assert.equal(numbers(ask(own, day(70), pushups)), '0×7 0×7 0×7')
+  // A plan by phases: the muscles were trained by another form, so nothing was lost.
+  const other = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => three(day(n * 7), 'Неравномерные отжимания', 0, 8))
+  assert.equal(numbers(ask([...own, ...other], day(63), pushups)), '0×14 0×14 0×14')
+  // Who trains an exercise once a month has no break.
+  const monthly = [0, 30, 60].map((n) => three(day(n), squat.name, 100, 8))
+  assert.equal(ask(monthly, day(90), squat)[0].suggestion.kg, 100)
+})
+
+test('two months after pain the first squat still begins at half', () => {
+  const items = [three(day(0), squat.name, 100, 8), hurts(day(0), 'back')]
+  const kg = (n) => ask(items, day(n), squat)[0].suggestion.kg
+  assert.deepEqual([55, 57, 90].map(kg), [50, 50, 50])
+  items.push(three(day(57), squat.name, 50, 8))
+  assert.ok(kg(60) <= 70, String(kg(60)))
+  // Away for a month on the way back: the lower one of the two counts.
+  const away = [three(day(0), squat.name, 100, 8), hurts(day(0)), three(day(8), squat.name, 70, 8)]
+  assert.equal(ask(away, day(40), squat)[0].suggestion.kg, 55)
+})
+
+test('after an illness the numbers wait a week, as the card says', () => {
+  // Monday trained, ill from Tuesday on, the answer stands on the Monday of that week.
+  const items = [three(day(0), squat.name, 100, 10), { type: 'feeling', date: day(0), missed: 'ill' }]
+  const next = (n) => ask(items, day(n), squat)[0]
+  assert.deepEqual(next(7).suggestion, { kg: 100, reps: 10 })
+  assert.equal(next(7).reason, 'После болезни сегодня не больше прошлого раза.')
+  assert.equal(ask(items.slice(0, 1), day(7), squat)[0].suggestion.kg, 105)
+  items.push(three(day(11), squat.name, 100, 10))
+  assert.equal(next(13).suggestion.kg, 100)
+  assert.equal(next(14).suggestion.reps > 10 || next(14).suggestion.kg > 100, true)
+  // A trip is no illness.
+  assert.equal(ask([items[0], { ...items[1], missed: 'trip' }], day(7), squat)[0].suggestion.kg, 105)
+})
+
 test('every sentence has a Kazakh one, says «ты» and has no exclamation mark', () => {
   const say = translator({ ...calendar, ...words })
   const reasons = new Set()
@@ -410,9 +555,15 @@ test('every sentence has a Kazakh one, says «ты» and has no exclamation mark
           if (pain) items.push(hurts(day(3), pain))
           keep(ask(items, day(9), lift))
           keep(ask([...items, { type: 'sleep', date: day(9), hours: 5 }], day(9), lift))
+          keep(ask([...items, { type: 'feeling', date: day(7), missed: 'ill' }], day(9), lift))
+          const again = { ...three(day(80), name, kg / 2, Math.ceil(reps / 2)), sec: !!lift.sec }
+          for (const n of [80, 81, 88]) keep(ask(n > 80 ? [...items, again] : items, day(n), lift))
+          keep(
+            ask([...items, { ...three(day(8), name, kg * 9, reps * 9), sec: !!lift.sec }], day(9), lift),
+          )
         }
   }
-  assert.ok(reasons.size > 8, String(reasons.size))
+  assert.ok(reasons.size > 18, String(reasons.size))
   globalThis.untranslated = new Set()
   for (const reason of reasons) {
     assert.doesNotMatch(reason, /!|Вы |Вам |[а-я]лся|(^| )ты \S+л(а)? /)
