@@ -199,8 +199,9 @@ function observe() {
       }),
     )
   const until = (test) =>
-    new Promise((done) => {
+    new Promise((done, fail) => {
       if (test()) return done()
+      setTimeout(() => fail(Error('Nothing came in 30 seconds.')), 30000)
       const watch = new MutationObserver(() => {
         if (!test()) return
         watch.disconnect()
@@ -294,7 +295,7 @@ const letter = (field, text = 'ку') =>
 const taps = [
   ['Тренировки', nav(1), some('.page-plan .card, .page-gym .card')],
   ['Упражнения', inside(1), some('.page-gym .muscles')],
-  ['Буква в упражнениях', letter('.library input'), some('.library .poses .pose')],
+  ['Буква в упражнениях', letter('.library input', 'жим'), some('.library .poses .pose')],
   ['Стереть букву', letter('.library input', ''), some('.library .pose-row')],
   ['Прокрутка упражнений'],
   ['Еда', nav(2), some('.food-keys')],
