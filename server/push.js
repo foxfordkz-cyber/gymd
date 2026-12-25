@@ -67,7 +67,7 @@ export async function vapid({ sign, open }, audience, site, now) {
 // Tells whether the phone was reached: 'sent', 'gone' for one that no longer listens, or 'failed'.
 export function sender(keys, now) {
   const tokens = new Map()
-  return async ({ endpoint, site }, ttl) => {
+  return async ({ endpoint, site }, ttl, { urgency = 'normal', topic = 'gymd' } = {}) => {
     const { origin } = new URL(endpoint)
     const name = origin + ' ' + site
     if (!tokens.has(name)) tokens.set(name, vapid(keys, origin, site, now))
@@ -77,9 +77,9 @@ export function sender(keys, now) {
         headers: {
           Authorization: await tokens.get(name),
           TTL: String(ttl),
-          Urgency: 'normal',
+          Urgency: urgency,
           // A phone that was off gets the last message and not all of them.
-          Topic: 'gymd',
+          Topic: topic,
         },
         redirect: 'manual',
         signal: AbortSignal.timeout(10000),
