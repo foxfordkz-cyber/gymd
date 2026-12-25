@@ -805,6 +805,66 @@ test('water is one number per day and follows the access to meals', async (t) =>
   for (const ml of [-1, 20001, '250', null, 1.5]) await b.call('water', 'PUT', { date: day, ml }, 400)
 })
 
+test('answers about the health and Ramadan are private, in the export, and one tap deletes them', async (t) => {
+  const { db, client } = fixture(t)
+  const a = client(),
+    b = client()
+  await a.join('Owner', seed)
+  await b.join('bob', await a.invite())
+  const put = async (patch, status) => (await b.call('goals', 'PUT', patch, status)).goals
+  const about = { sex: 'f', born: 2000, height: 170, aim: 'lose' }
+  await b.record('weight', { kg: 75 })
+  await put({ about, weight: 68 })
+  // Said in any order, kept in one, and a second request does not lose what stands beside it.
+  const health = { has: ['pregnancy', 'illness'], date: day }
+  assert.deepEqual((await put({ health: { has: ['illness', 'pregnancy'], date: day } })).health, health)
+  const fasting = { since: day, until: day }
+  const both = await put({ fasting })
+  assert.deepEqual([both.health, both.fasting], [health, fasting])
+  // The goal to lose weight waits: the page gets the reason, the diary keeps what was chosen.
+  assert.deepEqual([both.held, both.about.aim, both.weight], ['lose', 'keep', null])
+  const stored = () => JSON.parse(db.prepare('SELECT goals FROM users WHERE id=?').get(b.id).goals)
+  assert.deepEqual([stored().about.aim, stored().weight], ['lose', 68])
+  assert.ok(!('held' in stored()))
+  const own = (await b.call('export')).goals
+  assert.deepEqual([own.health, own.fasting], [health, fasting])
+
+  // Everything a person can open for somebody else is open, the answers are not among it.
+  const types = ['meals', 'sleep', 'weight', 'workouts', 'steps']
+  await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types })
+  for (const type of ['health', 'fasting', 'goals'])
+    await a.call('shares', 'POST', { owner: b.id, viewer: a.id, types: [type] }, 400)
+  const seen = [
+    await a.call('history?from=' + day + '&to=' + day + '&owner=' + b.id),
+    await a.call('day?date=' + day + '&owner=' + b.id),
+    ...[await a.call('people'), await a.call('me'), await a.call('export')],
+  ]
+  assert.doesNotMatch(JSON.stringify(seen), /pregnancy|illness|fasting|held/)
+
+  // «Удалить ответ»: only that somebody was asked is left, and nothing of it in the database.
+  const skip = { skip: true, date: day }
+  const after = await put({ health: { ...skip, has: ['pregnancy'] }, fasting: null })
+  assert.deepEqual([after.health, after.fasting, after.held], [skip, undefined, undefined])
+  assert.deepEqual([after.about.aim, after.weight], ['lose', 68])
+  const whole = ['users', 'entries', 'feelings', 'plans']
+    .flatMap((table) => db.prepare('SELECT * FROM ' + table).all())
+    .map((row) => JSON.stringify(row))
+    .join()
+  assert.doesNotMatch(whole, /pregnancy|illness|fasting/)
+
+  for (const wrong of [
+    ...[{ health: { has: ['heart'], date: day } }, { health: { has: 'illness', date: day } }],
+    ...[
+      { health: { date: day } },
+      { health: { has: [] } },
+      { health: { has: ['toString'], date: day } },
+    ],
+    ...[{ fasting: { since: day } }, { fasting: { since: '2025-03-01', until: '2025-02-01' } }],
+    { fasting: { since: '2025-01-01', until: '2025-02-20' } },
+  ])
+    await put(wrong, 400)
+})
+
 test('answers about well-being are one row a day and nobody else ever reads them', async (t) => {
   const { db, client } = fixture(t)
   const a = client(),
@@ -818,8 +878,13 @@ test('answers about well-being are one row a day and nobody else ever reads them
   assert.deepEqual(await say({ morning: 'soso' }), { ...row, morning: 'soso' })
   // The evening adds to the morning, `null` takes one answer back, also before anything was said.
   assert.deepEqual(await say({ after: 'hard' }), { ...row, morning: 'soso', after: 'hard' })
+  assert.deepEqual(await say({ after: null, pain: 'knee', painLevel: 8 }), {
+    ...{ ...row, morning: 'soso', pain: 'knee', painLevel: 8 },
+  })
+  // Another place has another strength, so the page takes the old one back. Zero is an answer.
+  assert.equal((await say({ painLevel: 0 })).painLevel, 0)
   const felt = { ...row, morning: 'soso', pain: 'shoulder' }
-  assert.deepEqual(await say({ after: null, pain: 'shoulder' }), felt)
+  assert.deepEqual(await say({ pain: 'shoulder', painLevel: null }), felt)
   assert.deepEqual((await b.call(range)).feelings, [felt])
   const other = { date: '2025-01-01', pain: null }
   assert.deepEqual((await b.call('feeling', 'PUT', other)).entry, {
@@ -852,6 +917,8 @@ test('answers about well-being are one row a day and nobody else ever reads them
       { morning: 1 },
       { pain: 'heart' },
       { pain: ['neck'] },
+      { painLevel: 11 },
+      { painLevel: '7' },
       { after: 'toString' },
     ],
     { date: '2025-02-30', after: 'easy' },

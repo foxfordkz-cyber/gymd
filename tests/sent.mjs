@@ -21,6 +21,9 @@ const plainSets = records((items) =>
     ...(setsData && { setsData: setsData.map(({ feel: _, aim: __, ...set }) => set) }),
   })),
 )
+const unsaid =
+  (field) =>
+  ({ goals: { [field]: _, ...goals }, items }) => ({ goals, items })
 const undated = ({ goals: { until: _, ...goals }, items }) => ({ goals, items })
 // [the table or the type, its words in both languages, how to take it out]
 const KINDS = [
@@ -36,9 +39,16 @@ const KINDS = [
   ['water', 'вода', 'су', not('water')],
   ['steps', 'шаги', 'қадам', not('steps')],
   ['tasks', 'личные задачи', 'жеке істер', not('tasks')],
+  ['health', 'ответы о здоровье', 'денсаулық туралы жауаптар', unsaid('health')],
+  ['Ramadan', 'Ораза', 'Ораза', unsaid('fasting')],
 ]
 const she = {
-  goals: { ...people.she.goals, until: '2027-05-01' },
+  goals: {
+    ...people.she.goals,
+    until: '2027-05-01',
+    health: { has: ['illness'], date: today },
+    fasting: { since: '2026-12-20', until: '2027-01-10' },
+  },
   items: [
     ...people.she.items.filter(
       ({ type, date }) => type !== 'weight' || !['2026-12-20', '2026-11-22'].includes(date),
@@ -82,6 +92,9 @@ const LOOKS = [
   ['coach', {}],
   ['tasks', { question: 'вес не уходит, что делать' }],
   ['tasks', { question: 'жим ногами не растёт' }],
+  // Two subjects whose cards ask about an illness and about Ramadan.
+  ['tasks', { question: 'белка мало' }],
+  ['tasks', { question: 'что съесть перед тренировкой' }],
 ]
 const CHAT = async (t, one) => {
   const { DB, person } = base(t)

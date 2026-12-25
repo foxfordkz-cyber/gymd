@@ -5,7 +5,7 @@ import { monday, shift } from './day.js'
 import { stepKg } from './feel.js'
 import { sameExercise } from './lifting.js'
 import { exercises } from './parts.js'
-import { BY_DAY, DOCTOR_CARDS, aboutLift, aboutWeight, adviceFor, closedBy } from './pickCard.js'
+import { BY_DAY, DOCTOR_CARDS, WEIGHT, aboutLift, aboutWeight, adviceFor, closedBy } from './pickCard.js'
 import { forDoctor, needsRest, pickAll } from './pickCard.js'
 import { change, inWeek } from './planSteps.js'
 import { asksFasting, fasts } from './ramadan.js'
@@ -18,6 +18,12 @@ export const REST_OF_CARD = 28
 const PAST = 40
 // «Ask your doctor how much you may do»: one repetition more beside it would say the opposite.
 const ASK_FIRST = ['recovery-illness-start']
+// What a person has said just now (a pain, an illness, Ramadan) does not wait for the next week.
+const PRESSING = 9
+const pressing = ({ when }) => when.some(({ signal }) => WEIGHT[signal] >= PRESSING)
+// A card for a pain that is there now. Nothing holds it back: no other card of the week, no task that runs, and
+// no four weeks of rest.
+export const forPain = ({ when }) => when.some(({ signal }) => ['pain', 'painLevel'].includes(signal))
 
 // Training cards that ask for no more than before. They may stay while the body rests, for teenagers and
 // for a low weight.
@@ -219,9 +225,10 @@ export function askPain(items, saved, today) {
   return pain && pain.level === undefined && pain.place !== 'chest' ? pain : null
 }
 
-// { training, food, doctor, advice, pain, fasting, order, signals }. An offer is { card, lift, signals, amount,
+// { training, food, doctor, advice, pain, fasting, order, first, signals }. An offer is { card, lift, signals, amount,
 // plan, more }. `advice` is the card for whom a doctor decides about the weight. `order` names what may stand on
-// the page, the most important first: a person sees the first one, the next only on request.
+// the page, the most important first: a person sees the first one, the next only on request. `first`: a question or a
+// card for a pain stands there also beside a task that runs.
 export function offers({ items, saved, today, files, told, kept }) {
   const all = [...files.training, ...files.food]
   const signals = signalsOf(items, saved, today, { cards: all })
@@ -229,31 +236,37 @@ export function offers({ items, saved, today, files, told, kept }) {
   if (!items.length && !saved.week?.some(Boolean))
     return {
       ...{ training: null, food: null, doctor: false, advice: null, pain: null, fasting: null },
-      ...{ order: [], signals },
+      ...{ order: [], first: false, signals },
     }
   const { person } = signals
   const doctor = forDoctor(person)
   const now = thisWeek(kept, today)
   const on = saved.cards?.on ?? []
   const calm = mustStayCalm({ items, saved, today, person, told })
-  const fresh = ({ id }) =>
-    !on.some((run) => run.id === id) &&
-    !lately(saved.cards?.past, id, today) &&
-    !(now.shown[id] && now.shown[id] < now.week && now.shown[id] > shift(today, -REST_OF_CARD))
+  const fresh = (card) => {
+    const { id } = card
+    if (on.some((run) => run.id === id)) return false
+    if (forPain(card)) return !saved.cards?.past?.some((row) => row.id === id && row.date >= now.week)
+    const rests = now.shown[id] < now.week && now.shown[id] > shift(today, -REST_OF_CARD)
+    return !rests && !lately(saved.cards?.past, id, today)
+  }
   const quiet = (card, lift) => (calm && raises(card)) || coachSpeaks(told, card, lift)
   const find = (slot, but = () => false) => {
-    if (now.off.includes(slot) || on.some(({ id }) => files[slot].some((card) => card.id === id)))
-      return null
+    if (now.off.includes(slot)) return null
+    const taken = on.some(({ id }) => files[slot].some((card) => card.id === id))
     const list = pickAll(files[slot], signals, fresh).filter(
-      (x) => !quiet(x.card, x.lift) && !but(x.card),
+      (x) => !quiet(x.card, x.lift) && !but(x.card) && (!taken || forPain(x.card)),
     )
     if (!list.length) return null
-    // The card stays the same all week, also when a training changed what the diary says.
+    // The card stays the same all week, also when a training changed what the diary says. What was said since
+    // then goes first, and a card for a pain goes when the pain is another one.
     const card = files[slot].find(({ id }) => id === now[slot]?.id)
     const lift = now[slot]?.lift ?? null
     const kept =
       card &&
       fresh(card) &&
+      !pressing(list[0].card) &&
+      !pressing(card) &&
       !quiet(card, lift) &&
       !but(card) &&
       // An answer about the health or the first day of Ramadan closes also what was kept.
@@ -295,11 +308,11 @@ export function offers({ items, saved, today, files, told, kept }) {
     pain: askPain(items, saved, today),
     fasting: asksFasting(saved, today),
   }
-  return {
-    ...found,
-    order: orderOf(found, place).filter((slot) => slot !== 'doctor' || !now.off.includes(slot)),
-  }
+  const order = orderOf(found, place).filter((slot) => slot !== 'doctor' || !now.off.includes(slot))
+  return { ...found, order, first: comesFirst(order[0], found) }
 }
+const comesFirst = (slot, { food }) =>
+  slot === 'pain' || slot === 'fasting' || (slot === 'food' && forPain(food.card))
 // The questions first: without them the cards behind them would be wrong. Then the cards.
 function orderOf({ training, food, doctor, advice, pain, fasting }, place) {
   const cards = [

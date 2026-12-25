@@ -517,7 +517,7 @@ function Tasks({ items, saved, goals, today, id, hands }) {
   const order = found ? found.order.filter((slot) => slot !== 'pain' || hands.feel) : []
   // A card that was put away does not bring the next one by itself.
   const gone = runs.length + now.off.length
-  const room = Math.max(0, 1 + (now.extra ?? 0) - gone)
+  const room = Math.max(found?.first ? 1 : 0, 1 + (now.extra ?? 0) - gone)
   const visible = order.slice(0, room)
   // Only what stands on the page counts as shown and rests for four weeks afterwards.
   const seen =

@@ -1,8 +1,6 @@
 import React, { useState } from 'react'
-import Strength from './Strength'
 import { ErrorMsg } from './Tools'
-import { PlaceMap } from './later'
-import { AFTER, MORNING, PLACES, SKIP } from './wellbeing'
+import { MORNING, SKIP } from './wellbeing'
 import './feeling.css'
 
 // One person in the colours of the scenes. A pose is the joints of the body: neck, hip and, for every
@@ -112,7 +110,7 @@ const Figure = ({ pose }) => {
 }
 
 // Three answers in one row. A tap on the chosen one takes it back.
-const Choice = ({ of, chosen, busy, choose, label }) => (
+export const Choice = ({ of, chosen, busy, choose, label }) => (
   <div className="felt-row" role="group" aria-label={label}>
     {Object.entries(of).map(([id, name]) => (
       <button
@@ -128,7 +126,7 @@ const Choice = ({ of, chosen, busy, choose, label }) => (
   </div>
 )
 
-function useAnswer(answer) {
+export function useAnswer(answer) {
   const [busy, lock] = useState(false)
   const [error, err] = useState('')
   async function choose(patch) {
@@ -144,64 +142,6 @@ function useAnswer(answer) {
     }
   }
   return { busy, error, choose }
-}
-
-// Under the sum of a training. Nobody has to answer: «Готово» closes the page as before. Marks of the sets
-// have answered already (`marked`): their answer is chosen, a tap changes it or takes it away.
-export function AfterTraining({ felt, marked, answer, children }) {
-  const { busy, error, choose } = useAnswer(answer)
-  const [open, show] = useState(false)
-  const pain = PLACES[felt?.pain] && felt.pain
-  const asked = open || !!pain
-  const byMarks = !felt?.after && marked
-  return (
-    <section className="feeling" aria-labelledby="after-title">
-      <h4 id="after-title">Как прошла тренировка?</h4>
-      <Choice
-        of={AFTER}
-        label="Как прошла тренировка?"
-        chosen={felt?.after ?? marked}
-        busy={busy}
-        choose={(after) => choose({ after: after ?? (marked ? SKIP : null) })}
-      />
-      {byMarks && <small>Выбрано по отметкам подходов</small>}
-      {!asked && (
-        <button className="secondary full" onClick={() => show(true)}>
-          Что-то болит
-        </button>
-      )}
-      {asked && (
-        <div className="places">
-          <PlaceMap place={pain} />
-          <div role="group" aria-label="Где болит?">
-            {Object.entries(PLACES).map(([id, { name }]) => (
-              <button
-                key={id}
-                disabled={busy}
-                aria-pressed={pain === id}
-                onClick={() => choose({ pain: pain === id ? null : id, painLevel: null })}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {/* In the chest it does not matter how strong it is. */}
-      {pain && pain !== 'chest' && (
-        <>
-          <h4>Насколько сильно болит?</h4>
-          <Strength
-            level={felt.painLevel ?? undefined}
-            busy={busy}
-            choose={(painLevel) => choose({ painLevel })}
-          />
-        </>
-      )}
-      <ErrorMsg value={error} />
-      {children}
-    </section>
-  )
 }
 
 // At the top of the day after a training. The answer stays as one line until the page is left, one that
