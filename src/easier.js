@@ -53,6 +53,9 @@ function beside(name) {
 const JUMPS =
   /бег|дорож|пробеж|спринт|скакал|пры[жг]|джамп|бёрпи|берпи|футбол|баскетбол|волейбол|ж[үу]г[іи]р|сек[іи]р|\brun|sprint|\bjog|jump|skip|^rope$|treadmill|burpee|football|basketball/i
 const LEGS = ['hip', 'knee', 'ankle']
+// A pause for a leg that hurts: nobody is asked to walk on it.
+export const restsLegs = (ease, date) =>
+  !!ease?.places?.some((place) => LEGS.includes(place)) && date >= ease.since && date <= ease.until
 
 // Does this exercise load the place? Of a name that the site does not know nothing can be said.
 export function loads(name, place) {

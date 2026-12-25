@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { PetPlace, PetWait, safe } from './petPlace'
 import { iso, remember } from './day'
 
 // The day and the sets of a training are in the first file of the site. The other screens arrive in a few
@@ -25,6 +26,7 @@ const body = file(() => import('./later/body'))
 const plan = file(() => import('./later/plan'))
 const results = file(() => import('./later/results'))
 const more = file(() => import('./later/more'))
+const pet = file(() => import('./later/pet'))
 
 // Which files a page and a sheet need. Without them it opens a moment later, see `useArrived`.
 export const pages = {
@@ -35,6 +37,7 @@ export const sheets = {
   ...{ edit: [food], product: [food], add: [body], technique: [body], calendar: [results] },
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
+  pet: [pet],
 }
 
 // Dishes may lie on the plate of the day. Their small file is asked for before the fonts are, so the plate
@@ -58,7 +61,7 @@ export async function fetchLater() {
   if (started) return
   started = true
   const idle = globalThis.requestIdleCallback ?? ((done) => setTimeout(done, 200))
-  for (const { get } of [food, body, plan, results, more]) {
+  for (const { get } of [food, body, plan, results, more, pet]) {
     await new Promise((done) => idle(done, { timeout: 1500 }))
     await get().catch(() => {})
   }
@@ -107,8 +110,8 @@ function Missing() {
 }
 
 // `quiet` is for pictures and for a card on the day: the site is not opened again for them, `instead` stands
-// there.
-function screen(from, name, quiet) {
+// there. `Place` stands there instead of the screen until it has come.
+function screen(from, name, quiet, Place) {
   return function Later(props) {
     const [missing, miss] = useState(false)
     const [, draw] = useState(false)
@@ -127,6 +130,7 @@ function screen(from, name, quiet) {
       }
     }, [])
     if (Screen) return <Screen {...props} />
+    if (Place) return <Place {...props} missing={missing && (quiet || <Missing />)} />
     return !missing ? null : quiet ? (props.instead ?? null) : <Missing />
   }
 }
@@ -161,6 +165,8 @@ export const Finish = screen(more, 'Finish')
 export const ReminderSheet = screen(more, 'ReminderSheet')
 export const ClaudeKey = screen(more, 'ClaudeKey')
 export const TaskList = screen(more, 'TaskList')
+export const Pet = safe(screen(pet, 'Pet', false, PetWait))
+export const PetCard = safe(screen(pet, 'PetCard', true, PetPlace))
 export const ClaudeCost = screen(more, 'ClaudeCost', true)
 
 // Titles of sheets, asked for when the sheet is open.
