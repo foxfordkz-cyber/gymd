@@ -15,11 +15,15 @@ import {
 } from 'lucide-react'
 import NameField from './NameField'
 import Body from './Body'
+import CourseCard from './CourseCard'
+import { CourseLines } from './CourseSetup'
 import Figure from './Figure'
 import Thumb from './Thumb'
 import { ErrorMsg } from './Tools'
 import { Library } from './Training'
 import { findExercise, isTimed, plannedInSeconds } from './catalog'
+import { kindOn, linesIn, overDay } from './course'
+import { without } from './coursePlan'
 import { LONGEST, clock, days, fmt, local, monday, num, shift, stretch } from './day'
 import { trainingOn } from './dayState'
 import { groupNames, plural, trainingDays } from './gym'
@@ -253,20 +257,24 @@ function WeekLoad({ week }) {
   )
 }
 
-export function WeekPage({ goals, items, today, openDay, make, bring, editHabit }) {
+export function WeekPage({ goals, items, today, openDay, make, bring, editHabit, putCourse }) {
   const trained = trainingDays(items)
   const dates = days(monday(today), 7)
   const habits = goals.habits ?? []
+  const { course } = goals
   return (
     <div className="columns">
       <div className="col">
+        {course && (
+          <CourseCard goals={goals} items={items} today={today} change={putCourse} bring={bring} />
+        )}
         {goals.week ? (
           <section className="card plan-week">
             {dates.map((date, i) => (
               <DayRow
                 key={date}
                 index={i}
-                day={goals.week[i]}
+                day={course ? overDay(course, date, goals.week[i]) : goals.week[i]}
                 done={goals.week[i] ? null : trainingOn(items, date)}
                 since={goals.weekSince ?? ''}
                 date={date}
@@ -372,7 +380,7 @@ function Stepper({ value, change, max, label, unit, step = byOne, show = String 
 const listed = routines.flatMap((r) => r.days.map((day) => ({ ...day, routine: r.name })))
 
 // One weekday of the plan. `use` starts this training today, whatever weekday it is.
-export function DayPlan({ index, day, week, items, date, save, use, guard }) {
+export function DayPlan({ index, day, week, items, date, save, use, guard, course, putCourse }) {
   const [name, rename] = useState(day?.name ?? ''),
     [lifts, setLifts] = useState(day?.lifts ?? []),
     // Other weekdays that get the same training.
@@ -543,6 +551,22 @@ export function DayPlan({ index, day, week, items, date, save, use, guard }) {
         Добавить упражнение
       </button>
       <PartKeys lifts={lifts} change={update} />
+      {day && course && kindOn(course, index) && (
+        <section className="card course-kind">
+          <h3>На этой неделе</h3>
+          <CourseLines lifts={linesIn(kindOn(course, index), course.log.at(-1).week)}>
+            {(lift) => (
+              <button
+                className="icon"
+                aria-label={'Убрать · ' + lift.name}
+                onClick={() => putCourse(without(course, lift.name, index))}
+              >
+                <X />
+              </button>
+            )}
+          </CourseLines>
+        </section>
+      )}
       <div className="other-days">
         <h3>Поставить и на другие дни</h3>
         <DayKeys

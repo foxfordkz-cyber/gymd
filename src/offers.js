@@ -3,6 +3,7 @@
 // load. One reason brings one step, `turn` holds what the page draws as before and after.
 // The rules and their sources: docs/coach.md.
 import { catalog, findExercise, groupOf, inSeconds, plannedInSeconds } from './catalog.js'
+import { isOwned } from './course.js'
 import { days, fmt, monday, num, shift } from './day.js'
 import { EASY_DAYS, loads, spares } from './easier.js'
 import { effort, LEAST_REPS, lighterKg, outOf, stepKg } from './feel.js'
@@ -59,7 +60,10 @@ function easeStep({ goals, items, today }, { light, place }) {
   }
   const lifts = (now) =>
     days(since, EASY_DAYS).flatMap((date) =>
-      exercises(plannedOn({ ...goals, ease: now }, date)?.lifts ?? []),
+      // A treadmill or a run is no exercise with sets, but a sore knee cannot do it either.
+      (plannedOn({ ...goals, ease: now }, date)?.lifts ?? []).filter(
+        (lift) => !lift.part || (place && lift.part === 'cardio'),
+      ),
     )
   const [before, after] = [lifts(null), lifts(ease)]
   return { ease, until, before, after }
@@ -257,6 +261,9 @@ function fewerStep({ goals, long: { training } }) {
     .sort((a, b) => training.missed[b.i] - training.missed[a.i] || b.i - a.i)
     .slice(0, rows.length - keep)
     .map((row) => row.i)
+  // A plan by weeks brings a missed week again by itself, and every kind of its days needs one.
+  if (goals.course?.kinds.some(({ days }) => days.length && days.every((d) => gone.includes(d))))
+    return null
   const week = goals.week.map((day, i) => (gone.includes(i) ? null : day))
   const size = (i) => exercises(week[i].lifts).length
   for (const i of gone)
@@ -287,6 +294,7 @@ function standing({ goals, known, end }) {
     .flatMap((lift) => {
       if (seen.some((name) => sameExercise(name, lift.name)) || plannedInSeconds(lift)) return []
       seen.push(lift.name)
+      if (isOwned(goals, lift.name)) return []
       const { loaded, sessions } = strengthProgress(known, lift.name, true)
       const now = sessions.filter((s) => s.date >= from && s.date <= end)
       const before = sessions.filter((s) => s.date < from && s.date >= shift(from, -HALF))

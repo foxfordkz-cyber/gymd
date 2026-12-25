@@ -131,6 +131,52 @@ export const fromPlan = (guide, items, date, name, lift, careful = false) => {
       )
 }
 
+// An exercise of a plan by weeks. If the plan changes its numbers (`leads`), the week says how much, the last
+// training only with what weight. Two equal trainings or easy marks do not raise it once more, and a lighter week is
+// lighter. "8–10" leaves room between its numbers. What did not go, and a body that asks for rest, still
+// take away. If the plan leaves the numbers alone, they grow as always, but the coach does not raise the weight
+// of such an exercise, so they stop where he would do it.
+// `counts` are the repetitions of a plan that names every set.
+export function ofWeek(guide, { sets, reps, volume = '', sec, leads }, counts, careful) {
+  if (!leads)
+    return guide.map((row) => {
+      const { prior, suggestion } = row
+      const most = Math.max(reps, sec ? 60 : prior?.kg > 0 ? 12 : 20)
+      return prior && suggestion?.reps > Math.max(prior.reps, most)
+        ? { ...row, by: undefined, suggestion: { ...suggestion, reps: Math.max(prior.reps, most) } }
+        : row
+    })
+  const said = (volume.match(/\d+/g) ?? []).map(Number)
+  // "До отказа" names no number, the last training knows more.
+  if (volume && !counts.length && !said.some((n) => n === reps || (sec && n * 60 === reps))) return guide
+  const [, low, high] = /(\d+)\s*[-–—]\s*(\d+)(?![\d,.]|\s*(?:кг|kg|%|мин|min))/i.exec(volume) ?? []
+  const top = !counts.length && Number(low) === reps ? Math.max(reps, high) : null
+  const rest = { by: 'rest', reason: whyMarks({ by: 'rest' }) }
+  return guide.map((row, i) => {
+    const { suggestion, by, reason } = row
+    if (!suggestion) return row
+    const least = counts[i] ?? reps
+    const most = Math.min(suggestion.reps, top ?? least)
+    const held = careful || (by && by !== 'more')
+    const now = held ? most : Math.max(least, most)
+    const less = careful && (least > now || sets > guide.length)
+    return {
+      ...row,
+      suggestion: { ...suggestion, reps: now },
+      ...(less && !by ? rest : { by: now === suggestion.reps ? by : undefined, reason }),
+    }
+  })
+}
+// As many sets as the week has. While the body asks for rest not more than the last time.
+export function setsNow(items, date, name, { sets }, careful) {
+  const rows = rowsOf(items, name).filter(
+    (row) => careful && row.date < date && completedSets(row).length,
+  )
+  const last = rows.reduce((day, row) => (row.date > day ? row.date : day), '')
+  const done = rows.filter((row) => row.date === last).map((row) => completedSets(row).length)
+  return Math.min(sets, Math.max(0, ...done) || sets)
+}
+
 export const sameExercise = (a, b) => exercise(a) === exercise(b)
 
 export function completedSets(row) {

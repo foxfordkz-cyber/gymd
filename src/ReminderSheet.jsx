@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Bell, BellOff, Send } from 'lucide-react'
+import { Bell, BellOff, PawPrint, Send } from 'lucide-react'
 import { findExercise } from './catalog'
 import { FoodPic } from './Plate'
 import { KINDS, REMINDERS, TIMES, anyOn, remindersOf } from './reminders'
@@ -25,6 +25,11 @@ const ROWS = {
     when: 'Если последней записи три дня или больше',
     picture: <Dial kg={1} />,
   },
+  pet: {
+    name: 'Питомец',
+    when: 'Одно в день, обычно до четырёх в неделю',
+    picture: <PawPrint />,
+  },
 }
 const BLOCKED = {
   icon: 'На iPhone напоминания приходят только в Gymd со значка на экране «Домой», нужна iOS 16.4 или новее. Открой Gymd оттуда.',
@@ -39,6 +44,8 @@ export default function ReminderSheet({ api, id, pushKey, demo, goals, save }) {
     [error, err] = useState(''),
     [note, say] = useState('')
   const reminders = remindersOf(goals.reminders)
+  // Its switch is on the screen of the pet. Here it stands for those who have turned it on.
+  const [pet] = useState(reminders.pet.on)
   const some = anyOn(goals.reminders)
   const blocked = !!BLOCKED[phone]
   useEffect(() => {
@@ -92,10 +99,12 @@ export default function ReminderSheet({ api, id, pushKey, demo, goals, save }) {
         {demo
           ? 'Это демо, здесь ничего не отправляется.'
           : (BLOCKED[phone] ??
-            'Придёт только то, что включено здесь, и не чаще раза в день. Ночью тихо.')}
+            (reminders.pet.on
+              ? 'Придёт только то, что включено здесь, не больше двух напоминаний в день. Ночью тихо.'
+              : 'Придёт только то, что включено здесь, и не чаще раза в день. Ночью тихо.'))}
       </p>
       <ul>
-        {KINDS.map((kind) => {
+        {KINDS.filter((kind) => kind !== 'pet' || pet).map((kind) => {
           const { name, when, picture } = ROWS[kind]
           const { on, at } = reminders[kind]
           return (
@@ -128,6 +137,17 @@ export default function ReminderSheet({ api, id, pushKey, demo, goals, save }) {
                       </option>
                     ))}
                   </select>
+                  {kind === 'pet' && (
+                    <label className="remind-daily">
+                      <input
+                        type="checkbox"
+                        checked={reminders.pet.daily}
+                        disabled={busy}
+                        onChange={(e) => change('pet', { daily: e.target.checked })}
+                      />
+                      Можно каждый день
+                    </label>
+                  )}
                   <p>
                     <b>{REMINDERS[kind].ru[0]}</b>
                     <span>{REMINDERS[kind].ru[1]}</span>

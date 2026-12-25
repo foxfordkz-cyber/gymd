@@ -31,7 +31,7 @@ function inDiary({ name, volume, note, ...lift }) {
 
 // «Приседания» with the barbell on Monday and without it at home on Thursday are two exercises: each gets
 // its own history and its own fields.
-function apart(days) {
+export function apart(days) {
   const gym = new Set(days.filter((day) => !day.home).flatMap((day) => day.lifts.map((l) => l.name)))
   return days.map((day) => {
     if (!day.home) return day

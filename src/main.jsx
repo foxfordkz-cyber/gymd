@@ -15,6 +15,7 @@ import {
   LogOut,
   MessageCircle,
   Moon,
+  PawPrint,
   Pencil,
   PencilLine,
   Play,
@@ -55,9 +56,15 @@ import {
   Finish,
   FoodMark,
   GoalNote,
+  Guide,
   Helper,
   Money,
   Month,
+  PartForm,
+  Password,
+  Privacy,
+  Pet,
+  PetCard,
   Product,
   Progress,
   Protein,
@@ -110,7 +117,7 @@ import Tasks from './Tasks'
 import Technique from './Technique'
 import AddMenu from './AddMenu'
 import AskBar from './AskBar'
-import { ErrorMsg, Goals, Modal, Password, Privacy } from './Tools'
+import { ErrorMsg, Goals, Modal } from './Tools'
 import { needConnection } from './api'
 import { findExercise, underPlan } from './catalog'
 import { activeAccount, useSession, cachePacks } from './offlineSession'
@@ -140,10 +147,22 @@ import { sameExercise, strengthSummary } from './lifting'
 import { makeEntry, mealDraft, mealNow } from './nutrition'
 import { putFood } from './products'
 import { known } from './goalLists'
-import { PartForm } from './Part'
+import { hasGuide } from './guideSteps'
+import { useCourse } from './useCourse'
+import { leftOver, overWeekday, refit } from './course'
 import { asLift, exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
-import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
+import {
+  agenda,
+  aimOf,
+  habitKey,
+  habitsOn,
+  onDay,
+  plannedOn,
+  weekNow,
+  weekPatch,
+  weekday,
+} from './schedule'
 
 const names = {
   workouts: 'Тренировка',
@@ -525,10 +544,16 @@ function Dashboard({ session, exit }) {
   // empty one.
   const now = iso()
   const lastKg = latestWeight(history, now)?.kg
-  const goals = visibleGoals(savedGoals, own ? lastKg : null, now)
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
+  const goals = useCourse(
+    visibleGoals(savedGoals, own ? lastKg : null, now),
+    history,
+    own && whole,
+    now,
+    user.id,
+  )
   const stories = own &&
     ready &&
     online &&
@@ -567,6 +592,7 @@ function Dashboard({ session, exit }) {
     go(called === 'food' ? 'food' : 'day')
     if (called === 'food') edit('meals')
     if (called === 'weight') record('weight')
+    if (called === 'pet') open('pet')
   }, [called, own, date, ready])
   // A training moved to another day brings its own numbers along.
   const aim = (name) => {
@@ -576,7 +602,7 @@ function Dashboard({ session, exit }) {
     if (!lift) return null
     const source = picked?.lifts?.includes(lift)
       ? picked
-      : [plannedOn(goals, date), ...(goals.week ?? [])].find((day) => day?.lifts.includes(lift))
+      : [plannedOn(goals, date), ...weekNow(goals)].find((day) => day?.lifts.includes(lift))
     return homeLift(source, lift.name) ? { ...lift, home: true } : lift
   }
   // A warm-up, cardio or a cool-down opens a short form instead of sets.
@@ -671,8 +697,11 @@ function Dashboard({ session, exit }) {
   const drop = (name) =>
     enqueue({ ...picked, date, names: queue.filter((n) => n !== name), name: queueName })
   async function savePart(entry) {
-    const { name, initial } = modal
+    const { name, initial, part } = modal
+    const next = !initial && hasGuide(part) && queue.includes(name) && following(name)
     await write(entry, initial)
+    // After the treadmill the first exercise is the next thing on the screen.
+    if (next) launch(next)
     // "Кардио" of the plan was done under another name.
     if (!initial && queue.includes(name) && !sameExercise(entry.name, name)) drop(name)
   }
@@ -720,7 +749,7 @@ function Dashboard({ session, exit }) {
     }
   }
   // The helper stays open after a save, its answer says that it is done. So do the reminders.
-  const helping = ['coach', 'reminders', 'finish'].includes(modal?.kind)
+  const helping = ['coach', 'reminders', 'finish', 'pet'].includes(modal?.kind)
   // Only the changed part is sent, the server keeps the rest.
   async function saveGoals(patch) {
     const body = me.demo ? patch : { ...patch, previous: known(savedGoals, patch) }
@@ -739,18 +768,35 @@ function Dashboard({ session, exit }) {
   // `since` is given when an old week comes back with its own beginning.
   const saveWeek = async (week, since) => {
     const norm = normForWeek(goals, week, lastKg, now)
-    await saveGoals({ ...weekPatch(goals, week, now), ...(since && { weekSince: since }), ...norm })
+    const { course } = goals
+    await saveGoals({
+      ...weekPatch(goals, week, now),
+      ...(since && { weekSince: since }),
+      ...norm,
+      ...(course && { course: refit(course, goals.week, week) }),
+    })
     // The plan of today may have been changed by hand before.
     enqueue(null)
     say((week.some(Boolean) ? 'План недели сохранён' : 'План недели пуст') + newNorm(norm))
   }
   async function saveImport(patch) {
     const norm = patch.week && normForWeek(goals, patch.week, lastKg, now)
-    await saveGoals({ ...patch, ...norm })
+    const { course } = goals
+    const moved = course &&
+      patch.week &&
+      !patch.course && { course: leftOver(course, goals.week, patch.week) }
+    await saveGoals({ ...patch, ...norm, ...moved })
     enqueue(null)
     pick(now)
     go('plan')
     say(norm ? 'План стоит в неделе' + newNorm(norm) : 'План стоит в неделе, каждый день можно поменять')
+  }
+  // `week` is given when the exercises of the plan leave the week together with it.
+  async function saveCourse(course, week) {
+    const norm = week && normForWeek(goals, week, lastKg, now)
+    await saveGoals({ ...(week && weekPatch(goals, week, now)), ...norm, course })
+    enqueue(null)
+    say(course ? 'План по неделям сохранён' : 'Плана по неделям больше нет')
   }
   const saveDay = (index, day, more = []) =>
     saveWeek(
@@ -815,6 +861,10 @@ function Dashboard({ session, exit }) {
   function go(id) {
     turn(id)
     window.scrollTo(0, 0)
+  }
+  function leaveFor(id) {
+    close()
+    go(id)
   }
   async function logout() {
     try {
@@ -1040,6 +1090,9 @@ function Dashboard({ session, exit }) {
   const morning = asks && page === 'day' && trainingDays(history).has(shift(now, -1)) && (
     <Morning key={now} felt={feelingOn(items, now)} answer={feel} />
   )
+  const pet = own && date === now && !me.demo && !firstCard && (
+    <PetCard api={api} id={user.id} date={now} changed={data} open={() => open('pet')} />
+  )
   const addMeal = () => (claude && online ? camera.current?.click() : edit('meals', null, true))
   const screen = (
     <>
@@ -1156,6 +1209,7 @@ function Dashboard({ session, exit }) {
         {ready && page === 'day' && (
           <div className="columns">
             <div className="col">
+              {!queue.length && pet}
               {visible('workouts') && (
                 <>
                   {blank ? (
@@ -1194,6 +1248,7 @@ function Dashboard({ session, exit }) {
                     </section>
                   )}
                   {!blank && <Session {...sessionProps} offer={proposal()} />}
+                  {queue.length > 0 && pet}
                   {queue.length > 0 && morning}
                   {queue.length > 0 && story}
                   {early && firstCard}
@@ -1286,6 +1341,7 @@ function Dashboard({ session, exit }) {
             make={() => open('maker')}
             bring={() => open('import')}
             editHabit={editHabit}
+            putCourse={saveCourse}
           />
         )}
         {ready && page === 'body' && (
@@ -1499,7 +1555,27 @@ function Dashboard({ session, exit }) {
         </div>
       )}
       <div role="status">{toast && <div className="toast">{toast}</div>}</div>
-      {modal && (
+      {modal?.kind === 'pet' && (
+        <Pet
+          {...{ api, goals, close }}
+          id={user.id}
+          date={now}
+          changed={data}
+          people={directory.people}
+          save={saveGoals}
+          pushKey={me.pushKey}
+          reminders={() => open('reminders')}
+          hands={{
+            food: build,
+            foods: () => leaveFor('food'),
+            day: () => leaveFor('day'),
+            sleep: () => record('sleep'),
+            steps: () => open('stepEdit'),
+            water: () => drink(250),
+          }}
+        />
+      )}
+      {modal && modal.kind !== 'pet' && (
         <Modal
           key={modal.kind + (modal.name ?? '')}
           title={titles[modal.kind]}
@@ -1583,8 +1659,10 @@ function Dashboard({ session, exit }) {
               items={history}
               date={now}
               save={saveDay}
-              use={train}
+              use={(day) => train((goals.course && overWeekday(goals.course, modal.index, day)) || day)}
               guard={guard}
+              course={goals.course}
+              putCourse={(course) => saveCourse(course).catch((e) => err(e.message))}
             />
           )}
           {modal.kind === 'pickExercise' && own && (
@@ -1622,7 +1700,22 @@ function Dashboard({ session, exit }) {
               }}
             />
           )}
-          {modal.kind === 'part' && own && (
+          {modal.kind === 'part' && own && !modal.initial && hasGuide(modal.part) && (
+            <Guide
+              part={modal.part}
+              date={date}
+              save={savePart}
+              drop={
+                queue.includes(modal.name)
+                  ? () => {
+                      drop(modal.name)
+                      close()
+                    }
+                  : null
+              }
+            />
+          )}
+          {modal.kind === 'part' && own && (modal.initial || !hasGuide(modal.part)) && (
             <>
               <PartForm
                 part={modal.part}
@@ -1689,6 +1782,10 @@ function Dashboard({ session, exit }) {
               )}
               {!me.demo && (
                 <>
+                  <button className="secondary" onClick={() => open('pet')}>
+                    <PawPrint />
+                    Питомец
+                  </button>
                   <button className="secondary" onClick={() => open('access')}>
                     <Users />
                     Участники и доступ
@@ -1762,7 +1859,12 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'goals' && (
-            <Goals goals={goals} kg={lastKg} norm={() => open('norm')} save={saveGoals} />
+            <Goals
+              goals={{ ...goals, steps: savedGoals.steps }}
+              kg={lastKg}
+              norm={() => open('norm')}
+              save={saveGoals}
+            />
           )}
           {modal.kind === 'product' && own && (
             <Product
