@@ -649,7 +649,7 @@ async function weightTool(_, diary) {
         ? `темп: ${pace(is.rate)} г в неделю, по плану ${pace(is.n.rate ?? 0)} г в неделю`
         : 'темп: пока рано судить, взвешиваний мало',
       is.unstable && 'вес сейчас скачет, это вода и еда, а не жир',
-      is.rapid && 'вес уходит слишком быстро, это не хвалить, предложить есть больше',
+      is.fast != null && 'вес уходит слишком быстро, это не хвалить, предложить есть больше',
       planned && `по плану цель около ${planned}`,
       real && `по нынешнему темпу около ${real}`,
       is.eta && `при нынешней норме около ${is.eta}`,
@@ -700,6 +700,8 @@ async function coachTool(_, diary) {
   const items = await diary.items(75, [...ALL, 'feeling'])
   const start = coachWeek(today, hour)
   const said = coach(items, goals, start, today)
+  // The card has promised that nobody else sees why the week was missed.
+  const why = said.topic === 'break' && said.step.kind !== 'ask'
   const done = days(start, 7).filter((date) => trainingDays(items).has(date)).length
   const weak = muscles(items, goals, today, hour)
   const minor = young(goals.about, Number(today.slice(0, 4)))
@@ -708,9 +710,9 @@ async function coachTool(_, diary) {
     card: { kind: 'coach' },
     lines: [
       `неделя с ${start}`,
-      `вывод: ${said.verdict}`,
+      `вывод: ${why ? 'неделя вышла с пропусками, догонять ничего не нужно' : said.verdict}`,
       ...said.signs.map((sign) => (sign.text ? `признак: ${sign.text}` : null)),
-      said.step?.text && `шаг: ${said.step.text}`,
+      said.step?.text && said.step.kind !== 'ask' && `шаг: ${said.step.text}`,
       ...items
         .filter((e) => e.type === 'feeling' && e.date > shift(today, -7))
         .map(({ date, after, morning, pain }) => {

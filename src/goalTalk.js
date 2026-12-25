@@ -175,7 +175,7 @@ function reach({ weight, until }, diary, forecast) {
   const next = ['Как прошла неделя?', 'Что поесть?']
   const day = dayName(goals.until, today)
   const slow = aim === 'lose' ? off > 0 : off < 0
-  if (a.rapid) return say('Вес уходит слишком быстро.', [doctor], { card })
+  if (a.fast != null) return say('Вес уходит слишком быстро.', [doctor], { card })
   const moved = (head, text) =>
     offer(diary, { until: other.until, pace: other.pace }, head, [text], next.slice(0, 1))
   if (state === 'none')

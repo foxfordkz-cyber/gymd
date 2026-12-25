@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { breakOf } from '../src/breaks.js'
+import { run } from '../server/chatTools.js'
 import { coach, readWeek } from '../src/coach.js'
 import { days, shift } from '../src/day.js'
 import { farBelow } from '../src/enough.js'
@@ -356,6 +357,19 @@ test('what the diary knows is not asked, and four fair weeks decide about the da
   const after = told(gains, [...bed, ...said], 7)
   assert.notEqual(after.step.kind, 'week')
   assert.equal(after.topic, 'break')
+})
+
+test('the helper hears that a week was missed and never why', async () => {
+  const say = async (items) => {
+    const diary = { goals: gains, today, hour: 12, items: async () => items }
+    return (await run('coach', {}, diary)).text
+  }
+  for (const missed of ['ill', 'trip', 'busy']) {
+    const seen = await say(missedWeek([entry('feeling', start, { missed })]))
+    assert.match(seen, /вывод: неделя вышла с пропусками, догонять ничего не нужно/)
+    assert.doesNotMatch(seen, new RegExp(`боле|поездк|дел |${missed}`, 'i'))
+  }
+  assert.doesNotMatch(await say(missedWeek()), /Ответ видишь только ты/)
 })
 
 // THE WORDS
