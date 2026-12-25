@@ -81,14 +81,15 @@ const begin = async (page) => {
   await page.getByRole('button', { name: /^Начать/ }).click()
   await expect(dialog(page).getByRole('heading', { name: 'Приседания' })).toBeVisible()
 }
-// Everything has arrived where it goes: sheets have slid in and the page has drawn twice.
+// Everything has arrived where it goes: sheets have slid in and the page has drawn twice. `finished` of an
+// animation never answers for the button inside the closed note, so its state is asked.
 const settled = (page) =>
   page.evaluate(async () => {
-    const moving = document
-      .getAnimations()
-      .filter((one) => Number.isFinite(one.effect.getComputedTiming().endTime))
-    await Promise.all(moving.map((one) => one.finished.catch(() => {})))
-    for (let i = 0; i < 2; i++) await new Promise((drawn) => requestAnimationFrame(drawn))
+    const drawn = () => new Promise((next) => requestAnimationFrame(next))
+    const moves = (one) =>
+      one.playState === 'running' && Number.isFinite(one.effect.getComputedTiming().endTime)
+    while (document.getAnimations().some(moves)) await drawn()
+    for (let i = 0; i < 2; i++) await drawn()
   })
 // A tap where the button stands. A click of Playwright may scroll to it first and hide what the page does.
 const touch = async (page, button) => {

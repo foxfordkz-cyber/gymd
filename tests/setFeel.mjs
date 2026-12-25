@@ -460,7 +460,9 @@ test('one marked set does not make a whole training hard or easy', () => {
   const three = (n) =>
     ['2026-12-17', '2026-12-19', '2026-12-21'].flatMap((date) => day(date, ...Array(n).fill('easy')))
   assert.equal(allEasy(three(1), today), false)
-  assert.equal(allEasy(three(4), today), true)
+  // Beside four sets without a mark: half of all sets is not enough for "easy", more than half is.
+  assert.equal(allEasy(three(4), today), false)
+  assert.equal(allEasy(three(5), today), true)
 })
 
 test('the coach takes the answer from the marks when nobody tapped one', () => {
