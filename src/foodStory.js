@@ -153,7 +153,6 @@ export function storyOf(tokens, foods, clock = []) {
   const bought = new Set()
   for (let n = 0; n <= sentence; n++) {
     const own = parts.filter((one) => one.sentence === n)
-    if (own.flatMap(wordsOf).some(([word]) => NAMED.some(([, name]) => name.test(word)))) continue
     const foodsOf = ({ first, last }) => within(end(first), end(last + 1))
     let from = 0
     let list = null
@@ -165,7 +164,9 @@ export function storyOf(tokens, foods, clock = []) {
       const paid = said.some(
         ([word, i]) => BOUGHT.test(word) || (word === 'сатып' && TOOK.test(words[i + 1] ?? '')),
       )
-      if (said.some(([word, i]) => EATEN.test(word) && words[i - 1] !== 'не')) {
+      // «На обед купил пиццу» was the lunch.
+      const named = (shop || paid) && said.some(([word]) => NAMED.some(([, name]) => name.test(word)))
+      if (named || said.some(([word, i]) => EATEN.test(word) && words[i - 1] !== 'не')) {
         // «Купила салат, съела»: the second part is about the same food.
         if (list && foodsOf(part).length) for (const place of list) bought.add(place)
         list = null
@@ -228,15 +229,15 @@ export function storyOf(tokens, foods, clock = []) {
   }
   marks.sort((a, b) => a.at - b.at)
   const joined = []
-  for (const mark of marks) {
+  // «Завтрак как обычно, в обед суп»: that breakfast has no foods here.
+  const asUsual = ({ at }) => usual.some(({ from, to }) => at >= from && at < to)
+  for (const mark of marks.filter((one) => !asUsual(one))) {
     const last = joined.at(-1)
     const food = last && within(last.at, mark.at).length
-    // Nothing was named between the two, unless «завтрак как обычно» stands there.
-    const kept = last && usual.some(({ from, to }) => last.at >= from && last.at <= to && mark.at > to)
-    if (last && !food && !kept) {
+    // Nothing was named between the two.
+    if (last && !food) {
       if (last.strong && !mark.strong) continue
-      if (mark.strong || !last.strong)
-        joined[joined.length - 1] = { ...mark, at: last.at, until: mark.at }
+      joined[joined.length - 1] = { ...mark, at: last.at, until: mark.at }
     } else joined.push(mark)
   }
   const firstFood = foods.length ? Math.min(...foods) : Infinity
