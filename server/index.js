@@ -20,7 +20,7 @@ import {
   readBody,
 } from './shared.js'
 import { people, profile, share } from './access.js'
-import { deleteAccount, standing } from './account.js'
+import { checkConsent, consentOf, deleteAccount, saveConsent, standing } from './account.js'
 import { digest, network, random, throttle } from './limits.js'
 import { equalHash, newPassword, passwordHash, provenPassword } from './password.js'
 import { pushKeys } from './push.js'
@@ -112,6 +112,7 @@ async function auth(request, env, register) {
 
   let account
   if (register) {
+    checkConsent(body)
     const name = text(body.name, 48, false) || username
     const inviteHash = await digest(text(body.invite, 256))
     const admin = equalHash(inviteHash, env.OWNER_INVITE_HASH)
@@ -141,6 +142,7 @@ async function auth(request, env, register) {
       db
         .prepare('DELETE FROM invites WHERE hash=? AND EXISTS (SELECT 1 FROM users WHERE id=?)')
         .bind(inviteHash, id),
+      consentOf(db, id),
     ])
     requireValue(created.results.length, 'Проверьте приглашение или выберите другой логин.', 409)
     account = { id, username, name, admin, goals: '{}', password_hash: hash }
@@ -642,6 +644,8 @@ async function route(request, env, url, headers, ctx) {
       return people(db, user)
     case 'POST resets':
       return createReset(request, db, user)
+    case 'PUT consent':
+      return saveConsent(request, db, user.id)
     case 'DELETE account':
       return deleteAccount(request, db, user, { 'Set-Cookie': sessionCookie('') })
     case 'PUT password':

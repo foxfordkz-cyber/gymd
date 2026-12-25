@@ -4,11 +4,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { CONSENT } from '../src/consent.js'
 import { outbox } from '../src/outbox.js'
 
 const origin = 'https://example.test'
 const seed = 'synthetic single use secret for the offline test only'
 const password = 'just-for-local-tests'
+// Both ticks of the registration.
+const yes = { adult: true, agree: true, consent: CONSENT }
 const day = '2026-12-23'
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -108,6 +111,7 @@ function fixture(t) {
           invite,
           password,
           name: username,
+          ...yes,
         })
         this.id = user.id
         return user
@@ -209,17 +213,17 @@ test('owner can register once, guest registration requires an unused invite', as
   const a = client(),
     b = client()
   assert.deepEqual(await a.call('me'), { user: null })
-  await a.call('register', 'POST', { username: 'test', password, invite: 'abcdef' }, 403)
+  await a.call('register', 'POST', { username: 'test', password, invite: 'abcdef', ...yes }, 403)
   assert.equal((await a.join('Owner', seed)).admin, true)
-  await b.call('register', 'POST', { username: 'other', password, invite: seed }, 409)
+  await b.call('register', 'POST', { username: 'other', password, invite: seed, ...yes }, 409)
   const invite = await a.invite()
-  await b.call('register', 'POST', { username: 'owner', password, invite }, 409)
+  await b.call('register', 'POST', { username: 'owner', password, invite, ...yes }, 409)
   const user = await b.join('Bob', invite)
   assert.deepEqual(user, { username: 'bob', name: 'Bob', id: b.id, admin: false })
-  await b.call('register', 'POST', { username: 'test', password, invite }, 403)
+  await b.call('register', 'POST', { username: 'test', password, invite, ...yes }, 403)
   const old = await a.invite()
   db.exec('UPDATE invites SET expires=0')
-  await b.call('register', 'POST', { username: 'test', password, invite: old }, 403)
+  await b.call('register', 'POST', { username: 'test', password, invite: old, ...yes }, 403)
   await b.call('invites', 'POST', {}, 403)
   const serialized = ['sessions', 'users', 'invites']
     .map((table) => JSON.stringify(db.prepare('SELECT * FROM ' + table).all()))
@@ -263,7 +267,7 @@ test('two concurrent sign-ups never consume one invite twice', async (t) => {
       new Request(origin + '/api/register', {
         method: 'POST',
         headers: { Origin: origin, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, invite }),
+        body: JSON.stringify({ username, password, invite, ...yes }),
       }),
       env,
     )
@@ -349,7 +353,7 @@ test('the owner saves a Claude key on the site: encrypted, never sent back, only
 test('no bootstrap credential means no first user', async (t) => {
   const { db, env, client } = fixture(t)
   delete env.OWNER_INVITE_HASH
-  await client().call('register', 'POST', { username: 'owner', invite: seed, password }, 403)
+  await client().call('register', 'POST', { username: 'owner', invite: seed, password, ...yes }, 403)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, 0)
 })
 
@@ -1298,8 +1302,13 @@ test('a reset code works once, for one member, and cannot register an account', 
   await attempt('cat', code, 403)
   await attempt('missing', code, 403)
   await attempt('bob', code, 400, 'short')
-  await guest.call('register', 'POST', { username: 'mallory', password, invite: code }, 403)
-  await guest.call('register', 'POST', { username: 'mallory', password, invite: `reset:${b.id}:` }, 403)
+  await guest.call('register', 'POST', { username: 'mallory', password, invite: code, ...yes }, 403)
+  await guest.call(
+    'register',
+    'POST',
+    { username: 'mallory', password, invite: `reset:${b.id}:`, ...yes },
+    403,
+  )
   assert.ok((await b.call('me')).user)
   await attempt('bob', code, 200)
   assert.equal((await b.call('me')).user, null)

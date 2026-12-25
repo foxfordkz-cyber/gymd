@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { CONSENT } from '../src/consent.js'
 import words from '../src/kk.js'
 import {
   KINDS,
@@ -29,6 +30,8 @@ const site = 'https://example.test'
 const secret = execFileSync(process.execPath, [file('tools/pushKey.mjs')], { encoding: 'utf8' })
 const google = 'https://fcm.googleapis.com/fcm/send/made-up-'
 const almaty = 'Asia/Almaty'
+// Both ticks of the registration.
+const yes = { adult: true, agree: true, consent: CONSENT }
 // A Thursday. Kazakhstan is five hours ahead.
 const at = (time, date = '2026-12-24') => Date.parse(`${date}T${time}:00+05:00`)
 
@@ -222,7 +225,7 @@ function fixture(t, { key = secret, start = at('12:00') } = {}) {
     },
     async join(username, invite = 'synthetic code for this test') {
       const password = 'just-for-local-tests'
-      return this.call('register', 'POST', { username, password, invite, name: username })
+      return this.call('register', 'POST', { username, password, invite, name: username, ...yes })
     },
     phone(name, more, status) {
       const body = { endpoint: google + name, lang: 'ru', zone: almaty, ...more }

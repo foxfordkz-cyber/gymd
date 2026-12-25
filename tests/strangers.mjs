@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { CONSENT } from '../src/consent.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
 const { default: worker } = await import('../server/index.js')
@@ -11,6 +12,8 @@ const { default: worker } = await import('../server/index.js')
 const site = 'https://example.test'
 const code = 'synthetic code for this test'
 const password = 'just-for-local-tests'
+// Both ticks of the registration.
+const yes = { adult: true, agree: true, consent: CONSENT }
 const day = '2026-12-23'
 
 // The whole Worker with a database in memory. The clock stands at three in the afternoon in Almaty.
@@ -57,7 +60,7 @@ function fixture(t, start = Date.parse(day + 'T10:00:00Z')) {
       return body
     },
     async join(username, invite = code) {
-      const body = { username, password, invite, name: username }
+      const body = { username, password, invite, name: username, ...yes }
       this.id = (await this.call('register', 'POST', body)).user.id
       return this
     },
@@ -287,11 +290,57 @@ test('a password reset by a code is told at every next sign-in', async (t) => {
   assert.deepEqual((await person('203.0.113.2').login('guest')).resets, [])
 })
 
+test('a registration needs 18 years and the consent, each with its own tick', async (t) => {
+  const { db, person } = fixture(t)
+  const body = { username: 'owner', password, invite: code, name: 'Аня' }
+  const old = '2020-01-01'
+  for (const [ticks, status] of [
+    [{}, 400],
+    [{ ...yes, adult: undefined }, 400],
+    [{ ...yes, agree: false }, 400],
+    [{ ...yes, adult: 'on' }, 400],
+    [{ ...yes, consent: undefined }, 409],
+    [{ ...yes, consent: old }, 409],
+  ])
+    await person().call('register', 'POST', { ...body, ...ticks }, status)
+  assert.equal(db.prepare('SELECT count(*) n FROM users').get().n, 0)
+  // The code was not used up by the refusals.
+  const { user, agreed, rules } = await person().call('register', 'POST', { ...body, ...yes })
+  const kept = { owner: user.id, version: CONSENT, adult: 1, at: Date.parse(day + 'T10:00:00Z') }
+  assert.deepEqual({ ...db.prepare('SELECT * FROM consents').get() }, kept)
+  assert.deepEqual([agreed, rules], [kept.at, CONSENT])
+})
+
+test('who had a diary before the rules is asked and not locked out', async (t) => {
+  const { db, pair, wait } = fixture(t)
+  const [, guest] = await pair()
+  db.exec('DELETE FROM consents')
+  assert.equal((await guest.call('me')).agreed, null)
+  await guest.record('sleep', { hours: 8 })
+  assert.equal((await guest.today()).length, 1)
+  await guest.call('consent', 'PUT', { ...yes, adult: false }, 400)
+  assert.equal((await guest.call('me')).agreed, null)
+  await guest.call('consent', 'PUT', yes)
+  const { agreed } = await guest.call('me')
+  assert.equal(agreed, Date.parse(day + 'T10:00:00Z'))
+  // The first answer counts. A new text asks again and keeps what was said to the old one.
+  wait(60000)
+  await guest.call('consent', 'PUT', yes)
+  assert.equal((await guest.call('me')).agreed, agreed)
+  db.exec("UPDATE consents SET version='2020-01-01'")
+  assert.equal((await guest.call('me')).agreed, null)
+  await guest.call('consent', 'PUT', yes)
+  assert.equal(db.prepare('SELECT count(*) n FROM consents WHERE owner=?').get(guest.id).n, 2)
+})
+
 test('without the new tables the diary still opens', async (t) => {
   const { db, pair } = fixture(t)
   const [, guest] = await pair()
-  db.exec('DROP TABLE share_asks; DROP TABLE password_resets')
-  assert.equal((await guest.call('me')).user.username, 'guest')
+  db.exec('DROP TABLE share_asks; DROP TABLE password_resets; DROP TABLE consents')
+  const me = await guest.call('me')
+  assert.equal(me.user.username, 'guest')
+  // Nobody is asked for an answer that could not be kept.
+  assert.equal('agreed' in me, false)
   assert.deepEqual((await guest.call('people')).asks, [])
   await guest.record('sleep', { hours: 8 })
 })

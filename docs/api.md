@@ -8,9 +8,11 @@ Set `OWNER_INVITE_HASH` to the 64 lowercase hex digits of the SHA-256 digest of 
 
 | Route | Input or result |
 | --- | --- |
-| POST register | `{username,password,invite,name?}` → signed-in session |
+| POST register | `{username,password,invite,name?,adult:true,agree:true,consent}` → signed-in session. `consent` is the date in `src/consent.js`. A missing tick returns 400, another date 409 |
 | POST login | `{username,password}` → signed-in session |
-| GET me | `{user,goals,aiConfigured,pushKey}` when signed in, otherwise `{user:null}`. `pushKey` is the public key for reminders, `null` when the site has no `VAPID_PRIVATE_KEY` |
+| GET me | `{user,goals,aiConfigured,pushKey,resets,rules,agreed}` when signed in, otherwise `{user:null}`. `pushKey` is the public key for reminders, `null` when the site has no `VAPID_PRIVATE_KEY`. `resets` are the times of the last 90 days when a code changed the password, `rules` is the date of the valid text, `agreed` the time of the consent or `null` |
+| PUT consent | `{adult:true,agree:true,consent}` → `{ok:true}`. For members from before the rules. The first answer to a text is kept with its time |
+| DELETE account | `{password}` → `{ok:true}`. Deletes the member with every record, share, key, device and session. A wrong password returns 403, the only administrator with other members 409 |
 | POST logout | `{}` → `{ok:true}` and invalidation of the current session |
 | POST invites | Admin only. `{}` → `{invite,expiresAt}`. Single use, 24 hours, timestamp in UTC |
 | PUT password | `{current,password}` → `{ok:true}`. Signs out the member's other sessions |
@@ -24,8 +26,8 @@ Logins use 3–32 ASCII letters, digits, underscores, dots or hyphens and are no
 
 ## Visibility
 
-- GET people returns `{people,shares}`. Each person has the profile fields plus `types`, the categories visible to the current viewer. Admins see all member names. A regular member sees themselves and members who shared data with them.
-- Everybody else receives in `shares` who may read the own diary, `{owner,viewer,name,types}`. Admins receive `shares` as an array of `{owner,viewer,types}`. POST shares with that shape to replace the categories shared from one person to another. Both IDs must exist and differ. An empty list removes that direction. Sharing is read-only and covers the selected categories across all dates. Admins can grant themselves access, so obtain agreement from each member before entering private information.
+- GET people returns `{people,shares,asks}`. Each person has the profile fields plus `types`, the categories visible to the current viewer. Admins see all member names. A regular member sees themselves and members who shared data with them.
+- Everybody else receives in `shares` who may read the own diary, `{owner,viewer,name,types}`. Admins receive `shares` as an array of `{owner,viewer,types}`. POST shares with that shape changes them. Only the owner of a diary can open it: for the own diary the list replaces the old one at once. The administrator may send it for somebody else. Then categories that are missing close at once, and new ones become a question to the owner, `{ok:true,asked:true}`. The owner sees it in `asks`, `{owner,viewer,name,types}`, and answers with POST shares. A member can only name somebody who is known by a share, a question or as the administrator, everybody else returns 404. Both IDs must exist and differ. An empty list removes that direction. Sharing is read-only and covers the selected categories across all dates.
 - Only `meals`, `sleep`, `weight`, `workouts` and `steps` can be shared. Daily tasks and personal goals stay private to the account in this API. Access is private by default. To share mutually, submit both directions. Revocation takes effect on the next read. It cannot recall previously viewed or downloaded data.
 
 ## Diary

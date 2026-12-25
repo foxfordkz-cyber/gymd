@@ -65,3 +65,76 @@
 .notice li {
   font-weight: 600;
 }
+.consent {
+  display: grid;
+  gap: 12px;
+}
+.consent li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+}
+.consent li + li {
+  border-top: 1px solid var(--line);
+}
+.consent li svg {
+  width: 20px;
+  height: 24px;
+  color: var(--blue);
+}
+.consent li p {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--mute);
+}
+.consent a,
+.rules a {
+  font-weight: 600;
+}
+.consent a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.rules figure {
+  margin: 0;
+  padding: 16px 8px 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.data-way {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rules figcaption {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+}
+.rules p,
+.rules li {
+  color: var(--ink);
+}
+.dots li {
+  position: relative;
+  padding-left: 18px;
+}
+.dots li + li {
+  margin-top: 6px;
+}
+.dots li::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--red);
+}

@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
 import Language from './Language'
+import { Consent } from './later'
 import { request, sandbox } from './api'
 import { finishSignOut } from './offlineSession'
 
@@ -44,7 +45,9 @@ export default function Auth({ enter, warning, farewell }) {
     tell('')
     try {
       await finishSignOut()
-      const me = await request(mode, Object.fromEntries(new FormData(e.target)))
+      const body = Object.fromEntries(new FormData(e.target))
+      for (const tick of ['adult', 'agree']) body[tick] &&= true
+      const me = await request(mode, body)
       if (reset) {
         change('login')
         tell('Пароль обновлён. Войди с новым паролем.')
@@ -134,12 +137,7 @@ export default function Auth({ enter, warning, farewell }) {
                 autoComplete={register || reset ? 'new-password' : 'current-password'}
               />
             </label>
-            {register && (
-              <p className="small">
-                Администратор может открыть участникам доступ к питанию, тренировкам, весу и сну. План и
-                цели остаются личными. Если забудешь пароль, администратор создаст код для сброса.
-              </p>
-            )}
+            {register && <Consent />}
             <ErrorMsg value={error} />
             {notice && <p role="status">{notice}</p>}
             <button className="primary" disabled={busy}>
@@ -157,6 +155,9 @@ export default function Auth({ enter, warning, farewell }) {
             <BookOpen />
             Попробовать демо без входа
           </button>
+          <a className="text-btn" href="#rules">
+            Правила и данные
+          </a>
         </div>
       </section>
     </main>

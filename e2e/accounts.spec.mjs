@@ -6,6 +6,11 @@ const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
 const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
 
+async function agree(page) {
+  await page.getByLabel('Мне 18 лет или больше').check()
+  await page.getByLabel(/^Даю согласие/).check()
+}
+
 async function register(page, { name, username, code }) {
   await page.goto('/')
   await page.getByRole('button', { name: 'По приглашению' }).click()
@@ -13,6 +18,7 @@ async function register(page, { name, username, code }) {
   await page.locator('[name=name]').fill(name)
   await page.locator('[name=username]').fill(username)
   await page.locator('[name=password]').fill(password)
+  await agree(page)
   await page.getByRole('button', { name: 'Создать дневник' }).click()
   await expect(page.getByRole('button', { name: 'Профиль и доступ' })).toBeVisible()
 }
@@ -39,6 +45,7 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
   await page.locator('[name=name]').fill('Аня')
   await page.locator('[name=username]').fill('anya')
   await page.locator('[name=password]').fill(password)
+  await agree(page)
   await page.getByRole('button', { name: 'Создать дневник' }).click()
 
   await page.getByRole('button', { name: 'Профиль и доступ' }).click()
@@ -105,6 +112,64 @@ test('the owner opens the link with the code, pastes a Claude key, everybody can
     await expect(page.locator('.plan-day.busy')).toHaveCount(2)
     await expect(page.locator('.plan-day').nth(2)).toContainText('Растяжка 10 мин')
   }
+})
+
+test('the rules open without an account, a new person ticks twice, who was here before is asked once', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/#rules')
+  const rules = page.getByRole('dialog', { name: 'Правила и данные' })
+  await expect(rules.getByRole('heading', { name: 'Что уходит в Claude' })).toBeVisible()
+  await rules.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(rules).toHaveCount(0)
+  expect(new URL(page.url()).hash).toBe('')
+
+  // Reading the rules in the middle of the registration loses nothing that has been typed.
+  await page.getByRole('button', { name: 'По приглашению' }).click()
+  await page.getByLabel('Код приглашения').fill('a code that nobody has')
+  await page.locator('[name=username]').fill('nobody')
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('link', { name: 'Правила и данные подробно' }).click()
+  await expect(rules).toBeVisible()
+  await rules.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(page.locator('[name=username]')).toHaveValue('nobody')
+  const [adult, consent] = [page.getByLabel('Мне 18 лет или больше'), page.getByLabel(/^Даю согласие/)]
+  await expect(adult).not.toBeChecked()
+  await expect(consent).not.toBeChecked()
+  const sent = []
+  page.on('request', (request) => request.url().endsWith('/api/register') && sent.push(request))
+  const create = page.getByRole('button', { name: 'Создать дневник' })
+  await adult.check()
+  await create.click()
+  expect(sent).toHaveLength(0)
+  await consent.check()
+  await create.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(sent[0].postDataJSON()).toMatchObject({ adult: true, agree: true })
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth)
+  expect(await width()).toBe(320)
+
+  // The owner from the first test, as if the diary were older than the rules.
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch()
+    const me = await response.json()
+    await route.fulfill({ response, json: me.user ? { ...me, agreed: null } : me })
+  })
+  await page.getByRole('button', { name: 'Войти', exact: true }).first().click()
+  await login(page, 'anya', password)
+  await page.reload()
+  await expect(dialog(page).getByText('Теперь у сайта есть правила.')).toBeVisible()
+  await close(page)
+  // The diary works without an answer, the question waits in the profile and does not come by itself again.
+  await page.reload()
+  await expect(page.locator('.tasks')).toBeVisible()
+  await expect(dialog(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Профиль и доступ' }).click()
+  await dialog(page).getByRole('button', { name: 'Ответить на правила' }).click()
+  await agree(page)
+  await dialog(page).getByRole('button', { name: 'Сохранить ответ' }).click()
+  await expect(page.getByText('Ответ сохранён')).toBeVisible()
 })
 
 test('a phone sends steps with its own key until the key is revoked', async ({

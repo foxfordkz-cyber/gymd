@@ -45,6 +45,7 @@ import {
   Account,
   ClaudeKey,
   CoachCard,
+  ConsentSheet,
   DayPlan,
   EaseLine,
   Editor,
@@ -62,6 +63,7 @@ import {
   Protein,
   Relief,
   ReminderSheet,
+  Rules,
   Setup,
   Story,
   Suggest,
@@ -440,6 +442,13 @@ function Dashboard({ session, exit }) {
       active = false
     }
   }, [fetchKey, rev])
+  // Who has a diary from before the rules reads them once on this phone. The question stays in the profile.
+  useEffect(() => {
+    if (!data || !online || sheet || me.agreed !== null) return
+    if (recall('rules-' + user.id, null) === me.rules) return
+    remember('rules-' + user.id, me.rules)
+    show({ kind: 'consent' })
+  }, [data])
   // Coming back the next morning opens the new day, unless a window is still open or a training of this
   // evening is going on: the next exercise belongs to the same training.
   const today = useRef(iso()),
@@ -830,6 +839,7 @@ function Dashboard({ session, exit }) {
     account: user.name,
     password: 'Сменить пароль',
     leave: 'Удалить дневник',
+    consent: 'Правила и данные',
     reminders: 'Напоминания',
     claude: 'Ключ Claude',
     product: modal?.food ? 'Продукт' : 'Новый продукт',
@@ -1657,7 +1667,7 @@ function Dashboard({ session, exit }) {
           {!online &&
             !me.demo &&
             [
-              ...['plan', 'access', 'password', 'claude', 'leave'],
+              ...['plan', 'access', 'password', 'claude', 'leave', 'consent'],
               ...['goals', 'norm', 'setup', 'reminders'],
             ].includes(modal.kind) && <p className="tip">{needConnection}</p>}
           {modal.kind === 'password' && (
@@ -1680,6 +1690,16 @@ function Dashboard({ session, exit }) {
             />
           )}
           {modal.kind === 'claude' && <ClaudeKey api={api} changed={setClaude} />}
+          {modal.kind === 'consent' && (
+            <ConsentSheet
+              save={async (body) => {
+                await api('consent', body, 'PUT')
+                profile({ ...me, agreed: Date.now() })
+                close()
+                say('Ответ сохранён')
+              }}
+            />
+          )}
           {modal.kind === 'leave' && (
             <Leave
               api={api}
@@ -1828,6 +1848,13 @@ function App() {
   useEffect(() => {
     if (activeAccount()) fetchFood()
   }, [])
+  // The page about the rules has an address, it opens for everybody: /#rules
+  const [hash, go] = useState(location.hash)
+  useEffect(() => {
+    const moved = () => go(location.hash)
+    window.addEventListener('hashchange', moved)
+    return () => window.removeEventListener('hashchange', moved)
+  }, [])
   useEffect(() => {
     if (session === null) fetchLater()
   }, [session])
@@ -1852,6 +1879,19 @@ function App() {
         <Dashboard key={session.me.user.id} session={session} exit={exit} />
       ) : (
         <Auth warning={warning} farewell={farewell} enter={enter} />
+      )}
+      {hash === '#rules' && (
+        <Modal
+          title="Правила и данные"
+          id="rules-heading"
+          full
+          close={() => {
+            history.replaceState(null, '', location.pathname + location.search)
+            go('')
+          }}
+        >
+          <Rules />
+        </Modal>
       )}
     </>
   )

@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { reserve } from '../server/ai.js'
 import { spend } from '../server/spend.js'
+import { CONSENT } from '../src/consent.js'
 import { forgetPhone } from '../src/forgetPhone.js'
 
 if (!crypto.subtle.timingSafeEqual) crypto.subtle.timingSafeEqual = timingSafeEqual
@@ -15,6 +16,8 @@ const { default: worker } = await import('../server/index.js')
 const site = 'https://example.test'
 const code = 'synthetic code for this test'
 const password = 'just-for-local-tests'
+// Both ticks of the registration.
+const yes = { adult: true, agree: true, consent: CONSENT }
 const day = '2026-12-23'
 // Stands in everything that the person writes.
 const word = 'Марципан'
@@ -70,7 +73,9 @@ function fixture(t) {
       return body
     },
     async join(username, invite = code, name = username) {
-      this.id = (await this.call('register', 'POST', { username, password, invite, name })).user.id
+      this.id = (
+        await this.call('register', 'POST', { username, password, invite, name, ...yes })
+      ).user.id
       return this
     },
     async invite() {

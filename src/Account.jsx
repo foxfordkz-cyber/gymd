@@ -1,5 +1,5 @@
 import React from 'react'
-import { Bell, KeyRound, LogOut, Sparkles, Target, Trash2, Users } from 'lucide-react'
+import { Bell, KeyRound, LogOut, ShieldCheck, Sparkles, Target, Trash2, Users } from 'lucide-react'
 import { needConnection } from './api'
 import ExportData from './Export'
 import Language from './Language'
@@ -37,6 +37,11 @@ export default function Account({ api, me, claude, online, open, logout, childre
         Выйти
       </button>
       {children}
+      <a className="text-btn" href="#rules">
+        <ShieldCheck />
+        Правила и данные
+      </a>
+      {!demo && me.agreed === null && button('consent', ShieldCheck, 'Ответить на правила')}
       {!demo && (
         <button className="text-btn" onClick={() => open('leave')}>
           <Trash2 />

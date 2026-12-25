@@ -36,6 +36,7 @@ export const sheets = {
   ...{ setup: [plan], norm: [plan], maker: [plan], planDay: [plan, body], coach: [more, results] },
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
   ...{ account: [account, more], access: [account], password: [account], leave: [account] },
+  ...{ consent: [account] },
 }
 
 // Food is what people write down most often, so its file comes while the diary is still on its way.
@@ -155,6 +156,9 @@ export const Access = screen(account, 'Access')
 export const Password = screen(account, 'Password')
 export const Leave = screen(account, 'Leave')
 export const Notes = screen(account, 'Notes', true)
+export const Consent = screen(account, 'Consent')
+export const ConsentSheet = screen(account, 'ConsentSheet')
+export const Rules = screen(account, 'Rules')
 
 // Titles of sheets, asked for when the sheet is open.
 export const dayHeading = (...day) => plan.parts?.dayHeading(...day)

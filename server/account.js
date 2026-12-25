@@ -1,4 +1,5 @@
 // What an account has to be told, and its end.
+import { CONSENT } from '../src/consent.js'
 import { throttle } from './limits.js'
 import { provenPassword } from './password.js'
 import { DAY, json, readBody, requireValue } from './shared.js'
@@ -6,17 +7,50 @@ import { DAY, json, readBody, requireValue } from './shared.js'
 // How long a reset of the password is shown to whoever signs in.
 const TOLD = 90 * DAY
 
-// A phone remembers what it has shown, the server only says what has happened. So nobody who came in with a
-// code can take the message away from the owner of the diary.
+// Both ticks and the text that is valid now. The age and the consent are asked apart from each other.
+export function checkConsent({ adult, agree, consent }) {
+  requireValue(
+    adult === true && agree === true,
+    'Нужны две отметки: возраст от 18 лет и согласие с правилами. Если их не видно, обнови страницу.',
+  )
+  requireValue(
+    consent === CONSENT,
+    'Текст правил обновился. Обнови страницу и прочитай его ещё раз.',
+    409,
+  )
+}
+
+export const consentOf = (db, id) =>
+  db
+    .prepare(
+      'INSERT OR IGNORE INTO consents(owner,version,adult,at) SELECT id,?,1,? FROM users WHERE id=?',
+    )
+    .bind(CONSENT, Date.now(), id)
+
+export async function saveConsent(request, db, id) {
+  checkConsent(await readBody(request))
+  await consentOf(db, id).run()
+  return json({ ok: true })
+}
+
+// What the page has to say at the sign-in. `agreed` is null for whoever has not answered the text of today.
+// A phone remembers which resets it has shown, the server only says what has happened: so nobody who came in
+// with a code can take the message away from the owner of the diary.
 export async function standing(db, id) {
   try {
-    const resets = await db
-      .prepare('SELECT at FROM password_resets WHERE owner=? AND at>? ORDER BY at')
-      .bind(id, Date.now() - TOLD)
-      .all()
-    return { resets: resets.results.map(({ at }) => at) }
+    const [resets, answers] = await db.batch([
+      db
+        .prepare('SELECT at FROM password_resets WHERE owner=? AND at>? ORDER BY at')
+        .bind(id, Date.now() - TOLD),
+      db.prepare('SELECT at FROM consents WHERE owner=? AND version=?').bind(id, CONSENT),
+    ])
+    return {
+      resets: resets.results.map(({ at }) => at),
+      rules: CONSENT,
+      agreed: answers.results[0]?.at ?? null,
+    }
   } catch {
-    // The table comes with the next schema.sql, the diary opens all the same.
+    // The tables come with the next schema.sql, the diary opens all the same.
     return {}
   }
 }
