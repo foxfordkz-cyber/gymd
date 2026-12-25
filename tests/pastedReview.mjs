@@ -31,3 +31,14 @@ test('the goal, the sum and the training around a list are no food', () => {
     'Остаток плова, 100 г — 180 ккал\nЦельное молоко, 200 мл — 130 ккал\nСредняя картошка — 210 ккал'
   assert.equal(read(kept).rows.length, 3)
 })
+
+test('a dish with its parts below it counts once', () => {
+  const dish = (step) =>
+    `Обед:\n1. **Плов (240 г)** — 485 ккал\n${step}- рис 150 г — 195 ккал\n${step}- говядина 80 г — 200 ккал\n${step}- масло 10 г — 90 ккал\n2. Чай — 5 ккал`
+  for (const step of ['   ', '']) assert.deepEqual(names(dish(step)), ['Плов 485', 'Чай 5'])
+  // Equal numbers in a plain list are three foods.
+  const plain = '- Омлет — 300 ккал\n- Хлеб — 200 ккал\n- Кефир — 100 ккал'
+  assert.equal(read(plain).rows.length, 3)
+  // Sugar below a coffee is not in the calories of the coffee.
+  assert.equal(read('- Кофе — 5 ккал\n   - сахар 10 г — 40 ккал\n- Сыр — 90 ккал').rows.length, 3)
+})

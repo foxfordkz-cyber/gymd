@@ -640,9 +640,15 @@ function readList(lines, state) {
   const out = empty()
   // A food whose numbers stand on the lines below it.
   let open = null
+  // How far in every row stands, and whether a dash goes before it.
+  const deep = []
+  const put = (food, at) => {
+    addFood(out, food)
+    if (deep.length < out.rows.length) deep.push(at)
+  }
   const close = () => {
     if (open && (open.read.kcal !== null || Object.keys(open.macros).length > 1))
-      addFood(out, { ...open, read: { ...blank, ...open.read, ...open.macros } })
+      put({ ...open, read: { ...blank, ...open.read, ...open.macros } }, open.at)
     open = null
   }
   const blank = { kcal: null, protein: null, fat: null, carbs: null, grams: null }
@@ -650,6 +656,7 @@ function readList(lines, state) {
     const text = bare(line.replace(BULLET, ''))
     const dashed = BULLET.test(line)
     if (!text) continue
+    const at = { left: line.search(/\S/), dash: /^\s*[-–—•·*+▪◦‣]\s/.test(line) }
     if (KEY.test(low(text))) {
       if (!open) continue
       open.read.kcal ??= kcalIn(text)
@@ -686,6 +693,7 @@ function readList(lines, state) {
           macros: {},
           meal: mealIn(headOf(text)),
           heading: state.meal,
+          at,
         }
       continue
     }
@@ -714,22 +722,31 @@ function readList(lines, state) {
       // A sentence with calories in it is no row.
       if (letters(name) < 2 || name.length > 70 || letters(left) > (dashed || first ? 30 : 14)) continue
       if (!dashed && !first && /[.!?]\s*$/.test(part) && name.split(' ').length > 5) continue
-      addFood(out, {
-        name,
-        portion: '',
-        read: {
-          ...blank,
-          ...macrosIn(part.slice(name.length)),
-          kcal: kcalIn(part),
-          grams: weightIn(part),
-        },
-        meal: mealIn(name),
-        heading,
-      })
+      const read = { ...blank, ...macrosIn(part.slice(name.length)) }
+      Object.assign(read, { kcal: kcalIn(part), grams: weightIn(part) })
+      put({ name, portion: '', read, meal: mealIn(name), heading }, at)
     }
   }
   close()
+  out.rows = whole(out.rows, deep)
   return out
+}
+// «Плов — 485 ккал» and below it its rice, meat and oil: when they add up to the dish, only the dish counts.
+function whole(rows, deep) {
+  const parts = new Set()
+  rows.forEach((row, i) => {
+    if (parts.has(i)) return
+    const under = (at) =>
+      at.left > deep[i].left + 1 || (at.left === deep[i].left && at.dash && !deep[i].dash)
+    let end = i + 1
+    while (end < rows.length && under(deep[end])) end++
+    const sum = rows.slice(i + 1, end).reduce((all, { kcal }) => all + kcal, 0)
+    // Without a step to the right a single food with the same number may stand for itself.
+    const sure = end - i > 2 || (end - i === 2 && deep[i + 1].left > deep[i].left)
+    if (sure && Math.abs(sum - row.kcal) <= Math.max(5, row.kcal * 0.05))
+      for (let n = i + 1; n < end; n++) parts.add(n)
+  })
+  return rows.filter((_, i) => !parts.has(i))
 }
 // The pieces after a comma that have no calories belong to the food before them.
 const joined = (parts) =>
