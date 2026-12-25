@@ -18,8 +18,9 @@ const MOODS = {
     ...{ look: [0.1, -0.7], thing: 'bowl', arms: [0, -70], left: true },
   },
   heavy: {
-    ...{ pose: 'Slump', lids: 0.42, slope: 5, mouth: 'puff', tail: 'side', ears: [-14, 14] },
-    cheeks: true,
+    // Slow after a big dinner, with a cup of tea. Never a round belly: nobody shall read it as their own.
+    ...{ pose: 'Sit', lids: 0.42, slope: 9, mouth: 'puff', tail: 'side', cheeks: true },
+    ...{ ears: [-14, 14], thing: 'tea', arms: [0, -52], left: true, down: 6 },
   },
   weak: {
     ...{ pose: 'Sit', lids: 0.3, slope: 14, mouth: 'wave', tail: 'low', ears: [-34, 34] },
@@ -311,6 +312,13 @@ const around = {
     cover: (n) => <things.Blanket x={n.long * 0.56} h={n.deep + 6} />,
     behind: (n) => (
       <Put x={-n.long * 0.56 - 48}>
+        <things.Cup />
+      </Put>
+    ),
+  },
+  tea: {
+    last: (n) => (
+      <Put x={n.belly + 27} y={2}>
         <things.Cup />
       </Put>
     ),

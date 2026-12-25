@@ -276,51 +276,6 @@ export function Lie({ n }) {
   }
 }
 
-// Like a person after a big dinner: on the seat, the soles to the front.
-export function Slump({ n }) {
-  const h = n.neck * 0.92,
-    W = n.belly * 1.16
-  const Sole = ({ x, turn }) => (
-    <g transform={`translate(${x} -16) rotate(${turn})`}>
-      <ellipse rx="14" ry="18" fill={CREAM} />
-      <ellipse cy="5" rx="7" ry="6" fill={PAD} />
-      <circle cx="-7" cy="-7" r="3" fill={PAD} />
-      <circle cy="-10" r="3" fill={PAD} />
-      <circle cx="7" cy="-7" r="3" fill={PAD} />
-    </g>
-  )
-  return {
-    head: [2, -h - 22 * n.head],
-    neck: [1, -h + 17, 33],
-    cape: [n.belly * 1.12, h * 0.5],
-    tail: [W * 0.6, -8],
-    under: (
-      <>
-        <path
-          d={d`M-24 ${-h}C${-W} ${-h * 0.86}${-W - 6}-10${-W * 0.6}-2C${-W * 0.3} 2 ${W * 0.3} 2 ${W * 0.6}-2C${W + 6}-10 ${W} ${-h * 0.86} 24 ${-h}z`}
-          fill={FUR}
-        />
-        <path
-          d={d`M24 ${-h}C${W} ${-h * 0.86}${W + 6}-10 ${W * 0.6}-2C${W * 0.4} 1 ${W * 0.2} 1 0 1C${W * 0.7}-14 ${W * 0.6} ${-h * 0.7} 12 ${-h}z`}
-          fill={DIM}
-        />
-        <ellipse cx="0" cy={-h * 0.42} rx={W * 0.66} ry={h * 0.42} fill={CREAM} />
-        <path
-          d={d`M${W * 0.66} ${-h * 0.42}C${W * 0.66} ${-h * 0.18}${W * 0.36} 0 0 0C${-W * 0.24} 0${-W * 0.44} ${-h * 0.08}${-W * 0.55} ${-h * 0.18}C0 ${-h * 0.02}${W * 0.5} ${-h * 0.14}${W * 0.66} ${-h * 0.42}z`}
-          fill={SHADE}
-        />
-        <path d={d`M-22 ${-h + 1}c6 10 38 10 44 0z`} fill={CREAM} />
-        <Sole x={-W * 0.72} turn={-16} />
-        <Sole x={W * 0.74} turn={16} />
-      </>
-    ),
-    limbs: [
-      [-23, -h * 0.82, 22, <Leg key="l" n={n} long={h * 0.5} sock={0.26} />],
-      [25, -h * 0.82, -30, <Leg key="r" n={n} long={h * 0.5} sock={0.62} />],
-    ],
-  }
-}
-
 // Rolled up, the tail over the nose.
 export function Curl({ n }) {
   const w = n.long * 0.6,

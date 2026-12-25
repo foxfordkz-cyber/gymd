@@ -351,44 +351,6 @@ export function Lie({ n }) {
   }
 }
 
-export function Slump({ n }) {
-  const h = n.neck * 0.94,
-    W = n.belly * 1.12
-  return {
-    head: [3, -h - 18 * n.head],
-    neck: [4, -h + 34 * n.head, 46],
-    cape: [n.belly * 1.1, h * 0.44],
-    under: (
-      <>
-        <path
-          d={d`M-34 ${-h}C${-W} ${-h * 0.9} ${-W - 10} -14 ${-W * 0.7} -3C${-W * 0.3} 2 ${W * 0.3} 2 ${W * 0.7} -3C${W + 10} -14 ${W} ${-h * 0.9} 34 ${-h}z`}
-          fill={FUR}
-        />
-        <path
-          d={d`M34 ${-h}C${W} ${-h * 0.9} ${W + 10} -14 ${W * 0.7} -3C${W * 0.4} 1 ${W * 0.2} 1 0 1C${W * 0.7} -14 ${W * 0.7} ${-h * 0.7} 16 ${-h}z`}
-          fill={DIM}
-        />
-        <ellipse cx="0" cy={-h * 0.42} rx={W * 0.7} ry={h * 0.42} fill={BELLY} />
-        {[-1, 1].map((side) => (
-          <g key={side} transform={`translate(${side * W * 0.76} -15) rotate(${side * 14})`}>
-            <ellipse rx="16" ry="17" fill={FOOT} />
-            <path
-              d="M-6-13v10M0-14v11M6-13v10"
-              stroke={SNOUT2}
-              strokeWidth="2.6"
-              strokeLinecap="round"
-            />
-          </g>
-        ))}
-      </>
-    ),
-    limbs: [
-      [-34, -h * 0.72, 26, <Leg key="l" n={n} long={h * 0.46} />],
-      [36, -h * 0.72, -34, <Leg key="r" n={n} long={h * 0.46} />],
-    ],
-  }
-}
-
 // Up to the shoulders in warm water, in a tub of planks.
 export function Tub({ n }) {
   const W = n.belly * 1.12 + 14,
