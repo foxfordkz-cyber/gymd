@@ -1,7 +1,24 @@
 import React from 'react'
-import { Bowl, dishArt, dots } from './dishArt'
+import { Dish } from './later'
 
 // Food drawn for this site: flat shapes, light from the top left, a 64 by 64 box.
+export const dots = (color, r, list) =>
+  list.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={r} fill={color} />)
+
+export const Bowl = ({ ware = '#2f62b5', shade = '#234c92', heap, fill, bits }) => (
+  <>
+    <path d="M6 31c0 15 11 25 26 25s26-10 26-25z" fill={ware} />
+    <path d="M40 55c11-3 18-12 18-24H46c0 10-2 18-6 24z" fill={shade} />
+    <ellipse cx="32" cy="31" rx="26" ry="8" fill={shade} />
+    {heap ? (
+      <path d="M9 31c2-10 12-17 23-17s21 7 23 17c-4 6-42 6-46 0z" fill={fill} />
+    ) : (
+      <ellipse cx="32" cy="31.5" rx="22.5" ry="6" fill={fill} />
+    )}
+    {bits}
+  </>
+)
+
 const LEAF = '#4c7f46',
   LEAF2 = '#6fa35c'
 
@@ -31,7 +48,6 @@ const Seeds = ({ a, b, line }) =>
   ))
 
 export const art = {
-  ...dishArt,
   carrot: (
     <>
       <path
@@ -1006,8 +1022,20 @@ export const art = {
   ),
 }
 
+// A drawing in its frame. A dish of the kitchen at home is in src/dishArt.jsx, which arrives a moment after
+// the page: its frame comes together with it, and the cover of a plate when the file does not come.
+const bare = (drawing) => drawing
+export const Drawn = ({ of, children = bare }) =>
+  art[of] ? (
+    children(art[of])
+  ) : (
+    <Dish of={of} instead={children(art.meal)}>
+      {children}
+    </Dish>
+  )
+
 export const Food = ({ of, className }) => (
   <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
-    {art[of] ?? art.meal}
+    <Drawn of={of} />
   </svg>
 )

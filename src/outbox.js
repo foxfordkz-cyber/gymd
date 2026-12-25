@@ -35,6 +35,8 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
   const key = 'gymd-outbox-' + owner
   // An editor can stay open while its temporary id becomes a server id.
   const aliases = new Map()
+  // What the server has made of a record that this page knows under its temporary id.
+  const arrived = new Map()
   const resolve = (id) => aliases.get(id) ?? id
   function read() {
     try {
@@ -111,7 +113,10 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
         return { failure: e }
       }
     }
-    if (entry && local(row.id)) aliases.set(row.id, entry.id)
+    if (entry && local(row.id)) {
+      aliases.set(row.id, entry.id)
+      arrived.set(row.id, entry)
+    }
     if (row.first) {
       // An edit/delete followed a lost reply. Now we know the exact base for
       // the PUT, including the real id and any server-derived fields.
@@ -135,31 +140,51 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
     }
   }
 
+  // One change takes its place among the rows. Null when a record that was never sent is gone again.
+  function put(rows, input, prior, deleted, delta) {
+    const body = clean(input)
+    const clientId = input.clientId ?? crypto.randomUUID()
+    const own = ownRoute.includes(body.type)
+    const id = own ? body.type + '-' + body.date : resolve(prior?.id ?? 'local:' + clientId)
+    const old = rows.find(
+      (r) =>
+        r.id === id ||
+        (daily.includes(body.type) && r.body.type === body.type && r.body.date === body.date),
+    )
+    if (old && prior?.pending !== old.version && !own) throw Error(stale)
+    if (!old && prior && local(id)) throw Error(stale)
+    if (deleted && old && !old.tried && !old.previous) {
+      rows.splice(rows.indexOf(old), 1)
+      return null
+    }
+    const base = prior && (arrived.get(prior.id) ?? prior)
+    const row = old ?? { id, clientId, previous: base && { ...clean(base), id }, tried: false }
+    if (!old) rows.push(row)
+    if (row.tried && !row.first) row.first = row.body
+    if (row.error?.status === 400 && !row.first) delete row.error
+    if (delta != null && (!old || row.delta != null)) row.delta = body.ml
+    row.body = body.type === 'feeling' ? { ...row.body, ...body } : body
+    row.version = crypto.randomUUID()
+    row.deleted = deleted
+    return row
+  }
+
+  // All changes of one tap wait in the queue together, or none of them. `flush` sends them.
+  function several(list) {
+    return exclusive((rows) => {
+      const now = list.map(({ entry, prior = null, gone = false }) => put(rows, entry, prior, gone))
+      commit(rows)
+      return now.map((row) => row && preview(row))
+    })
+  }
+
   function write(input, prior, deleted = false, delta) {
     return exclusive(async (rows) => {
-      const body = clean(input)
-      const clientId = input.clientId ?? crypto.randomUUID()
-      const own = ownRoute.includes(body.type)
-      const id = own ? body.type + '-' + body.date : resolve(prior?.id ?? 'local:' + clientId)
-      const old = rows.find(
-        (r) =>
-          r.id === id ||
-          (daily.includes(body.type) && r.body.type === body.type && r.body.date === body.date),
-      )
-      if (old && prior?.pending !== old.version && !own) throw Error(stale)
-      if (!old && prior && local(id)) throw Error(stale)
-      if (deleted && old && !old.tried && !old.previous) {
-        commit(rows.filter((r) => r !== old))
+      const row = put(rows, input, prior, deleted, delta)
+      if (!row) {
+        commit(rows)
         return {}
       }
-      const row = old ?? { id, clientId, previous: prior && { ...clean(prior), id }, tried: false }
-      if (!old) rows.push(row)
-      if (row.tried && !row.first) row.first = row.body
-      if (row.error?.status === 400 && !row.first) delete row.error
-      if (delta != null && (!old || row.delta != null)) row.delta = body.ml
-      row.body = body.type === 'feeling' ? { ...row.body, ...body } : body
-      row.version = crypto.randomUUID()
-      row.deleted = deleted
       const immediate = rows[0] === row && !row.error && online()
       if (immediate && row.delta == null) row.tried = true
       commit(rows)
@@ -194,6 +219,7 @@ export function outbox({ owner, storage, lock, online, send, change, saved }) {
     key,
     read,
     write,
+    several,
     flush,
     decide,
     resolve,

@@ -1,7 +1,7 @@
 import React from 'react'
 import { Check, TriangleAlert } from 'lucide-react'
 import { macros, num, total } from './day'
-import { Food, art } from './foodArt'
+import { Drawn, Food } from './foodArt'
 import { picturesOf } from './foodPictures'
 import './food.css'
 
@@ -76,12 +76,16 @@ export function DayPlate({ meals, goal, bare }) {
       <circle cx="170" cy="136" r="92" fill="#f8fafc" />
       {eaten.map((of, i) => (
         <g key={of} transform={`translate(${170 + places[i][0]} ${135 + places[i][1]})`}>
-          <g className="served" style={{ '--order': i }}>
-            <ellipse cx="0" cy={size * 0.42} rx={size * 0.38} ry={size * 0.09} fill="#cdd5de" />
-            <svg x={-size / 2} y={-size / 2} width={size} height={size} viewBox="0 0 64 64">
-              {art[of]}
-            </svg>
-          </g>
+          <Drawn of={of}>
+            {(drawing) => (
+              <g className="served" style={{ '--order': i }}>
+                <ellipse cx="0" cy={size * 0.42} rx={size * 0.38} ry={size * 0.09} fill="#cdd5de" />
+                <svg x={-size / 2} y={-size / 2} width={size} height={size} viewBox="0 0 64 64">
+                  {drawing}
+                </svg>
+              </g>
+            )}
+          </Drawn>
         </g>
       ))}
     </svg>
@@ -119,7 +123,7 @@ export function SmallPlate({ meals, part }) {
       </g>
       {main && (
         <svg x="10" y="10" width="28" height="28" viewBox="0 0 64 64">
-          {art[picturesOf(main.name)[0]]}
+          <Drawn of={picturesOf(main.name)[0]} />
         </svg>
       )}
     </svg>
@@ -207,7 +211,7 @@ export function Basket({ foods }) {
             height={size}
             viewBox="0 0 64 64"
           >
-            {art[of]}
+            <Drawn of={of} />
           </svg>
         </g>
       ))}

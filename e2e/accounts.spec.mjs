@@ -4,7 +4,7 @@ import { claudeKey, ownerCode, password } from './settings.mjs'
 
 const dialog = (page) => page.getByRole('dialog')
 const add = (page) => dialog(page).getByRole('button', { name: 'Добавить', exact: true })
-const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть' }).click()
+const close = (page) => dialog(page).getByRole('button', { name: 'Закрыть', exact: true }).click()
 
 async function register(page, { name, username, code }) {
   await page.goto('/')

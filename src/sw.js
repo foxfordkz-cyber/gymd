@@ -4,6 +4,8 @@
 const CACHE = 'gymd-' + VERSION
 // Holds the chosen language and nothing else, src/push.js writes it.
 const WORDS = 'gymd-words'
+// What another app has shared, until the diary takes it out: src/shared.js.
+const SHARED = 'gymd-shared'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,16 +30,35 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE && key !== WORDS).map((key) => caches.delete(key)),
+          keys.filter((key) => ![CACHE, WORDS, SHARED].includes(key)).map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
   )
 })
 
+// «Поделиться» in another app sends a form here. Only this phone sees it: nothing goes on to the server, and the
+// page opens as usual. A site could send such a form too, so the diary shows it and never acts on it.
+async function share(request) {
+  const form = await request.formData()
+  const said = (key) => String(form.get(key) ?? '').slice(0, 40000)
+  const photo = form.get('photo')
+  await caches.delete(SHARED)
+  const cache = await caches.open(SHARED)
+  const note = { title: said('title'), text: said('text'), url: said('url'), at: Date.now() }
+  if (photo?.size && photo.type.startsWith('image/') && photo.size < 30e6)
+    await cache.put('/shared-photo', new Response(photo, { headers: { 'Content-Type': photo.type } }))
+  await cache.put('/shared', new Response(JSON.stringify(note)))
+  return Response.redirect('/?shared', 303)
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') {
+    event.respondWith(share(request).catch(() => Response.redirect('/?shared=lost', 303)))
+    return
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/')) return
   // The page itself comes from the network first, so a deploy shows up on the next launch.
