@@ -1,23 +1,9 @@
 import React from 'react'
+import { art, Bowl, dots } from './foodArt'
 
 // Dishes of the kitchen at home, in the same flat style as foodArt.jsx: a 64 by 64 box, light from the top
-// left, the darker side on the right.
-export const dots = (color, r, list) =>
-  list.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={r} fill={color} />)
-
-export const Bowl = ({ ware = '#2f62b5', shade = '#234c92', heap, fill, bits }) => (
-  <>
-    <path d="M6 31c0 15 11 25 26 25s26-10 26-25z" fill={ware} />
-    <path d="M40 55c11-3 18-12 18-24H46c0 10-2 18-6 24z" fill={shade} />
-    <ellipse cx="32" cy="31" rx="26" ry="8" fill={shade} />
-    {heap ? (
-      <path d="M9 31c2-10 12-17 23-17s21 7 23 17c-4 6-42 6-46 0z" fill={fill} />
-    ) : (
-      <ellipse cx="32" cy="31.5" rx="22.5" ry="6" fill={fill} />
-    )}
-    {bits}
-  </>
-)
+// left, the darker side on the right. They come with src/later/dishes.js, `Drawn` waits for them.
+// The first load of the site is nearly full, so new drawings of food belong here too.
 
 // The same shape at several places, with a turn.
 const put = (list, shape) =>
@@ -35,7 +21,7 @@ const meat = (
 )
 const greens = (list) => dots('#4c7f46', 1.4, list)
 
-export const dishArt = {
+const dishArt = {
   besh: (
     <>
       <ellipse cx="32" cy="38" rx="30" ry="18" fill="#234c92" />
@@ -669,3 +655,6 @@ export const dishArt = {
     </>
   ),
 }
+
+// `children` puts the drawing into its frame.
+export const Dish = ({ of, children }) => children(dishArt[of] ?? art.meal)
