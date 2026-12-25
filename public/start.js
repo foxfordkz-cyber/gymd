@@ -82,6 +82,34 @@
       // Nothing was stored.
     }
   })
+  // A tab may stay open for days and would go on with the version of the first one. Whoever comes back to
+  // it gets the new version, but no training and no word is lost: while a sheet is open or something is
+  // written in a field, the page stays as it is until the next time.
+  const PAUSE = 10 * 60000
+  let looked = Date.now()
+  let outdated = false
+  const busy = () =>
+    !!document.querySelector('dialog[open]') ||
+    [...document.querySelectorAll('input, textarea')].some(
+      (field) =>
+        field === document.activeElement ||
+        (/^(text|textarea|search|number|password)$/.test(field.type) && field.value),
+    )
+  addEventListener('visibilitychange', async () => {
+    if (document.hidden || navigator.onLine === false) return
+    if (!outdated && Date.now() - looked > PAUSE) {
+      looked = Date.now()
+      try {
+        // The worker names every file of the version that is live now.
+        const own = new URL(document.querySelector('script[type=module]').src).pathname
+        const response = await fetch('/sw.js', { cache: 'no-store' })
+        outdated = response.ok && !(await response.text()).includes('"' + own + '"')
+      } catch {
+        // No connection. The next return asks again.
+      }
+    }
+    if (outdated && !document.hidden && !busy()) location.reload()
+  })
   // The diary of whoever is signed in is asked for at once and not after the app has arrived and
   // started. src/api.js takes every answer once, src/main.jsx asks for the same days.
   try {

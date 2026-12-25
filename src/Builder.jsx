@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Minus, Plus, Search, X } from 'lucide-react'
 import { macros, num } from './day'
 import { Food } from './foodArt'
 import { DayPlate } from './Plate'
 import { ScanButton } from './PackScanner'
+import Words, { Left, RowNotes } from './Words'
 import {
   MOST,
   findFoods,
   groupNames,
+  keyOf,
+  lookOf,
   mealOf,
   offer,
   ownFoods,
@@ -16,23 +19,35 @@ import {
   putOn,
   rowOf,
   shortName,
-  stepOf,
+  stepFor,
   takeOff,
+  titleOf,
+  weighed,
 } from './plateFoods'
 import './builder.css'
 
 const OWN = 'Мои'
 const whole = (n) => num(Math.round(n))
 
-function Shelf({ items, tap, recent, byHand, scan }) {
+function Shelf({ items, tap, recent, byHand, scan, asked }) {
   const own = useMemo(() => ownFoods(recent), [recent])
   const names = own.length > 2 ? [OWN, ...groupNames] : groupNames
   const [group, open] = useState(names[0])
-  const [query, search] = useState('')
+  // Words that were not understood are looked for at once, the rest is found by hand.
+  const [query, search] = useState(() => (asked && findFoods(asked.name).length ? asked.name : ''))
+  const box = useRef(null)
+  useEffect(() => {
+    if (asked) box.current.scrollIntoView({ block: 'center' })
+  }, [asked])
   const found = query.trim().length > 1
   const ids = found ? findFoods(query) : offer(group, own)
   return (
-    <div className="shelf">
+    <div className="shelf" ref={box}>
+      {asked && (
+        <p className="shelf-asked">
+          Что это? <b translate="no">{asked.name || asked.text}</b>
+        </p>
+      )}
       <div className="pack-line">
         <label className="shelf-find">
           <Search aria-hidden="true" />
@@ -70,7 +85,7 @@ function Shelf({ items, tap, recent, byHand, scan }) {
         // A new group starts from its first food.
         <div className="shelf-foods" key={found ? 'found' : group} role="group" aria-label="Продукты">
           {ids.map((id) => {
-            const item = items.find((row) => row.id === id)
+            const item = items.find((row) => row.id === id && !row.food)
             return (
               <button
                 key={id}
@@ -103,16 +118,25 @@ function Shelf({ items, tap, recent, byHand, scan }) {
   )
 }
 
-function Row({ item, change }) {
-  const { id, grams } = item
-  const name = shortName(id)
-  const last = (Number(grams) || 0) <= stepOf(id)
-  const pieces = piecesOf(item)
+function Row({ item, change, words, scanFor }) {
+  const { grams, said, food } = item
+  const key = keyOf(item)
+  const name = titleOf(item)
+  const last = (Number(grams) || 0) <= stepFor(item)
+  // The note below says the same in other words.
+  const pieces = !food && !item.note && piecesOf(item)
   return (
     <li>
-      <Food of={picture(id)} />
+      <Food of={lookOf(item)} />
       <div>
-        <b>{name}</b>
+        {said ? (
+          <b>
+            {said.head}
+            {said.words && <span translate="no"> {said.words}</span>}
+          </b>
+        ) : (
+          <b translate={food ? 'no' : undefined}>{name}</b>
+        )}
         <small>
           {pieces && pieces + ' · '}
           {whole(rowOf(item).kcal)}&nbsp;ккал
@@ -121,7 +145,7 @@ function Row({ item, change }) {
       <button
         type="button"
         aria-label={(last ? 'Убрать: ' : 'Меньше: ') + name}
-        onClick={() => change((items) => takeOff(items, id))}
+        onClick={() => change((items) => takeOff(items, key))}
       >
         {last ? <X /> : <Minus />}
       </button>
@@ -136,7 +160,7 @@ function Row({ item, change }) {
           onChange={(e) => {
             const typed = e.target.value.replace(',', '.')
             if (!/^\d{0,4}(\.\d?)?$/.test(typed)) return
-            change((items) => items.map((row) => (row.id === id ? { ...row, grams: typed } : row)))
+            change((items) => items.map((row) => (keyOf(row) === key ? weighed(row, typed) : row)))
           }}
         />
         г
@@ -144,23 +168,52 @@ function Row({ item, change }) {
       <button
         type="button"
         aria-label={'Больше: ' + name}
-        onClick={() => change((items) => putOn(items, id))}
+        onClick={() => change((items) => putOn(items, key))}
       >
         <Plus />
       </button>
+      {words && (
+        <RowNotes
+          {...{ item, words, scanFor }}
+          turn={(id) =>
+            change((items) => items.map((row) => (keyOf(row) === key ? { ...row, id } : row)))
+          }
+        />
+      )}
     </li>
   )
 }
 
 // The plate of one meal. The rim shows how much of the day's calories lies on it.
-export default function Builder({ items, change, recent, day, byHand, scan }) {
+export default function Builder({
+  items,
+  change,
+  recent,
+  day,
+  byHand,
+  scan,
+  words,
+  scanFor,
+  claude,
+  busy,
+}) {
   const sum = mealOf(items)
   const goal = day?.goals.kcal
   const left = goal ? Math.round(goal - day.kcal - sum.kcal) : null
+  const choosing = words?.choosing
+  const rows = items.length > 0 && (
+    <ul className="builder-rows" aria-label="На тарелке">
+      {items.map((item) => (
+        <Row key={keyOf(item)} {...{ item, change, words, scanFor }} />
+      ))}
+    </ul>
+  )
+  // What came out of a sentence stands right under it, what is tapped stands under the shelf.
+  const spoken = !!words?.last || items.some(({ key }) => key)
   return (
     <div className="builder">
       <div className="builder-top" aria-live="polite" aria-atomic="true">
-        <DayPlate meals={sum.parts.map(rowOf)} goal={goal} bare />
+        <DayPlate meals={items.filter(({ grams }) => grams > 0).map(rowOf)} goal={goal} bare />
         <div>
           <strong>
             {whole(sum.kcal)}
@@ -177,7 +230,7 @@ export default function Builder({ items, change, recent, day, byHand, scan }) {
         </div>
         <p>
           {!items.length
-            ? 'Нажимай на то, что ешь. Калории и БЖУ посчитаются сами.'
+            ? 'Напиши или выбери, что ешь. Калории и БЖУ посчитаются сами.'
             : left == null
               ? 'Порция ' + whole(sum.grams) + '\u00a0г'
               : left >= 0
@@ -185,21 +238,20 @@ export default function Builder({ items, change, recent, day, byHand, scan }) {
                 : 'Это выше цели дня на ' + num(-left) + '\u00a0ккал'}
         </p>
       </div>
+      {words && <Words words={words} />}
+      {spoken && rows}
+      {words && <Left {...{ words, scanFor, claude, busy }} />}
       <Shelf
+        key={choosing?.key ?? 'shelf'}
+        asked={choosing}
         scan={scan}
         items={items}
-        tap={(id) => change((rows) => putOn(rows, id))}
+        tap={(id) => (choosing ? words.picked(id) : change((rows) => putOn(rows, id)))}
         recent={recent}
         byHand={byHand}
       />
-      {items.length > 0 && (
-        <ul className="builder-rows" aria-label="На тарелке">
-          {items.map((item) => (
-            <Row key={item.id} item={item} change={change} />
-          ))}
-        </ul>
-      )}
-      {items.some(({ id }) => typeof id === 'string') && (
+      {!spoken && rows}
+      {items.some(({ id, food }) => typeof id === 'string' && !food) && (
         <p className="ge-help">
           Готовое блюдо посчитано по обычному рецепту. Дома масла и мяса бывает больше.
         </p>

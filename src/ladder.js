@@ -308,9 +308,11 @@ function climb({ items, date, name, sessions, timed, lift, young, spare }) {
 const plain = ({ kg, reps }) => ({ kg, reps })
 
 // The same rows as `targets`: { prior, suggestion, reason, by }. `careful` is true while the body asks for
-// rest, `young` under eighteen, `bar` is the empty bar of the person.
+// rest, `young` under eighteen, `bar` is the empty bar of the person. A form that stands in the plan
+// `week` already is not offered.
 export const nextSets = remembered((items, date, name, count = 3, inReps, lift = null, more = {}) => {
-  const { careful = false, young = false, bar = EMPTY_BAR, taken = [] } = more
+  const { careful = false, young = false, bar = EMPTY_BAR, week } = more
+  const taken = (week ?? []).flatMap((day) => (day?.lifts ?? []).map((own) => own.name))
   const timed = !inReps
   const usual = targets(items, date, name, count, inReps, careful)
   const sessions = pastSets(items, date, name, inReps)

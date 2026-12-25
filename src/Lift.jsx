@@ -7,7 +7,6 @@ import {
   Flag,
   Minus,
   Plus,
-  Repeat,
   Timer,
   Trash2,
 } from 'lucide-react'
@@ -163,7 +162,7 @@ export function Lift({
   next: another,
 }) {
   // The training goes on as it began, also when another form takes this place in the plan meanwhile.
-  const [aim] = useState(begun)
+  const [{ aim, plan }] = useState({ aim: begun, plan: week })
   // A set with a weight must not change the drawing in the middle of the training.
   const look = useOutfit()
   const [item] = useState(() => look(name))
@@ -229,14 +228,12 @@ export function Lift({
   // An exercise in seconds that names no equipment is a pose, like one of a plan.
   const kind = equipment(name, item, aim || timed)
   const [rules] = useState(setRules)
-  // The name that stands in the plan now instead of this one: { name, volume }.
-  const [changed, change] = useState(null)
   const guide = useMemo(() => {
     const asked = [items, date, name, rows.length, inReps]
-    if (!rules) return fromPlan(targets(...asked, careful), items, date, name, quota, careful)
-    const taken = (week ?? []).flatMap((day) => (day?.lifts ?? []).map((lift) => lift.name))
-    return rules.nextSets(...asked, quota, { careful, young, bar, taken })
-  }, [rules, items, date, name, rows.length, inReps, quota, careful, young, bar, week])
+    return rules
+      ? rules.nextSets(...asked, quota, { careful, young, bar, week: plan })
+      : fromPlan(targets(...asked, careful), items, date, name, quota, careful)
+  }, [rules, items, date, name, rows.length, inReps, quota, careful, young, bar])
   // Sets that were counted the other way are not a target.
   const recounted = items.some(
     (e) =>
@@ -494,12 +491,12 @@ export function Lift({
       lock(false)
     }
   }
-  const inPlan = !!week?.some((day) => day?.lifts.some((lift) => sameExercise(lift.name, name)))
-  async function place() {
+  async function place(changed) {
     err('')
     lock(true)
     try {
-      change({ name: told.form.name, volume: await putForm(name, told.form) })
+      await putForm(changed)
+      return true
     } catch (e) {
       err(e.message)
     } finally {
@@ -657,17 +654,10 @@ export function Lift({
             Добавить вес
           </button>
         )}
-        {told && current >= 0 && !changed && <p className="lift-why">{told.reason}</p>}
-        {told?.form && !changed && inPlan && (
-          <button className="text-btn lift-form" disabled={busy} onClick={place}>
-            <Repeat />
-            Поставить в план
-          </button>
-        )}
-        {changed && (
-          <p className="lift-why" role="status">
-            {`Теперь в плане «${changed.name}», ${changed.volume}. Сегодня доделай как есть.`}
-          </p>
+        {rules ? (
+          <rules.SetReason {...{ told, name, week, busy }} open={current >= 0} save={place} />
+        ) : (
+          told && current >= 0 && <p className="lift-why">{told.reason}</p>
         )}
         {timed && current >= 0 && goesOn(date) && (
           <button className="primary full time-key" onClick={() => start()}>

@@ -243,19 +243,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.helper-ask {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px;
-  align-items: end;
-  gap: 8px;
-  margin-top: 10px;
-}
-.helper-ask .primary {
-  padding: 0;
-}
-.helper-ask small {
-  grid-column: 1 / -1;
-}
 .helper-more {
   display: grid;
   justify-items: start;
@@ -263,25 +250,6 @@
 .helper-more .text-btn {
   font-weight: 500;
   color: var(--mute);
-}
-.helper-talk {
-  display: grid;
-  gap: 10px;
-}
-.helper-talk .mine,
-.helper-talk .theirs {
-  max-width: 88%;
-  padding: 12px 16px;
-  border-radius: 18px 18px 18px 4px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--card);
-}
-.helper-talk .mine {
-  justify-self: end;
-  border-radius: 18px 18px 4px;
-  color: #fff;
-  background: var(--ink);
 }
 .modal-back {
   margin-left: -10px;

@@ -651,6 +651,21 @@ test('a weight of this training or of the last one brings the kilograms back', (
   }
 })
 
+test('the owner sees seven days of Claude as piles, one coin is the same money in each', async () => {
+  const { piles } = await import('../src/ClaudeCost.jsx')
+  const coins = (...costs) =>
+    piles(
+      costs.map((cost, i) => ({ date: '2026-12-' + (20 + i), cost })),
+      '2026-12-24',
+    ).map((d) => d.coins)
+  assert.deepEqual(coins(0.01, 0, 0.034, 0.08, 0.002), [0, 0, 1, 0, 4, 8, 1])
+  assert.deepEqual(coins(0.3, 0.06), [0, 0, 6, 2, 0, 0, 0])
+  assert.deepEqual(
+    piles([], '2026-12-24').map((d) => d.coins),
+    Array(7).fill(0),
+  )
+})
+
 // A goal with a date: she wants 63 kg by the first of May.
 const dated = {
   week: [
