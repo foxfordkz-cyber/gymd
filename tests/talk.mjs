@@ -228,3 +228,30 @@ test('the talk of today stays on the phone without its photos and is gone after 
   forgetTalk('x')
   assert.equal(conversation('x', false).get().length, 0)
 })
+
+test('a question about a task is answered by a checked card, a goal of the weight waits for a doctor', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse(today + 'T13:00:00Z'))
+  const goals = (health) => ({
+    ...people.she.goals,
+    ...(health && { health: { has: [health], date: today } }),
+  })
+  const at = (health) =>
+    place({ claude: false, diary: { ...people.she, goals: goals(health), today, hour } })
+  const answer = async (question, health) => {
+    const talk = fresh()
+    talk.ask(question, at(health))
+    return quiet(talk)
+  }
+  const { card } = await answer('как лучше спать')
+  assert.equal(card?.kind, 'tasks')
+  assert.ok(card.cards.length > 0)
+  // The answer of the health sheet counts here as if it had been said in this talk.
+  const goal = await answer('хочу весить 60 кг')
+  assert.equal(goal.card?.kind, 'goal')
+  for (const health of ['pregnancy', 'nursing', 'eatingDisorder']) {
+    const { card: none, text } = await answer('хочу весить 60 кг', health)
+    assert.notEqual(none?.kind, 'goal', health)
+    assert.deepEqual(text, ['Сейчас важно есть досыта. О весе лучше поговорить с врачом.'])
+  }
+  assert.equal((await answer('хочу весить 60 кг', 'illness')).card?.kind, 'goal')
+})

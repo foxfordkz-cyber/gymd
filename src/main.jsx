@@ -41,7 +41,6 @@ import Ground, { Rack, Track } from './Ground'
 import { homeLift, outfit, shown, withBarbell, withWeights } from './gear.js'
 import { Outfit } from './outfit'
 import { cardioOf } from './Moves'
-import ExportData from './Export'
 import { Morning } from './Feeling'
 import { Meals, Summary } from './Food'
 import { DayPlate } from './Plate'
@@ -53,6 +52,7 @@ import {
   DayPlan,
   EaseLine,
   Editor,
+  ExportData,
   Finish,
   FoodMark,
   GoalNote,
