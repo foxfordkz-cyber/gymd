@@ -1,0 +1,190 @@
+// What the review of the plan by weeks found: exercises that ended without a word, a week of rest that never
+// ended, and what stays in the week when the plan goes.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { findExercise } from '../src/catalog.js'
+import { leftOver, linesIn, onCourse, weekLog } from '../src/course.js'
+import { ownWeek, putCourse, stateOf, suggestDays } from '../src/coursePlan.js'
+import { everyWeek, newsOf } from '../src/courseTalk.js'
+import { readCourse } from '../src/courseText.js'
+import { shift } from '../src/day.js'
+import words from '../src/kk.js'
+import { calendar } from '../src/kkDates.js'
+import { exercise } from '../src/lifting.js'
+import { plannedOn, weekPatch } from '../src/schedule.js'
+import { translator } from '../src/translate.js'
+import { goals as checked } from '../server/shared.js'
+import { weeksReview } from './plans/weeksReview.mjs'
+import { scoreWeeks } from './plans/weeksScore.mjs'
+
+const today = '2026-12-21' // Monday
+for (const plan of weeksReview)
+  test('a week that names only its changes keeps the rest: ' + plan.id, () =>
+    assert.deepEqual(scoreWeeks([plan], { readCourse, findExercise, exercise }).wrong, []),
+  )
+
+const linesOf = (text) => readCourse(text, today).kinds.map((kind) => kind.lines)
+const names = (kind, n) => linesIn(kind, n).map((l) => l.name)
+const put = (goals, text, on = today, own = {}) => {
+  const read = readCourse(text, on)
+  const days = own.days ?? suggestDays(read, goals)
+  return { ...goals, ...putCourse(goals, read, { weeks: read.weeks, ...own, days }, on) }
+}
+const live = (goals, items, on) => onCourse(goals, weekLog(goals, items, on), on)
+const trained = (date) => ({ type: 'workouts', date, name: 'Приседания', sets: 3, reps: 10 })
+
+test('phases with other exercises take the place of the old ones, a smaller change does not', () => {
+  const [swapped] = readCourse(
+    'Неделя 1–2\nПриседания 3х10\nЖим лёжа 3х10\nНеделя 3–4\nВыпады 3х12\nОтжимания 3х12',
+    today,
+  ).kinds
+  assert.deepEqual(names(swapped, 2), ['Приседания', 'Жим лёжа'])
+  assert.deepEqual(names(swapped, 3), ['Выпады', 'Отжимания'])
+  const [changed] = readCourse(
+    'Неделя 1\nПриседания 3х10\nЖим лёжа 3х10\nТяга блока 3х10\nПланка 3х30 сек\nНеделя 2\nПриседания 4х10',
+    today,
+  ).kinds
+  assert.equal(names(changed, 2).length, 4)
+  assert.equal(linesIn(changed, 2).find((l) => l.name === 'Приседания').sets, 4)
+  assert.equal(linesIn(changed, 2).find((l) => l.name === 'Жим лёжа').sets, 3)
+})
+
+test('a new weight stands in its week, and a change that has no place is shown', () => {
+  const plan = 'Неделя 1\nЖим ногами 3х12 50 кг\nПриседания 3х10\nНеделя 2\nТо же, жим ногами 55 кг\n'
+  const [lines] = linesOf(plan + 'Неделя 3\nДобавь по одному подходу в приседаниях')
+  const leg = (n) => lines.find((l) => l.from <= n && l.to >= n && l.lift.name === 'Жим ногами').lift
+  assert.match(leg(1).volume, /50 кг/)
+  assert.match(leg(2).volume, /55 кг/)
+  assert.match(leg(3).volume, /55 кг/)
+  const { skipped } = readCourse(plan + 'Неделя 3\nДобавь по одному подходу в приседаниях', today)
+  assert.deepEqual(skipped, ['Добавь по одному подходу в приседаниях'])
+})
+
+test('a treadmill of the warm-up that gets longer is still one treadmill', () => {
+  const [lines] = linesOf(
+    'Неделя 1\nРазминка: дорожка 20 минут, 6 км/ч, наклон 5%\nПриседания 3х10\nНеделя 2\nДорожка 25 минут',
+  )
+  const second = lines.filter((l) => l.to >= 2 && l.lift.part)
+  assert.equal(second.length, 1)
+  assert.equal(second[0].lift.minutes, 25)
+  assert.deepEqual(second[0].lift.stages, [{ sec: 1500, kmh: [6], up: [5] }])
+})
+
+test('nobody runs uphill because the walk of the week before had an incline', () => {
+  const [lines] = linesOf(
+    'Неделя 1\nДорожка 20 минут, 6 км/ч, наклон 5%\nНеделя 2\nДорожка 10 минут, 9 км/ч',
+  )
+  assert.equal(lines.at(-1).lift.stages[0].up, undefined)
+})
+
+test('the words of a treadmill line and a long list of advice are not lost', () => {
+  const read = readCourse(
+    'Неделя 1: дорожка 20 минут, 6 км/ч, пульс до 130\nНеделя 2: дорожка 25 минут, 6 км/ч\n\n' +
+      Array.from(
+        { length: 12 },
+        (_, i) => `Совет номер ${i} про сон, воду и спокойный шаг вечером.`,
+      ).join('\n\n'),
+    today,
+  )
+  assert.match(read.kinds[0].lines[0].lift.note, /Пульс до 130/)
+  const all = [read.note, ...read.unread].join(' ')
+  for (let i = 0; i < 12; i++) assert.match(all, new RegExp(`номер ${i} `))
+  assert.ok(read.note.length <= 500)
+})
+
+const threeWeeks =
+  'Неделя 1\nПонедельник\nПриседания 3х10\nЖим ногами 3х12\nЧетверг\nЖим лёжа 3х10\n' +
+  'Неделя 2: отдых\nНеделя 3\nПонедельник\nПриседания 4х10\nЖим ногами 4х12\nЧетверг\nЖим лёжа 4х10'
+test('a week of rest has no trainings, and it is over after seven days', () => {
+  const goals = put({}, threeWeeks)
+  const items = [trained('2026-12-21'), trained('2026-12-24')]
+  const second = live(goals, items, '2026-12-28')
+  assert.equal(second.course.log.at(-1).week, 2)
+  assert.equal(plannedOn(second, '2026-12-28'), null)
+  assert.equal(stateOf(second, items, '2026-12-28').end, '2027-01-10')
+  const third = live(goals, items, '2027-01-04')
+  assert.deepEqual(third.course.log.at(-1), { from: '2027-01-04', week: 3 })
+  assert.equal(plannedOn(third, '2027-01-04').lifts[0].sets, 4)
+})
+
+test('the screen tells every week, also what ends and what rests', () => {
+  const { course } = put({}, threeWeeks)
+  assert.deepEqual(newsOf(course, 2), ['Неделя отдыха'])
+  assert.deepEqual(
+    everyWeek(course).map(({ week }) => week),
+    [2, 3],
+  )
+  const swap = put(
+    {},
+    'Неделя 1\nПриседания 3х10\nПланка 3х30 сек\nНеделя 2\nВыпады 3х10\nЖим лёжа 3х10',
+  )
+  const [{ lines }] = everyWeek(swap.course)
+  assert.ok(lines.includes('Уходит: Приседания') && lines.includes('Уходит: Планка'), lines.join())
+  const kk = translator({ ...calendar, ...words })
+  assert.equal(kk('Уходит: Приседания'), 'Алынады: Отырып-тұру')
+})
+
+const mine = {
+  week: [
+    {
+      name: 'Ноги',
+      lifts: [
+        { name: 'Приседания', sets: 5, reps: 5 },
+        { name: 'Выпады', sets: 3, reps: 8 },
+      ],
+    },
+    null,
+    null,
+    null,
+    null,
+    { name: 'Футбол', lifts: [] },
+    null,
+  ],
+  weekSince: '2026-12-01',
+  perWeek: 2,
+}
+const first = 'Неделя 1\nПриседания 3х10\nЖим ногами 3х12\nНеделя 2\nПриседания 4х10\nЖим ногами 4х12'
+const next = 'Неделя 1\nЖим лёжа 3х10\nТяга блока 3х12\nНеделя 2\nЖим лёжа 4х10\nТяга блока 4х12'
+test('the exercises of a plan leave the week with it, those from before stay, also with the same name', () => {
+  const goals = put(mine, first, today, { days: [[0, 3]] })
+  assert.deepEqual(
+    goals.week[0].lifts.map((l) => l.name),
+    ['Приседания', 'Выпады', 'Жим ногами'],
+  )
+  assert.equal(goals.week[3].name, 'Тренировка')
+  assert.deepEqual(ownWeek(goals.week), mine.week)
+  // The server keeps the marks, and moving or editing the days does not lose them.
+  const saved = checked({ kcal: 2000, protein: 100, ...goals })
+  assert.deepEqual(ownWeek(saved.week), mine.week)
+  assert.deepEqual(ownWeek(weekPatch(goals, goals.week, today).week), mine.week)
+  // Without marks, as in a plan of the first day, nothing is taken away.
+  const plain = goals.week.map(
+    (day) => day && { name: day.name, lifts: day.lifts.map(({ course, ...l }) => l) },
+  )
+  assert.deepEqual(ownWeek(plain), plain)
+  assert.equal(ownWeek(null), null)
+})
+
+test('a second plan by weeks takes the place of the first one', () => {
+  const one = put(mine, first, today, { days: [[0, 3]] })
+  const two = put(one, next, '2027-01-04', { days: [[0]] })
+  assert.deepEqual(
+    two.week[0].lifts.map((l) => l.name),
+    ['Приседания', 'Выпады', 'Жим лёжа', 'Тяга блока'],
+  )
+  assert.equal(two.week[3], null)
+  assert.deepEqual(two.week[5], mine.week[5])
+  assert.equal(two.course.week, 1)
+  // The own numbers are back, the first plan does not count on.
+  const now = live(two, [], '2027-01-04')
+  assert.deepEqual(plannedOn(now, '2027-01-04').lifts[0], mine.week[0].lifts[0])
+})
+
+test('a pasted ordinary week ends the plan by weeks on the days that it takes', () => {
+  const { course, week } = put(mine, first, today, { days: [[0, 3]] })
+  const other = { name: 'Верх', lifts: [{ name: 'Приседания', sets: 2, reps: 20 }] }
+  const both = leftOver(course, week, [other, null, null, other, null, null, null])
+  assert.equal(both, null)
+  const one = leftOver(course, week, [week[0], other, null, other, null, null, null])
+  assert.deepEqual(one.kinds[0].days, [0])
+})

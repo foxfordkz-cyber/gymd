@@ -35,9 +35,21 @@ const WEEK = [
 const NAMED = /^(\p{L}+)\s+(?:недел[яи]|week|апта)(?!\p{L})/u
 const AFTER =
   /^\s*(?:и\s+(?:дальше|далее|потом)|и более|\+|and (?:beyond|on)|onwards?|жане (?:одан )?(?:ари|кейин)\p{L}*|из \d+|of \d+)/u
+// "Фаза 1. База (недели 1–4)", "2-кезең: 5–8 апта", "Month 1 (weeks 1-4)": the weeks stand behind the name.
+const PHASE =
+  /^(?:(?:фаза|этап|блок|месяц|период|phase|block|stage|month|кезен)\s*(?:№\s*)?\d{0,2}|\d{1,2}\s*-?\s*(?:ши|шы|й|я|st|nd|rd|th)?\s*-?\s*(?:фаза|этап|блок|месяц|период|phase|block|stage|month|кезен|ай)(?!\p{L}))/u
+const BEHIND_NAME =
+  /[\s(:,–—-](?=(?:недел[ияь]|нед\.?|weeks?|апта(?:лар)?)\s*\d|\d{1,2}(?:\s*[-–—]\s*\d{1,2})?\s*-?\s*(?:недел[ияь]|нед(?!\p{L})|weeks?|апта))/u
 // { from, to, end } or null; `end` is the place after the label. `bare` allows a cell with only a number.
 export function weekLabel(text, bare = false) {
   const line = low(text)
+  const phase = PHASE.exec(line)
+  const behind = phase && BEHIND_NAME.exec(line.slice(phase[0].length, phase[0].length + 80))
+  if (behind) {
+    const at = phase[0].length + behind.index + 1
+    const label = weekLabel(text.slice(at))
+    return label && { ...label, end: at + label.end, title: text.slice(phase[0].length, at) }
+  }
   let found = WEEK.map((p) => p.exec(line)).find(Boolean)
   if (!found && bare) found = new RegExp(`^${RANGE}$`).exec(line.trim())
   if (!found) {
@@ -50,6 +62,31 @@ export function weekLabel(text, bare = false) {
   if (from < 1 || to < from || to > 53) return null
   const more = AFTER.exec(line.slice(found[0].length))
   return { from, to, end: found[0].length + (more?.[0].length ?? 0) }
+}
+
+// "3×12 (недели 1–6), 4×10 (недели 7–12)" and "недели 1–6: 3×12, недели 7–12: 4×10": the weeks inside of a
+// line, [{ from, to, at, end }].
+const INSIDE = new RegExp(
+  '(?:(?:недел[ияь]|нед\\.?|weeks?|апта(?:лар)?)\\s*(\\d{1,2})(?:\\s*[-–—]\\s*(\\d{1,2}))?|' +
+    '(\\d{1,2})(?:\\s*[-–—]\\s*(\\d{1,2}))?\\s*-?\\s*(?:я|й|ши|шы)?\\s*-?\\s*(?:недел[ияь]|нед\\.?|weeks?|апта(?:лар)?))' +
+    '(?!\\p{L})',
+  'gu',
+)
+export function weeksInside(text) {
+  const line = low(text)
+  const list = []
+  const next = new RegExp(INSIDE)
+  for (let found; (found = next.exec(line));) {
+    // "3×12 недели 1–6": the twelve are repetitions. Safari before 16.4 has no look-behind.
+    if (/[\d.,×xх*]/.test(line[found.index - 1] ?? '')) {
+      next.lastIndex = found.index + 1
+      continue
+    }
+    const from = Number(found[1] ?? found[3])
+    const to = Number(found[2] ?? found[4] ?? from)
+    list.push({ from, to, at: found.index, end: found.index + found[0].length })
+  }
+  return list
 }
 
 // "4 недели", "на месяц", "4 аптаға да жарайды", "6-week plan".
@@ -132,7 +169,7 @@ const KMH = new RegExp(
 )
 const UP = [
   new RegExp(
-    `(?:наклон|уклон|подъем|енис|incline|grade)\\p{L}*[\\s:–—-]*(${NUM})${TO}(${NUM}))?\\s*%?`,
+    `(?:наклон|уклон|подъем|енис|колбеу|incline|grade)\\p{L}*[\\s:–—-]*(${NUM})${TO}(${NUM}))?\\s*%?`,
     'u',
   ),
   new RegExp(`(${NUM})${TO}(${NUM}))?\\s*%`, 'u'),

@@ -10,7 +10,9 @@ const comma = (n) => String(n).replace('.', ',')
 const was = (old) => (old ? ` (было ${old})` : '')
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-function newIn({ before, lift, steps }) {
+function newIn({ before, lift, steps, gone, rest }) {
+  if (rest) return 'Неделя отдыха'
+  if (gone) return `Уходит: ${gone.name}`
   if (steps) return `Шаги: ${num(steps[1])}${was(steps[0] && num(steps[0]))}`
   if (!before) return `${lift.name}: ${lift.part ? partAmount(lift) || 'новое' : amount(lift)}`
   if (!lift.part) return `${lift.name}: ${amount(lift)}${was(amount(before))}`
@@ -26,9 +28,15 @@ function newIn({ before, lift, steps }) {
     parts.push(partAmount(lift) !== partAmount(before) ? partAmount(lift) : 'немного иначе')
   return `${lift.name}: ${parts.join(', ')}`
 }
+const allOf = (course, n) => [...new Set(changesIn(course, n).map(newIn))]
+// Every week that brings something else than the one before: [{ week, lines }].
+export const everyWeek = (course) =>
+  Array.from({ length: course.weeks }, (_, i) => ({ week: i + 1, lines: allOf(course, i + 1) })).filter(
+    ({ lines }) => lines.length,
+  )
 // What a week changes: two short lines at the most, none when it is the same as the one before.
 export function newsOf(course, n) {
-  const list = [...new Set(changesIn(course, n).map(newIn))]
+  const list = allOf(course, n)
   return list.length > 2 ? [...list.slice(0, 2), `И ещё ${list.length - 2}`] : list
 }
 export const REASONS = {

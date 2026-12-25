@@ -147,6 +147,8 @@ export const planLift = (lift) => ({
   ...(lift.sec === true && { sec: true }),
   // The weight to begin with, when the coach raised it.
   ...(lift.kg != null && { kg: number(lift.kg, 1000, { positive: true }) }),
+  // The plan by weeks brought it, src/course.js.
+  ...(lift.course === true && { course: true }),
   // The words of the plan and its advice.
   ...(lift.volume && { volume: text(lift.volume, 60) }),
   ...(lift.note && { note: text(lift.note, lift.part ? 500 : 240) }),
@@ -171,6 +173,7 @@ function week(rows) {
     return {
       name: text(day.name, 40),
       lifts: lifts.map(planLift),
+      ...(day.course === true && { course: true }),
     }
   })
 }

@@ -25,7 +25,7 @@ export function stateOf(goals, items, today) {
   const { week, why } = last
   const over = course.until ? course.until < today : !!last.over
   // A week that began too late to be done half comes again.
-  const state = doneIn(goals, items, last.from)
+  const state = doneIn(goals, items, last)
   const left = datesFrom(today, 7).filter(
     (d) =>
       d < shift(last.from, 7) &&
@@ -136,22 +136,33 @@ export function growOn({ log, until, ...course }, today) {
 }
 export const canGrow = (course) => course.weeks < MAX_WEEKS
 
-// What is new in a week after the one before it: the line of cardio, exercises or steps that changed.
+// What is new in a week after the one before it: the line of cardio, exercises or steps that changed, and
+// what does not go on.
 export function changesIn(course, n) {
   if (n < 2 || n > course.weeks) return []
   const seen = new Set()
+  const same = (a) => (b) => b.part === a.part && sameExercise(b.name, a.name)
+  const nothing = (n) => course.kinds.every((kind) => !linesIn(kind, n).length)
+  if (course.kinds.length && nothing(n)) return nothing(n - 1) ? [] : [{ rest: true }]
   const list = course.kinds.flatMap((kind) => {
     const old = linesIn(kind, n - 1)
     return linesIn(kind, n).flatMap((lift) => {
-      const before = old.find((l) => l.part === lift.part && sameExercise(l.name, lift.name)) ?? null
+      const before = old.find(same(lift)) ?? null
       const key = JSON.stringify([before, lift])
       if ((before && JSON.stringify(before) === JSON.stringify(lift)) || seen.has(key)) return []
       seen.add(key)
       return [{ before, lift }]
     })
   })
+  const gone = course.kinds.flatMap((kind) =>
+    linesIn(kind, n - 1).filter((lift) => !linesIn(kind, n).some(same(lift))),
+  )
   const [from, to] = [stepsIn(course, n - 1), stepsIn(course, n)]
-  return to && from !== to ? [...list, { steps: [from, to] }] : list
+  return [
+    ...list,
+    ...(to && from !== to ? [{ steps: [from, to] }] : []),
+    ...gone.map((lift) => ({ gone: lift })),
+  ]
 }
 
 // How long and how hard a week is, for the drawing of the way: minutes of cardio and seconds or
@@ -221,6 +232,16 @@ export function suggestDays(read, goals) {
   return kinds.map((kind) => taken.get(kind).sort())
 }
 
+// The week without what a plan by weeks brought into it. A day that only the plan had made is free again.
+export const ownWeek = (week) =>
+  week?.map((day) => {
+    if (!day) return day
+    const { course, ...own } = day
+    const lifts = day.lifts.filter((lift) => !lift.course)
+    const none = !lifts.length && (course || day.lifts.length)
+    return none ? null : { ...own, lifts }
+  }) ?? null
+
 const bareName = (kind) => (/^(?:[А-Г]|[1-7])$/.test(kind.name) ? '' : kind.name)
 // The part of the goals that changes when a course goes into the plan. `replace` takes the old warm-up,
 // cardio and cool-down out of its days where the course has its own.
@@ -233,7 +254,7 @@ export function putCourse(goals, read, { days, weeks, until, replace }, today) {
       .filter((l) => l.from <= weeks)
       .map((l) => ({ ...l, to: l.to >= read.weeks ? weeks : Math.min(l.to, weeks) })),
   }))
-  const week = goals.week ? [...goals.week] : Array(7).fill(null)
+  const week = ownWeek(goals.week) ?? Array(7).fill(null)
   for (const kind of kinds)
     for (const d of kind.days) {
       const own = exercises(kind.lines.map((l) => l.lift)).filter(
@@ -242,7 +263,9 @@ export function putCourse(goals, read, { days, weeks, until, replace }, today) {
       const parts = new Set(kind.lines.map((l) => l.lift.part).filter(Boolean))
       const old = week[d]
       const kept = (old?.lifts ?? []).filter((l) => !(replace && l.part && parts.has(l.part)))
-      const added = own.filter((lift) => !kept.some((l) => sameExercise(l.name, lift.name)))
+      const added = own
+        .filter((lift) => !kept.some((l) => sameExercise(l.name, lift.name)))
+        .map((lift) => ({ ...lift, course: true }))
       const at = kept.findLastIndex((l) => l.part !== 'cardio' && l.part !== 'cool') + 1
       const cardio = kind.lines.find((l) => l.lift.part === 'cardio')?.lift.name
       const label =
@@ -253,6 +276,7 @@ export function putCourse(goals, read, { days, weeks, until, replace }, today) {
       week[d] = {
         name: (old?.name ?? label).slice(0, 40),
         lifts: [...kept.slice(0, at), ...added, ...kept.slice(at)],
+        ...(!old && { course: true }),
       }
     }
   const planned = week.flatMap((day, i) => (day ? [i] : []))
@@ -281,7 +305,7 @@ export function putCourse(goals, read, { days, weeks, until, replace }, today) {
 export const clashes = (goals, read, days) =>
   read.kinds.flatMap((kind, i) =>
     days[i].flatMap((d) =>
-      (goals.week?.[d]?.lifts ?? []).filter(
+      (ownWeek(goals.week)?.[d]?.lifts ?? []).filter(
         (l) => l.part && kind.lines.some((line) => line.lift.part === l.part),
       ),
     ),

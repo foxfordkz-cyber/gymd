@@ -179,6 +179,13 @@
 .course-more .secondary {
   margin-top: 12px;
 }
+.course-all h3 {
+  margin: 12px 0 4px;
+}
+.course-all ul {
+  margin: 0;
+  padding-left: 20px;
+}
 .course-over {
   display: grid;
   gap: 8px;

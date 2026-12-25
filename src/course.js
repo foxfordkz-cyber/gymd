@@ -9,6 +9,9 @@
 //     steps: [{ from: 1, to: 1, count: 6000 }], note
 //   }
 //
+// In the week itself `course: true` marks the exercises and the days that the plan brought: they go when it
+// goes, whatever the person had before stays.
+//
 // A lift may have `stages: [{ sec, kmh: [5.5, 6], up: [4], way: 'run' }]` for a treadmill or a run and
 // `moves: [{ name, tip, sec | reps, sides: 2 }]` for stretches and joints.
 import { days as datesFrom, monday, shift } from './day.js'
@@ -27,12 +30,15 @@ export const covers = (n) => (line) => line.from <= n && (line.to ?? line.from) 
 export const linesIn = (kind, n) => kind.lines.filter(covers(n)).map((line) => line.lift)
 export const stepsIn = (course, n) => course.steps?.find(covers(n))?.count ?? null
 
+// The days that have something to do in a week of the course. A week of rest has none, so it is done by itself.
+const dueDays = (course, n) => courseDays(course).filter((d) => linesIn(kindOn(course, d), n).length)
 // Was the week done? At least half of its trainings, or the steps on four days of seven.
-export function doneIn({ course }, items, from) {
+export function doneIn(goals, items, { from, week }) {
+  const { course } = goals
   const dates = datesFrom(from, 7).filter((date) => date >= course.since)
-  const all = courseDays(course).length
-  if (all) {
+  if (courseDays(course).length) {
     const trained = trainingDays(items)
+    const all = dueDays(course, week).length
     return { done: dates.filter((date) => trained.has(date)).length, all, half: Math.ceil(all / 2) }
   }
   return { all: 7, half: 4, count: true, dates }
@@ -69,7 +75,7 @@ export function weekLog(goals, items, today, known) {
     const last = log.at(-1)
     const from = shift(last.from, 7)
     if (from > today || log.length > 200) return log
-    const state = doneIn(goals, items, last.from)
+    const state = doneIn(goals, items, last)
     const done = state.count ? walked(state, items, stepsIn(course, last.week) ?? 0) : state.done
     const why = hurt(goals, items, last) ?? (done < state.half ? 'missed' : null)
     const end = last.week >= course.weeks
@@ -115,7 +121,9 @@ function laid(kind, week, day) {
     const own = now.find((l) => !l.part && sameExercise(l.name, lift.name))
     return own ? [{ ...own, ...(lift.kg && !own.kg && { kg: lift.kg }) }] : []
   })
-  return { ...day, lifts: now.filter((l) => l.part).reduce(addPart, lifts) }
+  const all = now.filter((l) => l.part).reduce(addPart, lifts)
+  // Nothing in this week, "Неделя 4: отдых": a day of rest, not a training without exercises.
+  return all.length || (!day.course && !day.lifts.length) ? { ...day, lifts: all } : null
 }
 
 // The goals as the screens need them: the course with its log, the steps of this week.
@@ -144,6 +152,12 @@ export function refit({ log, ...course }, before, after) {
     for (const d of now.filter((d) => !kinds.some((kind) => kind.days.includes(d))))
       kinds.reduce((a, b) => (b.days.length < a.days.length ? b : a)).days.push(d)
   return { ...course, kinds: kinds.map((kind) => ({ ...kind, days: [...kind.days].sort() })) }
+}
+// A pasted week took the place of some trainings. The plan by weeks stays with the others, or ends.
+export function leftOver({ log, ...course }, before, after) {
+  const same = (d) => JSON.stringify(before?.[d]) === JSON.stringify(after?.[d])
+  const kinds = course.kinds.map((kind) => ({ ...kind, days: kind.days.filter(same) }))
+  return !course.kinds.length || kinds.some((kind) => kind.days.length) ? { ...course, kinds } : null
 }
 // An exercise whose numbers come from the course is not raised by the coach as well.
 export const isOwned = (goals, name) =>

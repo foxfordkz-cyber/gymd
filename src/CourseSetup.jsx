@@ -8,8 +8,8 @@ import { ErrorMsg } from './Tools'
 import { DayKeys } from './WeekPlan'
 import { findExercise } from './catalog'
 import { MAX_WEEKS, linesIn } from './course'
-import { clashes, goalDay, putCourse, suggestDays } from './coursePlan'
-import { newsOf, stepsLine } from './courseTalk'
+import { clashes, goalDay, ownWeek, putCourse, suggestDays } from './coursePlan'
+import { everyWeek, newsOf, stepsLine } from './courseTalk'
 import { namedDates } from './deadline'
 import { fmt, monday, shift } from './day'
 import { plural } from './gym'
@@ -83,6 +83,7 @@ export function CourseLines({ lifts, children }) {
           <span>
             <b>{lift.name}</b>
             {lift.part ? <PartFacts part={lift} /> : <small>{amount(lift)}</small>}
+            {!lift.part && lift.note && <small>{lift.note}</small>}
           </span>
           {children?.(lift)}
         </li>
@@ -150,7 +151,11 @@ export default function CourseSetup({ goals, found, today, save, back, children 
   const news = weeks > 1 ? newsOf(course, 2) : []
   const named = namedEnds(today, goal)
   const free = end && !named.some(({ date }) => date === end)
-  const strong = days.flat().some((d) => exercises(goals.week?.[d]?.lifts ?? []).length)
+  const before = ownWeek(goals.week)
+  const strong = days.flat().some((d) => exercises(before?.[d]?.lifts ?? []).length)
+  // The whole way in words. The second week alone is told above.
+  const all = everyWeek(course)
+  const more = all.some(({ week }) => week > 2) || all[0]?.lines.length > 2
   const empty = kinds.some((_, i) => !days[i].length)
   // What every training of the week has is told once.
   const several = kinds.length > 1
@@ -193,6 +198,21 @@ export default function CourseSetup({ goals, found, today, save, back, children 
           </p>
         )}
         {stepsLine(course, 1) && <p>На первой неделе {stepsLine(course, 1)}.</p>}
+        {more && (
+          <details className="fold course-all">
+            <summary>Все недели</summary>
+            {all.map(({ week, lines }) => (
+              <div key={week}>
+                <h3>Неделя {week}</h3>
+                <ul>
+                  {lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </details>
+        )}
       </section>
       {kinds.length > 0 && (
         <section className="card course-kind">
@@ -294,7 +314,20 @@ export default function CourseSetup({ goals, found, today, save, back, children 
           </button>
         </section>
       )}
+      {goals.course && <p>Прошлый план по неделям уйдёт вместе со своими упражнениями.</p>}
       {strong && <p>Упражнения этих дней остаются на месте.</p>}
+      {found.note && (
+        <section className="card">
+          <details className="fold course-all">
+            <summary>Советы из плана</summary>
+            <ul>
+              {found.note.split('. ').map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
       {children}
       <ErrorMsg value={error} />
       <div className="lift-save">

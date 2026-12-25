@@ -141,7 +141,7 @@ import { putFood } from './products'
 import { known } from './goalLists'
 import { hasGuide } from './guideSteps'
 import { useCourse } from './useCourse'
-import { overWeekday, refit } from './course'
+import { leftOver, overWeekday, refit } from './course'
 import { asLift, exercises, namesOf, partOfEntry } from './parts'
 import { openSections, pageIn } from './sections'
 import { agenda, aimOf, habitKey, habitsOn, onDay, plannedOn, weekPatch, weekday } from './schedule'
@@ -747,15 +747,17 @@ function Dashboard({ session, exit }) {
     const { course } = goals
     const moved = course &&
       patch.week &&
-      !patch.course && { course: refit(course, goals.week, patch.week) }
+      !patch.course && { course: leftOver(course, goals.week, patch.week) }
     await saveGoals({ ...patch, ...norm, ...moved })
     enqueue(null)
     pick(now)
     go('plan')
     say(norm ? 'План стоит в неделе' + newNorm(norm) : 'План стоит в неделе, каждый день можно поменять')
   }
-  async function saveCourse(course) {
-    await saveGoals({ course })
+  // `week` is given when the exercises of the plan leave the week together with it.
+  async function saveCourse(course, week) {
+    const norm = week && normForWeek(goals, week, lastKg, now)
+    await saveGoals({ ...(week && weekPatch(goals, week, now)), ...norm, course })
     enqueue(null)
     say(course ? 'План по неделям сохранён' : 'Плана по неделям больше нет')
   }
@@ -1584,7 +1586,7 @@ function Dashboard({ session, exit }) {
               items={history}
               date={now}
               save={saveDay}
-              use={(day) => train(goals.course ? overWeekday(goals.course, modal.index, day) : day)}
+              use={(day) => train((goals.course && overWeekday(goals.course, modal.index, day)) || day)}
               guard={guard}
               course={goals.course}
               putCourse={(course) => saveCourse(course).catch((e) => err(e.message))}

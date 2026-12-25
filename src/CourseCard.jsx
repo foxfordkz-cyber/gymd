@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import CourseWay from './CourseWay'
 import { ErrorMsg } from './Tools'
-import { canGrow, endOn, goalDay, growOn, lastAgain, stateOf, toWeek } from './coursePlan'
+import { canGrow, endOn, goalDay, growOn, lastAgain, ownWeek, stateOf, toWeek } from './coursePlan'
 import { REASONS, newsOf, stepsLine } from './courseTalk'
 import { fmt } from './day'
 
@@ -32,11 +32,11 @@ export default function CourseCard({ goals, items, today, change, bring }) {
   const { course } = goals
   const { week, weeks, why, stays, over, end } = stateOf(goals, items, today)
   const goal = goalDay(goals, today)
-  const put = (next) => async () => {
+  const put = (next, own) => async () => {
     lock(true)
     err('')
     try {
-      await change(next)
+      await change(next, own)
     } catch (e) {
       err(e.message)
     } finally {
@@ -44,6 +44,8 @@ export default function CourseCard({ goals, items, today, change, bring }) {
     }
   }
   const news = week < weeks && !stays ? newsOf(course, week + 1) : []
+  const own = ownWeek(goals.week)
+  const brought = JSON.stringify(own) !== JSON.stringify(goals.week ?? null)
   const reason = REASONS[stays ?? why]
   return (
     <section className="card course-card">
@@ -132,7 +134,12 @@ export default function CourseCard({ goals, items, today, change, bring }) {
             Закончить вместе с целью, {dayName(goal)}
           </button>
         )}
-        <button className="danger" disabled={busy} onClick={sure ? put(null) : () => ask(true)}>
+        {sure && brought && <p>Упражнения из этого плана тоже уйдут из недели, свои останутся.</p>}
+        <button
+          className="danger"
+          disabled={busy}
+          onClick={sure ? put(null, brought ? own : undefined) : () => ask(true)}
+        >
           <Trash2 />
           {sure ? 'Подтвердить удаление' : 'Убрать план по неделям'}
         </button>
