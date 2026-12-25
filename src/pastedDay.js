@@ -394,7 +394,7 @@ const isRule = (cells) => cells.every((cell) => /^[\s:=–—-]*$/.test(cell)) &
 
 // Cells that stand one below the other, the way some phones copy a table: from its heading on every row has as
 // many lines as there are columns. An empty cell may be missing altogether.
-function stacked(lines, from) {
+function stacked(lines, rest, from) {
   const seen = []
   const keys = new Set()
   let i = from
@@ -416,13 +416,10 @@ function stacked(lines, from) {
     letters(cells[at.name.i]) > 0 &&
     !/^[~≈\s]*\d[\d ,.–—-]*\s*(?:г|мл|ккал|g|ml|kcal)?$/i.test(cells[at.name.i]) &&
     numbers.every((n) => numeric(cells[n]))
-  const rest = lines
-    .slice(i)
-    .map((line, n) => [bare(line), i + n])
-    .filter(([cell]) => cell)
   const rows = [seen]
   let next = i
-  for (let r = 0; r < rest.length;) {
+  const start = rest.findIndex(([, n]) => n >= i)
+  for (let r = start < 0 ? rest.length : start; r < rest.length;) {
     const take = (many) => rest.slice(r, r + many).map(([cell]) => cell)
     let cells = take(seen.length)
     let many = seen.length
@@ -457,6 +454,8 @@ function stacked(lines, from) {
 // The text as a row of tables and lines, in its order.
 function piecesOf(text) {
   const lines = text.split('\n')
+  // The filled lines with their places, once for all: a table is looked for from every line on.
+  const filled = lines.map((line, n) => [bare(line), n]).filter(([cell]) => cell)
   const out = []
   for (let i = 0; i < lines.length; i++) {
     const cells = cellsOf(lines[i])
@@ -469,7 +468,7 @@ function piecesOf(text) {
       continue
     }
     if (!lines[i].trim()) continue
-    const table = stacked(lines, i)
+    const table = stacked(lines, filled, i)
     if (table) {
       out.push({ rows: table.rows })
       i = table.next - 1
