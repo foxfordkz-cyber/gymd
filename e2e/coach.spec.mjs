@@ -38,13 +38,15 @@ test('the first card says one thing, its button does it and the answer stays', a
   await expect(card(page).locator('.coach-sign')).toHaveCount(3)
   await expect(card(page).getByRole('button')).toHaveCount(1)
   await card(page)
-    .getByRole('button', { name: /^Поднять до 3 × 14/ })
+    .getByRole('button', { name: /^Поставить 4 × 8/ })
     .click()
   await expect(card(page).getByText('Сделано, следующий шаг через неделю')).toBeVisible()
   await expect(card(page).getByRole('button')).toHaveCount(0)
   expect(sent).toHaveLength(1)
-  const lift = sent[0].week.flatMap((day) => day?.lifts ?? []).find((l) => l.name === 'Выпады без веса')
-  expect([lift.sets, lift.reps]).toEqual([3, 14])
+  // Three sets of twenty came out twice, so a harder form takes the place.
+  const lifts = sent[0].week.flatMap((day) => day?.lifts ?? [])
+  expect(lifts.find((l) => l.name === 'Складка')).toMatchObject({ sets: 4, reps: 8 })
+  expect(lifts.map((l) => l.name)).not.toContain('Скручивания')
   // The changed plan does not bring a second step in the same week.
   await page.reload()
   await tab(page, 'Тело')

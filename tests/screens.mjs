@@ -152,8 +152,9 @@ test('a timed plan also uses seconds for the previous set and its accessible tar
     rest: {},
     pending: { rows: [] },
   })
-  assert.match(html, /ориентир 40 сек/)
-  assert.doesNotMatch(html, /40 повт/)
+  // Forty seconds came out last time, more than the plan, so five more are offered.
+  assert.match(html, /ориентир 45 сек/)
+  assert.doesNotMatch(html, /4[05] повт/)
 })
 test('weight averages keep tenths above 100 kg', () => {
   const items = [
@@ -624,7 +625,8 @@ const liftScreen = (t, props) => {
 }
 test('without a weight the repetitions or the time take the big place', (t) => {
   const own = liftScreen(t, { name: 'Подтягивания', items: [pullups([[0, 8]])] })
-  assert.match(own, /aria-label="Ввести повторы"><strong>8</)
+  // Eight came out last time, one more is offered.
+  assert.match(own, /aria-label="Ввести повторы"><strong>9</)
   assert.match(own, /Добавить вес/)
   assert.doesNotMatch(own, /Кг<|Вес, кг|Ввести вес|0 × 8/)
   const plank = liftScreen(t, { name: 'Планка' })

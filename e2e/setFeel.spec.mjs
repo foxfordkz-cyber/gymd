@@ -28,16 +28,17 @@ const lift = (id, date, name, sets) => ({
     ...(aim && { aim }),
   })),
 })
+// One repetition less than the plan, so the grey numbers of today are the twelve of the plan.
 const before = [
   lift('old-1', '2026-12-16', 'Приседания', [
-    [60, 12],
-    [60, 12],
-    [60, 12],
+    [60, 11],
+    [60, 11],
+    [60, 11],
   ]),
   lift('old-2', '2026-12-16', 'Жим лёжа', [
-    [50, 12],
-    [50, 12],
-    [50, 12],
+    [50, 11],
+    [50, 11],
+    [50, 11],
   ]),
 ]
 

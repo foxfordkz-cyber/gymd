@@ -23,8 +23,8 @@ const lift = (date, name, kg, reps) => ({
   setsData: Array(3).fill({ kg, reps, done: true }),
 })
 const before = [
-  ...['2026-12-16', '2026-12-19'].flatMap((date) => [
-    lift(date, 'Жим лёжа', 60, 10),
+  ...['2026-12-16', '2026-12-19'].flatMap((date, i) => [
+    lift(date, 'Жим лёжа', 60, 9 + i),
     lift(date, 'Отжимания', 0, 15),
   ]),
   lift('2026-12-14', 'Приседания', 60, 8),
@@ -43,7 +43,7 @@ const fits = async (page) => {
     await page.setViewportSize({ width, height: 780 })
     const wide = await page.evaluate(() =>
       Math.max(
-        ...[document.documentElement, ...document.querySelectorAll('.sheet, .lift, .lift-form')].map(
+        ...[document.documentElement, ...document.querySelectorAll('.sheet, .lift-why, .lift-form')].map(
           (box) => box.scrollWidth - box.clientWidth,
         ),
       ),

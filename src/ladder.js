@@ -17,6 +17,14 @@ const topKg = ({ sets }) => Math.max(0, ...sets.filter(completed).map((set) => s
 const most = ({ sets }) => Math.max(0, ...sets.filter(completed).map((set) => set.reps))
 const stopped = ({ sets }) => sets.some((set) => setMark(set) === 'failed')
 
+// «8–12» in the words of the plan is the range that the person wants: [8, 12].
+const RANGE_IN_WORDS = /^(?:\d+\s*[×xх*]\s*)?(\d{1,2})\s*[-–—]\s*(\d{1,2})(?![\d\s]*[-–—/]\s*\d)(?!\d)/i
+function rangeInPlan(lift, timed) {
+  const words = timed ? null : RANGE_IN_WORDS.exec(lift?.volume?.trim() ?? '')
+  const [from, to] = words ? [Number(words[1]), Number(words[2])] : [0, 0]
+  return from > 0 && from < to ? [from, to] : [0, 0]
+}
+
 // THE STEP OF THE WEIGHT
 
 const LEGS = ['quadriceps', 'hamstring', 'gluteal', 'adductors', 'calves']
@@ -90,7 +98,7 @@ const BACK = [0.5, 0.7, 0.8, 0.9, 1]
 const WATCHED = 56
 // How far the way back is, or null: { kg and reps of every set, the sentence }. It is measured by the last
 // training before the pain began. Pain on several days asks for two good trainings or a week on every step.
-function afterPain({ items, date, name, sessions, timed, floor }) {
+function afterPain({ items, date, name, sessions, timed, floor, held }) {
   const hurt = items.filter((e) => e.type === 'feeling' && PLACES[e.pain] && e.date <= date)
   const chains = [...new Set(hurt.map((e) => e.pain))]
     .filter((place) => loads(name, place))
@@ -109,7 +117,9 @@ function afterPain({ items, date, name, sessions, timed, floor }) {
     .filter(({ last }) => between(last, date) <= WATCHED)
     .sort((a, b) => b.last.localeCompare(a.last))
   const [pain] = chains
-  const was = pain && sessions.find((s) => s.date <= pain.first)
+  // A training that broke off because of the pain is no measure.
+  const earlier = pain ? sessions.filter((s) => s.date <= pain.first) : []
+  const was = earlier.slice(0, 3).find((s) => !stopped(s)) ?? earlier[0]
   if (!was) return null
   const [kg, reps] = [topKg(was), most(was)]
   if (!reps) return null
@@ -120,6 +130,7 @@ function afterPain({ items, date, name, sessions, timed, floor }) {
   const other = since.findIndex((s) => Math.abs(part(s) - at) > 0.02)
   const here = since.slice(0, other < 0 ? since.length : other)
   const enough =
+    !held &&
     !!here.length &&
     !stopped(here[0]) &&
     (here.length >= (pain.days > 1 ? 2 : 1) || between(here.at(-1).date, date) >= 7)
@@ -199,11 +210,15 @@ function climb({ items, date, name, sessions, timed, lift, young, spare }) {
   // Lighter sets before the heavy ones are a warm-up and stay.
   const works = sets.map((set) => set.kg >= top * 0.8)
   const ladder = lift ? repsBySet(lift) : []
+  const [bottom, ceiling] = rangeInPlan(lift, timed)
   const run = sessions.findIndex((s) => topKg(s) !== top)
   const first = sessions.at(run < 0 ? -1 : run - 1).sets
   const lows = sets.map(
     (set, i) =>
-      ladder[i] || lift?.reps || (completed(first[i]) ? Math.min(first[i].reps, set.reps) : set.reps),
+      ladder[i] ||
+      bottom ||
+      lift?.reps ||
+      (completed(first[i]) ? Math.min(first[i].reps, set.reps) : set.reps),
   )
   const spareReps = asked === 'more' ? 2 : 0
   const all = (test) => sets.every((set, i) => !works[i] || test(set, lows[i], i))
@@ -225,7 +240,7 @@ function climb({ items, date, name, sessions, timed, lift, young, spare }) {
     // On a bar the own body is lifted too.
     const own = load === 'body' ? bodyKg(items) : 0
     const range = (low) => rangeOf(top + own, to + own, low)
-    const highs = lows.map((low) => (timed ? cap : range(low).high + tried))
+    const highs = lows.map((low) => (timed ? cap : Math.max(range(low).high, ceiling) + tried))
     // Offered and not taken: it comes back with every fourth training, until then the repetitions grow.
     const ready = (s) =>
       s.sets.length && topKg(s) === top && s.sets.every((set, i) => !works[i] || set.reps >= highs[i])
@@ -316,7 +331,9 @@ export const nextSets = remembered((items, date, name, count = 3, inReps, lift =
   const lightest = Math.min(...sessions.map(topKg).filter(Boolean))
   const floor = isBar ? Math.min(bar, lightest) : 0
 
-  const pain = afterPain({ items, date, name, sessions, timed, floor })
+  const reasonToWait = heldBy(items, date, sessions)
+  const held = careful || !!reasonToWait
+  const pain = afterPain({ items, date, name, sessions, timed, floor, held })
   if (pain) {
     const sets = pain.last.sets.filter(completed)
     return usual.map((row, i) => ({
@@ -334,7 +351,7 @@ export const nextSets = remembered((items, date, name, count = 3, inReps, lift =
       before ? topKg(before) : 0,
     ]
     // The first training with a new weight is allowed to be shorter.
-    if (asked === 'less' && old > 0 && now > old) {
+    if (asked === 'less' && before && now > old) {
       const aim = Math.max(...last.sets.map((set) => set.aim ?? set.reps ?? 0))
       if (most(last) >= Math.min(3, aim) && most(last) >= aim / 2)
         return usual.map((row) => ({
@@ -366,15 +383,14 @@ export const nextSets = remembered((items, date, name, count = 3, inReps, lift =
   }
 
   const planned = fromPlan(usual, items, date, name, lift, careful)
-  if (planned !== usual)
-    return heldBy(items, date, sessions) ? stay('Повторить прошлый подход') : planned
+  if (planned !== usual) return held ? stay('Повторить прошлый подход') : planned
   // Half of the plan and less: the numbers grow from there, and an easier form is named.
   const goal = lift && !(topKg(last) > 0) && !timed ? lift.reps : 0
   const step = climb({ items, date, name, sessions, timed, lift, young, spare })
-  const hold = step && step.by !== 'form' && (careful ? null : heldBy(items, date, sessions))
-  if (step && step.by !== 'form' && careful)
-    return stay('Пока телу нужен отдых, больше прошлого раза не нужно.', { by: 'rest' })
-  if (hold) return stay(hold, { by: 'rest' })
+  if (step && step.by !== 'form' && held)
+    return stay(careful ? 'Пока телу нужен отдых, больше прошлого раза не нужно.' : reasonToWait, {
+      by: 'rest',
+    })
   const form = most(last) <= goal / 2 && easierForm(name, spare, most(last))
   const said = form
     ? {

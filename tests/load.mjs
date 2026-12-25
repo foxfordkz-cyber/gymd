@@ -133,6 +133,16 @@ test('a weight that was offered and not taken comes back every fourth training',
   assert.deepEqual(offers, [1, 5, 9])
 })
 
+test('a range in the words of the plan is kept', () => {
+  const lift = plan(bench.name, 3, 12, { volume: '3 × 8–12' })
+  const { seen } = live(lift, { first: 60, can: strong(200), times: 7 })
+  const next = (reps) => numbers(ask([three(day(0), bench.name, 60, reps)], day(3), lift))
+  assert.equal(next(8), '60×9 60×9 60×9')
+  assert.equal(next(11), '60×12 60×12 60×12')
+  assert.equal(next(12), '62.5×8 62.5×8 62.5×8')
+  assert.ok(seen.every(({ asked }) => asked[0].reps <= 12))
+})
+
 test('sets of a pyramid keep their distance, a warm-up set stays', () => {
   const lift = plan(bench.name, 3, 12, { volume: '12–10–8' })
   const items = [row(day(0), bench.name, [60, 12], [60, 10], [60, 8])]
@@ -308,6 +318,22 @@ test('it hurts again: back to half, and a place that stayed well is not touched'
   assert.equal(ask([...next, three(day(23), squat.name, 30, 8)], day(26), squat)[0].suggestion.kg, 40)
   const press = [three(day(0), bench.name, 60, 8), hurts(day(0))]
   assert.notEqual(ask(press, day(8), bench)[0].by, 'pain')
+})
+
+test('the way back after pain waits for a good day too', () => {
+  const items = [three(day(0), squat.name, 60, 8), hurts(day(0)), three(day(8), squat.name, 30, 8)]
+  const kg = (extra, more) => ask([...items, ...extra], day(11), squat, more)[0].suggestion.kg
+  assert.equal(kg([]), 40)
+  assert.equal(kg([{ type: 'sleep', date: day(11), hours: 5 }]), 30)
+  assert.equal(kg([{ type: 'feeling', date: day(11), morning: 'empty' }]), 30)
+  assert.equal(kg([], { careful: true }), 30)
+  // The training that broke off is no measure for the way back.
+  const broken = [
+    three(day(-3), squat.name, 60, 8),
+    row(day(0), squat.name, [60, 3, 'failed', 8], [60, null, 'failed', 8]),
+    hurts(day(0)),
+  ]
+  assert.equal(numbers(ask(broken, day(8), { ...squat, sets: 1 })), '30×8')
 })
 
 test('after pain without a weight the repetitions are halved, a bar stays a bar', () => {
