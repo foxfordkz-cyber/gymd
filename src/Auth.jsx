@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, KeyRound } from 'lucide-react'
+import { ArrowRight, BookOpen, KeyRound, ShieldCheck } from 'lucide-react'
 import { Barbell, Mark } from './Barbell'
 import { ErrorMsg } from './Tools'
 import Language from './Language'
@@ -162,7 +162,8 @@ export default function Auth({ enter, warning, farewell }) {
             <BookOpen />
             Попробовать демо без входа
           </button>
-          <a className="text-btn" href="#rules">
+          <a className="secondary" href="#rules">
+            <ShieldCheck />
             Правила и данные
           </a>
         </div>

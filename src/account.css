@@ -197,3 +197,7 @@
 .faults li + li {
   border-top: 1px solid var(--line);
 }
+.rules p > a {
+  display: inline-block;
+  padding: 12px 0;
+}

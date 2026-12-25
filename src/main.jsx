@@ -541,7 +541,6 @@ function Dashboard({ session, exit }) {
   // Under 18 nothing goes to Claude: no photo, no plan, no list. The server refuses it as well.
   const minor = young(goals.about)
   const asksClaude = claude && !minor
-  at(me.demo ? null : page + (modal ? ' ' + modal.kind : ''))
   const look = useMemo(() => outfit(own ? { week } : null, history, date), [own, week, history, date])
   // A week told from a part of the records would be wrong, so its story waits for the whole year.
   const whole = loaded && year?.mark === yearKey
@@ -889,6 +888,7 @@ function Dashboard({ session, exit }) {
   const menu = openSections(own, data?.mark.endsWith('/' + owner) ? data.types : null)
   const wanted = pageIn(menu, tab)
   const page = useArrived(wanted, pages[wanted])
+  at(me.demo ? null : page + (modal ? ' ' + modal.kind : ''))
   // Pages that show one day. A date chosen in the sheet stays on them, elsewhere it opens «День».
   const daily = ['day', 'gym', 'food', 'money', 'body'].includes(page)
   // One answer for the last full week. It is counted only where somebody sees it.
@@ -1965,7 +1965,7 @@ prepare()
   .catch(() => {})
   .finally(() =>
     root.render(
-      <Fence>
+      <Fence whole>
         <App />
       </Fence>,
     ),
