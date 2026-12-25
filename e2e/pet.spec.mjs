@@ -208,8 +208,11 @@ test('on a day of training the start of it stays above the pet', async ({ page }
 })
 
 test('a pet that cannot be drawn does not take the diary along', async ({ page }) => {
-  // `today` is missing, no server answers like that.
-  await signIn(page, { pet: petServer({ pet: { ...pet(), today: undefined } }).answer })
+  // Without needs and wishes, no server answers like that.
+  const broken = []
+  page.on('console', (message) => message.type() === 'error' && broken.push(message.text()))
+  await signIn(page, { pet: petServer({ pet: { id: 'pet-1', kind: 'cat', name: 'Тучка' } }).answer })
+  await expect.poll(() => broken.length).toBeGreaterThan(0)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('.pet-card, .pet-none')).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible()
@@ -240,14 +243,21 @@ for (const [who, data] of [
       await route.continue()
     })
     await page.reload()
-    const title = page.getByRole('heading', { level: 1 })
     const place = page.locator('.pet-card, .pet-none')
+    // Where they stand in the page, whatever slides in at that moment.
+    const stand = () =>
+      page.evaluate(() =>
+        ['.pet-card, .pet-none', 'h1'].map((name) => {
+          const { offsetTop, offsetHeight } = document.querySelector(name)
+          return [offsetTop, offsetHeight]
+        }),
+      )
     await expect(place).toBeVisible()
-    const before = [await place.boundingBox(), await title.boundingBox()]
+    const before = await stand()
     await expect(place.locator('b')).toHaveCount(0)
     send()
     await expect(place.locator('b')).toBeVisible()
-    expect([await place.boundingBox(), await title.boundingBox()]).toEqual(before)
+    expect(await stand()).toEqual(before)
   })
 
 for (const lang of ['ru', 'kk'])
