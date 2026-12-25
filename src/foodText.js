@@ -5,6 +5,7 @@ import { energy } from './nutrition.js'
 import { dishShares, onPlate } from './micro.js'
 import { MOST, firstGrams, pieceOf, shortName, titleOf } from './plateFoods.js'
 import { portions } from './foodPortions.js'
+import { plain } from './plain.js'
 import { inPlainLetters, isAdded, isNot, kazakhFoodAt } from './kazakhFoods.js'
 import {
   BESIDE,
@@ -736,8 +737,82 @@ function shareAmount(mention) {
     mention.times = main.amount.number
 }
 
+// The table counts an egg without its shell. The size on the box is weighed with it, so 12 % go: USDA has the same
+// refuse for the large egg of 50 g in src/plateFoods.js.
+const EDIBLE = 0.88
+// Grams of one egg with the shell, the middle of each size of GOST 31654-2012. The largest has no upper limit.
+const EGG_SIZES = [
+  [
+    /(?:^|[^а-яa-z\d])[сc] ?[вb](?![а-яa-z\d])|(?:яй[а-я]*|жумыртка[а-я]*) высш[а-я]*(?: категор[а-я]*)?/g,
+    75,
+  ],
+  [/(?:^|[^а-яa-z\d])[сc][- ]?[0оo](?![а-яa-z\d])|отборн[а-я]*(?: категор[а-я]*)?/g, 70],
+  [
+    /(?:^|[^а-яa-z\d])[сc][- ]?1(?![а-яa-z\d])|(?:перв[а-я]*|1-?(?:й|я|ой|ая)?) категор[а-я]*|(?:биринши|1-?) ?санат[а-я]*/g,
+    60,
+  ],
+  [
+    /(?:^|[^а-яa-z\d])[сc][- ]?2(?![а-яa-z\d])|(?:втор[а-я]*|2-?(?:й|я|ой|ая)?) категор[а-я]*|(?:екинши|2-?) ?санат[а-я]*/g,
+    50,
+  ],
+  [
+    /(?:^|[^а-яa-z\d])[сc][- ]?3(?![а-яa-z\d])|(?:треть[а-я]*|3-?(?:й|я|ой|ая)?) категор[а-я]*|(?:ушинши|3-?) ?санат[а-я]*/g,
+    40,
+  ],
+]
+const SHELL = /(?:со?|в|вместе со?) скорлуп[а-я]*|кабы(?:гымен|к(?:пен|ты))(?![а-я])/g
+const NO_SHELL = /(?:без|очищен[а-я]* от) скорлуп[а-я]*|кабы(?:ксыз|гы жок|гынсыз)[а-я]*/g
+const EGG_WORD = /яй[цч]|яиц|яични|глазунь|омлет|жумыртк/
+const EGGS = new Set([171287, 173424])
+
+// The words about the size and the shell are read here and taken out of the line, the places of the letters stay.
+function eggWords(line) {
+  const found = []
+  let rest = plain(line)
+  if (!EGG_WORD.test(rest)) return { line, found }
+  let left = line
+  const take = (words, what) => {
+    for (const { 0: said, index } of rest.matchAll(words)) {
+      found.push({ at: index, ...what })
+      const blank = ' '.repeat(said.length)
+      left = left.slice(0, index) + blank + left.slice(index + said.length)
+    }
+    rest = plain(left)
+  }
+  take(NO_SHELL, { shell: false })
+  take(SHELL, { shell: true })
+  for (const [words, grams] of EGG_SIZES) take(words, { grams })
+  // «Категории С1»: the word beside the size goes with it.
+  if (found.some(({ grams }) => grams)) take(/категори[а-я]*|санат[а-я]*/g, {})
+  return { line: left, found }
+}
+// What is said about the size belongs to the nearest egg.
+function sizeEggs(found, mentions) {
+  const eggs = mentions.filter(({ food }) => EGGS.has(food) || food === 'glazunya')
+  for (const { at, ...what } of found) {
+    const far = ({ from, to }) => Math.max(from - at, at - to, 0)
+    const near = eggs.reduce((best, one) => (!best || far(one) < far(best) ? one : best), null)
+    if (near) near.egg = { ...near.egg, ...what }
+  }
+}
+
 // { grams, note } of a food. The note says which weight was taken when the person gave none.
 function gramsOf(id, mention) {
+  const weighed = plainGrams(id, mention)
+  const { egg } = mention
+  if (!egg || (!EGGS.has(id) && id !== 'glazunya')) return weighed
+  const { grams, note } = weighed
+  // The person has weighed them in the shell.
+  if (!note || note.whole) return egg.shell ? { grams: round(grams * EDIBLE), note } : weighed
+  if (!egg.grams) return weighed
+  // One egg of the table has 50 g, a fried one its oil on top.
+  const each = Math.round(egg.grams * EDIBLE)
+  const own = round((each * (note.each ?? 50)) / 50)
+  return note.count
+    ? { grams: round(note.count * own), note: { ...note, each: own } }
+    : { grams: round((grams * each) / 50), note }
+}
+function plainGrams(id, mention) {
   const { amount, added, main } = mention
   const size = SIZES[id]?.[mention.size]
   const usual = size ?? firstGrams(id)
@@ -998,7 +1073,8 @@ function ownFor(mention, own) {
 // when the row is counted as another food, `food` the numbers of an own product and `label` its pack. `rest`
 // is what nobody knows: { text, name, grams }.
 export function readFood(text, mine = {}) {
-  const line = String(text ?? '')
+  const said = String(text ?? '')
+  const { line, found: eggs } = eggWords(said)
   // The places of the letters stay, so what is left can be shown as it was written.
   const blank = (part) => ' '.repeat(part.length)
   // «Кофе 3 в 1» is no time of the day.
@@ -1032,6 +1108,7 @@ export function readFood(text, mine = {}) {
     } else run.push(token)
   flush()
   const { mentions, rest } = mentionsOf(amounts(pieces))
+  sizeEggs(eggs, mentions)
   for (const mention of mentions) {
     const { food, amount, percent } = mention
     const { number, measure, digits } = amount ?? {}
