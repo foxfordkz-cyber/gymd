@@ -295,7 +295,7 @@ test('sparse weeks, no profile and one empty diary at New Year', () => {
       snack,
       { ...snack, date: dates[0] },
       { ...snack, date: '2026-12-27' },
-      { ...food('Хачапури', 400), date: dates[2] },
+      { ...food('Чурчхела', 400), date: dates[2] },
     ],
     dates[6],
   )
@@ -345,7 +345,7 @@ test('the price of a full week is exact even with large pack prices', () => {
 })
 test('the seven day mean includes a day with exactly seventy percent recognised', () => {
   const known = { ...food('Рис', 70), parts: [{ id: 169757, grams: 55 }] }
-  const unknown = Array.from({ length: 300 }, () => food('Хачапури', 0.1))
+  const unknown = Array.from({ length: 300 }, () => food('Чурчхела', 0.1))
   assert.equal(week([known, ...unknown], date)?.days, 1)
 })
 
@@ -356,6 +356,6 @@ test('a long receipt still spends all ten coins', () => {
 })
 test('a borderline day is not excluded by accumulated decimal error', () => {
   const known = { ...food('Рис', 12.6), parts: [{ id: 169757, grams: 10 }] }
-  const unknown = Array.from({ length: 54 }, () => food('Хачапури', 0.1))
+  const unknown = Array.from({ length: 54 }, () => food('Чурчхела', 0.1))
   assert.equal(week([known, ...unknown], date)?.days, 1)
 })

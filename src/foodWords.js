@@ -12,11 +12,12 @@ export const FORMS = [
 ]
 const [oats, buckwheat, rice, pasta, lentils, millet, semolina] = FORMS
 
+// The name says which bread it is: a sheet of it is no loaf.
+export const LAVASH = 'Лаваш'
+
 // The food, then its words without endings. Two words are one name in either order, `=` is a whole word and
 // not a beginning. `strict` is a short word that no typing mistake becomes: «игра» is not «икра». `as` is the name on the plate when the word says less than the table: "каша" may be any
 // porridge and is counted as oats. `one`: said alone it is one piece, not a portion.
-// The name says which bread it is: a sheet of it is no loaf.
-export const LAVASH = 'Лаваш'
 export const FOODS = [
   [0, 'вод=вода|=воды|=воду|=водой|=водичка|=водички|=водичку'],
   [172182, 'творог|творож=творожок|=творожка|=творожку|=творожком'],
