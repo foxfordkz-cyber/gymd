@@ -1,0 +1,25 @@
+/* What the answers of Claude cost the owner: today in words, seven days as piles of coins. */
+.claude-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--card);
+}
+.claude-cost p > * {
+  display: block;
+}
+.claude-cost strong {
+  font: 800 34px/36px var(--plate);
+}
+.claude-cost svg {
+  flex: 0 1 196px;
+  min-width: 0;
+  height: auto;
+}
+.claude-cost > small {
+  flex: 1 0 100%;
+}

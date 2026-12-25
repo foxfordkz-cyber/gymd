@@ -3,6 +3,9 @@
 const BODY = { load: 'body' }
 // A position that is held and counted in seconds: sets and seconds.
 const held = (sets, seconds) => ({ ...BODY, timed: true, aim: [sets, seconds] })
+// Nobody does these in repetitions, unlike an L-sit, which some lift their legs into. A plan or a set of
+// theirs that does not say it means seconds.
+const still = (sets, seconds) => ({ ...held(sets, seconds), still: true })
 
 // What a name says about the hands. Iron wins: «с гантелями или без веса» stays with the gym.
 export const IRON =
@@ -20,7 +23,7 @@ export default [
     id: 'airsquat',
     name: 'Приседания без веса',
     match: empty(
-      /присед|squat/,
+      /прис[ея]д|squat/,
       /(стат|удерж).*стен|стен.*(стат|удерж)|болгар|bulgarian|сплит|split|казач|cossack|фронт|front/,
     ),
     main: ['quadriceps', 'gluteal'],
@@ -68,7 +71,11 @@ export default [
   {
     id: 'stepcalf',
     name: 'Подъёмы на носки без веса',
-    match: empty(/носк|икр|calf/, /сидя|seated|раст|stretch|ходьб|прыж/, /ступен|лестниц|\bstep|stair/),
+    match: empty(
+      /носк|носоч|мыск|икр|calf/,
+      /сидя|seated|раст|stretch|ходьб|прыж/,
+      /ступен|лестниц|\bstep|stair/,
+    ),
     main: ['calves'],
     help: [],
     ...BODY,
@@ -83,7 +90,7 @@ export default [
     id: 'benchdip',
     name: 'Обратные отжимания',
     match:
-      /^(?!.*(брус|обратн\S* хват)).*(обратн\S* отжим|отжим\S* (спиной|сзади|от \S+ (спиной|сзади|на трицепс))|(bench|chair|reverse) dips?(?![a-z])|\bdips? (on|off) (a )?(bench|chair))/,
+      /^(?!.*(брус|обратн\S* хват)).*(обратн\S* отжим|отжим\S* (спиной|сзади|от \S+ (спиной|сзади|на трицепс)|на трицепс от (стул|скам|лавк|кресл|диван)\S*)|(bench|chair|reverse) dips?(?![a-z])|\bdips? (on|off) (a )?(bench|chair))/,
     main: ['triceps'],
     help: ['chest', 'deltoids'],
     ...BODY,
@@ -161,7 +168,7 @@ export default [
       /^(?!.*(отжим|push.?up)).*((^|[^а-я])ворон[аыеу]?(?![а-я])|бакасан|\bcrow\b|crane pose|bakasana)/,
     main: ['deltoids', 'triceps'],
     help: ['forearm', 'abs'],
-    ...held(3, 10),
+    ...still(3, 10),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Расставь пальцы и упрись ими в пол',
@@ -175,7 +182,7 @@ export default [
     match: /^(?!.*(отжим|касан|push.?up|walk|\btap)).*(стойк\S* на руках|hand.?stand)/,
     main: ['deltoids'],
     help: ['triceps', 'trapezius', 'forearm', 'abs'],
-    ...held(3, 20),
+    ...still(3, 20),
     tempo: 'Держи и дыши ровно',
     cues: [
       'Ладони на ширине плеч, в 10–20 см от стены',
@@ -206,7 +213,7 @@ export default [
     main: ['calves'],
     help: ['gluteal', 'quadriceps', 'abs'],
     light: true,
-    ...held(3, 30),
+    ...still(3, 30),
     tempo: 'Стой и дыши ровно',
     cues: [
       'Вся стопа прижата к полу, колено чуть согнуто',
@@ -218,7 +225,7 @@ export default [
     id: 'pike',
     name: 'Отжимания уголком',
     match:
-      /^(?!.*брус)(?=.*(отжим|push)).*(угол(ок|к)|отжим\S* углом|домик|щучк|пайк|\bpike\b)|^pike press/,
+      /^(?!.*брус)(?=.*(отжим|push)).*(угол(ок|к)|отжим\S* углом|домик|щучк|пайк|\bpike\b|(^|\s)[lг].?отжим)|^pike press/,
     main: ['deltoids', 'triceps'],
     help: ['chest', 'abs'],
     ...BODY,
@@ -392,7 +399,7 @@ export default [
     main: ['neck'],
     help: ['trapezius'],
     light: true,
-    ...held(2, 10),
+    ...still(2, 10),
     tempo: 'Дави спокойно и дыши ровно',
     cues: [
       'Упрись ладонью в лоб, голова стоит на месте',

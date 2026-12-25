@@ -1,6 +1,6 @@
 import { shift } from './day.js'
 import { LAST, between, fastest, paceFor, plan, planOn, soonest, wayOf } from './deadline.js'
-import { bodyOf, formula, minimumWeight, paces, young } from './norms.js'
+import { bodyOf, formula, lowestNorm, minimumWeight, paces, young } from './norms.js'
 import { decide, latestWeight } from './weight.js'
 
 // The pace that a chosen date needs. The date is asked the same question as on the page, where it may
@@ -122,6 +122,9 @@ export function changeGoals(old, next, patch, items, today) {
       (thin && (state.about.aim === 'lose' || (next.kcal != null && (!n.keep || next.kcal < n.keep)))))
   )
     throw Error('Норма слишком низкая для текущего веса.')
+  // Also without a weigh-in or a profile, and whoever sends it.
+  if (patch.kcal != null && next.kcal < lowestNorm(n))
+    throw Error(`Норма слишком низкая. Наименьшая здесь ${lowestNorm(n)} ккал.`)
   if (changed || old.kcal != next.kcal) {
     state.weightSince = next.weight ? today : null
     state.review = null

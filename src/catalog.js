@@ -192,7 +192,7 @@ const gym = [
     id: 'stepup',
     name: 'Зашагивания на платформу',
     match:
-      /^(?!.*(выпад|lunge)).*(зашаг|(подъем|заход|шаг)\S* на (платформ|тумб|скам|возвыш|ящик|степ(?!пер))|step.?up)/,
+      /^(?!.*(выпад|lunge)).*(зашаг|(подъем|заход|шаг)\S* на (платформ|тумб|скам|возвыш|ящик|ступен|степ(?!пер))|step.?up)/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring', 'calves'],
     load: 'dumbbell',
@@ -222,7 +222,7 @@ const gym = [
     name: 'Прогулка фермера',
     match: /^(?!.*(тяг|deadlift|row)).*(фермер|farmer)/,
     main: ['forearm', 'trapezius'],
-    help: ['abs', 'calves'],
+    help: ['abs', 'obliques', 'lower-back', 'calves'],
     load: 'dumbbell',
     timed: true,
     aim: [3, 40],
@@ -236,7 +236,7 @@ const gym = [
   {
     id: 'incline',
     name: 'Жим гантелей на наклонной',
-    match: /жим.*наклон|incline(?!.*(treadmill|walk))/,
+    match: /жим(?!.*(отрицат|вниз)).*наклон|incline(?!.*(treadmill|walk))/,
     main: ['chest', 'deltoids'],
     help: ['triceps'],
     load: 'dumbbell',
@@ -293,7 +293,7 @@ const gym = [
   {
     id: 'bench',
     name: 'Жим лёжа',
-    match: /жим.*(леж|горизонт)|^жим( штанги)?$|bench/,
+    match: /жим.*(леж|горизонт|отрицат|головой вниз)|^жим( штанги)?$|^жим( гантелей)? от груди$|bench/,
     main: ['chest'],
     help: ['triceps', 'deltoids'],
     load: 'barbell',
@@ -307,9 +307,10 @@ const gym = [
   {
     id: 'swing',
     name: 'Махи гирей',
-    match: /^(?!.*(сторон|ног)).*(мах.*гир|гир.*мах)|свинг|(kettlebell|kb|russian|american) swing/,
+    match:
+      /^(?!.*(сторон|ног)).*(мах.*гир|гир.*мах)|^махи (одной )?гантелью$|свинг|(kettlebell|kb|russian|american) swing/,
     main: ['gluteal', 'hamstring'],
-    help: ['lower-back', 'quadriceps', 'deltoids'],
+    help: ['lower-back', 'quadriceps', 'deltoids', 'forearm'],
     load: 'dumbbell',
     tempo: 'Вверх быстро, вниз спокойно',
     cues: [
@@ -336,7 +337,7 @@ const gym = [
   {
     id: 'lateral',
     name: 'Махи в стороны',
-    match: /(мах|развед|подъем).*(сторон|плеч)|lateral/,
+    match: /(мах|развед|развод|подъем).*(сторон|плеч)|(развед|развод)\S* гантел.*(стоя|сидя)|lateral/,
     main: ['deltoids'],
     help: ['trapezius'],
     load: 'dumbbell',
@@ -392,7 +393,7 @@ const gym = [
   {
     id: 'pullup',
     name: 'Подтягивания',
-    match: /подтяг|pull.?up|chin.?up/,
+    match: /^(?!.*(планк|plank|к подбородк|тягивани\S* (ног|колен))).*(подтяг|pull.?up|chin.?up)/,
     main: ['upper-back'],
     help: ['biceps', 'forearm'],
     load: 'body',
@@ -467,7 +468,7 @@ const gym = [
     name: 'Румынская тяга',
     match: /румын|мертв(?!\S* жук)|rdl|romanian/,
     main: ['hamstring', 'gluteal'],
-    help: ['lower-back'],
+    help: ['lower-back', 'trapezius', 'forearm'],
     load: 'barbell',
     tempo: 'Вниз 3 секунды, вверх 1',
     cues: [
@@ -479,7 +480,8 @@ const gym = [
   {
     id: 'deadlift',
     name: 'Становая тяга',
-    match: /станов|deadlift/,
+    // Not «постановка» and «остановка».
+    match: /(^|[^а-я])станов|deadlift/,
     main: ['gluteal', 'hamstring', 'lower-back'],
     help: ['quadriceps', 'trapezius', 'forearm'],
     load: 'barbell',
@@ -494,7 +496,7 @@ const gym = [
     id: 'dbrow',
     name: 'Тяга гантели одной рукой',
     match:
-      /^(?!.*(груд|леж|планк|подбород|chest|renegade|upright|barbell)).*(тяг.*(гантел|гир).*(одной рук|упор|опор)|тяг.*одной (гантел|гир)|одной рук.*тяг.*(гантел|гир)|(one|single).?arm.*row|(dumbbell|db) row)/,
+      /^(?!.*(груд|леж|планк|подбород|chest|renegade|upright|barbell)).*(тяг.*(гантел|гир).*(одной рук|упор|опор)|тяг.*одной (гантел|гир)|одной рук.*тяг.*(гантел|гир)|тяг\S* одной рук\S* .*скам|тяг\S* к поясу.*(упор|опор)|(one|single).?arm.*row|(dumbbell|db) row)/,
     main: ['upper-back'],
     help: ['biceps', 'trapezius'],
     load: 'dumbbell',
@@ -508,7 +510,8 @@ const gym = [
   {
     id: 'row',
     name: 'Тяга штанги в наклоне',
-    match: /тяга.*(наклон|штанг|гантел|пояс)|barbell row/,
+    // A pull to the chin is an exercise for the shoulders.
+    match: /^(?!.*подбород).*тяга.*(наклон|штанг|гантел|пояс)|barbell row/,
     main: ['upper-back'],
     help: ['biceps', 'lower-back', 'trapezius'],
     load: 'barbell',
@@ -553,9 +556,9 @@ const gym = [
   {
     id: 'thrust',
     name: 'Ягодичный мост',
-    match: /ягодич|мост|hip thrust|bridge/,
+    match: /ягодич|мост|^(?!.*(планк|вис)).*(подъем|подним|поднят)\S* (таза|бедер)|hip thrust|bridge/,
     main: ['gluteal'],
-    help: ['hamstring'],
+    help: ['hamstring', 'quadriceps'],
     load: 'barbell',
     tempo: 'Вверх 1 секунда, вниз 2',
     cues: [
@@ -581,7 +584,7 @@ const gym = [
   {
     id: 'lunge',
     name: 'Выпады',
-    match: /выпад|болгар|lunge/,
+    match: /выпад|болгар|сплит.?прис[ея]д|lunge|split.?squat/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring'],
     load: 'dumbbell',
@@ -613,9 +616,9 @@ const gym = [
     id: 'goblet',
     name: 'Гоблет-приседания',
     match:
-      /гоблет|goblet|кубков|^(?!.*(болгар|сплит|казач|ноге)).*присед\S* с (одной )?(гантелью|гирей)/,
+      /гоблет|goblet|кубков|^(?!.*(болгар|сплит|казач|ноге)).*прис[ея]д\S* с (одной )?(гантелью|гирей)/,
     main: ['quadriceps', 'gluteal'],
-    help: ['adductors', 'abs'],
+    help: ['adductors', 'abs', 'lower-back'],
     load: 'dumbbell',
     tempo: 'Вниз 2 секунды, вверх 1',
     cues: [
@@ -641,7 +644,7 @@ const gym = [
   {
     id: 'squat',
     name: 'Приседания',
-    match: /^(?!.*(казач|cossack)).*(присед|squat)/,
+    match: /^(?!.*(казач|cossack)).*(прис[ея]д|squat)/,
     main: ['quadriceps', 'gluteal'],
     help: ['hamstring', 'lower-back', 'adductors'],
     load: 'barbell',
@@ -655,7 +658,8 @@ const gym = [
   {
     id: 'legext',
     name: 'Разгибания ног',
-    match: /разгиб.*ног|leg extension/,
+    // On all fours the leg goes back, and the buttocks work.
+    match: /^(?!.*(упор|четверен|назад)).*разгиб.*ног|leg extension/,
     main: ['quadriceps'],
     help: [],
     load: 'machine',
@@ -665,7 +669,7 @@ const gym = [
   {
     id: 'calf',
     name: 'Подъёмы на носки',
-    match: /носк|икр|calf/,
+    match: /носк|носоч|мыск|икр|calf/,
     main: ['calves'],
     help: [],
     load: 'machine',
@@ -690,7 +694,8 @@ const gym = [
   {
     id: 'climber',
     name: 'Скалолаз',
-    match: /скалолаз(?!ан)|альпинист|бег в (планк|упор)|mountain.?climber/,
+    match:
+      /скалолаз(?!ан)|альпинист|бег в (планк|упор)|планк.*подтягив\S* (колен|ног)|mountain.?climber/,
     main: ['abs'],
     help: ['obliques', 'deltoids', 'quadriceps'],
     load: 'body',
@@ -719,7 +724,7 @@ const gym = [
   {
     id: 'crunch',
     name: 'Скручивания',
-    match: /скруч|пресс|crunch|sit.?up/,
+    match: /скруч|пресс|crunch|sit.?up|(^|[^а-я])сит.?ап/,
     main: ['abs'],
     help: ['obliques'],
     load: 'body',
@@ -756,7 +761,7 @@ const gym = [
     timed: true,
     aim: [1, 1200],
     cardio: true,
-    tempo: 'Двигайся так, чтобы мог говорить',
+    tempo: 'Двигайся так, чтобы получалось говорить',
     cues: [
       'Не держись за поручни, руки идут свободно',
       'Ставь стопу под себя, шаг короткий',
@@ -785,7 +790,7 @@ const gym = [
     name: 'Гребной тренажёр',
     match: /^(?!.*тяг).*(гребл|гребн\S* (трен|эрг))|rowing (machine|erg)|\brower\b/,
     main: ['quadriceps', 'upper-back'],
-    help: ['hamstring', 'gluteal', 'biceps'],
+    help: ['hamstring', 'gluteal', 'lower-back', 'biceps'],
     load: 'body',
     timed: true,
     aim: [1, 600],
@@ -859,7 +864,7 @@ export function emptyHanded(name) {
 // they hold (`sec`), so this date only has to lie after the day when the countdown was deployed.
 const COUNTDOWN_SINCE = Date.parse('2027-01-01T00:00:00+05:00')
 export const wasInReps = (name, created) =>
-  findExercise(name)?.timed === true && created < COUNTDOWN_SINCE
+  findExercise(name)?.timed === true && !findExercise(name).still && created < COUNTDOWN_SINCE
 
 // The exercises of calisthenics.js were unknown when plans began to say `sec`. A set of theirs that was
 // written down without a mark followed the plan, as the sets of any unknown exercise do.
@@ -871,7 +876,8 @@ export const isTimed = (name) => !!findExercise(name)?.timed
 // because a plan may count any exercise in seconds. `byPlan` is explained at `underPlan`.
 export const inSeconds = (row) => row.sec ?? row.byPlan ?? (isTimed(row.name) && !row.inReps)
 // The same for an exercise of a plan. Plans mark seconds with `sec`. A plan without the mark is counted
-// in repetitions, as it was when it was saved. Only planks always were seconds.
+// in repetitions, as it was when it was saved. Only planks always were seconds, and poses that nobody
+// does in repetitions (`still`): plans lost the mark while the site did not know «Поза ворона».
 export const plannedInSeconds = (lift) => inSeconds({ inReps: wasInReps(lift.name, 0), ...lift })
 // Between the first plans in seconds and the countdown the sets of an exercise that only the plan holds
 // for a time («Поза ворона 3 × 10 сек») were saved without `sec`. They follow the plan that they were

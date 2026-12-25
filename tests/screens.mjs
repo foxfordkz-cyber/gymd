@@ -407,10 +407,35 @@ test('zero grams are absent from the preview but the field stays editable', () =
 
 test('a meal cannot claim the calorie and protein goals before they are met', (t) => {
   t.mock.method(Date.prototype, 'getHours', () => 22)
-  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1850, protein: 82 }]
+  const meals = [{ type: 'meals', date, meal: 'Ужин', name: 'Рис', kcal: 1840, protein: 70 }]
   const seen = text(Suggest, { meals, history: [], goals: { kcal: 2000, protein: 100 } })
   assert.match(seen, /Творог/)
   assert.doesNotMatch(seen, /норма набрана|Белок на сегодня закрыт/)
+})
+
+// Written before curd, rye bread and manty got their new values.
+test('a meal from before a correction of the table keeps its numbers', async (t) => {
+  const old = {
+    ...{ id: 'old', type: 'meals', date, meal: 'Завтрак', name: 'Творог' },
+    ...{
+      grams: 150,
+      kcal: 121.5,
+      protein: 15.6,
+      fat: 3.4,
+      carbs: 7.1,
+      parts: [{ id: 172182, grams: 150 }],
+    },
+  }
+  assert.notEqual(mealOf(old.parts).kcal, old.kcal)
+  let saved
+  const view = await mount(t, () =>
+    Editor({ type: 'meals', date, initial: old, onSave: (e) => (saved = e) }),
+  )
+  await React.act(async () => {
+    await view().props.onSubmit({ preventDefault() {} })
+  })
+  for (const key of ['name', 'grams', 'kcal', 'protein', 'fat', 'carbs'])
+    assert.equal(saved[key], old[key], key)
 })
 
 test('clearing the plate and starting over does not reuse a handwritten name', async (t) => {
@@ -622,6 +647,21 @@ test('a weight of this training or of the last one brings the kilograms back', (
     assert.match(html, /Кг</, other)
     assert.doesNotMatch(html, /Добавить вес/, other)
   }
+})
+
+test('the owner sees seven days of Claude as piles, one coin is the same money in each', async () => {
+  const { piles } = await import('../src/ClaudeCost.jsx')
+  const coins = (...costs) =>
+    piles(
+      costs.map((cost, i) => ({ date: '2026-12-' + (20 + i), cost })),
+      '2026-12-24',
+    ).map((d) => d.coins)
+  assert.deepEqual(coins(0.01, 0, 0.034, 0.08, 0.002), [0, 0, 1, 0, 4, 8, 1])
+  assert.deepEqual(coins(0.3, 0.06), [0, 0, 6, 2, 0, 0, 0])
+  assert.deepEqual(
+    piles([], '2026-12-24').map((d) => d.coins),
+    Array(7).fill(0),
+  )
 })
 
 // A goal with a date: she wants 63 kg by the first of May.

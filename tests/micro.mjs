@@ -46,10 +46,10 @@ test('every food has all numbers in order, a missing one is null', () => {
 
 test('800 g of curd stay below the upper level for calcium', () => {
   const { sum, unknown } = count([meal('Творог 5%', 800, 968, 136, 40, 24)])
-  // 111 mg in 100 g.
-  near(sum.ca, 888, 1)
+  // 127 mg in 100 g.
+  near(sum.ca, 1016, 1)
   assert.equal(unknown.length, 0)
-  assert.equal(state(of('ca'), sum, reference(of('ca'), man, 2026)), 'near')
+  assert.equal(state(of('ca'), sum, reference(of('ca'), man, 2026)), 'enough')
   // 2300 g would be too much, and at 60 years the level is lower.
   const much = count([meal('Творог', 2300, 1863, 239, 52, 109)]).sum
   assert.equal(state(of('ca'), much, reference(of('ca'), man, 2026)), 'high')
@@ -100,7 +100,7 @@ test('dry and cooked, one food in two words, and a dish by its macros', () => {
   assert.deepEqual(said('Филе индейки', 150, 220, 45, 3, 0), [['Индейка', 150]])
   assert.deepEqual(said('Филе минтая', 200, 222, 47, 2.4, 0), [['Минтай', 200]])
   // Words that only begin like a food.
-  for (const name of ['Сникерс', 'Медовик', 'Сокол', 'Нутелла', ''])
+  for (const name of ['Сникерс', 'Медовик', 'Сокол', 'Сельдерей', 'Нутелла', ''])
     assert.equal(partsOf(meal(name, 100, 300, 5, 10, 40)), null, name)
 })
 
