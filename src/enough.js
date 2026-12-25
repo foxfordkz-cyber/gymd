@@ -65,9 +65,9 @@ export function eatMore(facts, make) {
   if (!little) return null
   const { weeks, kcal, norm } = little
   const { rate, old } = weight
-  // With so little food the weight has to fall. It does not, so the diary is not whole.
+  // After weeks of so little food the weight has to fall. It does not, so the diary is not whole.
   const falls = (kcal - a.n.keep) / energyPerWeekKg
-  if (old && rate != null && rate > falls * 0.7)
+  if (weeks >= TELL && old && rate != null && rate > falls * 0.7)
     return weeks % TELL
       ? null
       : {

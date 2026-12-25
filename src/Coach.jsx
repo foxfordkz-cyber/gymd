@@ -98,8 +98,8 @@ const REASON = {
   ill: [
     'empty',
     <g key="ill">
-      <rect x="52" y="8" width="6" height="24" rx="3" fill="#fff" />
-      <path d="M55 16v13" stroke="#d9303c" strokeWidth="3" strokeLinecap="round" />
+      <rect x="47" y="10" width="6" height="24" rx="3" fill="#fff" />
+      <path d="M50 18v13" stroke="#d9303c" strokeWidth="3" strokeLinecap="round" />
     </g>,
   ],
   trip: [

@@ -148,6 +148,10 @@
 .coach-thing > .thumb {
   background: none;
 }
+/* The step is grey already, so its three answers are white. */
+.coach > .coach-step .felt-row button {
+  background: var(--card);
+}
 .coach-done {
   display: flex;
   align-items: center;

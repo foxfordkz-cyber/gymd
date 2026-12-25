@@ -37,6 +37,7 @@ export const quick = (aim, kg, plan) =>
 // A fall that is no water. A slope has a range (Sen 1968): the answer is yes only when even the slow end
 // of it is over the limit. The numbers were chosen on made-up diaries, docs/coach.md.
 const SURE = 1.64
+const UNWANTED = 0.005
 function surely(rows, limit) {
   const points = rows.filter((r) => r.kg)
   const n = points.length
@@ -74,7 +75,8 @@ function falls(rows, { about, pace, weightSince: since }, kg) {
   const [steepest, most] = cycle ? [0.025, 0.015] : [0.02, 0.01]
   const after = (n, from = -28) =>
     rows.slice(from).filter((r) => !loss || !since || r.date < since || r.date >= shift(since, n))
-  const limit = quick('lose', kg, loss ? weekly(kg, 'lose', pace || undefined) : 0)
+  // Who does not want to lose at all is told earlier: the reason may be an illness.
+  const limit = loss ? quick('lose', kg, weekly(kg, 'lose', pace || undefined)) : kg * UNWANTED
   const rapid = steep < -kg * steepest ? steep : surely(after(7), kg * most)
   const fast = rapid ?? (cycle ? monthly(after(7, -56), limit) : surely(after(14), limit))
   return { rapid: rapid != null, fast }

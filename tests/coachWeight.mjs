@@ -89,6 +89,17 @@ test('food far below the norm: numbers and a portion, then a doctor and no numbe
   assert.ok(new Set(later.map(({ text }) => text)).size > 2)
 })
 
+test('one week of very little food after good weeks is named at once, whatever the scales say', () => {
+  const items = eightWeeks(
+    loses,
+    her((n) => (n === 7 ? { food: [1150, 80] } : {})),
+  )
+  assert.notEqual(told(loses, items, 6).topic, 'little')
+  const a = told(loses, items, 7)
+  assert.deepEqual([a.topic, a.step.kind, a.good], ['little', 'habit', undefined])
+  assert.match(a.verdict, /в среднем 1 150 ккал вместо 1 660 ккал/)
+})
+
 test('a little below the norm is no alarm, and neither is a norm that has just gone up', () => {
   const most = eightWeeks(
     loses,
@@ -150,7 +161,9 @@ test('water is no fast loss, with and without a cycle, and a fast loss is still 
   assert.equal(share(loses, { trend: -1.5, water: 1 }), 1)
   assert.equal(share(loses, { trend: -1, water: 1 }), 1)
   assert.equal(share(cycle, { trend: -1.5, water: 1, cycle: 1.2 }), 1)
-  assert.ok(share(gains, { trend: -1.5 }) >= 0.95)
+  // Nobody asked for this loss, so a slower one is named too.
+  assert.ok(share(gains, { trend: -0.9 }) >= 0.95)
+  assert.ok(share(gains, { trend: 0 }) <= 0.05)
 })
 
 test('the first weeks go faster than the plan: called water, not praised and not warned of', () => {
@@ -165,6 +178,16 @@ test('the first weeks go faster than the plan: called water, not praised and not
   // The norm does not go up because of that water.
   for (let n = 2; n < 4; n++)
     assert.equal(assessment(items, loses, shift(from, 7 * n)).proposal, undefined, n)
+})
+
+test('a weight that falls although it should grow is named with the way to a doctor', () => {
+  const items = eightWeeks(
+    gains,
+    him((n) => ({ kg: 74 - 0.6 * n })),
+  )
+  const a = told(gains, items, 7)
+  assert.equal(a.topic, 'fast')
+  assert.match(a.verdict, /хотя цель другая: если причина непонятна, спроси врача\.$/)
 })
 
 // THE CYCLE
