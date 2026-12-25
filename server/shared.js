@@ -91,7 +91,7 @@ function foods(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= 30, 'Можно сохранить до 30 продуктов.')
   return rows.map((row) => {
-    requireValue(plainObject(row), 'Проверьте продукт.')
+    requireValue(plainObject(row), 'Проверьте цели.')
     const food = {
       name: text(row.name, 60),
       price: number(row.price, 10_000_000, { optional: true }),
@@ -159,10 +159,10 @@ function week(rows) {
     return {
       name: text(day.name, 40),
       lifts: lifts.map((lift) => {
-        requireValue(plainObject(lift), 'Проверьте упражнение.')
-        requireValue(lift.sec == null || typeof lift.sec === 'boolean', 'Проверьте упражнение.')
-        requireValue(lift.volume == null || typeof lift.volume === 'string', 'Проверьте упражнение.')
-        requireValue(lift.note == null || typeof lift.note === 'string', 'Проверьте упражнение.')
+        requireValue(plainObject(lift), 'Проверьте план недели.')
+        requireValue(lift.sec == null || typeof lift.sec === 'boolean', 'Проверьте план недели.')
+        requireValue(lift.volume == null || typeof lift.volume === 'string', 'Проверьте план недели.')
+        requireValue(lift.note == null || typeof lift.note === 'string', 'Проверьте план недели.')
         return {
           name: text(lift.name, 120),
           sets: number(lift.sets, 20, { positive: true, integer: true }),
@@ -195,7 +195,7 @@ function habits(rows) {
   if (rows == null) return []
   requireValue(Array.isArray(rows) && rows.length <= 20, 'Можно повторять до 20 дел.')
   const list = rows.map((row) => {
-    requireValue(plainObject(row), 'Проверьте дело.')
+    requireValue(plainObject(row), 'Выберите дни недели.')
     const { days } = row
     requireValue(
       Array.isArray(days) &&
@@ -223,7 +223,7 @@ const oneOf = (value, list) => {
 // What the daily norm is counted from.
 function about(v) {
   if (v == null) return null
-  requireValue(plainObject(v), 'Проверьте данные о себе.')
+  requireValue(plainObject(v), 'Проверьте цели.')
   return {
     sex: oneOf(v.sex, ['m', 'f']),
     born: number(v.born, 2100, { optional: true, positive: true, integer: true }),
@@ -247,14 +247,14 @@ function reminders(rows) {
 
 // A lighter week or a pause for a place that hurts. It lies over the plan, the plan itself stays.
 function ease(v) {
-  requireValue(plainObject(v), 'Проверьте паузу.')
-  requireValue(v.light == null || typeof v.light === 'boolean', 'Проверьте паузу.')
+  requireValue(plainObject(v), 'Проверьте цели.')
+  requireValue(v.light == null || typeof v.light === 'boolean', 'Проверьте цели.')
   const places = v.places ?? []
   requireValue(
     Array.isArray(places) && places.length <= 16 && places.every((id) => Object.hasOwn(PLACES, id)),
     'Проверьте место, которое болит.',
   )
-  requireValue(v.light === true || places.length > 0, 'Проверьте паузу.')
+  requireValue(v.light === true || places.length > 0, 'Проверьте цели.')
   return {
     since: dateKey(v.since),
     until: dateKey(v.until),
