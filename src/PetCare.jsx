@@ -4,7 +4,7 @@ import { fmt } from './day'
 import { allow, phoneState } from './push'
 import { remindersOf } from './reminders'
 import { daysWord } from './PetNeeds'
-import { People, PetInvite, Seen } from './PetStart'
+import { BeforeYes, People, PetInvite, Seen } from './PetStart'
 
 const RESTS = [1, 3, 7, 14]
 
@@ -154,9 +154,8 @@ export default function PetCare({ api, id, date, pet, invites, people, goals, sa
             'Растить вдвоём',
             null,
             <>
+              <BeforeYes />
               <People people={others} busy={busy} pick={(invite) => change({ invite })} />
-              <b>Что увидит другой человек</b>
-              <Seen />
             </>,
           )}
         {other && row('seen', 'Что видно другому', <span translate="no">{other.name}</span>, <Seen />)}

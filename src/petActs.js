@@ -28,7 +28,7 @@ export function useActs(kind, night) {
 
 const MINUTE = 60000
 export const EAT = 2600
-export const heavily = { act: 'back', ms: MINUTE, about: 'heavy' }
+export const heavily = { act: 'back', ms: MINUTE, about: 'full' }
 
 // What it does when the diary has changed: it eats what was written down, trains along, lies on its back
 // after a big meal. Everything else is worth a little jump.

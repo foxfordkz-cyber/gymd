@@ -39,6 +39,19 @@ const fits = async (page) => {
   )
   expect(wide).toBeLessThanOrEqual(0)
 }
+// It says plainly what the other one can tell from the pet, and it says so above the button that means yes.
+async function plain(page, yes) {
+  const lines = [
+    /слишком мало еды или пропущена тренировка/,
+    /сами записи не видны/,
+    /«Питомец без еды».*уйти можно/,
+  ]
+  const button = await yes.boundingBox()
+  for (const line of lines) {
+    const box = await sheet(page).getByText(line).boundingBox()
+    expect(box.y + box.height).toBeLessThanOrEqual(button.y)
+  }
+}
 const posts = (server, path) => server.asked.filter((it) => it[1] === path).map((it) => it[2])
 
 test('two cards, a name and one of the people make a pet', async ({ page }) => {
@@ -52,7 +65,7 @@ test('two cards, a name and one of the people make a pet', async ({ page }) => {
   await expect(sheet(page).getByLabel('Имя питомца')).toHaveValue('Булка')
   await button(page, 'Дальше').click()
   // What the other one will see stands there before anybody is asked.
-  await expect(sheet(page).getByText('Калории, вес, еда и тренировки не видны.')).toBeVisible()
+  await plain(page, button(page, /Женя/))
   await button(page, 'Назад').click()
   await expect(sheet(page).getByLabel('Имя питомца')).toHaveValue('Булка')
   await button(page, 'Дальше').click()
@@ -86,6 +99,7 @@ for (const yes of [true, false])
     await card(page).click()
     await expect(sheet(page)).toHaveAccessibleName('Приглашение')
     await expect(sheet(page).getByText('Есть ли у тебя сегодня хоть одна запись')).toBeVisible()
+    await plain(page, button(page, 'Растить вместе'))
     await button(page, yes ? 'Растить вместе' : 'Не сейчас').click()
     await expect(sheet(page)).toHaveAccessibleName(yes ? 'Булка' : 'Кто будет жить здесь?')
     expect(posts(server, 'pet/answer')).toMatchObject([{ id: 'invite-1', yes }])

@@ -15,10 +15,24 @@ const KINDS = {
 // What the other one sees, in the words of the contract between the two, before anybody says yes.
 export const Seen = () => (
   <ul className="pet-seen">
+    <li>
+      Питомец общий, его сытость, лёгкость, сила и бодрость видны обоим. По ним обычно можно понять, что
+      у тебя слишком мало еды или пропущена тренировка.
+    </li>
     <li>Есть ли у тебя сегодня хоть одна запись: да или нет.</li>
-    <li>Как живётся питомцу: сытость, лёгкость, сила и бодрость, по три ступени.</li>
-    <li>Калории, вес, еда и тренировки не видны. Их открывает только доступ к дневнику.</li>
+    <li>Калории, вес и сами записи не видны. Их открывает только доступ к дневнику.</li>
   </ul>
+)
+// Stands wherever somebody can still say no.
+export const BeforeYes = () => (
+  <>
+    <h3>Что увидит другой человек</h3>
+    <Seen />
+    <p>
+      Если это не подходит, внизу экрана питомца есть «Питомец без еды». Там же «Дальше по отдельности»:
+      уйти можно в любой момент.
+    </p>
+  </>
 )
 
 export const People = ({ people, busy, pick }) =>
@@ -148,6 +162,7 @@ export function PetStart({ api, id, date, people, gone, step, turn }) {
             <PetArt kind={kind} stage={1} mood="calm" fit />
           </div>
           <p>Вдвоём каждый даёт половину. Норма у каждого своя, сравнений нет.</p>
+          {others.length > 0 && <BeforeYes />}
           <People
             people={others}
             busy={busy}
@@ -160,8 +175,6 @@ export function PetStart({ api, id, date, people, gone, step, turn }) {
           >
             Пока без пары
           </button>
-          <h3>Что увидит другой человек</h3>
-          <Seen />
         </>
       )}
       <ErrorMsg value={error} />
@@ -191,9 +204,7 @@ export function PetInvite({ api, id, date, invite }) {
       <p>
         Имя питомца: <span translate="no">{invite.name}</span>
       </p>
-      <h3>Что увидит другой человек</h3>
-      <Seen />
-      <p>Уйти можно в любой момент, одним нажатием.</p>
+      <BeforeYes />
       <button className="primary" disabled={busy} onClick={() => answer(true)}>
         Растить вместе
       </button>

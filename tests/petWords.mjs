@@ -39,6 +39,7 @@ test('every wish, mood and moment has a line of its own', () => {
     'road',
     'flip',
     'peek',
+    'full',
   ]
   for (const kind of ['cat', 'capy']) {
     const quiet = lineOf(kind, 'calm')
