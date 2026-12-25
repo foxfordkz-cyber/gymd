@@ -1,8 +1,10 @@
 // How fast does the site open and answer on a cheap phone with slow mobile internet?
 //   node tools/speed.mjs dist                 one build
 //   node tools/speed.mjs old=../a new=dist    two builds, their runs take turns
-// SPEED_CPU slows the processor (6 times), SPEED_RUNS is the number of runs (5), SPEED_JSON keeps every
-// number. The server below stands in for Cloudflare and for the diary, all records are made up. It needs
+// SPEED_CPU slows the processor (6 times), SPEED_RUNS is the number of runs (5), SPEED_YEARS is the length of
+// the diary (1), SPEED_JSON keeps every number. SPEED_BROWSER=webkit takes WebKit, which nobody can slow down
+// and which does not tell its long tasks. Every tap has three numbers: milliseconds until the answer is drawn,
+// the longest task, and the frames that were left out in the 600 ms after it, when things move. The server below stands in for Cloudflare and for the diary, all records are made up. It needs
 // openssl for a certificate, because browsers speak HTTP/2 and start a service worker only over https.
 import { execFileSync } from 'node:child_process'
 import {
@@ -18,11 +20,13 @@ import { createSecureServer } from 'node:http2'
 import { tmpdir } from 'node:os'
 import { extname, join, relative } from 'node:path'
 import { constants, brotliCompressSync } from 'node:zlib'
-import { chromium, devices } from '@playwright/test'
-import { full, goals, today as madeOn } from '../e2e/diary.mjs'
+import { chromium, devices, webkit } from '@playwright/test'
+import { goals, today as madeOn, years } from '../e2e/diary.mjs'
 
 const CPU = Number(process.env.SPEED_CPU ?? 6)
 const RUNS = Number(process.env.SPEED_RUNS ?? 5)
+const YEARS = Number(process.env.SPEED_YEARS ?? 1)
+const WEBKIT = process.env.SPEED_BROWSER === 'webkit'
 // «Slow 4G» of Lighthouse: 150 ms there and back, 1.6 Mbit/s.
 const TRIP = 150
 const BYTES_PER_MS = 1600 / 8
@@ -36,14 +40,13 @@ const builds = process.argv
 const work = mkdtempSync(join(tmpdir(), 'gymd-speed-'))
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
-// The diary ends today: 120 days with five meals a day and a training every second day.
+// The diary ends today, today's training is still to come.
 const pad = (n) => String(n).padStart(2, '0')
 const now = new Date()
 const today = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-')
 const later = (date, by) => new Date(Date.parse(date) + by * 86400000).toISOString().slice(0, 10)
 const gap = (Date.parse(today) - Date.parse(madeOn)) / 86400000
-const entries = full()
-  .filter((e) => e.date > later(madeOn, -120))
+const entries = years(YEARS)
   .map((e) => ({ ...e, date: later(e.date, gap) }))
   .filter((e) => e.date !== today || e.type !== 'workouts')
 const legs = {
@@ -92,7 +95,7 @@ const pack = (bytes) => brotliCompressSync(bytes, { params: { [constants.BROTLI_
 function rules(dist) {
   const list = []
   for (const line of readFileSync(join(dist, '_headers'), 'utf8')
-    .split('\n')
+    .split(/\r?\n/)
     .filter((l) => l.trim()))
     if (/^\S/.test(line)) list.push([line.trim(), {}])
     else {
@@ -206,13 +209,47 @@ function observe() {
       const all = { childList: true, subtree: true, attributes: true, characterData: true }
       watch.observe(document, all)
     })
+  const long = []
+  // Frames that the page could not draw while things move, at 60 a second.
+  const frames = (time, step = () => {}) =>
+    new Promise((done) => {
+      let last = performance.now(),
+        lost = 0
+      const end = last + time
+      const next = (now) => {
+        lost += Math.max(0, Math.round((now - last) / (1000 / 60)) - 1)
+        last = now
+        if (now > end) return done(lost)
+        step()
+        requestAnimationFrame(next)
+      }
+      requestAnimationFrame(next)
+    })
+  globalThis.type = (field, text) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  }
   globalThis.tap = async (find, ready) => {
     const from = performance.now()
     find().click()
     await until(ready)
-    return (await drawn()) - from
+    const ms = (await drawn()) - from
+    const lost = await frames(600)
+    const tasks = long.filter((e) => e.startTime + e.duration > from).map((e) => e.duration)
+    return { ms, longest: Math.max(0, ...tasks), lost }
   }
-  const long = []
+  // Down the page and back like a finger does it.
+  globalThis.scroll = async () => {
+    const from = performance.now()
+    let way = 40
+    const lost = await frames(2000, () => {
+      if (scrollY + innerHeight >= document.documentElement.scrollHeight - 1) way = -40
+      scrollBy(0, way)
+    })
+    const tasks = long.filter((e) => e.startTime + e.duration > from).map((e) => e.duration)
+    scrollTo(0, 0)
+    return { ms: document.documentElement.scrollHeight, longest: Math.max(0, ...tasks), lost }
+  }
   new PerformanceObserver((list) => long.push(...list.getEntries())).observe({
     type: 'longtask',
     buffered: true,
@@ -235,60 +272,103 @@ function observe() {
       files.filter(({ name }) => test.test(name)).reduce((all, e) => all + e.encodedBodySize, 0)
     const bytes = { js: weigh(/\.js$/), css: weigh(/\.css$/), fonts: weigh(/\.woff2$/) }
     // A tap in the very moment when there is something to read.
-    if (title()) await tap(() => document.querySelectorAll('nav button')[2], some('.food-keys'))
-    else await tap(() => button(/демо|demo/i), title)
-    return { text, tap: performance.now(), blocked: duration, longest: max, ...bytes }
+    const { ms } = title()
+      ? await tap(() => document.querySelectorAll('nav button')[2], some('.food-keys'))
+      : await tap(() => button(/демо|demo/i), title)
+    return { text, tap: text + ms, blocked: duration, longest: max, ...bytes }
   })
 }
 
 // From the tap until the thing is drawn: what to press and what has to be there.
 const nav = (n) => `() => document.querySelectorAll('nav button')[${n}]`
 const some = (selector) => `() => document.querySelector(${JSON.stringify(selector)})`
+const close = [
+  some('dialog .modal-heading > button:last-child'),
+  `() => !document.querySelector('dialog')`,
+]
+// Pages that share a button of the menu are switched at the top of their section.
+const inside = (n) => `() => document.querySelectorAll('.page-head .tabs button')[${n}]`
+// Not a tap but a letter typed into a field.
+const letter = (field, text = 'ку') =>
+  `() => ({ click: () => type(document.querySelector('${field}'), '${text}') })`
 const taps = [
   ['Тренировки', nav(1), some('.page-plan .card, .page-gym .card')],
+  ['Упражнения', inside(1), some('.page-gym .muscles')],
+  ['Буква в упражнениях', letter('.library input'), some('.library .poses .pose')],
+  ['Стереть букву', letter('.library input', ''), some('.library .pose-row')],
+  ['Прокрутка упражнений'],
   ['Еда', nav(2), some('.food-keys')],
+  ['Прокрутка еды'],
   ['Прогресс', nav(3), some('.page-body .card')],
+  [
+    'Вес за год',
+    some('.shape-weight .tabs button:nth-child(3)'),
+    some('.shape-weight .tabs button:nth-child(3)[aria-pressed=true]'),
+  ],
+  ['Графики', inside(1), some('.page-progress .card')],
+  ['Прокрутка графиков'],
   ['День', nav(0), some('.page-day .session')],
+  ['Прокрутка дня'],
+  ['Календарь', some('button.date'), some('dialog .month-head')],
+  ['Закрыть календарь', ...close],
+  ['Помощник', some('.actions button:nth-of-type(2)'), some('dialog .helper-tiles')],
+  ['Закрыть помощника', ...close],
   ['День: добавить', some('.actions button'), some('dialog .add-menu')],
   ['Поиск еды', some('.add-meal'), some('dialog .shelf-foods button')],
   [
-    'Закрыть',
-    some('dialog .modal-heading > button:last-child'),
-    `() => !document.querySelector('dialog')`,
+    'Буква в поиске еды',
+    letter('dialog .shelf-find input'),
+    `() => document.querySelector('dialog .shelf-find input').value === 'ку'`,
   ],
+  ['Стереть букву еды', letter('dialog .shelf-find input', ''), some('dialog .shelf-foods button')],
+  ['Продукт на тарелку', some('dialog .shelf-foods button'), some('dialog .builder-rows li')],
+  ['Сохранить еду', some('dialog button[type=submit]'), `() => !document.querySelector('dialog')`],
   ['Открыть упражнение', some('.session .primary'), some('dialog .lift .done')],
   ['Записать подход', some('.lift .done'), some('.lift .tick[aria-pressed=true]')],
 ]
 
-async function visit(url, dir, lang) {
+async function visit(url, dir, { lang, used } = {}) {
   for (const session of sessions) session.destroy()
-  const context = await chromium.launchPersistentContext(dir, {
-    ...devices['Pixel 7'],
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ['--ignore-certificate-errors'],
+  const context = await (WEBKIT ? webkit : chromium).launchPersistentContext(dir, {
+    ...devices[WEBKIT ? 'iPhone 13' : 'Pixel 7'],
+    ...(!WEBKIT && {
+      executablePath: process.env.CHROMIUM_PATH || undefined,
+      args: ['--ignore-certificate-errors'],
+    }),
     ignoreHTTPSErrors: true,
     locale: 'ru-RU',
   })
+  // An open browser would keep its folder.
+  try {
+    return await look(context, url, lang, used)
+  } finally {
+    await context.close()
+  }
+}
+async function look(context, url, lang, used) {
   const page = context.pages()[0] ?? (await context.newPage())
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
-  await cdp.send('Performance.enable')
+  const cdp = WEBKIT ? null : await context.newCDPSession(page)
+  await cdp?.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+  await cdp?.send('Performance.enable')
+  const spent = async (name) =>
+    cdp && (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === name).value * 1000
   await page.addInitScript(observe)
   await page.goto(url, { waitUntil: 'commit' })
   const result = await page.evaluate(() => globalThis.opened)
-  const { metrics } = await cdp.send('Performance.getMetrics')
-  result.script = metrics.find((m) => m.name === 'ScriptDuration').value * 1000
-  if (known) {
+  result.script = await spent('ScriptDuration')
+  if (used) {
     // Everything that loads quietly after the first screen has come.
     await page.waitForLoadState('networkidle')
     await sleep(3000)
     for (const [name, find, ready] of taps) {
-      result[name] = await page.evaluate(`tap(${find}, ${ready})`).catch((e) => {
+      const run = find ? `tap(${find}, ${ready})` : 'scroll()'
+      const { ms, longest, lost } = await page.evaluate(run).catch((e) => {
         throw Error(name + ': ' + e.message)
       })
-      await sleep(700)
+      Object.assign(result, { [name]: ms, [name + ', задача']: longest, [name + ', кадры']: lost })
+      await sleep(400)
     }
   }
   await page.evaluate(async (lang) => {
@@ -296,7 +376,6 @@ async function visit(url, dir, lang) {
     if (lang) localStorage.setItem('gymd-lang', JSON.stringify(lang))
   }, lang)
   await sleep(500)
-  await context.close()
   if (errors.length) throw Error(errors.join('\n'))
   return result
 }
@@ -319,9 +398,9 @@ try {
       known = false
       note(name, 'Первый вход, без аккаунта', await visit(url, dir + '-guest'))
       known = true
-      note(name, 'Первый вход, свой дневник', await visit(url, dir))
-      note(name, 'Второй вход', await visit(url, dir, 'kk'))
-      note(name, 'Второй вход, казахский', await visit(url, dir, 'ru'))
+      note(name, 'Первый вход, свой дневник', await visit(url, dir, { used: true }))
+      note(name, 'Второй вход', await visit(url, dir, { used: true, lang: 'kk' }))
+      note(name, 'Второй вход, казахский', await visit(url, dir, { lang: 'ru' }))
       turn(1)
       note(name, 'Первый вход после обновления сайта', await visit(url, dir))
       turn(0)
@@ -329,7 +408,9 @@ try {
       console.error(`run ${run + 1} of ${RUNS}, ${name}`)
     }
   for (const [, { server }] of sites) server.close()
-  console.log(`processor ${CPU} times slower, ${TRIP} ms, 1.6 Mbit/s, ${RUNS} runs: median (least–most)`)
+  console.log(
+    `${WEBKIT ? 'WebKit' : `processor ${CPU} times slower`}, ${TRIP} ms, 1.6 Mbit/s, diary of ${YEARS} years, ${RUNS} runs: median (least–most)`,
+  )
   for (const kind in results) {
     console.log('\n| ' + [kind, ...builds.map(([name]) => name)].join(' | ') + ' |')
     console.log('|' + '---|'.repeat(builds.length + 1))
@@ -348,6 +429,6 @@ try {
   if (process.env.SPEED_JSON) writeFileSync(process.env.SPEED_JSON, JSON.stringify(results, null, 1))
 } finally {
   for (const session of sessions) session.destroy()
-  rmSync(work, { recursive: true, force: true })
+  rmSync(work, { recursive: true, force: true, maxRetries: 5 })
 }
 process.exit()
