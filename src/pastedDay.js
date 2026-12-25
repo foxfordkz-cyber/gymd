@@ -846,6 +846,38 @@ const PAST = [
   [1, word('вчера|вчерашн[а-я]*|yesterday|кеше(?:г[іи])?')],
 ]
 const TOMORROW = word('завтра|завтрашн[а-я]*|tomorrow|ерте[ңн](?:г[іи])?')
+// «Вчера», «Сегодня, 25 декабря»: a line that only names a day.
+function dayOnly(line, now) {
+  if (/[|\t]/.test(line) || letters(line) > 40 || kcalIn(line) !== null) return null
+  const said = low(bare(line))
+  const day = dayIn([said], now)
+  const today = TODAY.test(said)
+  if (!day.said && !today) return null
+  let rest = said.replace(WEEKDAY, ' ').replace(RegExp(`${NAME}[${A}]*`), ' ')
+  for (const words of [TODAY, TOMORROW, ...PAST.map(([, words]) => words)])
+    rest = rest.replace(words, ' ')
+  return letters(rest) <= 12 ? day.date : null
+}
+// The lines of every day that has foods, when the text tells more than one.
+function daysOf(text, now) {
+  const days = new Map()
+  const first = text.split('\n')
+  let date = dayIn(first.filter((line) => line.trim()).slice(0, 12), now).date
+  const named = first.findIndex((line) => dayOnly(line, now))
+  if (named < 0) return []
+  // What stands above the first name of a day belongs to that day, unless it has foods of its own.
+  if (!collect(first.slice(0, named).join('\n')).rows.length) date = dayOnly(first[named], now)
+  else if (named < 12) date = dayIn(first.slice(0, named), now).date
+  for (const line of first) {
+    date = dayOnly(line, now) ?? date
+    if (!days.has(date)) days.set(date, [])
+    days.get(date).push(line)
+  }
+  if (days.size < 2) return []
+  return [...days]
+    .map(([date, lines]) => ({ date, text: lines.join('\n') }))
+    .filter(({ text }) => collect(text).rows.length)
+}
 // The lines above the first food tell the day.
 function dayIn(lines, { today, hour }) {
   for (const line of lines.map(low)) {
@@ -944,23 +976,34 @@ function collect(text) {
   }
 }
 
-// { date, said, rows, sum, goal, water, lost, clocks, ahead } or null when the text is no list of eaten foods. The
+// { date, said, many, rows, sum, goal, water, lost, clocks, ahead } or null when the text is no list of eaten foods. The
 // meal of a row is null when the text does not tell it.
 export function readPasted(text, { today, hour }) {
   if (!/\d/.test(text) || text.length < 20) return null
-  const clean = even(text)
-  if (otherList(clean)) return null
+  const all = even(text)
+  if (otherList(all)) return null
+  // Of several days one makes the card: today, or else the last one that is over.
+  const days = daysOf(all, { today, hour })
+  const many = days.length > 1
+  const past = days.filter(({ date }) => date <= today).sort((a, b) => (a.date < b.date ? 1 : -1))
+  const one = many ? (past[0] ?? days[0]) : null
+  return readDay(one?.text ?? all, { today, hour }, one && { date: one.date, said: true, many })
+}
+function readDay(clean, { today, hour }, only) {
   const { table, all, rows, sums, goal, water, lost } = collect(clean)
   if (!rows.length || rows.length > 60) return null
   if (!table) {
-    const strong = rows.length > 1 || (rows[0].protein !== null && rows[0].grams !== null)
+    const strong = only || rows.length > 1 || (rows[0].protein !== null && rows[0].grams !== null)
     // Two foods and a question mark are a question for the helper.
     const asks = rows.length < 3 && !sums.length && clean.length < 240 && clean.includes('?')
     if (!strong || asks) return null
   }
   const first = clean.search(/\n\s*\||\t/)
   const above = (first > 0 && table ? clean.slice(0, first) : clean).split('\n').filter((l) => l.trim())
-  const day = dayIn(table ? above.slice(0, 12) : all.slice(0, 4), { today, hour })
+  // In a list the day stands above the first food or in its line. «Вчера было больше овощей» below it is talk.
+  const until = all.findIndex((line) => kcalIn(bare(line)) !== null) + 1
+  const top = table ? above.slice(0, 12) : all.slice(0, Math.min(4, until || 4))
+  const day = only ?? dayIn(top, { today, hour })
   const real = goal ?? goalIn(all)
   return {
     ...day,

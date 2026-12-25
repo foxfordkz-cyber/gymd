@@ -57,3 +57,29 @@ test('foods in one line with their calories in brackets are all read', () => {
     ],
   )
 })
+
+test('of two days in one text only one goes onto the card, and the card says so', () => {
+  const old = '- Обед: гуляш, 250 г — 380 ккал\n- Ужин: винегрет, 200 г — 190 ккал'
+  const fresh = '- Завтрак: блины, 150 г — 340 ккал'
+  const day = (text) => {
+    const { date, many, rows } = read(text)
+    return [date, !!many, rows.length]
+  }
+  assert.deepEqual(day(`**Вчера, 24 декабря**\n${old}\n\n**Сегодня, 25 декабря**\n${fresh}`), [
+    '2026-12-25',
+    true,
+    1,
+  ])
+  assert.deepEqual(day(`Бүгін:\n${fresh}\n\nКеше:\n${old}`), ['2026-12-25', true, 1])
+  assert.deepEqual(day(`${old}\n\nПлан на завтра:\n${fresh}`), ['2026-12-25', true, 2])
+  assert.deepEqual(day(`23 декабря\n${old}\n24 декабря\n${fresh}`), ['2026-12-24', true, 1])
+  const table = (name) => `| Блюдо | Ккал |\n|---|---|\n| ${name} | 300 |`
+  assert.deepEqual(day(`Вчера\n${table('Сырне')}\n\nСегодня\n${table('Көже')}`), ['2026-12-25', true, 1])
+  // One day stays one day, and a word about yesterday below the foods does not move them.
+  assert.deepEqual(day(`Вчера, 24 декабря:\n${old}\n\nИтого за вчера: 570 ккал`), [
+    '2026-12-24',
+    false,
+    2,
+  ])
+  assert.deepEqual(day(`${old}\n\nВчера было больше овощей.`), ['2026-12-25', false, 2])
+})

@@ -149,6 +149,9 @@ function Notes({ day, foods, goal }) {
           {whole(goal)}. Цель не изменилась.
         </small>
       )}
+      {day.many && (
+        <small>В тексте несколько дней. Здесь один, остальные скопируй и вставь отдельно.</small>
+      )}
       {water > 0 && <small>Вода в таблице не записана: {whole(water)} мл.</small>}
       {lost.length > 0 && (
         <small>
