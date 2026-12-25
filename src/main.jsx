@@ -75,6 +75,7 @@ import {
   WeekPage,
   WeightGoal,
   dayHeading,
+  fetchDishes,
   fetchFood,
   fetchHelper,
   fetchLater,
@@ -1891,6 +1892,7 @@ function App() {
     </>
   )
 }
+fetchDishes()
 const root = createRoot(document.getElementById('root'))
 prepare()
   .catch(() => {})

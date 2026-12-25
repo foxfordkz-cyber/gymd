@@ -20,6 +20,7 @@ function file(load) {
   return it
 }
 const load = file(() => import('./later/load'))
+const dishes = file(() => import('./later/dishes'))
 const food = file(() => import('./later/food'))
 const body = file(() => import('./later/body'))
 const plan = file(() => import('./later/plan'))
@@ -44,6 +45,9 @@ export const sheets = {
   ...{ import: [more], finish: [more, body, results], plan: [more], reminders: [more], claude: [more] },
 }
 
+// Dishes may lie on the plate of the day. Their small file is asked for before the fonts are, so the plate
+// waits for it as short as possible. Nothing waits for it to draw the page.
+export const fetchDishes = () => dishes.get().catch(() => {})
 // Food is what people write down most often, so its file comes while the diary is still on its way.
 export const fetchFood = () => food.get().catch(() => {})
 // Who needs rest has a card about it on top of the day. It is drawn together with the day.
@@ -104,13 +108,17 @@ function Missing() {
   return first ? <p id="start" className="wait" role="status" /> : null
 }
 
-// `quiet` is for pictures and for a card on the day: the site is not opened again for them.
+// `quiet` is for pictures and for a card on the day: the site is not opened again for them, `instead` stands
+// there.
 function screen(from, name, quiet) {
   return function Later(props) {
     const [missing, miss] = useState(false)
     const [, draw] = useState(false)
+    const Screen = from.parts?.[name]
     useEffect(() => {
-      if (from.parts) return
+      // The file may arrive between the drawing and this line. What was drawn counts, not what is here now,
+      // otherwise the place stays empty until something else draws the page again.
+      if (Screen) return
       let wanted = true
       from.get().then(
         () => wanted && draw(true),
@@ -120,11 +128,11 @@ function screen(from, name, quiet) {
         wanted = false
       }
     }, [])
-    const Screen = from.parts?.[name]
     if (Screen) return <Screen {...props} />
-    return missing && !quiet ? <Missing /> : null
+    return !missing ? null : quiet ? (props.instead ?? null) : <Missing />
   }
 }
+export const Dish = screen(dishes, 'Dish', true)
 export const Editor = screen(food, 'Editor')
 export const Vitamins = screen(food, 'Vitamins')
 export const Suggest = screen(food, 'Suggest')
